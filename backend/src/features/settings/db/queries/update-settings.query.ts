@@ -14,6 +14,7 @@ export async function updateSettings(
       fontSize: input.fontSize ?? 'medium',
       fontFamily: input.fontFamily ?? 'system',
       theme: input.theme ?? DEFAULT_THEME_SETTINGS,
+      themeSaved: input.theme !== undefined,
       defaultProjectId: input.defaultProjectId ?? null,
       dashboardProjectSort: input.dashboardProjectSort ?? 'custom',
     },
@@ -28,7 +29,9 @@ export async function updateSettings(
       ...(input.fontFamily !== undefined
         ? { fontFamily: input.fontFamily }
         : {}),
-      ...(input.theme !== undefined ? { theme: input.theme } : {}),
+      ...(input.theme !== undefined
+        ? { theme: input.theme, themeSaved: true }
+        : {}),
       ...(input.defaultProjectId !== undefined
         ? { defaultProjectId: input.defaultProjectId }
         : {}),

@@ -12,7 +12,14 @@ import {
 import { Observable, tap } from 'rxjs';
 import { SessionService } from '../../auth/session/session.service';
 import { TokenStorageService } from '../../auth/session/token-storage.service';
-import { readableOn } from '../../../shared/utils/readable-on.util';
+import {
+  applyThemeSettings,
+  publicThemeForMode,
+  publicThemeMode,
+  savePublicThemeMode,
+  savedPublicThemeMode,
+  systemThemeMode,
+} from '../../../shared/utils/theme.util';
 import { SettingsService } from '../services/settings.service';
 import {
   DASHBOARD_LIMIT_MAX,
@@ -124,16 +131,10 @@ export class SettingsStore {
   /** Forgets the user's settings, for sign-out. */
   clear(): void {
     removeCache();
-    const darkDefault =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = darkDefault
-      ? THEME_PRESETS.find((item) => item.id === 'graphite')!
-      : THEME_PRESETS.find((item) => item.id === 'paper')!;
+    const mode = savedPublicThemeMode() ?? systemThemeMode();
     this.current.set({
       ...DEFAULT_SETTINGS,
-      theme: { mode: theme.mode, preset: theme.id, colors: theme.colors },
+      theme: publicThemeForMode(mode),
     });
     this.preview.set(null);
     this.loaded.set(false);
@@ -143,8 +144,15 @@ export class SettingsStore {
 
   private set(settings: UserSettings): void {
     const clean = sanitize(settings);
-    this.current.set(clean);
-    writeCache(clean);
+    const resolved = clean.hasSavedTheme
+      ? clean
+      : {
+          ...clean,
+          theme: publicThemeForMode(publicThemeMode(this.document) ?? clean.theme.mode),
+        };
+    if (resolved.hasSavedTheme) savePublicThemeMode(resolved.theme.mode);
+    this.current.set(resolved);
+    writeCache(resolved);
   }
 }
 
@@ -185,20 +193,7 @@ export function applyAppearance(
   const family = FONT_FAMILIES.find((option) => option.value === fontFamily) ?? FONT_FAMILIES[0];
   root.style.setProperty(FONT_SIZE_PROPERTY, size.css);
   root.style.setProperty(FONT_FAMILY_PROPERTY, family.css);
-  root.setAttribute(THEME_MODE_ATTRIBUTE, theme.mode);
-  const { colors } = theme;
-  root.style.setProperty('--theme-primary', colors.primary);
-  root.style.setProperty('--theme-secondary', colors.secondary);
-  root.style.setProperty('--theme-background', colors.background);
-  root.style.setProperty('--theme-surface', colors.surface);
-  root.style.setProperty('--theme-text', colors.text);
-  root.style.setProperty('--theme-muted', colors.muted);
-  root.style.setProperty('--theme-border', colors.border);
-  root.style.setProperty('--theme-success', colors.success);
-  root.style.setProperty('--theme-warning', colors.warning);
-  root.style.setProperty('--theme-error', colors.error);
-  root.style.setProperty('--theme-info', colors.info);
-  root.style.setProperty('--on-primary', readableOn(colors.primary));
+  applyThemeSettings(document, theme);
 }
 
 /** Keeps only known values, so a bad cache or reply can't break the page. */
@@ -236,6 +231,8 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
     fontSize: isFontSize(value.fontSize) ? value.fontSize : DEFAULT_SETTINGS.fontSize,
     fontFamily: isFontFamily(value.fontFamily) ? value.fontFamily : DEFAULT_SETTINGS.fontFamily,
     theme,
+    hasSavedTheme:
+      value.hasSavedTheme === true || (value.hasSavedTheme !== false && isNonDefaultTheme(theme)),
     defaultProjectId:
       typeof value.defaultProjectId === 'number' &&
       Number.isInteger(value.defaultProjectId) &&
@@ -247,6 +244,19 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
       : DEFAULT_SETTINGS.dashboardProjectSort,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : null,
   };
+}
+
+function isNonDefaultTheme(theme: UserSettings['theme']): boolean {
+  const defaultTheme = DEFAULT_SETTINGS.theme;
+  return (
+    theme.mode !== defaultTheme.mode ||
+    theme.preset !== defaultTheme.preset ||
+    Object.keys(defaultTheme.colors).some(
+      (key) =>
+        theme.colors[key as keyof typeof theme.colors] !==
+        defaultTheme.colors[key as keyof typeof defaultTheme.colors],
+    )
+  );
 }
 
 // Storage can be unavailable (private mode, blocked site data), so every access is guarded.

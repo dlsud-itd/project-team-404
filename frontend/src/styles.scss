@@ -1,4 +1,5 @@
 /* You can add global styles to this file, and also import other style files */
+@import '@angular/cdk/overlay-prebuilt.css';
 
 /* Atkinson Hyperlegible, self-hosted (SIL OFL 1.1; see public/fonts/atkinson-hyperlegible). */
 @each $weight in 400, 700 {

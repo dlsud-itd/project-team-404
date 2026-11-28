@@ -1,12 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import type { ThemeMode } from '../../../features/settings/types/user-settings.types';
 import {
-  THEME_PRESETS,
-  type ThemeMode,
-} from '../../../features/settings/types/user-settings.types';
-import { readableOn } from '../../utils/readable-on.util';
+  applyThemeSettings,
+  publicThemeForMode,
+  publicThemeMode,
+  savePublicThemeMode,
+  savedPublicThemeMode,
+} from '../../utils/theme.util';
 
-export const PUBLIC_THEME_STORAGE_KEY = 'habitflow-public-theme';
+export { PUBLIC_THEME_STORAGE_KEY } from '../../utils/theme.util';
 
 @Component({
   selector: 'app-theme-switcher',
@@ -95,48 +98,18 @@ export class ThemeSwitcher {
     const next: ThemeMode = this.mode() === 'dark' ? 'light' : 'dark';
     this.mode.set(next);
     this.apply(next);
-
-    try {
-      localStorage.setItem(PUBLIC_THEME_STORAGE_KEY, next);
-    } catch {
-      // Storage may be unavailable; the in-page switch still works.
-    }
+    savePublicThemeMode(next);
   }
 
   private initialMode(): ThemeMode {
-    try {
-      const saved = localStorage.getItem(PUBLIC_THEME_STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') return saved;
-    } catch {
-      // Fall through to the device preference.
-    }
-
-    const documentMode = this.document.documentElement.getAttribute('data-theme');
-    if (documentMode === 'light' || documentMode === 'dark') return documentMode;
-    return this.media?.matches ? 'dark' : 'light';
+    return publicThemeMode(this.document) ?? (this.media?.matches ? 'dark' : 'light');
   }
 
   private hasManualChoice(): boolean {
-    try {
-      const saved = localStorage.getItem(PUBLIC_THEME_STORAGE_KEY);
-      return saved === 'light' || saved === 'dark';
-    } catch {
-      return false;
-    }
+    return savedPublicThemeMode() !== null;
   }
 
   private apply(mode: ThemeMode): void {
-    const preset = THEME_PRESETS.find(
-      // Purple accents for logged-out pages: no priority color is purple, so nothing reads as one.
-      (item) => item.mode === mode && item.id === (mode === 'dark' ? 'graphite' : 'paper'),
-    );
-    if (!preset) return;
-
-    const root = this.document.documentElement;
-    root.setAttribute('data-theme', mode);
-    for (const [key, value] of Object.entries(preset.colors)) {
-      root.style.setProperty(`--theme-${key}`, value);
-    }
-    root.style.setProperty('--on-primary', readableOn(preset.colors.primary));
+    applyThemeSettings(this.document, publicThemeForMode(mode));
   }
 }

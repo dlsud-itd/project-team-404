@@ -90,7 +90,12 @@ describe('TaskOrganizationService', () => {
     expect(deps.updateOwnedTask).toHaveBeenCalledWith(4, 'user-1', {
       priority: 'high',
     });
-    expect(result.priority).toBe('high');
+    expect(result.priority).toEqual({
+      id: 3,
+      name: 'high',
+      color: '#ef4444',
+      sortOrder: 3,
+    });
   });
 
   it('deduplicates label IDs before attaching them', async () => {

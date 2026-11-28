@@ -17,6 +17,7 @@ export interface Task {
   projectId: number | null;
   /** One of the user's priority levels; PrioritiesStore has its name, color and order. */
   priorityId: number;
+  prioritySortOrder?: number;
   /** Local date, YYYY-MM-DD, or null when the task has no due date. */
   due: string | null;
   done: boolean;
@@ -50,6 +51,7 @@ function fromApiTask(task: ApiTask): Task {
     title: task.title,
     projectId: task.projectId || null,
     priorityId: task.priorityId,
+    ...(task.prioritySortOrder === undefined ? {} : { prioritySortOrder: task.prioritySortOrder }),
     due: task.dueDate,
     done: task.completedAt !== null,
     isRecurring: task.recurrence !== 'none',
@@ -101,6 +103,8 @@ export class DashboardStore {
       .sort(
         (left, right) =>
           Number(left.done) - Number(right.done) ||
+          (left.prioritySortOrder ?? left.priorityId) -
+            (right.prioritySortOrder ?? right.priorityId) ||
           (left.due ?? '9999-12-31').localeCompare(right.due ?? '9999-12-31') ||
           left.id - right.id,
       );

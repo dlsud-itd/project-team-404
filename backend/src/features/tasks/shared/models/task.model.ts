@@ -26,7 +26,7 @@ export type Task = Omit<
   | 'taskLabels'
 > & {
   isArchived: boolean;
-  priority: TaskPriority | TaskPriorityLevel;
+  priority: TaskPriorityLevel;
   scheduledDate: string | null;
   dueDate: string | null;
   recurrence: TaskRecurrence | null;
@@ -54,23 +54,18 @@ export type Label = {
 };
 
 export function toTaskModel(task: TaskRecord): Task {
-  const priorityName = task.priorityLevel.name.toLowerCase();
-  const priority = isTaskPriority(priorityName)
-    ? priorityName
-    : {
-        id: task.priorityLevel.id,
-        name: task.priorityLevel.name,
-        color: task.priorityLevel.color?.trim() || null,
-        sortOrder: task.priorityLevel.sortOrder,
-      };
-
   return {
     id: task.id,
     projectId: task.projectId,
     position: task.position,
     title: task.title,
     description: task.description,
-    priority,
+    priority: {
+      id: task.priorityLevel.id,
+      name: task.priorityLevel.name,
+      color: task.priorityLevel.color?.trim() || null,
+      sortOrder: task.priorityLevel.sortOrder,
+    },
     scheduledDate: task.scheduledDate
       ? new Date(task.scheduledDate).toISOString().slice(0, 10)
       : null,
@@ -96,8 +91,4 @@ export function toTaskModel(task: TaskRecord): Task {
       archivedAt: label.archivedAt ? new Date(label.archivedAt) : null,
     })),
   };
-}
-
-function isTaskPriority(value: string): value is TaskPriority {
-  return value === 'low' || value === 'medium' || value === 'high';
 }

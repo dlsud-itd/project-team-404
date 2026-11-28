@@ -1,4 +1,9 @@
 import {
+  CdkConnectedOverlay,
+  CdkOverlayOrigin,
+  type ConnectedPosition,
+} from '@angular/cdk/overlay';
+import {
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -35,9 +40,16 @@ import {
 const notBlank: ValidatorFn = ({ value }) =>
   typeof value === 'string' && !value.trim() ? { required: true } : null;
 
+const TASK_MENU_POSITIONS: ConnectedPosition[] = [
+  { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
+  { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
+];
+
 @Component({
   selector: 'app-all-tasks',
   imports: [
+    CdkConnectedOverlay,
+    CdkOverlayOrigin,
     ReactiveFormsModule,
     NewTaskDialog,
     PriorityLegend,
@@ -69,6 +81,7 @@ export class AllTasks {
   protected readonly busyTasks = signal<ReadonlySet<number>>(new Set());
   protected readonly openTaskMenuId = signal<number | null>(null);
   protected readonly editingTaskId = signal<number | null>(null);
+  protected readonly taskMenuPositions = TASK_MENU_POSITIONS;
   private readonly tasksApi = inject(TaskService);
   private readonly taskPopups = inject(TasksStore);
   private readonly destroyRef = inject(DestroyRef);

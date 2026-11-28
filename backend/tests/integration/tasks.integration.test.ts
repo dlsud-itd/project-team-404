@@ -1028,13 +1028,14 @@ integrationDescribe('tasks integration', () => {
         { priority: 'high' }
       );
       expect(priorityResponse.status).toBe(200);
-      expect(priorityResponse.body).toMatchObject({ priority: 'high' });
-      expect(
-        await prisma.task.findUniqueOrThrow({
-          where: { id: first.id },
-          include: { priorityLevel: true },
-        })
-      ).toMatchObject({
+      const updatedTask = await prisma.task.findUniqueOrThrow({
+        where: { id: first.id },
+        include: { priorityLevel: true },
+      });
+      expect(priorityResponse.body).toMatchObject({
+        priority: { id: updatedTask.priorityLevel.id, name: 'High' },
+      });
+      expect(updatedTask).toMatchObject({
         priorityLevel: { name: 'High' },
       });
 

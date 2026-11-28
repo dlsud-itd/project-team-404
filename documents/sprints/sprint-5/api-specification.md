@@ -45,23 +45,23 @@ Shared error body:
 
 #### Task Query Parameters
 
-| Parameter          | Type / allowed values                                                                 | Description                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `projectId`        | Positive integer                                                                      | Restrict results to one caller-owned project.                                                                         |
-| `status`           | `all`, `active`, `completed`                                                          | Defaults to `all`; active means not completed.                                                                        |
-| `isDone`           | `true`, `false`                                                                       | Legacy completion filter; mutually exclusive with a non-default `status`.                                             |
-| `priority`         | `low`, `medium`, `high`                                                               | Backward-compatible single-priority filter. Names resolve case-insensitively against the caller's priority levels.    |
-| `priorities`       | Comma-separated priority names                                                        | Multiple values are ORed; maximum 20 distinct values. Legacy `priority` remains supported. Unknown values return 400. |
-| `labelId`          | Positive integer                                                                      | Legacy single-label filter, equivalent to one value in `labelIds`.                                                    |
-| `labelIds`         | Comma-separated positive integers                                                     | Maximum 50 distinct IDs. `labelMatch=any` requires one match; `all` requires every requested label.                   |
-| `labelMatch`       | `any`, `all`                                                                          | Defaults to `any`; applies when labels are supplied.                                                                  |
-| `dueFrom`, `dueTo` | `YYYY-MM-DD`                                                                          | Inclusive due-date bounds. Either may be omitted. When both are supplied, `dueFrom` must not be later than `dueTo`.   |
-| `hasDueDate`       | `true`, `false`                                                                       | Filters tasks by whether a due date is present.                                                                       |
-| `overdue`          | `true`                                                                                | Incomplete tasks whose due date is before today in the user's timezone. Cannot be combined with `status=completed`.   |
-| `recurring`        | `true`, `false`                                                                       | Whether recurrence is enabled (not `none`).                                                                           |
-| `isArchived`       | `true`, `false`                                                                       | Omitted or false returns active tasks; true returns archived tasks. Archived tasks remain read-only.                  |
-| `orderBy`          | `dueDate`, `deadline`, `scheduledDate`, `priority`, `title`, `createdAt`, `updatedAt` | Defaults to `createdAt`. Null dates sort last in either direction. Priority order follows priority `sortOrder`.       |
-| `orderDirection`   | `asc`, `desc`                                                                         | Defaults to `asc`. Task ID is the stable final tie-breaker.                                                           |
+| Parameter          | Type / allowed values                                                                 | Description                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `projectId`        | Positive integer                                                                      | Restrict results to one caller-owned project.                                                                               |
+| `status`           | `all`, `active`, `completed`                                                          | Defaults to `all`; active means not completed.                                                                              |
+| `isDone`           | `true`, `false`                                                                       | Legacy completion filter; mutually exclusive with a non-default `status`.                                                   |
+| `priority`         | `low`, `medium`, `high`                                                               | Backward-compatible single-priority filter. Names resolve case-insensitively against the caller's priority levels.          |
+| `priorities`       | Comma-separated priority names                                                        | Multiple values are ORed; maximum 20 distinct values. Legacy `priority` remains supported. Unknown values return 400.       |
+| `labelId`          | Positive integer                                                                      | Legacy single-label filter, equivalent to one value in `labelIds`.                                                          |
+| `labelIds`         | Comma-separated positive integers                                                     | Maximum 50 distinct IDs. `labelMatch=any` requires one match; `all` requires every requested label.                         |
+| `labelMatch`       | `any`, `all`                                                                          | Defaults to `any`; applies when labels are supplied.                                                                        |
+| `dueFrom`, `dueTo` | `YYYY-MM-DD`                                                                          | Inclusive due-date bounds. Either may be omitted. When both are supplied, `dueFrom` must not be later than `dueTo`.         |
+| `hasDueDate`       | `true`, `false`                                                                       | Filters tasks by whether a due date is present.                                                                             |
+| `overdue`          | `true`                                                                                | Incomplete tasks whose due date is before today in the user's timezone. Cannot be combined with `status=completed`.         |
+| `recurring`        | `true`, `false`                                                                       | Whether recurrence is enabled (not `none`).                                                                                 |
+| `isArchived`       | `true`, `false`                                                                       | Omitted or false returns active tasks; true returns archived tasks. Archived tasks remain read-only.                        |
+| `orderBy`          | `dueDate`, `deadline`, `scheduledDate`, `priority`, `title`, `createdAt`, `updatedAt` | Defaults to `priority` in configured order; ties use creation time, then task ID. Null dates sort last in either direction. |
+| `orderDirection`   | `asc`, `desc`                                                                         | Defaults to `asc`. Task ID is the stable final tie-breaker.                                                                 |
 
 #### Search Example Request
 
@@ -727,6 +727,24 @@ Success `200`:
   "dashboardProjectLimit": 5,
   "fontSize": "medium",
   "fontFamily": "system",
+  "theme": {
+    "mode": "light",
+    "preset": "paper",
+    "colors": {
+      "primary": "#6941c6",
+      "secondary": "#73726e",
+      "background": "#fbfbfa",
+      "surface": "#ffffff",
+      "text": "#37352f",
+      "muted": "#73726e",
+      "border": "#8f8e8a",
+      "success": "#2f7d4f",
+      "warning": "#8a5a00",
+      "error": "#c4332d",
+      "info": "#6941c6"
+    }
+  },
+  "hasSavedTheme": false,
   "updatedAt": "2026-11-10T09:30:00.000Z"
 }
 ```
@@ -748,6 +766,14 @@ Failure: `401` missing or invalid token.
 | `dashboardProjectLimit` | Integer 1-50                                                          | 5        |
 | `fontSize`              | `small`, `medium`, `large`, `x-large`                                 | `medium` |
 | `fontFamily`            | `system`, `sans-serif`, `serif`, `monospace`, `atkinson-hyperlegible` | `system` |
+| `theme`                 | `{ mode, preset, colors }`; preset must match mode                    | Paper    |
+
+`hasSavedTheme` is response-only. It is false while the user has only the default theme and
+becomes true when a theme is explicitly saved. This lets clients keep a pre-login color mode until
+the user has a saved theme.
+
+The UI pairs mode-specific presets so changing color mode keeps the same preset family: Paper /
+Graphite, Terracotta / Midnight, Meadow / Forest, and Coast / Violet.
 
 Example request:
 
@@ -763,6 +789,24 @@ Success `200` returns every field and `updatedAt`:
   "dashboardProjectLimit": 5,
   "fontSize": "large",
   "fontFamily": "serif",
+  "theme": {
+    "mode": "light",
+    "preset": "paper",
+    "colors": {
+      "primary": "#6941c6",
+      "secondary": "#73726e",
+      "background": "#fbfbfa",
+      "surface": "#ffffff",
+      "text": "#37352f",
+      "muted": "#73726e",
+      "border": "#8f8e8a",
+      "success": "#2f7d4f",
+      "warning": "#8a5a00",
+      "error": "#c4332d",
+      "info": "#6941c6"
+    }
+  },
+  "hasSavedTheme": false,
   "updatedAt": "2026-11-10T09:35:00.000Z"
 }
 ```

@@ -54,6 +54,8 @@ export interface UserSettings {
   fontSize: FontSize;
   fontFamily: FontFamily;
   theme: ThemeSettings;
+  /** Whether the user has explicitly saved a theme in Preferences. */
+  hasSavedTheme: boolean;
   /**
    * The project new tasks go to. Null, or a project that is archived or gone, means the Inbox.
    */
@@ -64,7 +66,7 @@ export interface UserSettings {
 }
 
 /** The fields PATCH /api/settings accepts; at least one is required. */
-export type SettingsChanges = Partial<Omit<UserSettings, 'updatedAt'>>;
+export type SettingsChanges = Partial<Omit<UserSettings, 'updatedAt' | 'hasSavedTheme'>>;
 
 /** How the app's text looks: the part of the settings applied to the page. */
 export type Appearance = Pick<UserSettings, 'fontSize' | 'fontFamily' | 'theme'>;
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
       info: '#6941c6',
     },
   },
+  hasSavedTheme: false,
   defaultProjectId: null,
   dashboardProjectSort: 'custom',
   updatedAt: null,
@@ -237,6 +240,22 @@ export const THEME_PRESETS: readonly {
     },
   },
 ];
+
+export const THEME_PRESET_PAIRS: readonly {
+  light: ThemePresetId;
+  dark: ThemePresetId;
+}[] = [
+  { light: 'paper', dark: 'graphite' },
+  { light: 'terracotta', dark: 'midnight' },
+  { light: 'meadow', dark: 'forest' },
+  { light: 'coast', dark: 'violet' },
+];
+
+export function pairedThemePreset(preset: ThemePresetId, mode: ThemeMode): ThemePresetId {
+  const pair = THEME_PRESET_PAIRS.find((item) => item.light === preset || item.dark === preset);
+  if (!pair) throw new Error(`Missing theme preset pair for ${preset}`);
+  return pair[mode];
+}
 
 export const THEME_COLOR_OPTIONS: readonly { key: keyof ThemeColors; label: string }[] = [
   { key: 'primary', label: 'Primary' },

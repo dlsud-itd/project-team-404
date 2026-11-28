@@ -43,7 +43,12 @@ describe('toDashboardTask', () => {
     expect(result).toMatchObject({
       id: 21,
       title: 'Review sprint plan',
-      priority: 'medium',
+      priority: {
+        id: 2,
+        name: 'medium',
+        color: '#a3a3a3',
+        sortOrder: 2,
+      },
       dueDate: '2026-11-06',
       labels: [],
     });

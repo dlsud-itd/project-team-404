@@ -133,6 +133,14 @@ describe('per-user priority levels (Sprint 5)', () => {
     expect(task.priorityId).toBe(42);
   });
 
+  it('reads the real ID and configured order from a built-in user priority', () => {
+    const task = toTask({
+      ...API_TASK,
+      priority: { id: 42, name: 'Low', color: '#6E9F79', sortOrder: 0 },
+    });
+    expect(task).toMatchObject({ priorityId: 42, prioritySortOrder: 0 });
+  });
+
   it('sends a level by id once the user’s own levels are in use', () => {
     const body = toCreateTaskBody(
       {

@@ -15,6 +15,7 @@ export type UserSettings = {
   fontFamily:
     'system' | 'sans-serif' | 'serif' | 'monospace' | 'atkinson-hyperlegible';
   theme: ThemeSettings;
+  hasSavedTheme: boolean;
   /** The project new tasks go to; null means the Inbox. */
   defaultProjectId: number | null;
   dashboardProjectSort: DashboardProjectSort;
@@ -38,6 +39,7 @@ export function toUserSettingsModel(record: UserSettingsRecord): UserSettings {
     fontSize: record.fontSize as UserSettings['fontSize'],
     fontFamily: record.fontFamily as UserSettings['fontFamily'],
     theme,
+    hasSavedTheme: record.themeSaved,
     defaultProjectId: record.defaultProjectId ?? null,
     dashboardProjectSort: (
       DASHBOARD_PROJECT_SORTS as readonly string[]

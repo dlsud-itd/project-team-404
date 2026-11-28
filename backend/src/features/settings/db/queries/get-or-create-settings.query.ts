@@ -11,6 +11,7 @@ export async function getOrCreateSettings(userId: string) {
       fontSize: 'medium',
       fontFamily: 'system',
       theme: DEFAULT_THEME_SETTINGS,
+      themeSaved: false,
     },
     update: {},
   });

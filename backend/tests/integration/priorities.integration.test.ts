@@ -406,14 +406,24 @@ integrationDescribe('priorities integration', () => {
     expect(defaultTask.status).toBe(201);
     expect(idTask.status).toBe(201);
     expect(nameTask.status).toBe(201);
-    expect(defaultTask.body.priority).toBe('medium');
+    expect(defaultTask.body.priority).toMatchObject({
+      id: defaultPriority.id,
+      name: defaultPriority.name,
+      color: defaultPriority.color,
+      sortOrder: defaultPriority.sortOrder,
+    });
     expect(idTask.body.priority).toEqual({
       id: customId,
       name: 'Custom task priority',
       color: '#123456',
       sortOrder: custom.body.sortOrder,
     });
-    expect(nameTask.body.priority).toBe('high');
+    expect(nameTask.body.priority).toMatchObject({
+      id: high.id,
+      name: high.name,
+      color: high.color,
+      sortOrder: high.sortOrder,
+    });
 
     const foreignPriority = otherPriorities[0];
     const foreignIdTask = await apiRequest(

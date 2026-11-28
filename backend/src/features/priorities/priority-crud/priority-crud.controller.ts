@@ -4,6 +4,7 @@ import { LastPriorityError } from './errors/last-priority.error';
 import { ReassignRequiredError } from './errors/reassign-required.error';
 import { PriorityNotFoundError } from './errors/priority-not-found.error';
 import { DefaultPriorityArchiveError } from './errors/default-priority-archive.error';
+import { InvalidPriorityOrderError } from './errors/invalid-priority-order.error';
 import type { PriorityCrudService } from './priority-crud.service';
 import type {
   CreatePriorityInput,
@@ -49,6 +50,10 @@ export function createPriorityCrudController(service: PriorityCrudService): {
     }
     if (error instanceof PriorityNotFoundError) {
       res.status(404).json({ error: error.message });
+      return;
+    }
+    if (error instanceof InvalidPriorityOrderError) {
+      res.status(400).json({ error: error.message });
       return;
     }
     if (error instanceof Error) {

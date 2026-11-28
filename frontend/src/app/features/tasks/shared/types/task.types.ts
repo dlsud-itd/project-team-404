@@ -65,6 +65,8 @@ export interface Task {
   projectId: number;
   /** One of the user's priority levels; PrioritiesStore has its name, color and order. */
   priorityId: number;
+  /** The user's configured order for the priority; used to order dashboard task groups. */
+  prioritySortOrder?: number;
   title: string;
   description: string | null;
   /** Start date, YYYY-MM-DD, or null when the task has none. */

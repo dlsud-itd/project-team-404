@@ -5,7 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { SessionService, type SessionUser } from '../../auth/session/session.service';
 import { TOKEN_STORAGE_KEY } from '../../auth/session/token-storage.service';
-import { DEFAULT_SETTINGS, type UserSettings } from '../types/user-settings.types';
+import { PUBLIC_THEME_STORAGE_KEY } from '../../../shared/utils/theme.util';
+import { DEFAULT_SETTINGS, THEME_PRESETS, type UserSettings } from '../types/user-settings.types';
 import {
   FONT_FAMILY_PROPERTY,
   FONT_SIZE_PROPERTY,
@@ -280,6 +281,46 @@ describe('provideUserSettings', () => {
     expect(store.settings()).toEqual(DEFAULT_SETTINGS);
     expect(localStorage.getItem(SETTINGS_CACHE_KEY)).toBeNull();
     expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+  });
+
+  it('keeps the pre-login theme while settings without a saved theme load', () => {
+    localStorage.setItem(PUBLIC_THEME_STORAGE_KEY, 'dark');
+    const store = start();
+    expect(document.documentElement.getAttribute(THEME_MODE_ATTRIBUTE)).toBe('dark');
+
+    restored();
+    currentUser.set(USER);
+    TestBed.tick();
+    expect(document.documentElement.getAttribute(THEME_MODE_ATTRIBUTE)).toBe('dark');
+
+    http.expectOne(URL).flush({ ...DEFAULT_SETTINGS, hasSavedTheme: false });
+    TestBed.tick();
+
+    expect(store.settings().theme.preset).toBe('graphite');
+    expect(store.settings().hasSavedTheme).toBe(false);
+    expect(document.documentElement.getAttribute(THEME_MODE_ATTRIBUTE)).toBe('dark');
+    expect(localStorage.getItem(PUBLIC_THEME_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('uses the saved user theme instead of the pre-login theme', () => {
+    localStorage.setItem(PUBLIC_THEME_STORAGE_KEY, 'dark');
+    const store = start();
+    const coast = THEME_PRESETS.find((preset) => preset.id === 'coast')!;
+
+    restored();
+    currentUser.set(USER);
+    TestBed.tick();
+    http.expectOne(URL).flush({
+      ...DEFAULT_SETTINGS,
+      theme: { mode: coast.mode, preset: coast.id, colors: coast.colors },
+      hasSavedTheme: true,
+    });
+    TestBed.tick();
+
+    expect(store.settings().theme.preset).toBe('coast');
+    expect(document.documentElement.getAttribute(THEME_MODE_ATTRIBUTE)).toBe('light');
+    expect(rootStyle('--theme-primary')).toBe(coast.colors.primary);
+    expect(localStorage.getItem(PUBLIC_THEME_STORAGE_KEY)).toBe('light');
   });
 });
 
