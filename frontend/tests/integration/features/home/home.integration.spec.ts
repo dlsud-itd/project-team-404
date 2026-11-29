@@ -153,12 +153,13 @@ describe('Home integration (live dashboard APIs)', () => {
       'Plan weekend trip',
     ]);
     // All Tasks lists the default 5 and links to the rest.
+    // Tasks are sorted by priority (ascending) first, then by due date, then by id.
     expect(allTasks()).toEqual([
       'Submit lab report',
+      'Study for quiz',
+      'Prepare sprint demo',
       'Reply to client email',
       'Read chapter 4',
-      'Team stand-up notes',
-      'Study for quiz',
     ]);
     expect(text('app-all-tasks a.view-all')).toBe('View all (9)');
   });
@@ -168,7 +169,8 @@ describe('Home integration (live dashboard APIs)', () => {
     await click(projectRow('School'));
 
     expect(column('overdue')).toEqual(['Submit lab report']);
-    expect(allTasks()).toEqual(['Submit lab report', 'Read chapter 4', 'Study for quiz']);
+    // Priority sort: Task 6 (Study for quiz, p1) comes before Task 3 (Read chapter 4, p2).
+    expect(allTasks()).toEqual(['Submit lab report', 'Study for quiz', 'Read chapter 4']);
 
     await click(projectRow('School'));
     await click(priorityRow('High'));
