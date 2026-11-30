@@ -20,6 +20,7 @@ const STUDY: Task = {
   dueDate: '2026-10-02',
   recurrence: 'none',
   recurrenceDays: [],
+  recurrenceInterval: 1,
   recurrenceEndDate: null,
   completedAt: null,
   sortOrder: 0,

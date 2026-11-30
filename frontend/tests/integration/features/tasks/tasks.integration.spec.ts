@@ -68,6 +68,7 @@ function apiTask(overrides: Partial<ApiTask> = {}): ApiTask {
     dueDate: null,
     recurrence: null,
     recurrenceDays: [],
+    recurrenceInterval: 1,
     recurrenceEndDate: null,
     isDone: false,
     doneAt: null,
@@ -80,9 +81,10 @@ function apiTask(overrides: Partial<ApiTask> = {}): ApiTask {
 
 // A weekly task that ends Friday 20 November.
 const SCHEDULED = apiTask({
-  dueDate: '2026-11-20',
+  scheduledDate: '2026-12-18',
   recurrence: 'weekly',
   recurrenceDays: [1, 4],
+  recurrenceInterval: 1,
   recurrenceEndDate: '2026-12-31',
 });
 
@@ -217,6 +219,17 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     expect(req.request.method).toBe('GET');
     req.flush(task);
     await settle();
+    if (task.recurrence && task.recurrence !== 'none') {
+      http.expectOne(`${TASKS_API}/${task.id}/streak`).flush({
+        taskId: task.id,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: USER.timezone,
+      });
+      await settle();
+    }
   }
 
   function expectPut(path: string): TestRequest {
@@ -258,16 +271,15 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   // Case 1: the pickers' values reach the API in the backend's formats.
   describe('Sending the schedule', () => {
     // FE-SCH-01, FE-SCH-02, FE-SCH-05, FE-SCH-10
-    it('creates a task with its start date, end date and weekly recurrence and shows it in the list', async () => {
+    it('creates a task with its due date and weekly recurrence and shows it in the list', async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Gym');
-      type('#task-scheduled-date', '2026-11-18');
-      type('#task-due-date', '2026-11-20');
+      type('#task-scheduled-date', '2026-12-18');
       repeat('weekly');
-      // A new weekly repeat starts on the end date's weekday (Friday).
+      // A new weekly repeat starts on the selected due date's weekday (Friday).
       expect(checkedDays()).toEqual(['Friday']);
       toggleDay('Monday');
       endsOnDate();
@@ -284,20 +296,22 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         priority: 'medium',
         title: 'Gym',
         description: null,
-        scheduledDate: '2026-11-18',
-        dueDate: '2026-11-20',
+        scheduledDate: '2026-12-18',
+        dueDate: null,
         recurrence: 'weekly',
         recurrenceDays: [1, 5],
+        recurrenceInterval: 1,
         recurrenceEndDate: '2026-12-31',
       });
       req.flush(
         apiTask({
           id: 6,
           title: 'Gym',
-          scheduledDate: '2026-11-18',
-          dueDate: '2026-11-20',
+          scheduledDate: '2026-12-18',
+          dueDate: null,
           recurrence: 'weekly',
           recurrenceDays: [1, 5],
+          recurrenceInterval: 1,
           recurrenceEndDate: '2026-12-31',
         }),
         status(201, 'Created'),
@@ -306,8 +320,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       expect(el('[role="dialog"]')).toBeNull();
       expect(text('app-task-item .title')).toBe('Gym');
-      expect(itemMeta()).toContain('Starts Nov 18');
-      expect(itemMeta()).toContain('Ends Nov 20');
+      expect(itemMeta()).toContain('Starts Dec 18');
       expect(text('app-task-item .badge')).toBe('Every week on Mon and Fri, until Dec 31');
     });
 
@@ -316,29 +329,31 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openEdit();
 
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('2026-11-20');
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('');
+      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-12-18');
+      expect(el<HTMLInputElement>('#task-due-date')).toBeNull();
       expect(checkedDays()).toEqual(['Monday', 'Thursday']);
       expect(el<HTMLInputElement>('#task-recurrence-end-date').value).toBe('2026-12-31');
       // Nothing changed yet, so there is nothing to save.
       expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
 
-      type('#task-scheduled-date', '2026-11-19');
-      type('#task-due-date', '2026-11-23');
+      type('#task-scheduled-date', '2026-12-19');
       repeat('daily');
       await submit();
+      http.expectOne(`${TASKS_API}/${SCHEDULED.id}/streak`).flush({
+        taskId: SCHEDULED.id,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: USER.timezone,
+      });
+      await settle();
 
       // Details did not change, so only the schedule routes are called, in order.
       const scheduled = expectPut('schedule');
-      expect(scheduled.request.body).toEqual({ scheduledDate: '2026-11-19' });
+      expect(scheduled.request.body).toEqual({ scheduledDate: '2026-12-19' });
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
-      scheduled.flush({ ...SCHEDULED, scheduledDate: '2026-11-19' });
-      await settle();
-
-      const due = expectPut('due-date');
-      expect(due.request.body).toEqual({ dueDate: '2026-11-23' });
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/recurrence`);
-      due.flush({ ...SCHEDULED, scheduledDate: '2026-11-19', dueDate: '2026-11-23' });
+      scheduled.flush({ ...SCHEDULED, scheduledDate: '2026-12-19' });
       await settle();
 
       const recurrence = expectPut('recurrence');
@@ -346,20 +361,21 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(recurrence.request.body).toEqual({
         recurrence: 'daily',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: '2026-12-31',
       });
       recurrence.flush({
         ...SCHEDULED,
-        scheduledDate: '2026-11-19',
-        dueDate: '2026-11-23',
+        scheduledDate: '2026-12-19',
+        dueDate: null,
         recurrence: 'daily',
         recurrenceDays: [],
       });
       await settle();
 
       expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-11-19');
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('2026-11-23');
+      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-12-19');
+      expect(el<HTMLInputElement>('#task-due-date')).toBeNull();
       expect(radio('task-recurrence', 'daily').checked).toBe(true);
       expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
     });
@@ -374,20 +390,20 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await openNewTask();
 
       type('#task-title', 'Essay');
-      type('#task-scheduled-date', '2026-11-20');
-      type('#task-due-date', '2026-11-18');
+      type('#task-scheduled-date', '2026-12-20');
+      type('#task-due-date', '2026-12-18');
 
       expect(text('#task-due-date-status')).toBe("The end date can't be before the start date.");
       expect(el('#task-due-date').getAttribute('aria-invalid')).toBe('true');
       // The calendar starts at the start date.
-      expect(el('#task-due-date').getAttribute('min')).toBe('2026-11-20');
+      expect(el('#task-due-date').getAttribute('min')).toBe('2026-12-20');
 
       await submit();
       http.expectNone(TASKS_API);
       expect(el('[role="dialog"]')).toBeTruthy();
 
       // The same day is allowed.
-      type('#task-due-date', '2026-11-20');
+      type('#task-due-date', '2026-12-20');
       expect(text('#task-due-date-status')).toBe('');
       await submit();
       http.expectOne(TASKS_API).flush(apiTask({ id: 7, title: 'Essay' }), status(201, 'Created'));
@@ -395,14 +411,14 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     });
 
     // FE-SCH-03
-    it('asks for an end date and weekdays before saving a repeating task', async () => {
+    it('requires a selected weekday before saving a repeating task', async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Stretch');
       repeat('weekly');
-      expect(text('#task-due-date-status')).toBe('Repeating tasks need an end date.');
+      expect(el('#task-due-date')).toBeNull();
       toggleDay(checkedDays()[0]);
       expect(text('#task-recurrence-days-status')).toBe('Pick at least one day.');
 
@@ -411,19 +427,19 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     });
 
     // FE-SCH-03
-    it("blocks a repeat-until date before the task's end date", async () => {
+    it("blocks a repeat-until date before the task's due date", async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Read');
-      type('#task-due-date', '2026-11-20');
+      type('#task-scheduled-date', '2026-12-20');
       repeat('daily');
       endsOnDate();
-      type('#task-recurrence-end-date', '2026-11-19');
+      type('#task-recurrence-end-date', '2026-12-19');
 
       expect(text('#task-recurrence-end-date-status')).toBe(
-        "Repeating can't stop before the task's end date.",
+        "Repeating can't stop before the task's start date.",
       );
       await submit();
       http.expectNone(TASKS_API);
@@ -433,41 +449,52 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   // Case 3: clearing sends null (or 'none'), which the backend treats as "remove".
   describe('Clearing the schedule', () => {
     // FE-SCH-02, FE-SCH-05, FE-SCH-10
-    it('sends null for a cleared end date and none for a removed recurrence', async () => {
+    it('removes a recurrence without adding a separate end date', async () => {
       await startSignedIn();
       await openEdit();
 
-      click('button[aria-label="Clear end date"]');
       repeat('none');
-      expect(el('button[aria-label="Clear end date"]')).toBeNull();
       expect(el('.ends')).toBeNull();
       expect(el('app-recurrence-picker .summary')).toBeNull();
       await submit();
 
-      const due = expectPut('due-date');
-      expect(due.request.body).toEqual({ dueDate: null });
-      due.flush({ ...SCHEDULED, dueDate: null });
+      http.expectOne(`${TASKS_API}/${SCHEDULED.id}/streak`).flush({
+        taskId: SCHEDULED.id,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: USER.timezone,
+      });
       await settle();
 
       const recurrence = expectPut('recurrence');
       expect(recurrence.request.body).toEqual({
         recurrence: 'none',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
-      recurrence.flush(apiTask({ recurrence: 'none' }));
+      recurrence.flush(
+        apiTask({
+          ...SCHEDULED,
+          recurrence: null,
+          recurrenceDays: [],
+          recurrenceEndDate: null,
+        }),
+      );
       await settle();
 
       expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('');
+      expect(el<HTMLInputElement>('#task-due-date')).toBeTruthy();
     });
 
     // FE-SCH-10
-    it('clears only the start date when only the start date changed', async () => {
+    it('clears only the due date when only the due date changed', async () => {
       await startSignedIn();
       await openEdit({ ...SCHEDULED, scheduledDate: '2026-11-18' });
 
-      click('button[aria-label="Clear start date"]');
+      click('button[aria-label="Clear due date"]');
       await submit();
 
       const start = expectPut('schedule');
@@ -567,7 +594,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openEdit();
 
-      type('#task-scheduled-date', '2026-11-18');
+      type('#task-scheduled-date', '2026-12-19');
       await submit();
 
       // Body from validate-request.middleware.ts with the schedule route's message.
@@ -582,37 +609,49 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       expect(text('#task-scheduled-date-status')).toBe('Invalid scheduled date');
       expect(el('#task-scheduled-date').getAttribute('aria-invalid')).toBe('true');
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-11-18');
+      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-12-19');
       expect(el('.form-notice')).toBeNull();
 
       // Editing the field clears the server's message.
-      type('#task-scheduled-date', '2026-11-17');
+      type('#task-scheduled-date', '2026-12-20');
       expect(text('#task-scheduled-date-status')).toBe('');
     });
 
     // FE-SCH-06
     it('keeps an earlier part of the schedule that saved when a later part fails', async () => {
       await startSignedIn();
-      await openEdit();
+      await openEdit(
+        apiTask({
+          ...SCHEDULED,
+          recurrence: null,
+          recurrenceDays: [],
+          scheduledDate: '2026-12-18',
+          dueDate: '2026-12-20',
+        }),
+      );
 
-      type('#task-scheduled-date', '2026-11-18');
-      type('#task-due-date', '2026-11-23');
+      type('#task-scheduled-date', '2026-12-19');
+      type('#task-due-date', '2026-12-23');
       await submit();
 
-      expectPut('schedule').flush({ ...SCHEDULED, scheduledDate: '2026-11-18' });
+      expectPut('schedule').flush({ ...SCHEDULED, recurrence: null, scheduledDate: '2026-12-19' });
       await settle();
       expectPut('due-date').flush({ error: 'Internal server error' }, status(500));
       await settle();
 
       expect(text('.form-error')).toBe('Something went wrong. Please try again.');
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/recurrence`);
 
       // Only the end date is left to save.
       await submit();
       const retry = expectPut('due-date');
-      expect(retry.request.body).toEqual({ dueDate: '2026-11-23' });
+      expect(retry.request.body).toEqual({ dueDate: '2026-12-23' });
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
-      retry.flush({ ...SCHEDULED, scheduledDate: '2026-11-18', dueDate: '2026-11-23' });
+      retry.flush({
+        ...SCHEDULED,
+        recurrence: null,
+        scheduledDate: '2026-12-19',
+        dueDate: '2026-12-23',
+      });
       await settle();
       expect(text('.form-notice')).toBe('Changes saved.');
     });
@@ -620,10 +659,12 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     // FE-SCH-09
     it('shows "Task not found." on a 404 and reloads the project\'s tasks', async () => {
       await startSignedIn();
-      await openEdit();
+      await openEdit(
+        apiTask({ ...SCHEDULED, recurrence: null, recurrenceDays: [], dueDate: null }),
+      );
 
       // The task has no start date, so any end date is valid.
-      type('#task-due-date', '2026-11-19');
+      type('#task-due-date', '2026-12-19');
       await submit();
       expectPut('due-date').flush({ error: 'Task not found' }, status(404, 'Not Found'));
       await settle();
@@ -640,6 +681,15 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       repeat('monthly');
       await submit();
+      http.expectOne(`${TASKS_API}/${SCHEDULED.id}/streak`).flush({
+        taskId: SCHEDULED.id,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: USER.timezone,
+      });
+      await settle();
       expectPut('recurrence').flush(
         { error: 'Token invalid or expired' },
         status(401, 'Unauthorized'),
@@ -753,18 +803,18 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await openEdit();
 
       choosePriority('High');
-      type('#task-due-date', '2026-11-19');
+      type('#task-scheduled-date', '2026-12-19');
       await submit();
 
       const details = expectDetailsPut();
       expect(details.request.body).toEqual({ priority: 'high' });
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
+      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
       details.flush(UPDATED);
       await settle();
 
-      const due = http.expectOne(`${TASKS_API}/${SCHEDULED.id}/due-date`);
-      expect(due.request.body).toEqual({ dueDate: '2026-11-19' });
-      due.flush({ ...SCHEDULED, priority: 'high', dueDate: '2026-11-19' });
+      const scheduled = http.expectOne(`${TASKS_API}/${SCHEDULED.id}/schedule`);
+      expect(scheduled.request.body).toEqual({ scheduledDate: '2026-12-19' });
+      scheduled.flush({ ...SCHEDULED, priority: 'high', scheduledDate: '2026-12-19' });
       await settle();
 
       expect(text('.form-notice')).toBe('Changes saved.');
