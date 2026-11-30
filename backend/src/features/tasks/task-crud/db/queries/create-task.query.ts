@@ -4,6 +4,7 @@ import { toRecurrenceData } from '../../../task-scheduling/utils/recurrence-data
 import { InvalidTaskPriorityError } from '../../errors/invalid-task-priority.error';
 import { getNextTaskPosition } from './get-next-task-position.query';
 import { randomUUID } from 'node:crypto';
+import { currentDateInTimeZone } from '../../../task-scheduling/utils/recurrence-instances.util';
 
 export async function createTask(userId: string, input: CreateTaskInput) {
   const priorityLevel = await resolveUserPriorityLevel(userId, input);
@@ -20,8 +21,24 @@ export async function createTask(userId: string, input: CreateTaskInput) {
       userId,
       input.projectId ?? null
     );
+    const recurrence = input.recurrence ?? 'none';
+    const recurring = recurrence !== 'none';
+    const owner = recurring
+      ? await transaction.user.findUnique({
+          where: { id: userId },
+          select: { timezone: true },
+        })
+      : null;
+    const timeZone = owner?.timezone ?? 'UTC';
+    const today = recurring ? currentDateInTimeZone(timeZone) : null;
+    const scheduledDate = recurring
+      ? (input.scheduledDate ?? input.dueDate ?? today)
+      : input.scheduledDate;
+    const recurrenceDays = input.recurrenceDays ?? [];
+    const recurrenceInterval = input.recurrenceInterval ?? 1;
+    const seriesId = recurring ? randomUUID() : null;
 
-    return transaction.task.create({
+    const task = await transaction.task.create({
       data: {
         userId,
         title: input.title,
@@ -29,28 +46,34 @@ export async function createTask(userId: string, input: CreateTaskInput) {
         projectId: input.projectId ?? null,
         position,
         priorityId: priorityLevel.id,
-        scheduledDate: input.scheduledDate
-          ? new Date(`${input.scheduledDate}T00:00:00.000Z`)
+        scheduledDate: scheduledDate
+          ? new Date(`${scheduledDate}T00:00:00.000Z`)
           : null,
-        dueDate: input.dueDate
-          ? new Date(`${input.dueDate}T00:00:00.000Z`)
-          : null,
+        dueDate:
+          !recurring && input.dueDate
+            ? new Date(`${input.dueDate}T00:00:00.000Z`)
+            : null,
         ...toRecurrenceData({
-          recurrence: input.recurrence ?? 'none',
-          recurrenceDays: input.recurrenceDays,
+          recurrence,
+          recurrenceDays,
+          recurrenceInterval,
           recurrenceEndDate: input.recurrenceEndDate,
+          recurrenceAnchorDate: today
+            ? new Date(`${today.slice(0, 7)}-01T00:00:00.000Z`)
+            : null,
         }),
         isDone: input.isDone ?? false,
         boardStatus: input.isDone ? 'done' : 'todo',
         doneAt: input.doneAt ? new Date(input.doneAt) : null,
-        recurrenceSeriesId:
-          input.recurrence && input.recurrence !== 'none' ? randomUUID() : null,
+        recurrenceSeriesId: seriesId,
       },
       include: {
         priorityLevel: true,
         taskLabels: { include: { label: true } },
       },
     });
+
+    return task;
   });
 }
 

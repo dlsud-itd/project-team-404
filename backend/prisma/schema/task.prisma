@@ -28,8 +28,10 @@ model Task {
   scheduledDate DateTime?       @db.Date @map("scheduled_date")
   dueDate       DateTime?       @db.Date @map("due_date")
   recurrence    TaskRecurrence? @default(none) @map("recurrence")
-  /// Weekdays a weekly task repeats on: 0 = Sunday … 6 = Saturday. Empty for other repeats.
+  /// Weekdays (0 = Sunday … 6 = Saturday) or monthly choices (1st, 15th, 32 = last day).
   recurrenceDays    Int[]       @default([]) @db.SmallInt @map("recurrence_days")
+  recurrenceInterval Int        @default(1) @db.SmallInt @map("recurrence_interval")
+  recurrenceAnchorDate DateTime? @db.Date @map("recurrence_anchor_date")
   /// The last day a repeating task may fall on; null repeats forever.
   recurrenceEndDate DateTime?   @db.Date @map("recurrence_end_date")
   isDone        Boolean         @default(false) @map("is_done")

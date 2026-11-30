@@ -64,15 +64,22 @@ export function createTaskSchedulingController(
     setRecurrence: async (req, res, next) => {
       try {
         const task = res.locals.ownedTask as TaskRecord;
-        const { recurrence, recurrenceDays, recurrenceEndDate } = res.locals
-          .validated as RecurrenceRuleInput;
+        const {
+          recurrence,
+          recurrenceDays,
+          recurrenceInterval,
+          recurrenceEndDate,
+          scheduledDate,
+        } = res.locals.validated as RecurrenceRuleInput;
         const result = await service.setRecurrence(
           task,
           req.auth!.userId,
           recurrence ?? null,
           {
             ...(recurrenceDays !== undefined ? { recurrenceDays } : {}),
+            ...(recurrenceInterval !== undefined ? { recurrenceInterval } : {}),
             ...(recurrenceEndDate !== undefined ? { recurrenceEndDate } : {}),
+            ...(scheduledDate !== undefined ? { scheduledDate } : {}),
           }
         );
         res.status(200).json(result);

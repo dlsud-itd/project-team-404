@@ -45,6 +45,8 @@ insert into public.tbl_task (
   due_date,
   recurrence,
   recurrence_days,
+  recurrence_interval,
+  recurrence_anchor_date,
   recurrence_series_id,
   is_done,
   done_at
@@ -57,9 +59,11 @@ select
   priority.priority_id,
   1,
   (now() at time zone profile.timezone)::date,
-  (now() at time zone profile.timezone)::date,
+  null,
   'daily',
   array[]::smallint[],
+  1,
+  null,
   streak_series.series_id,
   false,
   null
@@ -86,9 +90,11 @@ update public.tbl_task as task
 set
   recurrence = 'daily',
   recurrence_days = array[]::smallint[],
+  recurrence_interval = 1,
+  recurrence_anchor_date = null,
   recurrence_series_id = '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1101'::uuid,
   scheduled_date = (now() at time zone profile.timezone)::date,
-  due_date = (now() at time zone profile.timezone)::date,
+  due_date = null,
   is_done = false,
   board_status = 'todo',
   done_at = null,
@@ -149,8 +155,11 @@ insert into public.tbl_task (
   description,
   priority_id,
   position,
+  scheduled_date,
   recurrence,
   recurrence_days,
+  recurrence_interval,
+  recurrence_anchor_date,
   recurrence_series_id,
   is_done,
   done_at
@@ -162,8 +171,11 @@ select
   'Recurring task without completion events.',
   priority.priority_id,
   2,
+  (now() at time zone profile.timezone)::date,
   'daily',
   array[]::smallint[],
+  1,
+  null,
   '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1102'::uuid,
   false,
   null
@@ -185,6 +197,30 @@ where profile.email = 'james@example.com'
       and existing.title = 'Streak seed - No completions'
       and existing.deleted_at is null
   );
+
+update public.tbl_task as task
+set
+  scheduled_date = (now() at time zone profile.timezone)::date,
+  due_date = null,
+  recurrence = 'daily',
+  recurrence_days = array[]::smallint[],
+  recurrence_interval = 1,
+  recurrence_anchor_date = null,
+  recurrence_series_id = '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1102'::uuid,
+  is_done = false,
+  board_status = 'todo',
+  done_at = null,
+  archived_at = null,
+  deleted_at = null
+from public.tbl_user as profile
+join public.tbl_project as project
+  on project.user_id = profile.user_id
+  and project.name = 'Streak - Daily Review'
+  and project.deleted_at is null
+where profile.email = 'james@example.com'
+  and task.user_id = profile.user_id
+  and task.project_id = project.project_id
+  and task.title = 'Streak seed - No completions';
 insert into public.tbl_task (
   -- A daily series that missed the last two days: its open occurrence is today, its last
   -- completion was three days ago, so the current streak is 0 and the longest is 7.
@@ -198,6 +234,8 @@ insert into public.tbl_task (
   due_date,
   recurrence,
   recurrence_days,
+  recurrence_interval,
+  recurrence_anchor_date,
   recurrence_series_id,
   is_done,
   done_at
@@ -210,9 +248,11 @@ select
   priority.priority_id,
   3,
   (now() at time zone profile.timezone)::date,
-  (now() at time zone profile.timezone)::date,
+  null,
   'daily',
   array[]::smallint[],
+  1,
+  null,
   '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1103'::uuid,
   false,
   null
@@ -239,6 +279,8 @@ update public.tbl_task as task
 set
   recurrence = 'daily',
   recurrence_days = array[]::smallint[],
+  recurrence_interval = 1,
+  recurrence_anchor_date = null,
   recurrence_series_id = '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1103'::uuid,
   scheduled_date = (now() at time zone profile.timezone)::date,
   due_date = (now() at time zone profile.timezone)::date,

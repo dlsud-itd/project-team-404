@@ -1,13 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
-import type { RecurrenceEnds, TaskRecurrence, Weekday } from '../../types/task-scheduling.types';
+import type { RecurrenceEnds, TaskRecurrence } from '../../types/task-scheduling.types';
 import { RecurrencePicker } from './recurrence-picker';
 
 describe('RecurrencePicker', () => {
   let fixture: ComponentFixture<RecurrencePicker>;
   let page: HTMLElement;
   let control: FormControl<TaskRecurrence>;
-  let days: FormControl<Weekday[]>;
+  let days: FormControl<number[]>;
+  let interval: FormControl<number>;
   let ends: FormControl<RecurrenceEnds>;
   let endDate: FormControl<string>;
 
@@ -29,21 +30,29 @@ describe('RecurrencePicker', () => {
     value: TaskRecurrence = 'none',
     options: {
       error?: string | null;
-      days?: Weekday[];
+      days?: number[];
+      interval?: number;
+      intervalCustom?: boolean;
       ends?: RecurrenceEnds;
       endDate?: string;
-      dueDate?: string;
+      startDate?: string;
     } = {},
   ): void {
     control = new FormControl(value, { nonNullable: true });
     days = new FormControl(options.days ?? [], { nonNullable: true });
+    interval = new FormControl(options.interval ?? 1, { nonNullable: true });
+    const intervalCustom = new FormControl(options.intervalCustom ?? (options.interval ?? 1) > 2, {
+      nonNullable: true,
+    });
     ends = new FormControl(options.ends ?? 'never', { nonNullable: true });
     endDate = new FormControl(options.endDate ?? '', { nonNullable: true });
     fixture.componentRef.setInput('control', control);
     fixture.componentRef.setInput('days', days);
+    fixture.componentRef.setInput('interval', interval);
+    fixture.componentRef.setInput('intervalCustom', intervalCustom);
     fixture.componentRef.setInput('ends', ends);
     fixture.componentRef.setInput('endDate', endDate);
-    fixture.componentRef.setInput('dueDate', options.dueDate ?? '');
+    fixture.componentRef.setInput('startDate', options.startDate ?? '');
     fixture.componentRef.setInput('error', options.error ?? null);
     fixture.detectChanges();
   }
@@ -93,7 +102,9 @@ describe('RecurrencePicker', () => {
 
     expect(control.value).toBe('monthly');
     expect(edits).toBe(1);
-    expect(summary()).toBe('Repeats every month');
+    expect(summary()).toMatch(
+      /^Repeats every month on (the \d+(st|nd|rd|th) day of the month|the last day of the month)$/,
+    );
   });
 
   it('announces an error', () => {
@@ -133,9 +144,9 @@ describe('RecurrencePicker', () => {
       ]);
     });
 
-    it("starts a new weekly repeat on the due date's weekday", () => {
+    it("starts a new weekly repeat on the start date's weekday", () => {
       // Nov 5, 2026 is a Thursday.
-      render('none', { dueDate: '2026-11-05' });
+      render('none', { startDate: '2026-11-05' });
 
       radio('Weekly').click();
       fixture.detectChanges();
@@ -145,12 +156,85 @@ describe('RecurrencePicker', () => {
     });
 
     it('keeps days already chosen when switching back to weekly', () => {
-      render('daily', { days: [0, 6], dueDate: '2026-11-05' });
+      render('daily', { days: [0, 6], startDate: '2026-11-05' });
 
       radio('Weekly').click();
       fixture.detectChanges();
 
       expect(days.value).toEqual([0, 6]);
+    });
+
+    describe('monthly', () => {
+      it('defaults to the start date and can add/remove month-days', () => {
+        render('none', { startDate: '2026-11-05' });
+
+        radio('Monthly').click();
+        fixture.detectChanges();
+
+        expect(days.value).toEqual([1]);
+        expect(page.querySelector('.month-day-list')?.textContent).toContain('1st');
+
+        page.querySelector<HTMLButtonElement>('.add-month-day')!.click();
+        fixture.detectChanges();
+        expect(days.value).toEqual([1, 15]);
+
+        page.querySelector<HTMLButtonElement>('[aria-label="Remove day 15"]')!.click();
+        fixture.detectChanges();
+        expect(days.value).toEqual([1]);
+      });
+
+      it('shows a human-readable summary for multiple month-days', () => {
+        render('monthly', { days: [1, 15] });
+
+        expect(summary()).toBe(
+          'Repeats every month on the 1st day of the month and the 15th day of the month',
+        );
+      });
+
+      it('offers only the first, fifteenth, and last days of a month', () => {
+        render('monthly', { days: [32] });
+
+        expect(page.querySelector<HTMLSelectElement>('#task-recurrence-month-day-32')).toBeTruthy();
+        expect(page.querySelector('.month-day-list')?.textContent).toContain('Last day');
+        expect(page.querySelector('.month-day-list')?.textContent).not.toContain('31st');
+        expect(
+          [...page.querySelectorAll<HTMLSelectElement>('.month-day select option')].map(
+            (option) => option.value,
+          ),
+        ).toEqual(['1', '15', '32']);
+      });
+
+      it('supports every other month', () => {
+        render('monthly', { days: [1], interval: 2 });
+
+        expect(
+          page.querySelector<HTMLSelectElement>('.month-interval select')?.selectedOptions[0]
+            ?.textContent,
+        ).toContain('other month');
+        expect(summary()).toBe('Repeats every other month on the 1st day of the month');
+      });
+
+      it('shows a bounded numeric field for a custom monthly interval', () => {
+        render('monthly', { days: [1] });
+        const select = page.querySelector<HTMLSelectElement>('.month-interval select')!;
+        select.value = 'custom';
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+
+        const input = page.querySelector<HTMLInputElement>('#task-recurrence-custom-interval')!;
+        expect(input.type).toBe('number');
+        expect(input.min).toBe('2');
+        expect(input.max).toBe('11');
+        expect(interval.value).toBe(3);
+      });
+
+      it('defaults late start dates to the last day of the month', () => {
+        render('none', { startDate: '2026-11-30' });
+        radio('Monthly').click();
+        fixture.detectChanges();
+
+        expect(days.value).toEqual([32]);
+      });
     });
 
     it('ticks and unticks days, keeping them in week order', () => {
@@ -195,8 +279,8 @@ describe('RecurrencePicker', () => {
       },
     );
 
-    it('shows a date field, no earlier than the due date, once Date is chosen', () => {
-      render('daily', { dueDate: '2026-11-05' });
+    it('shows a date field, no earlier than the start date, once Date is chosen', () => {
+      render('daily', { startDate: '2026-11-05' });
 
       endsRadio('Date').click();
       fixture.detectChanges();

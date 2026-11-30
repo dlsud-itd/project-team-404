@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
 import { environment } from '../../../../../environments/environment';
 import { SessionService } from '../../../auth/session/session.service';
 import type { ApiProject, Project } from '../../../projects/shared/types/project.types';
@@ -45,6 +46,7 @@ const STUDY: Task = {
   dueDate: '2026-10-02',
   recurrence: 'none',
   recurrenceDays: [],
+  recurrenceInterval: 1,
   recurrenceEndDate: null,
   completedAt: null,
   sortOrder: 0,
@@ -117,6 +119,27 @@ describe('TaskForm', () => {
     harness.detectChanges();
   }
 
+  function confirmResetWarning(currentStreak = 2): void {
+    const requests = http.match((req) => req.url.endsWith('/streak'));
+    for (const request of requests) {
+      request.flush({
+        taskId: 1,
+        currentStreak,
+        longestStreak: currentStreak,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: 'Asia/Manila',
+      });
+    }
+    harness.detectChanges();
+    expect(text('app-confirm-dialog')).toContain(`current streak of ${currentStreak} weeks`);
+    const confirm = [
+      ...page().querySelectorAll<HTMLButtonElement>('app-confirm-dialog button'),
+    ].find((button) => button.textContent?.trim() === 'Reset and save');
+    confirm!.click();
+    harness.detectChanges();
+  }
+
   function fail(url: string, status: number, error: string | null = null): void {
     http.expectOne(url).flush(error ? { error } : null, { status, statusText: 'Error' });
     harness.detectChanges();
@@ -130,6 +153,8 @@ describe('TaskForm', () => {
   }
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 8, 30, 12));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -157,6 +182,7 @@ describe('TaskForm', () => {
     // Repeating tasks also load their streak; streak-detail.spec.ts covers that view.
     http.match((req) => req.url.endsWith('/streak'));
     http.verify();
+    vi.useRealTimers();
   });
 
   describe('create mode from a day on the timeline', () => {
@@ -208,6 +234,10 @@ describe('TaskForm', () => {
       expect(text('.schedule h2')).toBe('Dates');
       expect(text('label[for="task-scheduled-date"]')).toContain('Start date');
       expect(text('label[for="task-due-date"]')).toContain('End date');
+      expect(el<HTMLInputElement>('#task-scheduled-date').min).toBeTruthy();
+      expect(el<HTMLInputElement>('#task-due-date').min).toBe(
+        el<HTMLInputElement>('#task-scheduled-date').min,
+      );
       expect(text('legend')).toBe('Repeat');
       expect(selected('task-priority')).toBe('Medium');
       expect(selected('task-project')).toBe('Capstone');
@@ -219,6 +249,17 @@ describe('TaskForm', () => {
       submit();
 
       expect(messageFor('task-title')).toBe('Task title is required.');
+      http.expectNone(URL);
+    });
+
+    it('does not allow a start date before today', () => {
+      type('task-title', 'Past task');
+      type('task-scheduled-date', '2026-09-29');
+
+      expect(el<HTMLInputElement>('#task-scheduled-date').min).toBe('2026-09-30');
+      expect(messageFor('task-scheduled-date')).toBe("The start date can't be before today.");
+      expect(saveButton().disabled).toBe(true);
+      submit();
       http.expectNone(URL);
     });
 
@@ -247,6 +288,7 @@ describe('TaskForm', () => {
         dueDate: null,
         recurrence: 'none',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
       req.flush(TASK_REPLY);
@@ -260,6 +302,7 @@ describe('TaskForm', () => {
       type('task-scheduled-date', '2026-10-01');
       type('task-due-date', '2026-10-02');
       repeat('Weekly');
+      expect(text('label[for="task-scheduled-date"]')).toContain('Due date');
       submit();
 
       expect(http.expectOne(URL).request.body).toEqual({
@@ -268,10 +311,11 @@ describe('TaskForm', () => {
         title: 'Gym session',
         description: 'Leg day',
         scheduledDate: '2026-10-01',
-        dueDate: '2026-10-02',
+        dueDate: null,
         recurrence: 'weekly',
-        // Oct 2, 2026 is a Friday: a new weekly repeat starts on the due date's weekday.
-        recurrenceDays: [5],
+        // Oct 1, 2026 is a Thursday: a weekly repeat starts on the selected start date.
+        recurrenceDays: [4],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
     });
@@ -281,6 +325,7 @@ describe('TaskForm', () => {
       type('task-due-date', '2026-10-02');
       repeat('Weekly');
 
+      expect(el('#task-due-date')).toBeNull();
       expect(dayNames()).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
       expect(checkedDays()).toEqual(['Fri']);
 
@@ -312,6 +357,55 @@ describe('TaskForm', () => {
       expect(http.expectOne(URL).request.body).toMatchObject({
         recurrence: 'daily',
         recurrenceDays: [],
+      });
+    });
+
+    it('repeats monthly on multiple selected dates', () => {
+      type('task-title', 'Monthly report');
+      const start = new Date();
+      start.setMonth(start.getMonth() + 1, 12);
+      const startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+      type('task-scheduled-date', startDate);
+      repeat('Monthly');
+      expect(el('#task-due-date')).toBeNull();
+      expect(value('task-recurrence-month-day-15')).toBe('15');
+      choose('task-recurrence-interval', 'other month');
+
+      el<HTMLButtonElement>('.add-month-day').click();
+      harness.detectChanges();
+
+      expect(text('.summary')).toBe(
+        'Repeats every other month on the 1st day of the month and the 15th day of the month',
+      );
+      submit();
+
+      expect(http.expectOne(URL).request.body).toMatchObject({
+        scheduledDate: startDate,
+        dueDate: null,
+        recurrence: 'monthly',
+        recurrenceDays: [1, 15],
+        recurrenceInterval: 2,
+      });
+    });
+
+    it('requires a custom month interval between two and eleven', () => {
+      type('task-title', 'Custom monthly task');
+      repeat('Monthly');
+      choose('task-recurrence-interval', 'X months');
+
+      expect(value('task-recurrence-custom-interval')).toBe('3');
+      type('task-recurrence-custom-interval', '12');
+      expect(messageFor('task-recurrence-interval')).toBe('Enter a whole number between 2 and 11.');
+      expect(saveButton().disabled).toBe(true);
+
+      type('task-recurrence-custom-interval', '11');
+      expect(messageFor('task-recurrence-interval')).toBe('');
+      expect(saveButton().disabled).toBe(false);
+      submit();
+
+      expect(http.expectOne(URL).request.body).toMatchObject({
+        recurrence: 'monthly',
+        recurrenceInterval: 11,
       });
     });
 
@@ -375,7 +469,7 @@ describe('TaskForm', () => {
 
       type('task-recurrence-end-date', '2026-10-01');
       expect(messageFor('task-recurrence-end-date')).toBe(
-        "Repeating can't stop before the task's end date.",
+        "Repeating can't stop before the task's start date.",
       );
       submit();
       http.expectNone(URL);
@@ -392,18 +486,16 @@ describe('TaskForm', () => {
       expect(router.url).toBe('/projects/10/tasks/new');
     });
 
-    it('needs an end date for a repeating task', () => {
+    it('hides the due date and allows a repeating task without one', () => {
       type('task-title', 'Study');
       repeat('Daily');
 
-      expect(messageFor('task-due-date')).toBe('Repeating tasks need an end date.');
+      expect(el('#task-due-date')).toBeNull();
       submit();
-      http.expectNone(URL);
-
-      type('task-due-date', '2026-10-02');
-      expect(messageFor('task-due-date')).toBe('');
-      submit();
-      http.expectOne(URL).flush(TASK_REPLY);
+      expect(http.expectOne(URL).request.body).toMatchObject({
+        dueDate: null,
+        recurrence: 'daily',
+      });
     });
 
     it('allows a one-day task that starts and ends on the same date', () => {
@@ -422,7 +514,9 @@ describe('TaskForm', () => {
       type('task-due-date', '2026-10-01');
 
       expect(messageFor('task-due-date')).toBe("The end date can't be before the start date.");
-      expect(el<HTMLInputElement>('#task-due-date').min).toBe('2026-10-05');
+      expect(el<HTMLInputElement>('#task-due-date').min).toBe(
+        el<HTMLInputElement>('#task-scheduled-date').value,
+      );
       submit();
       http.expectNone(URL);
     });
@@ -556,10 +650,34 @@ describe('TaskForm', () => {
       expect(saveButton().disabled).toBe(true);
     });
 
+    it('blocks saving when the start date is changed to before today', async () => {
+      await open();
+      type('task-title', 'Updated title');
+      type('task-scheduled-date', '2026-09-28');
+
+      expect(el<HTMLInputElement>('#task-scheduled-date').min).toBe('2026-09-30');
+      expect(messageFor('task-scheduled-date')).toBe("The start date can't be before today.");
+      expect(saveButton().disabled).toBe(true);
+      submit();
+      http.expectNone(`${URL}/1`);
+    });
+
     it('shows the saved recurrence', async () => {
       await open({ ...STUDY, recurrence: 'monthly', isRecurring: true });
 
-      expect(text('.summary')).toBe('Repeats every month');
+      expect(text('.summary')).toBe('Repeats every month on the 1st day of the month');
+    });
+
+    it('shows legacy late-month dates as the last day of the month', async () => {
+      await open({
+        ...STUDY,
+        recurrence: 'monthly',
+        recurrenceDays: [31],
+        isRecurring: true,
+      });
+
+      expect(text('.summary')).toBe('Repeats every month on the last day of the month');
+      expect(el<HTMLSelectElement>('#task-recurrence-month-day-32').value).toBe('32');
     });
 
     it("shows a repeating task's streak above the form", async () => {
@@ -634,23 +752,59 @@ describe('TaskForm', () => {
       repeat('Weekly');
       submit();
 
+      const start = http.expectOne(`${URL}/1/schedule`);
+      expect(start.request.body).toEqual({ scheduledDate: '2026-10-02' });
+      start.flush({ ...TASK_REPLY, scheduledDate: '2026-10-02' });
+
+      const due = http.expectOne(`${URL}/1/due-date`);
+      expect(due.request.body).toEqual({ dueDate: null });
+      due.flush({ ...TASK_REPLY, scheduledDate: '2026-10-02', dueDate: null });
+
       const set = http.expectOne(`${URL}/1/recurrence`);
       expect(set.request.body).toEqual({
         recurrence: 'weekly',
         recurrenceDays: [5],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
-      set.flush({ ...TASK_REPLY, recurrence: 'weekly', recurrenceDays: [5] });
+      set.flush({
+        ...TASK_REPLY,
+        scheduledDate: '2026-10-02',
+        dueDate: null,
+        recurrence: 'weekly',
+        recurrenceDays: [5],
+      });
+      harness.detectChanges();
+      http.expectOne(`${URL}/1/streak`).flush({
+        taskId: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: 'Asia/Manila',
+      });
       harness.detectChanges();
       expect(text('.summary')).toBe('Repeats every week on Fri');
 
       repeat('Never');
       submit();
 
+      http.expectOne(`${URL}/1/streak`).flush({
+        taskId: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastCompletedOn: null,
+        nextOccurrenceOn: null,
+        timezone: 'Asia/Manila',
+      });
+      harness.detectChanges();
+      expect(el('app-confirm-dialog')).toBeNull();
+
       const clear = http.expectOne(`${URL}/1/recurrence`);
       expect(clear.request.body).toEqual({
         recurrence: 'none',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
       clear.flush(TASK_REPLY);
@@ -674,11 +828,13 @@ describe('TaskForm', () => {
       endsRadio('Never').click();
       harness.detectChanges();
       submit();
+      confirmResetWarning(2);
 
       const set = http.expectOne(`${URL}/1/recurrence`);
       expect(set.request.body).toEqual({
         recurrence: 'weekly',
         recurrenceDays: [2, 4, 6],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
       set.flush({ ...TASK_REPLY, recurrence: 'weekly', recurrenceDays: [2, 4, 6] });
@@ -737,10 +893,8 @@ describe('TaskForm', () => {
     it('keeps the end date of a repeating task', async () => {
       await open({ ...STUDY, recurrence: 'weekly', isRecurring: true });
 
-      type('task-due-date', '');
-
-      expect(messageFor('task-due-date')).toBe('Repeating tasks need an end date.');
-      submit();
+      expect(el('#task-due-date')).toBeNull();
+      expect(saveButton().disabled).toBe(true);
       http.expectNone(`${URL}/1/due-date`);
     });
 

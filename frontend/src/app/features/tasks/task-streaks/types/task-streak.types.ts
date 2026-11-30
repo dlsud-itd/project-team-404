@@ -5,6 +5,7 @@ export interface ApiTaskStreak {
   taskId: number;
   currentStreak: number;
   longestStreak: number;
+  recurrenceInterval?: number;
   lastCompletedOn: string | null;
   nextOccurrenceOn: string | null;
   timezone: string;
@@ -43,6 +44,7 @@ export type StreakStatus = 'done' | 'at-risk' | 'broken' | 'none';
 export interface TaskStreak {
   taskId: number;
   recurrence: StreakRecurrence;
+  recurrenceInterval?: number;
   /** 0 once an occurrence has been missed, even when the server still counts it. */
   currentStreak: number;
   longestStreak: number;

@@ -5,11 +5,12 @@ import { environment } from '../../../../../environments/environment';
 import { toTask } from '../../task-crud/mappers/task.mapper';
 import { TasksStore } from '../../shared/state/tasks.store';
 import type { ApiTask, Task } from '../../shared/types/task.types';
-import type { TaskRecurrence, TaskScheduleChanges, Weekday } from '../types/task-scheduling.types';
+import type { TaskRecurrence, TaskScheduleChanges } from '../types/task-scheduling.types';
 
 /** The rest of a recurrence rule; a field left out is left as it is. */
 export interface RecurrenceRuleDetails {
-  recurrenceDays?: Weekday[];
+  recurrenceDays?: number[];
+  recurrenceInterval?: number;
   recurrenceEndDate?: string | null;
 }
 
@@ -33,7 +34,7 @@ export class TaskSchedulingService {
     return this.put(taskId, 'due-date', { dueDate });
   }
 
-  /** PUT /api/tasks/{id}/recurrence, with the weekdays and end date that go with it. */
+  /** PUT /api/tasks/{id}/recurrence, with the repeat days and end date that go with it. */
   setRecurrence(
     taskId: number,
     recurrence: TaskRecurrence,
@@ -45,13 +46,21 @@ export class TaskSchedulingService {
   /** Sends each change in turn. If one fails the rest are not sent; earlier ones stay saved. */
   save(taskId: number, changes: TaskScheduleChanges): Observable<void> {
     const requests: Observable<Task>[] = [];
-    const { scheduledDate, dueDate, recurrence, recurrenceDays, recurrenceEndDate } = changes;
+    const {
+      scheduledDate,
+      dueDate,
+      recurrence,
+      recurrenceDays,
+      recurrenceInterval,
+      recurrenceEndDate,
+    } = changes;
     if (scheduledDate !== undefined) requests.push(this.setScheduledDate(taskId, scheduledDate));
     if (dueDate !== undefined) requests.push(this.setDueDate(taskId, dueDate));
     if (recurrence !== undefined) {
       requests.push(
         this.setRecurrence(taskId, recurrence, {
           ...(recurrenceDays === undefined ? {} : { recurrenceDays }),
+          ...(recurrenceInterval === undefined ? {} : { recurrenceInterval }),
           ...(recurrenceEndDate === undefined ? {} : { recurrenceEndDate }),
         }),
       );

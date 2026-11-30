@@ -73,15 +73,15 @@ with task_fixtures(
 ) as (
   values
     ('Filtering - Client Work', 'Filter fixture 01: overdue low', 'Overdue task with multiple labels.', 'low', -5, -4, 'none', false),
-    ('Filtering - Client Work', 'Filter fixture 02: due today medium', 'Task due today that started yesterday.', 'medium', 0, -1, 'daily', false),
-    ('Filtering - Client Work', 'Filter fixture 03: future high', 'Upcoming task that starts today.', 'high', 3, 0, 'weekly', false),
-    ('Filtering - Client Work', 'Filter fixture 04: no date low', 'Completed recurring task with no due date.', 'low', null, null, 'monthly', true),
+    ('Filtering - Client Work', 'Filter fixture 02: due today medium', 'Task due today that started yesterday.', 'medium', 0, -1, 'none', false),
+    ('Filtering - Client Work', 'Filter fixture 03: future high', 'Upcoming task that starts today.', 'high', 3, 0, 'none', false),
+    ('Filtering - Client Work', 'Filter fixture 04: no date low', 'Completed task with no due date.', 'low', null, null, 'none', true),
     ('Filtering - Client Work', 'Filter fixture 05: past medium', 'Past task with multiple labels.', 'medium', -1, 1, 'none', false),
-    ('Filtering - Client Work', 'Filter fixture 06: future high', 'Completed task that ends next week.', 'high', 7, 3, 'daily', true),
-    ('Filtering - Personal', 'Filter fixture 07: due today low', 'Personal task due today.', 'low', 0, null, 'monthly', false),
+    ('Filtering - Client Work', 'Filter fixture 06: future high', 'Completed task that ends next week.', 'high', 7, 3, 'none', true),
+    ('Filtering - Personal', 'Filter fixture 07: due today low', 'Personal task due today.', 'low', 0, null, 'none', false),
     ('Filtering - Personal', 'Filter fixture 08: no date medium', 'Recurring task without a due date.', 'medium', null, -2, 'weekly', false),
     ('Filtering - Personal', 'Filter fixture 09: overdue high', 'Completed task with an overdue due date.', 'high', -7, 5, 'none', true),
-    ('Filtering - Personal', 'Filter fixture 10: future low', 'Personal task due in the future.', 'low', 5, 2, 'daily', false),
+    ('Filtering - Personal', 'Filter fixture 10: future low', 'Personal task due in the future.', 'low', 5, 2, 'none', false),
     ('Filtering - Personal', 'Filter fixture 11: past medium', 'Past task with multiple labels.', 'medium', -2, null, 'none', false),
     ('Filtering - Personal', 'Filter fixture 12: no date high', 'Recurring task without a due date.', 'high', null, 7, 'monthly', false)
 )
@@ -94,6 +94,10 @@ insert into public.tbl_task (
   scheduled_date,
   due_date,
   recurrence,
+  recurrence_days,
+  recurrence_interval,
+  recurrence_anchor_date,
+  recurrence_series_id,
   is_done,
   board_status,
   done_at
@@ -105,8 +109,34 @@ select
   fixture.description,
   priority.priority_id,
   (now() at time zone profile.timezone)::date + fixture.scheduled_day_offset,
-  (now() at time zone profile.timezone)::date + fixture.due_day_offset,
+  case
+    when fixture.recurrence = 'none'
+      then (now() at time zone profile.timezone)::date + fixture.due_day_offset
+    else null
+  end,
   fixture.recurrence::public.task_recurrence,
+  case fixture.recurrence
+    when 'weekly' then array[
+      extract(
+        dow from (now() at time zone profile.timezone)::date + fixture.scheduled_day_offset
+      )::smallint
+    ]
+    when 'monthly' then array[1, 15, 32]::smallint[]
+    else array[]::smallint[]
+  end,
+  case when fixture.recurrence = 'monthly' then 2 else 1 end,
+  case
+    when fixture.recurrence = 'monthly' then date_trunc(
+      'month',
+      (now() at time zone profile.timezone)::date
+    )::date
+    else null
+  end,
+  case
+    when fixture.recurrence <> 'none' and not fixture.is_done
+      then md5(profile.user_id::text || ':' || fixture.title)::uuid
+    else null
+  end,
   fixture.is_done,
   case when fixture.is_done then 'done'::public.task_board_status
        else 'todo'::public.task_board_status end,
@@ -129,32 +159,69 @@ where not exists (
     and existing.deleted_at is null
 );
 
-with task_schedule_fixtures(title, scheduled_day_offset) as (
+with task_schedule_fixtures(
+  title,
+  due_day_offset,
+  scheduled_day_offset,
+  recurrence,
+  is_done
+) as (
   values
-    ('Filter fixture 01: overdue low', -4),
-    ('Filter fixture 02: due today medium', -1),
-    ('Filter fixture 03: future high', 0),
-    ('Filter fixture 04: no date low', null),
-    ('Filter fixture 05: past medium', 1),
-    ('Filter fixture 06: future high', 3),
-    ('Filter fixture 07: due today low', null),
-    ('Filter fixture 08: no date medium', -2),
-    ('Filter fixture 09: overdue high', 5),
-    ('Filter fixture 10: future low', 2),
-    ('Filter fixture 11: past medium', null),
-    ('Filter fixture 12: no date high', 7)
+    ('Filter fixture 01: overdue low', -5, -4, 'none', false),
+    ('Filter fixture 02: due today medium', 0, -1, 'none', false),
+    ('Filter fixture 03: future high', 3, 0, 'none', false),
+    ('Filter fixture 04: no date low', null, null, 'none', true),
+    ('Filter fixture 05: past medium', -1, 1, 'none', false),
+    ('Filter fixture 06: future high', 7, 3, 'none', true),
+    ('Filter fixture 07: due today low', 0, null, 'none', false),
+    ('Filter fixture 08: no date medium', null, -2, 'weekly', false),
+    ('Filter fixture 09: overdue high', -7, 5, 'none', true),
+    ('Filter fixture 10: future low', 5, 2, 'none', false),
+    ('Filter fixture 11: past medium', -2, null, 'none', true),
+    ('Filter fixture 12: no date high', null, 7, 'monthly', false)
 )
 update public.tbl_task as task
-set scheduled_date =
-  (now() at time zone profile.timezone)::date
-  + fixture.scheduled_day_offset
+set
+  scheduled_date = (now() at time zone profile.timezone)::date + fixture.scheduled_day_offset,
+  due_date = case
+    when fixture.recurrence = 'none'
+      then (now() at time zone profile.timezone)::date + fixture.due_day_offset
+    else null
+  end,
+  recurrence = fixture.recurrence::public.task_recurrence,
+  recurrence_days = case fixture.recurrence
+    when 'weekly' then array[
+      extract(
+        dow from (now() at time zone profile.timezone)::date + fixture.scheduled_day_offset
+      )::smallint
+    ]
+    when 'monthly' then array[1, 15, 32]::smallint[]
+    else array[]::smallint[]
+  end,
+  recurrence_interval = case when fixture.recurrence = 'monthly' then 2 else 1 end,
+  recurrence_anchor_date = case
+    when fixture.recurrence = 'monthly' then date_trunc(
+      'month',
+      (now() at time zone profile.timezone)::date
+    )::date
+    else null
+  end,
+  recurrence_series_id = case
+    when fixture.recurrence <> 'none' and not fixture.is_done
+      then md5(profile.user_id::text || ':' || fixture.title)::uuid
+    else null
+  end,
+  is_done = fixture.is_done,
+  board_status = case
+    when fixture.is_done then 'done'::public.task_board_status
+    else 'todo'::public.task_board_status
+  end,
+  done_at = case when fixture.is_done then coalesce(task.done_at, now()) else null end
 from task_schedule_fixtures as fixture
 join public.tbl_user as profile on profile.email = 'harvey@example.com'
 where task.user_id = profile.user_id
   and task.title = fixture.title
-  and task.deleted_at is null
-  and task.scheduled_date is distinct from
-    (now() at time zone profile.timezone)::date + fixture.scheduled_day_offset;
+  and task.deleted_at is null;
 
 with task_label_fixtures(title, label_name) as (
   values

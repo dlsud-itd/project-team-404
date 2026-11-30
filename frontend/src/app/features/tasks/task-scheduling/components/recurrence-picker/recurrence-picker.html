@@ -38,6 +38,82 @@
     </fieldset>
   }
 
+  @if (control().value === 'monthly') {
+    <label class="month-interval">
+      Repeat every
+      <select
+        id="task-recurrence-interval"
+        [value]="intervalCustom().value ? 'custom' : interval().value"
+        (change)="chooseInterval($event)"
+      >
+        <option value="1">month</option>
+        <option value="2">other month</option>
+        <option value="custom">X months</option>
+      </select>
+      @if (intervalCustom().value) {
+        <input
+          id="task-recurrence-custom-interval"
+          type="number"
+          min="2"
+          max="11"
+          step="1"
+          aria-label="Number of months between repeats"
+          aria-describedby="task-recurrence-interval-status"
+          [formControl]="interval()"
+          [attr.aria-invalid]="!!intervalError()"
+          (input)="edited.emit()"
+        />
+      }
+    </label>
+    <p id="task-recurrence-interval-status" class="field-message" aria-live="polite">
+      {{ intervalError() }}
+    </p>
+    <fieldset class="month-days" aria-describedby="task-recurrence-days-status">
+      <legend>Repeat on</legend>
+      <div class="month-day-list">
+        @for (day of days().value; track day) {
+          <div class="month-day">
+            <label [for]="'task-recurrence-month-day-' + day">Every</label>
+            <select
+              [id]="'task-recurrence-month-day-' + day"
+              [attr.aria-label]="'Day of month ' + day"
+              [attr.aria-invalid]="!!daysError()"
+              (change)="monthDayChanged(day, $event)"
+            >
+              @for (monthDay of monthDays; track monthDay) {
+                <option [value]="monthDay" [selected]="monthDay === day">
+                  {{ monthDayLabel(monthDay) }}
+                </option>
+              }
+            </select>
+            <span>of the month</span>
+            @if (days().value.length > 1) {
+              <button
+                type="button"
+                class="remove-month-day"
+                [attr.aria-label]="'Remove day ' + day"
+                (click)="removeMonthDay(day)"
+              >
+                Remove
+              </button>
+            }
+          </div>
+        }
+      </div>
+      <button
+        type="button"
+        class="add-month-day"
+        [disabled]="days().value.length >= monthDays.length"
+        (click)="addMonthDay()"
+      >
+        Add date
+      </button>
+      <p id="task-recurrence-days-status" class="field-message" aria-live="polite">
+        {{ daysError() }}
+      </p>
+    </fieldset>
+  }
+
   @if (control().value !== 'none') {
     <fieldset class="ends" aria-describedby="task-recurrence-end-date-status">
       <legend>Ends</legend>
@@ -61,7 +137,7 @@
             type="date"
             aria-label="Repeat until"
             [formControl]="endDate()"
-            [min]="dueDate() || null"
+            [min]="startDate() || null"
             [attr.aria-invalid]="!!endDateError()"
             (input)="edited.emit()"
           />

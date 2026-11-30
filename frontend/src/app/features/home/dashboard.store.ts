@@ -20,10 +20,15 @@ export interface Task {
   prioritySortOrder?: number;
   /** Local date, YYYY-MM-DD, or null when the task has no due date. */
   due: string | null;
+  /** Local start date, YYYY-MM-DD. */
+  scheduledDate?: string | null;
   done: boolean;
   isRecurring?: boolean;
   /** How often the task repeats; the streak badge needs it. */
   recurrence?: TaskRecurrence;
+  /** Weekdays for weekly repeats or month-days for monthly repeats. */
+  recurrenceDays?: number[];
+  recurrenceEndDate?: string | null;
   /** Local date the task was completed, YYYY-MM-DD. */
   doneOn?: string;
 }
@@ -46,16 +51,22 @@ function completionDate(completedAt: string | null): string | undefined {
 }
 
 function fromApiTask(task: ApiTask): Task {
+  const recurrence = task.recurrence ?? 'none';
   return {
     id: task.taskId,
     title: task.title,
     projectId: task.projectId || null,
     priorityId: task.priorityId,
     ...(task.prioritySortOrder === undefined ? {} : { prioritySortOrder: task.prioritySortOrder }),
-    due: task.dueDate,
+    due:
+      task.dueDate ??
+      (recurrence !== 'none' ? (task.scheduledDate ?? toDateKey(new Date())) : null),
+    scheduledDate: task.scheduledDate,
     done: task.completedAt !== null,
-    isRecurring: task.recurrence !== 'none',
-    recurrence: task.recurrence,
+    isRecurring: recurrence !== 'none',
+    recurrence,
+    recurrenceDays: task.recurrenceDays,
+    recurrenceEndDate: task.recurrenceEndDate,
     doneOn: completionDate(task.completedAt),
   };
 }
@@ -114,7 +125,8 @@ export class DashboardStore {
   readonly tasksByDay = computed(() => {
     const days = new Map<string, Task[]>();
     for (const task of this.taskList()) {
-      if (task.due) days.set(task.due, [...(days.get(task.due) ?? []), task]);
+      const start = task.due ?? (task.isRecurring ? (task.scheduledDate ?? this.today()) : null);
+      if (start) days.set(start, [...(days.get(start) ?? []), { ...task, due: start }]);
     }
     return days;
   });
@@ -150,10 +162,14 @@ export class DashboardStore {
         .filter((project) => !project.isArchived)
         .map(({ projectId, name, color }) => ({ id: projectId, name, color })),
     );
-    this.taskList.set(tasks.map(fromApiTask));
+    this.setTasks(tasks);
     this.loading.set(false);
     this.loaded.set(true);
     this.error.set(null);
+  }
+
+  setTasks(tasks: readonly ApiTask[]): void {
+    this.taskList.set(tasks.map(fromApiTask));
   }
 
   fail(message: string): void {

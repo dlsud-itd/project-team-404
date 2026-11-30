@@ -8,9 +8,14 @@ type PrismaTaskRecord = Prisma.TaskGetPayload<{
 }>;
 export type TaskRecord = Omit<
   PrismaTaskRecord,
-  'recurrenceSeriesId' | 'boardStatus'
+  | 'recurrenceSeriesId'
+  | 'boardStatus'
+  | 'recurrenceInterval'
+  | 'recurrenceAnchorDate'
 > & {
   recurrenceSeriesId?: string | null;
+  recurrenceInterval?: number;
+  recurrenceAnchorDate?: Date | null;
 };
 export type Task = Omit<
   TaskRecord,
@@ -21,6 +26,8 @@ export type Task = Omit<
   | 'recurrenceSeriesId'
   | 'doneAt'
   | 'recurrenceEndDate'
+  | 'recurrenceInterval'
+  | 'recurrenceAnchorDate'
   | 'priorityId'
   | 'priorityLevel'
   | 'taskLabels'
@@ -30,8 +37,9 @@ export type Task = Omit<
   scheduledDate: string | null;
   dueDate: string | null;
   recurrence: TaskRecurrence | null;
-  /** 0 = Sunday … 6 = Saturday; only for weekly repeats. */
+  /** 0 = Sunday … 6 = Saturday for weekly; 1 … 28 or 32 (last day) for monthly repeats. */
   recurrenceDays: number[];
+  recurrenceInterval: number;
   /** YYYY-MM-DD, the last day the task may repeat on; null repeats forever. */
   recurrenceEndDate: string | null;
   doneAt: string | null;
@@ -74,6 +82,7 @@ export function toTaskModel(task: TaskRecord): Task {
       : null,
     recurrence: task.recurrence ?? null,
     recurrenceDays: task.recurrenceDays ?? [],
+    recurrenceInterval: task.recurrenceInterval ?? 1,
     recurrenceEndDate: task.recurrenceEndDate
       ? new Date(task.recurrenceEndDate).toISOString().slice(0, 10)
       : null,

@@ -60,7 +60,8 @@ import {
       width: min(26rem, 100%);
       padding: 1.5rem;
       border-radius: 1rem;
-      background: #fff;
+      background: var(--theme-surface);
+      color: var(--theme-text);
       box-shadow: var(--elevation-2);
     }
     h2 {
@@ -77,7 +78,7 @@ import {
       margin-top: 0.75rem;
       padding: 0.5rem 0.75rem;
       border-left: 3px solid var(--error);
-      background: #fdf0ee;
+      background: color-mix(in srgb, var(--error) 14%, var(--theme-surface));
       color: var(--error);
     }
     .actions {
@@ -91,7 +92,8 @@ import {
       padding: 0.5rem 1rem;
       border: 1px solid var(--field-border);
       border-radius: 0.5rem;
-      background: #fff;
+      background: var(--theme-surface);
+      color: var(--theme-text);
       font: inherit;
       font-size: 0.875rem;
       font-weight: 600;
@@ -108,7 +110,7 @@ import {
     .confirm {
       border-color: var(--error);
       background: var(--error);
-      color: #fff;
+      color: var(--theme-surface);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -4,6 +4,7 @@ import {
   checkRecurrenceRule,
   recurrenceDaysField,
   recurrenceEndDateField,
+  recurrenceIntervalField,
   taskRecurrenceField,
 } from '../../task-scheduling/validators/recurrence-fields';
 
@@ -28,6 +29,7 @@ export const createTaskValidator = z
     dueDate: taskDate,
     recurrence: taskRecurrenceField,
     recurrenceDays: recurrenceDaysField,
+    recurrenceInterval: recurrenceIntervalField,
     recurrenceEndDate: recurrenceEndDateField,
     priority: taskPriority,
     priorityId: taskPriorityId,

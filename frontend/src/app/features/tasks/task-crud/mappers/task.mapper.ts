@@ -43,7 +43,9 @@ export function toTask(task: ApiTask): Task {
     scheduledDate: task.scheduledDate,
     dueDate: task.dueDate,
     recurrence,
-    recurrenceDays: recurrence === 'weekly' ? (task.recurrenceDays ?? []) : [],
+    recurrenceDays:
+      recurrence === 'weekly' || recurrence === 'monthly' ? (task.recurrenceDays ?? []) : [],
+    recurrenceInterval: recurrence === 'monthly' ? (task.recurrenceInterval ?? 1) : 1,
     recurrenceEndDate: recurrence === 'none' ? null : (task.recurrenceEndDate ?? null),
     completedAt: task.doneAt ?? (task.isDone ? task.updatedAt : null),
     sortOrder: 0,

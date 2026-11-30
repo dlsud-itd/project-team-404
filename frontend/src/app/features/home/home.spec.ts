@@ -5,8 +5,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../../environments/environment';
+import { TaskService } from '../tasks/task-crud/services/task.service';
 import { PROJECTS_ROUTES } from '../projects/projects.routes';
 import { Home } from './home';
+import { DashboardStore } from './dashboard.store';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -55,10 +57,21 @@ describe('Home tabs', () => {
     harness.detectChanges();
   }
 
-  function loadDashboardTab(): void {
+  function loadDashboardTab(tasks: unknown[] = []): void {
     flushProjects([INBOX]);
-    http.expectOne(ALL_TASKS_URL).flush([]);
+    http.expectOne(ALL_TASKS_URL).flush(tasks);
     harness.detectChanges();
+  }
+
+  function flushStreak(taskId: number): void {
+    http.expectOne(`${TASKS_URL}/${taskId}/streak`).flush({
+      taskId,
+      currentStreak: 0,
+      longestStreak: 0,
+      lastCompletedOn: null,
+      nextOccurrenceOn: null,
+      timezone: 'UTC',
+    });
   }
 
   beforeEach(async () => {
@@ -92,6 +105,58 @@ describe('Home tabs', () => {
     expect(tab('projects').tabIndex).toBe(-1);
     // Nothing slides on first load.
     expect(el('[role="tabpanel"]')?.hasAttribute('data-slide')).toBe(false);
+  });
+
+  it('refreshes the calendar with the single next instance after a recurring task is completed', async () => {
+    const recurring = {
+      id: 31,
+      projectId: 1,
+      title: 'Daily task',
+      description: null,
+      priority: 'low',
+      scheduledDate: '2026-11-30',
+      dueDate: null,
+      recurrence: 'daily',
+      recurrenceDays: [],
+      recurrenceInterval: 1,
+      recurrenceEndDate: null,
+      isDone: false,
+      doneAt: null,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z',
+      labels: [],
+    };
+    await harness.navigateByUrl('/home');
+    loadDashboardTab([recurring]);
+    const store = harness.routeDebugElement!.injector.get(DashboardStore);
+    flushStreak(31);
+
+    TestBed.inject(TaskService).update(31, { completedAt: '2026-11-30T12:00:00.000Z' }).subscribe();
+    http.expectOne(`${TASKS_URL}/31`).flush({
+      id: 31,
+      isDone: true,
+      doneAt: '2026-11-30T12:00:00.000Z',
+      position: 0,
+    });
+    flushStreak(31);
+    http.expectOne(ALL_TASKS_URL).flush([
+      { ...recurring, isDone: true, doneAt: '2026-11-30T12:00:00.000Z' },
+      {
+        ...recurring,
+        id: 32,
+        scheduledDate: '2026-12-01',
+        isDone: false,
+        doneAt: null,
+      },
+    ]);
+    await settle();
+    flushStreak(32);
+
+    expect(store.tasksByDay().get('2026-12-01')?.[0]).toMatchObject({
+      id: 32,
+      title: 'Daily task',
+      done: false,
+    });
   });
 
   it('swaps the content in place and keeps the tab in the URL', async () => {
@@ -209,7 +274,7 @@ describe('Home tabs', () => {
       title.dispatchEvent(new Event('input'));
       el('[role="dialog"] form')!.dispatchEvent(new Event('submit'));
 
-      http.expectOne(TASKS_URL).flush({
+      const createdTask = {
         id: 11,
         projectId: 1,
         title: 'Stay on this tab',
@@ -225,7 +290,10 @@ describe('Home tabs', () => {
         createdAt: '2026-09-01T00:00:00.000Z',
         updatedAt: '2026-09-01T00:00:00.000Z',
         labels: [],
-      });
+      };
+      http.expectOne(TASKS_URL).flush(createdTask);
+      await settle();
+      http.expectOne(ALL_TASKS_URL).flush([createdTask]);
       await settle();
 
       expect(router.url).toBe('/home?tab=tasks');

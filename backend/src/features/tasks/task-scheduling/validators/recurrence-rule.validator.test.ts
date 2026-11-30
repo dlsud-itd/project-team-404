@@ -41,6 +41,44 @@ describe('recurrenceRuleValidator', () => {
     ).toThrow();
   });
 
+  it('accepts the first, fifteenth and last monthly days with an interval', () => {
+    expect(
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceDays: [15, 1, 15],
+        recurrenceInterval: 2,
+      })
+    ).toEqual({
+      recurrence: 'monthly',
+      recurrenceDays: [1, 15],
+      recurrenceInterval: 2,
+    });
+    expect(
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceDays: [32],
+      })
+    ).toEqual({ recurrence: 'monthly', recurrenceDays: [32] });
+    expect(() =>
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceDays: [24],
+      })
+    ).toThrow();
+    expect(() =>
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceDays: [0],
+      })
+    ).toThrow();
+    expect(() =>
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceDays: [33],
+      })
+    ).toThrow();
+  });
+
   it('rejects days without a weekly repeat', () => {
     expect(() =>
       recurrenceRuleValidator.parse({
@@ -70,26 +108,47 @@ describe('recurrenceRuleValidator', () => {
       })
     ).toThrow();
   });
+
+  it('allows intervals from one through eleven only for monthly repeats', () => {
+    expect(
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceInterval: 11,
+      }).recurrenceInterval
+    ).toBe(11);
+    expect(() =>
+      recurrenceRuleValidator.parse({
+        recurrence: 'weekly',
+        recurrenceInterval: 2,
+      })
+    ).toThrow(/monthly recurrence/);
+    expect(() =>
+      recurrenceRuleValidator.parse({
+        recurrence: 'monthly',
+        recurrenceInterval: 12,
+      })
+    ).toThrow();
+  });
 });
 
 describe('createTaskValidator recurrence rule', () => {
-  it('rejects an end date before the due date', () => {
+  it('rejects a repeat end date before the start date', () => {
     expect(() =>
       createTaskValidator.parse({
         title: 'Gym',
-        dueDate: '2026-11-10',
+        scheduledDate: '2026-11-10',
         recurrence: 'weekly',
         recurrenceDays: [1],
         recurrenceEndDate: '2026-11-09',
       })
-    ).toThrow(/before the due date/);
+    ).toThrow(/before the start date/);
   });
 
-  it('accepts an end date on the due date', () => {
+  it('accepts a repeat end date on the start date without a due date', () => {
     expect(
       createTaskValidator.parse({
         title: 'Gym',
-        dueDate: '2026-11-10',
+        scheduledDate: '2026-11-10',
         recurrence: 'weekly',
         recurrenceDays: [2],
         recurrenceEndDate: '2026-11-10',

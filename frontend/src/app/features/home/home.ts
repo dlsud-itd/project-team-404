@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, finalize } from 'rxjs';
+import { filter, forkJoin, finalize } from 'rxjs';
 import { TopBar, HOME_TABS, type HomeTab, asTab } from '../../shared/components/top-bar/top-bar';
 import { SessionService } from '../auth/session/session.service';
 import { ProjectService } from '../projects/project-crud/services/project.service';
@@ -67,6 +67,15 @@ export class Home {
       if (tab === 'dashboard' && this.previousTab !== 'dashboard') this.loadDashboard();
       this.previousTab = tab;
     });
+    this.tasks.completions
+      .pipe(
+        filter(({ completedAt }) => completedAt !== null),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ taskId }) => {
+        const task = this.store.tasks().find((item) => item.id === taskId);
+        if (this.tab() === 'dashboard' && task?.isRecurring) this.refreshRecurringTasks();
+      });
   }
 
   private shown = false;
@@ -101,6 +110,16 @@ export class Home {
               : projectError.message,
           );
         },
+      });
+  }
+
+  private refreshRecurringTasks(): void {
+    this.tasks
+      .listAll()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tasks) => this.store.setTasks(tasks),
+        error: (error: unknown) => this.store.fail(mapTaskError(error).message),
       });
   }
 

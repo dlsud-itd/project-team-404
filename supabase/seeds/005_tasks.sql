@@ -139,11 +139,14 @@ task_fixtures_data as (
     current_date + (task_fixtures.task_number - 4) as due_date,
     current_date + (task_fixtures.task_number - 2) as scheduled_date,
     task_fixtures.task_number = 6 as is_done,
-    case task_fixtures.task_number % 4
-      when 0 then 'none'
-      when 1 then 'daily'
-      when 2 then 'weekly'
-      else 'monthly'
+    case
+      when task_fixtures.task_number = 6 then 'none'
+      else case task_fixtures.task_number % 4
+        when 0 then 'none'
+        when 1 then 'daily'
+        when 2 then 'weekly'
+        else 'monthly'
+      end
     end as recurrence
   from additional_users
   join auth.users as auth_user on auth_user.email = additional_users.email
@@ -158,6 +161,10 @@ insert into public.tbl_task (
   scheduled_date,
   due_date,
   recurrence,
+  recurrence_days,
+  recurrence_interval,
+  recurrence_anchor_date,
+  recurrence_series_id,
   is_done,
   board_status,
   done_at
@@ -169,8 +176,26 @@ select
   task_fixtures_data.description,
   priority.priority_id,
   task_fixtures_data.scheduled_date,
-  task_fixtures_data.due_date,
+  case
+    when task_fixtures_data.recurrence = 'none' then task_fixtures_data.due_date
+    else null
+  end,
   task_fixtures_data.recurrence::public.task_recurrence,
+  case task_fixtures_data.recurrence
+    when 'weekly' then array[extract(dow from task_fixtures_data.scheduled_date)::smallint]
+    when 'monthly' then array[1, 15, 32]::smallint[]
+    else array[]::smallint[]
+  end,
+  1,
+  case
+    when task_fixtures_data.recurrence = 'monthly' then date_trunc('month', current_date)::date
+    else null
+  end,
+  case
+    when task_fixtures_data.recurrence <> 'none' and not task_fixtures_data.is_done
+      then md5(task_fixtures_data.user_id::text || ':' || task_fixtures_data.title)::uuid
+    else null
+  end,
   task_fixtures_data.is_done,
   case when task_fixtures_data.is_done then 'done'::public.task_board_status
        else 'todo'::public.task_board_status end,
@@ -188,6 +213,66 @@ where not exists (
   where existing.user_id = task_fixtures_data.user_id
     and existing.title = task_fixtures_data.title
 );
+
+with task_fixtures(title, due_day_offset, scheduled_day_offset, recurrence, is_done) as (
+  values
+    ('Prepare the sprint plan', -3, -1, 'daily', false),
+    ('Review the client proposal', -2, 0, 'weekly', false),
+    ('Schedule a project check-in', -1, 1, 'monthly', false),
+    ('Organize weekend errands', 0, 2, 'none', false),
+    ('Prepare the monthly progress report', 1, 3, 'daily', false),
+    ('Complete the course module', 2, 4, 'none', true)
+)
+update public.tbl_task as task
+set
+  scheduled_date = current_date + fixture.scheduled_day_offset,
+  due_date = case
+    when fixture.recurrence = 'none' then current_date + fixture.due_day_offset
+    else null
+  end,
+  recurrence = fixture.recurrence::public.task_recurrence,
+  recurrence_days = case fixture.recurrence
+    when 'weekly' then array[
+      extract(dow from current_date + fixture.scheduled_day_offset)::smallint
+    ]
+    when 'monthly' then array[1, 15, 32]::smallint[]
+    else array[]::smallint[]
+  end,
+  recurrence_interval = 1,
+  recurrence_anchor_date = case
+    when fixture.recurrence = 'monthly' then date_trunc('month', current_date)::date
+    else null
+  end,
+  recurrence_series_id = case
+    when fixture.recurrence <> 'none' and not fixture.is_done
+      then md5(task.user_id::text || ':' || fixture.title)::uuid
+    else null
+  end,
+  is_done = fixture.is_done,
+  board_status = case
+    when fixture.is_done then 'done'::public.task_board_status
+    else 'todo'::public.task_board_status
+  end,
+  done_at = case when fixture.is_done then coalesce(task.done_at, now()) else null end
+from task_fixtures as fixture
+join public.tbl_user as profile
+  on profile.email in (
+    'olivia@example.com',
+    'ethan@example.com',
+    'mia@example.com',
+    'rafael@example.com',
+    'grace@example.com',
+    'felix@example.com',
+    'amina@example.com',
+    'priya@example.com',
+    'kenji@example.com',
+    'sofia@example.com',
+    'ava@example.com',
+    'noah@example.com'
+  )
+where task.user_id = profile.user_id
+  and task.title = fixture.title
+  and task.deleted_at is null;
 
 with additional_users(email) as (
   values
