@@ -13,8 +13,11 @@ import { clearSettingsCache } from '../testing/settings-cache';
 import {
   DEFAULT_SETTINGS,
   THEME_COLOR_OPTIONS,
+  THEME_PRESET_PAIRS,
+  THEME_PRESETS,
   type UserSettings,
 } from '../types/user-settings.types';
+import { PUBLIC_THEME_STORAGE_KEY } from '../../../shared/utils/theme.util';
 import { PreferencesSettings } from './preferences-settings';
 
 const URL = `${environment.apiBaseUrl}/api/settings`;
@@ -34,6 +37,7 @@ describe('PreferencesSettings', () => {
   const radios = () => [...page.querySelectorAll<HTMLInputElement>('input[name="font-size"]')];
   const radio = (value: string) => radios().find((r) => r.value === value)!;
   const select = () => el<HTMLSelectElement>('#font-family')!;
+  const selectedPreset = () => text('.preset-option.selected .preset-name');
   const rootStyle = (name: string) => document.documentElement.style.getPropertyValue(name);
 
   function render(): void {
@@ -63,6 +67,7 @@ describe('PreferencesSettings', () => {
 
   beforeEach(async () => {
     clearSettingsCache();
+    localStorage.removeItem(PUBLIC_THEME_STORAGE_KEY);
     await TestBed.configureTestingModule({
       imports: [PreferencesSettings],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -73,6 +78,7 @@ describe('PreferencesSettings', () => {
   afterEach(() => {
     http.verify();
     clearSettingsCache();
+    localStorage.removeItem(PUBLIC_THEME_STORAGE_KEY);
     document.documentElement.style.removeProperty(FONT_SIZE_PROPERTY);
     document.documentElement.style.removeProperty(FONT_FAMILY_PROPERTY);
     for (const { key } of THEME_COLOR_OPTIONS) {
@@ -135,6 +141,30 @@ describe('PreferencesSettings', () => {
     expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#226688');
     expect(text('.unsaved')).toBe('Unsaved changes');
   });
+
+  it.each(THEME_PRESET_PAIRS)(
+    'keeps the $light/$dark preset family when switching modes',
+    ({ light, dark }) => {
+      const lightPreset = THEME_PRESETS.find((preset) => preset.id === light)!;
+      const darkPreset = THEME_PRESETS.find((preset) => preset.id === dark)!;
+      open({
+        ...SAVED,
+        theme: { mode: 'light', preset: light, colors: lightPreset.colors },
+        hasSavedTheme: true,
+      });
+
+      expect(selectedPreset()).toBe(lightPreset.label);
+      page.querySelector<HTMLInputElement>('input[name="theme-mode"][value="dark"]')!.click();
+      render();
+      expect(selectedPreset()).toBe(darkPreset.label);
+      expect(rootStyle('--theme-primary')).toBe(darkPreset.colors.primary);
+
+      page.querySelector<HTMLInputElement>('input[name="theme-mode"][value="light"]')!.click();
+      render();
+      expect(selectedPreset()).toBe(lightPreset.label);
+      expect(rootStyle('--theme-primary')).toBe(lightPreset.colors.primary);
+    },
+  );
 
   it('applies a change to the whole app at once and in the preview', () => {
     open();

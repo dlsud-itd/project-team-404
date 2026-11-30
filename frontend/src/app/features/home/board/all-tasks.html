@@ -88,6 +88,8 @@
               [attr.aria-label]="'Actions for ' + task.title"
               aria-haspopup="menu"
               [attr.aria-expanded]="openTaskMenuId() === task.id"
+              cdkOverlayOrigin
+              #taskActionsOrigin="cdkOverlayOrigin"
               (click)="toggleTaskMenu(task.id, $event)"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +98,14 @@
                 <circle cx="19" cy="12" r="1" />
               </svg>
             </button>
-            @if (openTaskMenuId() === task.id) {
+            <ng-template
+              cdkConnectedOverlay
+              [cdkConnectedOverlayOrigin]="taskActionsOrigin"
+              [cdkConnectedOverlayOpen]="openTaskMenuId() === task.id"
+              [cdkConnectedOverlayPositions]="taskMenuPositions"
+              [cdkConnectedOverlayPush]="true"
+              [cdkConnectedOverlayViewportMargin]="8"
+            >
               <div class="task-menu" role="menu" [attr.aria-label]="'Actions for ' + task.title">
                 <button
                   type="button"
@@ -114,7 +123,7 @@
                   [hooks]="archiveHooks"
                 />
               </div>
-            }
+            </ng-template>
           </div>
         </li>
       } @empty {

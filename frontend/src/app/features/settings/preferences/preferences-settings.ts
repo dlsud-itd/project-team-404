@@ -19,6 +19,7 @@ import {
   isFontFamily,
   isFontSize,
   isThemeMode,
+  pairedThemePreset,
   THEME_COLOR_OPTIONS,
   THEME_PRESETS,
   type FontFamily,
@@ -112,7 +113,9 @@ export class PreferencesSettings {
 
   protected pickThemeMode(value: string): void {
     if (!isThemeMode(value)) return;
-    const preset = THEME_PRESETS.find((item) => item.mode === value)!;
+    const presetId = pairedThemePreset(this.themePreset(), value);
+    const preset = THEME_PRESETS.find((item) => item.id === presetId);
+    if (!preset) throw new Error(`Missing theme preset ${presetId}`);
     this.themeMode.set(value);
     this.themePreset.set(preset.id);
     this.colors.set(preset.colors);

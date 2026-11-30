@@ -147,7 +147,7 @@ describe('listTasks query builders', () => {
     ).toEqual([{ isDone: 'asc' }, { position: 'desc' }, { id: 'asc' }]);
   });
 
-  it('sorts priority by configured sort order and defaults to creation time', () => {
+  it('sorts priority by configured order and defaults to priority, then creation time', () => {
     for (const orderDirection of ['asc', 'desc'] as const) {
       expect(
         buildListTasksOrderBy({ orderBy: 'priority', orderDirection })
@@ -157,6 +157,7 @@ describe('listTasks query builders', () => {
       ]);
     }
     expect(buildListTasksOrderBy({ orderDirection: 'asc' })).toEqual([
+      { priorityLevel: { sortOrder: 'asc' } },
       { createdAt: 'asc' },
       { id: 'asc' },
     ]);

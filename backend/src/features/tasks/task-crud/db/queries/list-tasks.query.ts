@@ -109,19 +109,28 @@ export function buildListTasksWhere(
 export function buildListTasksOrderBy(
   filters: Pick<ListTasksFilters, 'orderBy' | 'orderDirection'>
 ): Prisma.TaskOrderByWithRelationInput[] {
-  const orderBy = filters.orderBy ?? 'createdAt';
   const direction = filters.orderDirection;
 
-  if (orderBy === 'priority') {
+  if (filters.orderBy === null || filters.orderBy === undefined) {
+    return [
+      { priorityLevel: { sortOrder: 'asc' } },
+      { createdAt: 'asc' },
+      { id: 'asc' },
+    ];
+  }
+  if (filters.orderBy === 'priority') {
     return [{ priorityLevel: { sortOrder: direction } }, { id: 'asc' }];
   }
-  if (orderBy === 'position') {
+  if (filters.orderBy === 'position') {
     return [{ isDone: 'asc' }, { position: direction }, { id: 'asc' }];
   }
-  if (orderBy === 'dueDate' || orderBy === 'scheduledDate') {
-    return [{ [orderBy]: { sort: direction, nulls: 'last' } }, { id: 'asc' }];
+  if (filters.orderBy === 'dueDate' || filters.orderBy === 'scheduledDate') {
+    return [
+      { [filters.orderBy]: { sort: direction, nulls: 'last' } },
+      { id: 'asc' },
+    ];
   }
-  return [{ [orderBy]: direction }, { id: 'asc' }];
+  return [{ [filters.orderBy]: direction }, { id: 'asc' }];
 }
 
 export async function listTasks(userId: string, filters: ListTasksFilters) {

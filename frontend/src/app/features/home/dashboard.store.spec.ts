@@ -76,6 +76,21 @@ describe('DashboardStore', () => {
     ]);
   });
 
+  it('uses configured priority order before due date on the dashboard', () => {
+    store.setData(DASHBOARD_PROJECTS, [
+      { ...task(10, 'High priority due later', 1, 42, '2026-11-06'), prioritySortOrder: 0 },
+      { ...task(11, 'Medium priority', 1, 23, '2026-11-03'), prioritySortOrder: 1 },
+      { ...task(12, 'Low priority due sooner', 1, 7, '2026-10-31'), prioritySortOrder: 2 },
+    ]);
+
+    store.filter.set({ projectId: 1 });
+    expect(titles(store.byStatus().upcoming)).toEqual([
+      'High priority due later',
+      'Medium priority',
+      'Low priority due sooner',
+    ]);
+  });
+
   it('updates completion and removes tasks after successful API actions', () => {
     store.setData(DASHBOARD_PROJECTS, DASHBOARD_TASKS);
     const completedAt = new Date(2026, 9, 30, 11).toISOString();

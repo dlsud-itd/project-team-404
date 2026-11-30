@@ -23,6 +23,8 @@ describe('AllTasks', () => {
   let page: HTMLElement;
 
   const el = <T extends HTMLElement>(selector: string) => page.querySelector(selector) as T | null;
+  const taskMenu = () =>
+    document.querySelector<HTMLElement>('.cdk-overlay-container [role="menu"]');
   const titles = () =>
     [...page.querySelectorAll('.task .title')].map((node) => node.textContent?.trim());
   const heading = () => page.querySelector('h2')?.textContent?.trim();
@@ -127,7 +129,7 @@ describe('AllTasks', () => {
     });
     render();
 
-    expect(titles()).toEqual(['Submit lab report', 'Reply to client email', 'Read chapter 4']);
+    expect(titles()).toEqual(['Submit lab report', 'Study for quiz', 'Prepare sprint demo']);
     const viewAll = el<HTMLAnchorElement>('a.view-all')!;
     expect(viewAll.textContent?.trim()).toBe('View all (9)');
     expect(viewAll.getAttribute('href')).toBe('/home?tab=tasks');
@@ -149,6 +151,15 @@ describe('AllTasks', () => {
     expect(first.getAttribute('title')).toBe('Priority: High');
     expect(first.classList).toContain('priority-tint');
     expect(first.querySelector('.due')?.classList).toContain('overdue');
+  });
+
+  it('renders the last task menu outside the scrollable list', () => {
+    const lastTask = page.querySelector<HTMLElement>('.task:last-child')!;
+    lastTask.querySelector<HTMLButtonElement>('.task-actions-trigger')!.click();
+    render();
+
+    expect(taskMenu()).not.toBeNull();
+    expect(taskMenu()?.closest('.list')).toBeNull();
   });
 
   it('shows the task dialog only while composing, with today as the default due date', () => {
@@ -231,7 +242,7 @@ describe('AllTasks', () => {
       .querySelector<HTMLButtonElement>('button[aria-label="Actions for Submit lab report"]')!
       .click();
     render();
-    const menu = labReport.querySelector<HTMLElement>('[role="menu"]')!;
+    const menu = taskMenu()!;
     expect(menu.textContent).toContain('Archive');
     expect(menu.textContent).not.toContain('Delete');
   });
@@ -244,8 +255,8 @@ describe('AllTasks', () => {
 
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     render();
-    expect(row.querySelector('[role="menu"]')).toBeTruthy();
-    row.querySelector<HTMLButtonElement>('.task-menu-item')!.click();
+    expect(taskMenu()).toBeTruthy();
+    taskMenu()!.querySelector<HTMLButtonElement>('.task-menu-item')!.click();
     render();
 
     http.expectOne(LABELS_URL).flush([]);
