@@ -609,16 +609,14 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
         .flush({ id: 41, isDone: true, doneAt: NOW, position: 1 });
       await settle();
 
-      http
-        .expectOne(`${TASKS_API}?status=all&pageSize=100&page=1`)
-        .flush([
-          apiTask(41, 'Morning review', { isDone: true, doneAt: NOW }),
-          apiTask(42, 'Morning review', {
-            scheduledDate: '2026-11-20',
-            dueDate: null,
-            recurrenceInterval: 1,
-          }),
-        ]);
+      http.expectOne(`${TASKS_API}?status=all&pageSize=100&page=1`).flush([
+        apiTask(41, 'Morning review', { isDone: true, doneAt: NOW }),
+        apiTask(42, 'Morning review', {
+          scheduledDate: '2026-11-20',
+          dueDate: null,
+          recurrenceInterval: 1,
+        }),
+      ]);
       await settle();
 
       expectTaskStreak(41).flush(taskStreak(41, { currentStreak: 5, lastCompletedOn: TODAY }));
