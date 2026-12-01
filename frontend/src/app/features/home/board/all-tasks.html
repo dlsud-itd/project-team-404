@@ -29,6 +29,16 @@
   <div id="all-tasks-body" [hidden]="widgets.isCollapsed('all-tasks')">
     <app-priority-legend class="legend" />
 
+    @if (visibleTasks().length > 0) {
+      <div class="list-header" aria-hidden="true">
+        <span class="col-title">Task Title</span>
+        <span class="col-priority">Priority</span>
+        <span class="col-project">Project</span>
+        <span class="col-due">Due Date</span>
+        <span class="col-actions"></span>
+      </div>
+    }
+
     <ul class="list" tabindex="0" aria-label="Tasks">
       @for (task of visibleTasks(); track task.id) {
         <li
@@ -41,41 +51,46 @@
           animate.leave="row-leave"
           (contextmenu)="showContextMenu($event, task.id)"
         >
-          <label class="check" [attr.title]="notDueLabel(task)">
-            <input
-              type="checkbox"
-              [checked]="task.done"
-              [disabled]="isBusy(task) || notDueLabel(task) !== null"
-              [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.id : null"
-              (change)="toggleTask(task)"
-            />
-            <span class="title strike-sweep">{{ task.title }}</span>
-            <span class="visually-hidden"
-              >, {{ priorities.toneOf(task.priorityId).name }} priority</span
-            >
-            @if (notDueLabel(task); as label) {
-              <span class="not-due" [id]="'not-due-' + task.id">{{ label }}</span>
+          <div class="task-main">
+            <label class="check" [attr.title]="notDueLabel(task)">
+              <input
+                type="checkbox"
+                [checked]="task.done"
+                [disabled]="isBusy(task) || notDueLabel(task) !== null"
+                [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.id : null"
+                (change)="toggleTask(task)"
+              />
+              <span class="title strike-sweep">{{ task.title }}</span>
+              <span class="visually-hidden"
+                >, {{ priorities.toneOf(task.priorityId).name }} priority</span
+              >
+              @if (notDueLabel(task); as label) {
+                <span class="not-due" [id]="'not-due-' + task.id">{{ label }}</span>
+              }
+            </label>
+            @if (task.isRecurring && task.recurrence) {
+              <app-streak-badge
+                class="streak"
+                [task]="{
+                  taskId: task.id,
+                  projectId: task.projectId ?? 0,
+                  recurrence: task.recurrence,
+                  title: task.title,
+                }"
+              />
             }
-          </label>
-          @if (task.isRecurring && task.recurrence) {
-            <app-streak-badge
-              class="streak"
-              [task]="{
-                taskId: task.id,
-                projectId: task.projectId ?? 0,
-                recurrence: task.recurrence,
-                title: task.title,
-              }"
-            />
-          }
+          </div>
           <!-- Seen as text too, so the priority never depends on color alone. -->
           <span class="priority-name" aria-hidden="true">{{
             priorities.toneOf(task.priorityId).name
           }}</span>
           @if (store.projectById(task.projectId); as project) {
             <span class="project">
-              <span class="swatch" [style.background]="project.color"></span>{{ project.name }}
+              <span class="swatch" [style.background]="project.color"></span>
+              <span class="project-name">{{ project.name }}</span>
             </span>
+          } @else {
+            <span class="project-placeholder" aria-hidden="true"></span>
           }
           <span class="due" [class.overdue]="store.statusOf(task) === 'overdue'">
             {{ shortDate(task.due) }}

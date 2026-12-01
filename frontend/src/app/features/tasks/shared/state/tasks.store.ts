@@ -79,6 +79,41 @@ export class TasksStore {
     );
   }
 
+  /** Marks every active task in the project as archived when its project is archived. */
+  archiveByProject(projectId: number, archivedAt: string): void {
+    this.list.update((list) =>
+      list.map((t) =>
+        t.projectId === projectId && !t.isArchived ? { ...t, isArchived: true, archivedAt } : t,
+      ),
+    );
+  }
+
+  /** Strips an archived label from every loaded task. */
+  removeLabelFromAll(labelId: number): void {
+    this.list.update((list) =>
+      list.map((t) =>
+        t.labels.some((l) => l.labelId === labelId)
+          ? { ...t, labels: t.labels.filter((l) => l.labelId !== labelId) }
+          : t,
+      ),
+    );
+  }
+
+  /** Moves loaded tasks off an archived priority onto the default priority. */
+  reassignPriority(fromPriorityId: number, toPriorityId: number, toSortOrder?: number): void {
+    this.list.update((list) =>
+      list.map((t) =>
+        t.priorityId === fromPriorityId
+          ? {
+              ...t,
+              priorityId: toPriorityId,
+              ...(toSortOrder === undefined ? {} : { prioritySortOrder: toSortOrder }),
+            }
+          : t,
+      ),
+    );
+  }
+
   remove(taskId: number): void {
     this.list.update((list) => list.filter((t) => t.taskId !== taskId));
   }

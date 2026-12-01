@@ -52,6 +52,14 @@ input {
   font: inherit;
   font-size: 0.8125rem;
 
+  /* The outer .field handles focus-within styling; suppress the global input:focus-visible ring. */
+  &:focus,
+  &:focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
+
   &::placeholder {
     color: var(--ink-muted);
     opacity: 0.85;

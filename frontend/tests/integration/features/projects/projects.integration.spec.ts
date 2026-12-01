@@ -578,6 +578,10 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await openList();
 
       await pickFromMenu('Capstone', 'Archive');
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/tasks?projectId=10&status=active&pageSize=100`)
+        .flush([]);
+      await settle();
       expect(cardNames()).toEqual(['Inbox', 'Thesis']);
       const req = http.expectOne(`${API}/10/archive`);
       expect(req.request.method).toBe('PUT');
@@ -600,6 +604,9 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await openList();
 
       await pickFromMenu('Capstone', 'Archive');
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/tasks?projectId=10&status=active&pageSize=100`)
+        .flush([]);
       http.expectOne(`${API}/10/archive`).flush({ error: 'boom' }, status(500));
       await settle();
 
@@ -654,6 +661,9 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await startSignedIn();
       await openList();
       await pickFromMenu('Capstone', 'Archive');
+      http
+        .expectOne(`${environment.apiBaseUrl}/api/tasks?projectId=10&status=active&pageSize=100`)
+        .flush([]);
       http.expectOne(`${API}/10/archive`).flush(TOKEN_REJECTED, status(401, 'Unauthorized'));
       await settle();
 

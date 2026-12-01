@@ -494,7 +494,7 @@ describe('Task views integration (List & Table views + API)', () => {
       expect(urlParams()).toEqual({ priorities: 'high,low', orderBy: 'dueDate', view: 'table' });
       expect(tableTitles()).toEqual(['Make slides', 'Write report']);
       expect(chips()).toContain('Priority: High, Low');
-      expect(text('app-task-list app-sort-menu .trigger')).toContain('End date');
+      expect(text('app-task-list app-sort-menu .trigger')).toContain('Due Date');
       expect(header('due').getAttribute('aria-sort')).toBe('ascending');
 
       await press(viewLink('List'));
@@ -572,7 +572,7 @@ describe('Task views integration (List & Table views + API)', () => {
         expect(urlParams()).toEqual({ view: 'table', orderBy, orderDirection: 'desc' });
         // The sort menu shows the same sort.
         expect(text('app-task-list app-sort-menu .trigger')).toContain(
-          { title: 'Title', priority: 'Priority', dueDate: 'End date' }[orderBy]!,
+          { title: 'Title', priority: 'Priority', dueDate: 'Due Date' }[orderBy]!,
         );
       }
 

@@ -89,4 +89,14 @@ describe('DatePicker', () => {
     expect(edits).toBe(1);
     expect(clear()).toBeNull();
   });
+
+  it('omits (optional) and hides Clear when required is true', () => {
+    render('2026-10-02');
+    fixture.componentRef.setInput('required', true);
+    fixture.detectChanges();
+
+    const label = page.querySelector('label[for="task-due-date"]');
+    expect(label?.textContent).not.toContain('(optional)');
+    expect(clear()).toBeNull();
+  });
 });

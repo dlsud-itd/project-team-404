@@ -31,7 +31,7 @@ import { ArchiveAction } from '../../archive/components/archive-action/archive-a
 import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
 import { TaskQueryStore } from '../../tasks/task-organization/state/task-query.store';
 import {
-  TASK_SORT_OPTIONS,
+  ALL_TASKS_SORT_OPTIONS,
   taskSortField,
   toTaskListFilter,
 } from '../../tasks/task-organization/utils/task-query-params.util';
@@ -88,18 +88,20 @@ export class TasksPage {
   private readonly labelsApi = inject(LabelService);
   /** Filters and sort, kept in the URL next to ?tab=tasks. */
   protected readonly query = inject(TaskQueryStore);
-  protected readonly sortOptions = TASK_SORT_OPTIONS;
+  protected readonly sortOptions = ALL_TASKS_SORT_OPTIONS;
   protected readonly labels = signal<Label[]>([]);
   protected readonly labelsError = signal<string | null>(null);
 
   private readonly taskList = signal<Task[]>([]);
-  /** The server's order when a sort is picked; otherwise open first, then by due date. */
+  /** The server's order when a sort is picked; otherwise open first, then by priority, then due date. */
   protected readonly tasks = computed(() =>
     this.query.query().orderBy
       ? this.taskList()
       : [...this.taskList()].sort(
           (left, right) =>
             Number(left.completedAt !== null) - Number(right.completedAt !== null) ||
+            (left.prioritySortOrder ?? left.priorityId) -
+              (right.prioritySortOrder ?? right.priorityId) ||
             (left.dueDate ?? '9999-12-31').localeCompare(right.dueDate ?? '9999-12-31') ||
             left.taskId - right.taskId,
         ),

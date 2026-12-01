@@ -71,6 +71,8 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
       padding: 0.5rem 0.625rem;
       border: 1px solid var(--field-border);
       border-radius: 0.375rem;
+      background: var(--theme-surface);
+      color: var(--ink);
       font: inherit;
       &[aria-invalid='true'] {
         border-color: var(--error);
@@ -87,23 +89,33 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
     }
     button {
       padding: 0.5rem 0.875rem;
-      border: 1px solid var(--ink);
+      border: 1px solid var(--field-border);
       border-radius: 0.375rem;
       font: inherit;
       font-weight: 600;
       cursor: pointer;
+      transition:
+        background-color var(--duration-fast) var(--ease-out),
+        filter var(--duration-fast) var(--ease-out);
       &:disabled {
         opacity: 0.55;
         cursor: not-allowed;
       }
     }
     .save {
-      background: var(--ink);
-      color: #fff;
+      border-color: var(--theme-primary);
+      background: var(--theme-primary);
+      color: var(--on-primary);
+      &:hover:not(:disabled) {
+        filter: brightness(1.08);
+      }
     }
     .cancel {
       background: var(--theme-surface);
       color: var(--ink);
+      &:hover:not(:disabled) {
+        background: var(--hover-bg);
+      }
     }
     input:focus-visible,
     button:focus-visible {

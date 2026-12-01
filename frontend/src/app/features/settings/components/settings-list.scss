@@ -155,6 +155,30 @@ h3 {
   stroke-linejoin: round;
 }
 
+.action.primary-action {
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.9375rem;
+  border-color: var(--theme-primary);
+  border-radius: 0.5rem;
+  background: var(--theme-primary);
+  color: var(--on-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--elevation-1);
+  transition:
+    filter var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+
+  &:hover:not(:disabled) {
+    background: var(--theme-primary);
+    filter: brightness(1.08);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
 .action.danger {
   border-color: color-mix(in srgb, var(--error) 35%, transparent);
   color: var(--error);

@@ -490,19 +490,26 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     });
 
     // FE-SCH-10
-    it('clears only the due date when only the due date changed', async () => {
+    it('clears only the end date when only the end date changed', async () => {
       await startSignedIn();
-      await openEdit({ ...SCHEDULED, scheduledDate: '2026-11-18' });
+      const nonRecurring = {
+        ...SCHEDULED,
+        recurrence: 'none' as const,
+        scheduledDate: '2026-11-18',
+        dueDate: '2026-11-20',
+      };
+      await openEdit(nonRecurring);
 
-      click('button[aria-label="Clear due date"]');
+      expect(el('button[aria-label="Clear start date"]')).toBeNull();
+      click('button[aria-label="Clear end date"]');
       await submit();
 
-      const start = expectPut('schedule');
-      expect(start.request.body).toEqual({ scheduledDate: null });
-      start.flush({ ...SCHEDULED, scheduledDate: null });
+      const due = expectPut('due-date');
+      expect(due.request.body).toEqual({ dueDate: null });
+      due.flush({ ...nonRecurring, dueDate: null });
       await settle();
 
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
+      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/recurrence`);
       expect(text('.form-notice')).toBe('Changes saved.');
     });
@@ -568,14 +575,14 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await openNewTask();
 
       type('#task-title', 'Submit');
-      type('#task-due-date', '2026-11-20');
+      type('#task-due-date', '2026-12-20');
       await submit();
 
       const req = http.expectOne(TASKS_API);
-      expect(req.request.body.dueDate).toBe('2026-11-20');
-      req.flush(apiTask({ id: 9, title: 'Submit', dueDate: '2026-11-20' }), status(201, 'Created'));
+      expect(req.request.body.dueDate).toBe('2026-12-20');
+      req.flush(apiTask({ id: 9, title: 'Submit', dueDate: '2026-12-20' }), status(201, 'Created'));
       await settle();
-      expect(itemMeta()).toContain('Ends Nov 20');
+      expect(itemMeta()).toContain('Ends Dec 20');
     });
   });
 

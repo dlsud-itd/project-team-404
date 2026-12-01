@@ -106,13 +106,29 @@ export class PrioritiesStore {
 
   /** Marks a level archived or active here only; ArchiveService sends the request. */
   setArchivedLocal(id: number, isArchived: boolean): void {
-    this.list.update((levels) =>
-      levels.map((level) =>
-        level.id === id
-          ? { ...level, isArchived, archivedAt: isArchived ? new Date().toISOString() : null }
-          : level,
-      ),
-    );
+    this.list.update((levels) => {
+      const target = levels.find((level) => level.id === id);
+      const movedCount = isArchived && target && target.taskCount ? target.taskCount : 0;
+      const fallbackId = isArchived
+        ? (levels.find((level) => level.isDefault && !level.isArchived && level.id !== id)?.id ??
+          levels.find((level) => !level.isArchived && level.id !== id)?.id)
+        : undefined;
+
+      return levels.map((level) => {
+        if (level.id === id) {
+          return {
+            ...level,
+            isArchived,
+            archivedAt: isArchived ? new Date().toISOString() : null,
+            ...(isArchived && level.taskCount !== null ? { taskCount: 0 } : {}),
+          };
+        }
+        if (movedCount > 0 && level.id === fallbackId && level.taskCount !== null) {
+          return { ...level, taskCount: level.taskCount + movedCount };
+        }
+        return level;
+      });
+    });
   }
 
   /**

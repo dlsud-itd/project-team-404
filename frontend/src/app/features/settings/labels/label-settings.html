@@ -16,7 +16,9 @@
 @if (loading()) {
   <p class="status" role="status">Loading labels…</p>
 } @else if (!loadError()) {
-  <button type="button" class="action" (click)="createOpen.set(true)">+ New label</button>
+  <button type="button" class="action primary-action" (click)="createOpen.set(true)">
+    + New label
+  </button>
 
   <ul
     class="list"

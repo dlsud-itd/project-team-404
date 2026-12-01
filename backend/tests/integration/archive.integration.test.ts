@@ -424,16 +424,17 @@ integrationDescribe('archive integration', () => {
     );
     expect(archivedTasks.status).toBe(200);
     expect(ids(archivedTasks.body).sort((a, b) => a - b)).toEqual(
-      [archivedTask.id, archivedOverdueTask.id].sort((a, b) => a - b)
+      [
+        archivedTask.id,
+        archivedOverdueTask.id,
+        archivedProjectTask.id,
+        archivedProjectOverdueTask.id,
+      ].sort((a, b) => a - b)
     );
     expect(archivedTasks.body[0]).toMatchObject({
       isArchived: true,
       archivedAt: expect.any(String),
     });
-    expect(ids(archivedTasks.body)).not.toContain(archivedProjectTask.id);
-    expect(ids(archivedTasks.body)).not.toContain(
-      archivedProjectOverdueTask.id
-    );
 
     const activeLabels = await apiRequest('GET', '/api/labels', account.token);
     expect(activeLabels.status).toBe(200);

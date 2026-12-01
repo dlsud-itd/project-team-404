@@ -20,6 +20,8 @@ export class DatePicker {
   readonly label = input.required<string>();
   /** YYYY-MM-DD; the browser's picker won't offer earlier days. */
   readonly min = input<string | null>(null);
+  /** When true, omits "(optional)" and hides the Clear button. */
+  readonly required = input(false);
   readonly error = input<string | null>(null);
   /** The user changed the date. */
   readonly edited = output();
