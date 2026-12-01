@@ -8,6 +8,7 @@ import { TaskArchivedError } from '../../../shared/errors/task-archived.error';
 import { TaskNotDueYetError } from '../../../shared/errors/task-not-due-yet.error';
 import { getNextTaskPosition } from './get-next-task-position.query';
 import { randomUUID } from 'node:crypto';
+import { currentDateInTimeZone } from '../../../task-scheduling/utils/recurrence-instances.util';
 
 const recurrenceService = new RecurrenceService();
 const taskInclude = {
@@ -46,6 +47,87 @@ async function updateTaskInTransaction(
 
   const completing = input.isDone === true && !currentTask.isDone;
   const uncompleting = input.isDone === false && currentTask.isDone;
+  const oldRecurrence = currentTask.recurrence ?? 'none';
+  const recurrence = input.recurrence ?? oldRecurrence;
+  const recurrenceDays =
+    input.recurrenceDays ??
+    (recurrence !== oldRecurrence ? [] : (currentTask.recurrenceDays ?? []));
+  const recurrenceInterval =
+    recurrence === 'monthly'
+      ? (input.recurrenceInterval ??
+        (recurrence !== oldRecurrence
+          ? 1
+          : (currentTask.recurrenceInterval ?? 1)))
+      : 1;
+  const recurrenceEndDate =
+    input.recurrenceEndDate === undefined
+      ? recurrence === 'none'
+        ? null
+        : currentTask.recurrenceEndDate
+      : input.recurrenceEndDate
+        ? new Date(`${input.recurrenceEndDate}T00:00:00.000Z`)
+        : null;
+  const recurrenceRuleChanged =
+    recurrence !== oldRecurrence ||
+    !sameDays(recurrenceDays, currentTask.recurrenceDays ?? []) ||
+    recurrenceInterval !== (currentTask.recurrenceInterval ?? 1) ||
+    (recurrenceEndDate?.toISOString().slice(0, 10) ?? null) !==
+      (currentTask.recurrenceEndDate?.toISOString().slice(0, 10) ?? null);
+  const startsRecurring = oldRecurrence === 'none' && recurrence !== 'none';
+  const recurring = recurrence !== 'none';
+  const recurrenceOwner =
+    recurring &&
+    (startsRecurring ||
+      recurrenceRuleChanged ||
+      !currentTask.recurrenceAnchorDate)
+      ? await transaction.user.findUnique({
+          where: { id: userId },
+          select: { timezone: true },
+        })
+      : null;
+  const recurrenceTimeZone = recurrenceOwner?.timezone ?? 'UTC';
+  const recurrenceToday =
+    recurring && recurrenceOwner
+      ? currentDateInTimeZone(recurrenceTimeZone)
+      : null;
+  const recurrenceStartDate = startsRecurring
+    ? input.scheduledDate ||
+      (currentTask.scheduledDate
+        ? dateKey(currentTask.scheduledDate)
+        : currentTask.dueDate
+          ? dateKey(currentTask.dueDate)
+          : recurrenceToday)
+    : null;
+  const recurrenceSeriesId = !recurring
+    ? null
+    : startsRecurring || (recurrenceRuleChanged && oldRecurrence !== 'none')
+      ? randomUUID()
+      : currentTask.recurrenceSeriesId;
+  const scheduledDateChanged =
+    input.scheduledDate !== undefined &&
+    input.scheduledDate !==
+      (currentTask.scheduledDate?.toISOString().slice(0, 10) ?? null);
+  if (
+    currentTask.recurrenceSeriesId &&
+    oldRecurrence !== 'none' &&
+    (recurrenceRuleChanged || scheduledDateChanged || !recurring)
+  ) {
+    await transaction.task.updateMany({
+      where: {
+        recurrenceSeriesId: currentTask.recurrenceSeriesId,
+        id: { not: taskId },
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    });
+  }
+  const recurrenceAnchorDate = recurring
+    ? recurrenceRuleChanged ||
+      startsRecurring ||
+      !currentTask.recurrenceAnchorDate
+      ? new Date(`${recurrenceToday!.slice(0, 7)}-01T00:00:00.000Z`)
+      : currentTask.recurrenceAnchorDate
+    : null;
   if (completing) {
     await assertOccurrenceIsDue(transaction, userId, currentTask);
   }
@@ -118,14 +200,39 @@ async function updateTaskInTransaction(
               : null,
           }
         : {}),
-      ...(input.dueDate !== undefined
+      ...(startsRecurring && recurrenceStartDate
+        ? { scheduledDate: new Date(`${recurrenceStartDate}T00:00:00.000Z`) }
+        : {}),
+      ...(input.dueDate !== undefined && !recurring
         ? {
             dueDate: input.dueDate
               ? new Date(`${input.dueDate}T00:00:00.000Z`)
               : null,
           }
         : {}),
-      ...toRecurrenceData(input),
+      ...(recurring ? { dueDate: null } : {}),
+      ...(recurrenceRuleChanged || startsRecurring || !recurring
+        ? {
+            recurrenceSeriesId,
+            recurrenceAnchorDate,
+          }
+        : {}),
+      ...toRecurrenceData({
+        ...input,
+        ...(input.recurrence !== undefined
+          ? {
+              recurrenceDays,
+              recurrenceInterval,
+              recurrenceAnchorDate,
+              recurrenceEndDate:
+                input.recurrenceEndDate === undefined
+                  ? currentTask.recurrenceEndDate
+                    ? dateKey(currentTask.recurrenceEndDate)
+                    : null
+                  : input.recurrenceEndDate,
+            }
+          : {}),
+      }),
       ...(input.priority !== undefined || input.priorityId !== undefined
         ? { priorityId: priorityLevel!.id }
         : {}),
@@ -199,41 +306,61 @@ async function updateTaskInTransaction(
     });
     const next = recurrenceService.createNextOccurrence(updatedTask, timezone);
     if (next) {
-      const dueDate = new Date(`${next.dueDate}T00:00:00.000Z`);
-      await transaction.task.create({
-        data: {
-          userId: updatedTask.userId,
-          projectId: updatedTask.projectId,
-          position: await getNextTaskPosition(
-            transaction,
-            updatedTask.userId,
-            updatedTask.projectId,
-            false
-          ),
-          title: updatedTask.title,
-          description: updatedTask.description,
-          priorityId: updatedTask.priorityId,
-          scheduledDate: next.scheduledDate
-            ? new Date(`${next.scheduledDate}T00:00:00.000Z`)
-            : null,
-          dueDate,
-          recurrence: updatedTask.recurrence ?? 'none',
-          recurrenceDays: updatedTask.recurrenceDays ?? [],
-          recurrenceEndDate: updatedTask.recurrenceEndDate,
+      const nextDate = new Date(`${next.scheduledDate}T00:00:00.000Z`);
+      const existingNext = await transaction.task.findFirst({
+        where: {
           recurrenceSeriesId: seriesId,
-          isDone: false,
-          doneAt: null,
-          taskLabels: {
-            create: updatedTask.taskLabels.map(({ labelId }) => ({
-              labelId,
-            })),
-          },
+          scheduledDate: nextDate,
+          deletedAt: null,
         },
+        select: { id: true },
       });
+      if (!existingNext)
+        await transaction.task.create({
+          data: {
+            userId: updatedTask.userId,
+            projectId: updatedTask.projectId,
+            position: await getNextTaskPosition(
+              transaction,
+              updatedTask.userId,
+              updatedTask.projectId,
+              false
+            ),
+            title: updatedTask.title,
+            description: updatedTask.description,
+            priorityId: updatedTask.priorityId,
+            scheduledDate: nextDate,
+            dueDate: null,
+            recurrence: updatedTask.recurrence ?? 'none',
+            recurrenceDays: updatedTask.recurrenceDays ?? [],
+            recurrenceInterval: updatedTask.recurrenceInterval ?? 1,
+            recurrenceAnchorDate: updatedTask.recurrenceAnchorDate,
+            recurrenceEndDate: updatedTask.recurrenceEndDate,
+            recurrenceSeriesId: seriesId,
+            isDone: false,
+            doneAt: null,
+            taskLabels: {
+              create: updatedTask.taskLabels.map(({ labelId }) => ({
+                labelId,
+              })),
+            },
+          },
+        });
     }
   }
 
   return updatedTask;
+}
+
+function sameDays(left: readonly number[], right: readonly number[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every((day, index) => day === right[index])
+  );
+}
+
+function dateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
 
 /**

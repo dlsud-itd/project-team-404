@@ -55,7 +55,10 @@ export class TaskSchedulingService {
     recurrence: 'none' | 'daily' | 'weekly' | 'monthly' | null,
     rule: Pick<
       TaskScheduleUpdateInput,
-      'recurrenceDays' | 'recurrenceEndDate'
+      | 'recurrenceDays'
+      | 'recurrenceInterval'
+      | 'recurrenceEndDate'
+      | 'scheduledDate'
     > = {}
   ) {
     this.assertTaskActive(task);
@@ -65,6 +68,9 @@ export class TaskSchedulingService {
       {
         recurrence,
         ...rule,
+        ...(rule.recurrenceDays === undefined && recurrence !== task.recurrence
+          ? { recurrenceDays: [] }
+          : {}),
       }
     );
     if (!updated) {

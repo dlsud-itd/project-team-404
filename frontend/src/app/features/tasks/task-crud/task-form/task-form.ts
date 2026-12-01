@@ -30,17 +30,17 @@ import { RecurrencePicker } from '../../task-scheduling/components/recurrence-pi
 import {
   DEFAULT_TASK_RECURRENCE,
   type RecurrenceEnds,
-  type Weekday,
 } from '../../task-scheduling/types/task-scheduling.types';
 import { endAfterStartValidator } from '../../task-scheduling/validators/end-after-start.validator';
-import { recurrenceRequiresDueDateValidator } from '../../task-scheduling/validators/recurrence-requires-due-date.validator';
 import { recurrenceRuleValidator } from '../../task-scheduling/validators/recurrence-rule.validator';
 import { StreakDetail } from '../../task-streaks/components/streak-detail/streak-detail';
+import { TaskStreaksService } from '../../task-streaks/services/task-streaks.service';
 import { mapTaskError } from '../mappers/task-error.mapper';
 import { TaskService } from '../services/task.service';
 import { taskTitleValidator } from '../validators/task-title.validator';
 import { LabelService, type Label } from '../../task-organization/services/label.service';
 import { ArchiveAction } from '../../../archive/components/archive-action/archive-action';
+import { ConfirmDialog } from '../../../archive/components/confirm-dialog/confirm-dialog';
 import {
   type ArchiveHooks,
   ArchiveUndoService,
@@ -49,6 +49,11 @@ import {
 export type TaskFormMode = 'create' | 'edit';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
+
+function dateKey(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
 @Component({
   selector: 'app-task-form',
@@ -59,12 +64,13 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
     RecurrencePicker,
     StreakDetail,
     ArchiveAction,
+    ConfirmDialog,
   ],
   templateUrl: './task-form.html',
   styleUrl: './task-form.scss',
   host: {
     '[class.in-dialog]': 'dialog',
-    '(document:keydown.escape)': 'dialog && cancel()',
+    '(document:keydown.escape)': 'dialog && pendingStreakLoss() === null && cancel()',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -88,6 +94,7 @@ export class TaskForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly archiveUndo = inject(ArchiveUndoService);
+  private readonly streaks = inject(TaskStreaksService);
 
   /** What the new-task popup asked for; null on the edit page. */
   private readonly popup = this.tasksStore.creating();
@@ -101,6 +108,7 @@ export class TaskForm implements OnInit {
   protected listUrl = '/projects';
 
   protected readonly titleMax = TASK_TITLE_MAX_LENGTH;
+  protected readonly today = dateKey(new Date());
   /** The user's levels in their order, plus the edited task's level if it is no longer among them. */
   protected readonly priorities = computed(() => {
     const options = this.prioritiesStore
@@ -157,6 +165,9 @@ export class TaskForm implements OnInit {
   protected readonly serverErrors = signal<Partial<Record<TaskField, string>>>({});
   protected readonly labels = signal<Label[]>([]);
   protected readonly labelsError = signal<string | null>(null);
+  protected readonly pendingStreakLoss = signal<number | null>(null);
+  private readonly loadingStreakWarning = signal(false);
+  private recurrenceChangeConfirmed = false;
 
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
@@ -168,8 +179,10 @@ export class TaskForm implements OnInit {
       scheduledDate: [''],
       dueDate: [''],
       recurrence: [DEFAULT_TASK_RECURRENCE],
-      /** Weekly repeats only. */
-      recurrenceDays: [[] as Weekday[]],
+      /** Weekdays for weekly repeats or 1st, 15th, and last day for monthly repeats. */
+      recurrenceDays: [[] as number[]],
+      recurrenceInterval: [1],
+      recurrenceIntervalCustom: [false],
       recurrenceEnds: ['never' as RecurrenceEnds],
       /** YYYY-MM-DD; only used when recurrenceEnds is 'date'. */
       recurrenceEndDate: [''],
@@ -177,11 +190,21 @@ export class TaskForm implements OnInit {
     {
       validators: [
         endAfterStartValidator,
-        recurrenceRequiresDueDateValidator,
         recurrenceRuleValidator,
+        (group) => {
+          const startDate: unknown = group.get('scheduledDate')?.value;
+          const startDateChanged = this.mode === 'create' || group.get('scheduledDate')?.dirty;
+          return startDateChanged &&
+            typeof startDate === 'string' &&
+            !!startDate &&
+            startDate < this.today
+            ? { startDateInPast: true }
+            : null;
+        },
       ],
     },
   );
+  private lastRecurrence = DEFAULT_TASK_RECURRENCE;
 
   constructor() {
     // An archived task can be read but not edited.
@@ -283,7 +306,14 @@ export class TaskForm implements OnInit {
 
   /** In edit mode, Save stays off until something actually changed. */
   protected canSave(): boolean {
-    if (this.submitting() || this.archived()) return false;
+    if (
+      this.submitting() ||
+      this.archived() ||
+      this.form.hasError('startDateInPast') ||
+      this.form.hasError('recurrenceIntervalInvalid')
+    ) {
+      return false;
+    }
     if (this.mode === 'create') return true;
     const { details, schedule } = this.changes();
     return (
@@ -302,7 +332,43 @@ export class TaskForm implements OnInit {
       return;
     }
     if (this.mode === 'create') this.create();
-    else this.update();
+    else if (
+      this.task()?.recurrence !== 'none' &&
+      this.recurrenceRuleChanged() &&
+      !this.recurrenceChangeConfirmed
+    ) {
+      this.loadStreakWarning();
+    } else this.update();
+  }
+
+  protected recurrenceWarning(): string {
+    const streak = this.pendingStreakLoss() ?? 0;
+    const recurrence = this.task()?.recurrence;
+    const period =
+      recurrence === 'daily'
+        ? streak === 1
+          ? 'day'
+          : 'days'
+        : recurrence === 'weekly'
+          ? streak === 1
+            ? 'week'
+            : 'weeks'
+          : streak === 1
+            ? 'month'
+            : 'months';
+    return `Changing this repeat rule will reset your current streak of ${streak} ${period}. Continue?`;
+  }
+
+  protected confirmRecurrenceChange(): void {
+    if (this.pendingStreakLoss() === null) return;
+    this.pendingStreakLoss.set(null);
+    this.recurrenceChangeConfirmed = true;
+    this.update();
+  }
+
+  protected cancelRecurrenceChange(): void {
+    this.pendingStreakLoss.set(null);
+    this.recurrenceChangeConfirmed = false;
   }
 
   protected cancel(): void {
@@ -321,6 +387,43 @@ export class TaskForm implements OnInit {
     }
   }
 
+  protected recurrenceEdited(): void {
+    const recurrence = this.form.controls.recurrence.value;
+    const scheduledDate = this.form.controls.scheduledDate;
+    const dueDate = this.form.controls.dueDate;
+    const changed = recurrence !== this.lastRecurrence;
+
+    if (recurrence !== 'none' && changed) {
+      const startDate = scheduledDate.value || dueDate.value || this.today;
+      if (!scheduledDate.value) scheduledDate.setValue(startDate);
+      dueDate.setValue('');
+      const [year, month, day] = startDate.split('-').map(Number);
+      const localStart = new Date(year, month - 1, day);
+      this.form.controls.recurrenceDays.setValue(
+        recurrence === 'weekly'
+          ? [localStart.getDay()]
+          : recurrence === 'monthly'
+            ? [day <= 1 ? 1 : day <= 15 ? 15 : 32]
+            : [],
+      );
+    } else if (changed) {
+      this.form.controls.recurrenceDays.setValue([]);
+    }
+    if (recurrence !== 'monthly') {
+      this.form.controls.recurrenceInterval.setValue(1);
+      this.form.controls.recurrenceIntervalCustom.setValue(false);
+    }
+    this.lastRecurrence = recurrence;
+    this.clearServerError('recurrence');
+  }
+
+  protected endDateMin(): string {
+    if (this.mode !== 'create') return this.form.controls.scheduledDate.value || '';
+    return this.form.controls.scheduledDate.value > this.today
+      ? this.form.controls.scheduledDate.value
+      : this.today;
+  }
+
   protected toggleLabel(labelId: number, event: Event): void {
     if (this.archived()) return;
     const target = event.target;
@@ -336,18 +439,24 @@ export class TaskForm implements OnInit {
     const server = this.serverErrors()[field];
     if (server) return server;
 
-    if (field === 'dueDate' && this.form.hasError('recurrenceWithoutDueDate')) {
-      return 'Repeating tasks need an end date.';
-    }
     if (field === 'dueDate' && this.form.hasError('endBeforeStart')) {
       return "The end date can't be before the start date.";
     }
+    if (field === 'scheduledDate' && this.form.hasError('startDateInPast')) {
+      return "The start date can't be before today.";
+    }
+    if (field === 'recurrenceInterval' && this.form.hasError('recurrenceIntervalInvalid')) {
+      return 'Enter a whole number between 2 and 11.';
+    }
     if (field === 'recurrenceDays') {
-      return this.form.hasError('recurrenceDaysRequired') ? 'Pick at least one day.' : null;
+      if (!this.form.hasError('recurrenceDaysRequired')) return null;
+      return this.form.controls.recurrence.value === 'monthly'
+        ? 'Pick at least one date.'
+        : 'Pick at least one day.';
     }
     if (field === 'recurrenceEndDate') {
-      if (this.form.hasError('recurrenceEndBeforeDueDate')) {
-        return "Repeating can't stop before the task's end date.";
+      if (this.form.hasError('recurrenceEndBeforeStartDate')) {
+        return "Repeating can't stop before the task's start date.";
       }
       // Only once the user has tried to save, so picking "Date" doesn't flash an error.
       const endDate = this.form.controls.recurrenceEndDate;
@@ -372,6 +481,7 @@ export class TaskForm implements OnInit {
   }
 
   private fill(task: Task): void {
+    const recurrenceDays = this.defaultRecurrenceDays(task);
     this.form.reset({
       title: task.title,
       description: task.description ?? '',
@@ -379,12 +489,29 @@ export class TaskForm implements OnInit {
       projectId: task.projectId,
       labelIds: task.labels.map((label) => label.labelId),
       scheduledDate: task.scheduledDate ?? '',
-      dueDate: task.dueDate ?? '',
+      dueDate: task.recurrence === 'none' ? (task.dueDate ?? '') : '',
       recurrence: task.recurrence,
-      recurrenceDays: task.recurrenceDays,
+      recurrenceDays,
+      recurrenceInterval: task.recurrenceInterval ?? 1,
+      recurrenceIntervalCustom: task.recurrence === 'monthly' && (task.recurrenceInterval ?? 1) > 2,
       recurrenceEnds: task.recurrenceEndDate ? 'date' : 'never',
       recurrenceEndDate: task.recurrenceEndDate ?? '',
     });
+    this.lastRecurrence = task.recurrence;
+  }
+
+  private defaultRecurrenceDays(task: Task): number[] {
+    if (task.recurrenceDays.length) {
+      return task.recurrence === 'monthly'
+        ? [...new Set(task.recurrenceDays.map(monthDayChoice))].sort((left, right) => left - right)
+        : task.recurrenceDays;
+    }
+    if (task.recurrence === 'none') return task.recurrenceDays;
+    const startDate = task.scheduledDate ?? task.dueDate ?? this.today;
+    const [year, month, day] = startDate.split('-').map(Number);
+    if (task.recurrence === 'weekly') return [new Date(year, month - 1, day).getDay()];
+    if (task.recurrence === 'monthly') return [monthDayChoice(day)];
+    return [];
   }
 
   /** As the API expects them: trimmed, with empty optional fields as null. */
@@ -398,6 +525,7 @@ export class TaskForm implements OnInit {
       dueDate,
       recurrence,
       recurrenceDays,
+      recurrenceInterval,
       recurrenceEnds,
       recurrenceEndDate,
     } = this.form.getRawValue();
@@ -408,10 +536,11 @@ export class TaskForm implements OnInit {
       title: title.trim(),
       description: description.trim() || null,
       scheduledDate: scheduledDate || null,
-      dueDate: dueDate || null,
+      dueDate: recurrence === 'none' ? dueDate || null : null,
       recurrence,
-      // Hidden parts of the rule are dropped, e.g. the days after switching from weekly to daily.
-      recurrenceDays: recurrence === 'weekly' ? recurrenceDays : [],
+      // Drop selected days after switching from weekly/monthly to another recurrence.
+      recurrenceDays: recurrence === 'weekly' || recurrence === 'monthly' ? recurrenceDays : [],
+      recurrenceInterval: recurrence === 'monthly' ? recurrenceInterval : 1,
       recurrenceEndDate:
         recurrence !== 'none' && recurrenceEnds === 'date' ? recurrenceEndDate || null : null,
     };
@@ -424,20 +553,28 @@ export class TaskForm implements OnInit {
 
     const values = this.values();
     const { details, schedule } = changes;
+    const currentRecurrenceDays = this.defaultRecurrenceDays(task);
     if (values.title !== task.title) details.title = values.title;
     if (values.description !== task.description) details.description = values.description;
     if (values.priorityId !== task.priorityId) details.priorityId = values.priorityId;
     if (values.projectId !== task.projectId) details.projectId = values.projectId;
     if (values.scheduledDate !== task.scheduledDate) schedule.scheduledDate = values.scheduledDate;
-    if (values.dueDate !== task.dueDate) schedule.dueDate = values.dueDate;
+    if (
+      values.dueDate !== task.dueDate &&
+      (values.recurrence === 'none' || task.recurrence === 'none')
+    ) {
+      schedule.dueDate = values.dueDate;
+    }
     // The rule is saved as a whole, so any part changing sends all of it.
     if (
       values.recurrence !== task.recurrence ||
-      values.recurrenceDays.join() !== task.recurrenceDays.join() ||
+      values.recurrenceDays.join() !== currentRecurrenceDays.join() ||
+      values.recurrenceInterval !== (task.recurrenceInterval ?? 1) ||
       values.recurrenceEndDate !== task.recurrenceEndDate
     ) {
       schedule.recurrence = values.recurrence;
       schedule.recurrenceDays = values.recurrenceDays;
+      schedule.recurrenceInterval = values.recurrenceInterval;
       schedule.recurrenceEndDate = values.recurrenceEndDate;
     }
     return changes;
@@ -499,6 +636,7 @@ export class TaskForm implements OnInit {
       )
       .subscribe({
         next: () => {
+          this.recurrenceChangeConfirmed = false;
           const updated = this.task();
           if (updated) {
             this.fill(updated);
@@ -508,6 +646,37 @@ export class TaskForm implements OnInit {
         },
         // The store keeps whatever part did save, so Save then offers only what is left.
         error: (error: unknown) => this.showError(error),
+      });
+  }
+
+  private recurrenceRuleChanged(): boolean {
+    const task = this.task();
+    if (!task) return false;
+    const values = this.values();
+    return (
+      values.recurrence !== task.recurrence ||
+      values.recurrenceDays.join() !== this.defaultRecurrenceDays(task).join() ||
+      values.recurrenceInterval !== (task.recurrenceInterval ?? 1) ||
+      values.recurrenceEndDate !== task.recurrenceEndDate
+    );
+  }
+
+  private loadStreakWarning(): void {
+    const task = this.task();
+    if (!task || this.loadingStreakWarning()) return;
+    this.loadingStreakWarning.set(true);
+    this.streaks
+      .get(task.taskId)
+      .pipe(
+        finalize(() => this.loadingStreakWarning.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (streak) => {
+          if (streak.currentStreak > 0) this.pendingStreakLoss.set(streak.currentStreak);
+          else this.update();
+        },
+        error: () => this.formError.set('Could not load the current streak. Please try again.'),
       });
   }
 
@@ -523,4 +692,9 @@ export class TaskForm implements OnInit {
     if (field) this.serverErrors.set({ [field]: message });
     else this.formError.set(message);
   }
+}
+
+function monthDayChoice(day: number): number {
+  if (day === 1 || day === 15 || day === 32) return day;
+  return day < 9 ? 1 : day < 23 ? 15 : 32;
 }

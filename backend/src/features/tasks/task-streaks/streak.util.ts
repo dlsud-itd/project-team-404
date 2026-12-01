@@ -15,7 +15,8 @@ export function addDays(date: string, days: number) {
 
 export function longestConsecutiveDates(
   dates: string[],
-  recurrence: 'daily' | 'weekly' | 'monthly' | 'none'
+  recurrence: 'daily' | 'weekly' | 'monthly' | 'none',
+  recurrenceInterval = 1
 ) {
   const unique = [...new Set(dates)].sort();
   if (unique.length === 0) return 0;
@@ -28,7 +29,7 @@ export function longestConsecutiveDates(
       recurrence === 'weekly'
         ? diffDays(previous, next) === 7
         : recurrence === 'monthly'
-          ? diffMonths(previous, next) === 1
+          ? diffMonths(previous, next) === recurrenceInterval
           : diffDays(previous, next) === 1;
     if (consecutive) current++;
     else current = 1;

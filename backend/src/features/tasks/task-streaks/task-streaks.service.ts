@@ -4,6 +4,7 @@ import {
   localDateString,
   longestConsecutiveDates,
 } from './streak.util';
+import { getNextOccurrence } from '../task-scheduling/utils/next-occurrence.util';
 
 export class TaskStreaksService {
   async getTaskStreak(taskId: number, userId: string) {
@@ -63,7 +64,12 @@ export class TaskStreaksService {
     }
 
     const recurrence = task.recurrence as 'daily' | 'weekly' | 'monthly';
-    const longestStreak = longestConsecutiveDates(dates, recurrence);
+    const recurrenceInterval = task.recurrenceInterval ?? 1;
+    const longestStreak = longestConsecutiveDates(
+      dates,
+      recurrence,
+      recurrenceInterval
+    );
     const lastCompletedOn = dates.at(-1) ?? null;
     let currentStreak = 0;
     if (dates.length > 0) {
@@ -75,7 +81,7 @@ export class TaskStreaksService {
           recurrence === 'weekly'
             ? diffDays(previous, current) === 7
             : recurrence === 'monthly'
-              ? diffMonths(previous, current) === 1
+              ? diffMonths(previous, current) === recurrenceInterval
               : diffDays(previous, current) === 1;
         if (!consecutive) break;
         streak++;
@@ -90,7 +96,14 @@ export class TaskStreaksService {
     const nextOccurrenceOn =
       lastCompletedOn === null
         ? null
-        : recurringNextDate(lastCompletedOn, recurrence);
+        : recurringNextDate(
+            lastCompletedOn,
+            recurrence,
+            timezone,
+            task.recurrenceDays ?? [],
+            recurrenceInterval,
+            task.recurrenceAnchorDate
+          );
 
     return {
       taskId,
@@ -99,6 +112,7 @@ export class TaskStreaksService {
       lastCompletedOn,
       nextOccurrenceOn:
         nextOccurrenceOn && nextOccurrenceOn >= today ? nextOccurrenceOn : null,
+      ...(recurrenceInterval === 1 ? {} : { recurrenceInterval }),
       timezone,
     };
   }
@@ -142,13 +156,15 @@ export class TaskStreaksService {
         .map((event) => event.completedOn.toISOString().slice(0, 10))
         .sort();
       const recurrence = task.recurrence as 'daily' | 'weekly' | 'monthly';
+      const recurrenceInterval = task.recurrenceInterval ?? 1;
       let streak = 1;
       for (let index = dates.length - 1; index > 0; index--) {
         const consecutive =
           recurrence === 'weekly'
             ? diffDays(dates[index - 1]!, dates[index]!) === 7
             : recurrence === 'monthly'
-              ? diffMonths(dates[index - 1]!, dates[index]!) === 1
+              ? diffMonths(dates[index - 1]!, dates[index]!) ===
+                recurrenceInterval
               : diffDays(dates[index - 1]!, dates[index]!) === 1;
         if (!consecutive) break;
         streak++;
@@ -158,14 +174,26 @@ export class TaskStreaksService {
         recurrence === 'daily' &&
         lastCompletedOn !== today &&
         lastCompletedOn !== addDays(today, -1);
-      const nextOccurrenceOn = recurringNextDate(lastCompletedOn, recurrence);
+      const nextOccurrenceOn = recurringNextDate(
+        lastCompletedOn,
+        recurrence,
+        timezone,
+        task.recurrenceDays,
+        recurrenceInterval,
+        task.recurrenceAnchorDate
+      );
       result.push({
         taskId: task.id,
         title: task.title,
         currentStreak: missed ? 0 : streak,
-        longestStreak: longestConsecutiveDates(dates, recurrence),
+        longestStreak: longestConsecutiveDates(
+          dates,
+          recurrence,
+          recurrenceInterval
+        ),
         lastCompletedOn,
         nextOccurrenceOn: nextOccurrenceOn >= today ? nextOccurrenceOn : null,
+        ...(recurrenceInterval === 1 ? {} : { recurrenceInterval }),
       });
     }
     return result
@@ -193,11 +221,20 @@ function diffMonths(left: string, right: string) {
 
 function recurringNextDate(
   date: string,
-  recurrence: 'daily' | 'weekly' | 'monthly'
+  recurrence: 'daily' | 'weekly' | 'monthly',
+  timezone: string,
+  recurrenceDays: number[],
+  recurrenceInterval: number,
+  recurrenceAnchorDate: Date | null
 ) {
-  if (recurrence === 'daily') return addDays(date, 1);
-  if (recurrence === 'weekly') return addDays(date, 7);
-  const value = new Date(`${date}T00:00:00.000Z`);
-  value.setUTCMonth(value.getUTCMonth() + 1);
-  return value.toISOString().slice(0, 10);
+  return getNextOccurrence(
+    date,
+    recurrence,
+    timezone,
+    recurrenceDays,
+    recurrenceInterval,
+    recurrenceAnchorDate
+  )
+    .toISOString()
+    .slice(0, 10);
 }

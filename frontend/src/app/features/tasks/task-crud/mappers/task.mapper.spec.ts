@@ -11,6 +11,7 @@ const API_TASK: ApiTask = {
   dueDate: '2026-10-02',
   recurrence: 'weekly',
   recurrenceDays: [],
+  recurrenceInterval: 1,
   recurrenceEndDate: null,
   isDone: false,
   doneAt: null,
@@ -31,6 +32,7 @@ describe('toTask', () => {
       dueDate: '2026-10-02',
       recurrence: 'weekly',
       recurrenceDays: [],
+      recurrenceInterval: 1,
       recurrenceEndDate: null,
       completedAt: null,
       sortOrder: 0,
@@ -52,6 +54,7 @@ describe('toTask', () => {
     expect(toTask({ ...API_TASK, recurrence })).toMatchObject({
       recurrence: 'none',
       recurrenceDays: [],
+      recurrenceInterval: 1,
       recurrenceEndDate: null,
       isRecurring: false,
     });
@@ -61,6 +64,16 @@ describe('toTask', () => {
     const doneAt = '2026-10-01T10:00:00.000Z';
 
     expect(toTask({ ...API_TASK, isDone: true, doneAt }).completedAt).toBe(doneAt);
+  });
+
+  it('keeps selected month-days for a monthly task', () => {
+    expect(
+      toTask({
+        ...API_TASK,
+        recurrence: 'monthly',
+        recurrenceDays: [2, 24],
+      }).recurrenceDays,
+    ).toEqual([2, 24]);
   });
 
   it('keeps a done task completed when it has no doneAt', () => {
@@ -80,6 +93,7 @@ describe('toCreateTaskBody', () => {
         dueDate: '2026-10-02',
         recurrence: 'daily',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       }),
     ).toEqual({
@@ -91,6 +105,7 @@ describe('toCreateTaskBody', () => {
       dueDate: '2026-10-02',
       recurrence: 'daily',
       recurrenceDays: [],
+      recurrenceInterval: 1,
       recurrenceEndDate: null,
     });
   });
@@ -150,6 +165,7 @@ describe('per-user priority levels (Sprint 5)', () => {
         dueDate: null,
         recurrence: 'none',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       },
       byId,

@@ -72,6 +72,7 @@ legend {
 
 // The weekday and Ends sections sit under the main choice, with quieter headings.
 .weekdays,
+.month-days,
 .ends {
   margin-top: 0.75rem;
 
@@ -79,6 +80,80 @@ legend {
     margin-bottom: 0.25rem;
     color: var(--ink-muted);
     font-size: 0.8125rem;
+  }
+}
+
+.month-day-list {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.month-interval {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+
+  select {
+    width: auto;
+    min-width: 7rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--field-border);
+    border-radius: 0.375rem;
+    background: var(--theme-surface);
+    font: inherit;
+  }
+
+  input {
+    width: 5rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--field-border);
+    border-radius: 0.375rem;
+    background: var(--theme-surface);
+    color: var(--theme-text);
+    font: inherit;
+  }
+}
+
+.month-day {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+
+  label {
+    margin: 0;
+  }
+
+  select {
+    width: auto;
+    min-width: 4.5rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--field-border);
+    border-radius: 0.375rem;
+    background: var(--theme-surface);
+    font: inherit;
+  }
+}
+
+.add-month-day,
+.remove-month-day {
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--theme-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.add-month-day {
+  margin-top: 0.375rem;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 }
 

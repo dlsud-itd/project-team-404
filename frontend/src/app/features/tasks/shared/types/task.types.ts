@@ -1,7 +1,6 @@
 import type {
   TaskRecurrence,
   TaskScheduleChanges,
-  Weekday,
 } from '../../task-scheduling/types/task-scheduling.types';
 
 /** A label attached to a task. */
@@ -39,8 +38,10 @@ export interface ApiTask {
   scheduledDate: string | null;
   dueDate: string | null;
   recurrence: TaskRecurrence | null;
-  /** 0 = Sunday … 6 = Saturday; may be missing from older servers. */
-  recurrenceDays?: Weekday[];
+  /** 0–6 for weekly, or 1, 15, and 32 (last day) for monthly; may be missing from older servers. */
+  recurrenceDays?: number[];
+  /** Monthly interval, defaulting to one on older servers. */
+  recurrenceInterval?: number;
   /** YYYY-MM-DD; may be missing from older servers. */
   recurrenceEndDate?: string | null;
   isDone: boolean;
@@ -74,8 +75,9 @@ export interface Task {
   /** End date (when the task is due), YYYY-MM-DD, or null when the task has none. */
   dueDate: string | null;
   recurrence: TaskRecurrence;
-  /** The weekdays a weekly task repeats on; empty for other repeats. */
-  recurrenceDays: Weekday[];
+  /** Weekdays for weekly repeats; 1, 15, and 32 (last day) for monthly repeats. */
+  recurrenceDays: number[];
+  recurrenceInterval?: number;
   /** YYYY-MM-DD, the last day a repeating task may fall on; null repeats forever. */
   recurrenceEndDate: string | null;
   /** Completion timestamp, or null while the task is open. */
@@ -98,7 +100,8 @@ export interface CreateTaskRequest {
   scheduledDate?: string | null;
   dueDate: string | null;
   recurrence: TaskRecurrence;
-  recurrenceDays: Weekday[];
+  recurrenceDays: number[];
+  recurrenceInterval?: number;
   recurrenceEndDate: string | null;
 }
 
@@ -153,6 +156,7 @@ export type TaskField =
   | 'dueDate'
   | 'recurrence'
   | 'recurrenceDays'
+  | 'recurrenceInterval'
   | 'recurrenceEndDate';
 
 /** A failed task request, turned into something a page can show. */

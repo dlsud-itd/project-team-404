@@ -12,5 +12,7 @@ export type TaskScheduleUpdateInput = {
   dueDate?: string | null;
   recurrence?: 'none' | 'daily' | 'weekly' | 'monthly' | null;
   recurrenceDays?: number[];
+  recurrenceInterval?: number;
   recurrenceEndDate?: string | null;
+  recurrenceAnchorDate?: Date | null;
 };

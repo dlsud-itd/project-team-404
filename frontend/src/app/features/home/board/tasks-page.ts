@@ -292,7 +292,7 @@ export class TasksPage {
   }
 
   protected addCreatedTask(task: Task): void {
-    if (this.view() !== 'list') this.reloadView();
+    this.reloadView();
     this.taskList.update((tasks) =>
       tasks.some((item) => item.taskId === task.taskId) ? tasks : [...tasks, task],
     );

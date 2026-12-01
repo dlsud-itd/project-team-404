@@ -54,6 +54,7 @@ export function diffMonths(from: string, to: string): number {
 export function nextDueWindow(
   last: string,
   recurrence: StreakRecurrence,
+  recurrenceInterval = 1,
 ): { start: string; end: string } {
   if (recurrence === 'daily') {
     const day = addDays(last, 1);
@@ -63,7 +64,10 @@ export function nextDueWindow(
     const day = addDays(last, 7);
     return { start: day, end: day };
   }
-  return { start: addMonths(last, 1), end: addDays(addMonths(last, 2), -1) };
+  return {
+    start: addMonths(last, recurrenceInterval),
+    end: addDays(addMonths(last, recurrenceInterval + 1), -1),
+  };
 }
 
 /**
@@ -71,13 +75,17 @@ export function nextDueWindow(
  * so a weekly or monthly streak whose occurrence has passed is set to 0 here.
  */
 export function toTaskStreak(
-  api: Pick<ApiTaskStreak, 'taskId' | 'currentStreak' | 'longestStreak' | 'lastCompletedOn'>,
+  api: Pick<
+    ApiTaskStreak,
+    'taskId' | 'currentStreak' | 'longestStreak' | 'lastCompletedOn' | 'recurrenceInterval'
+  >,
   recurrence: StreakRecurrence,
   today: string,
 ): TaskStreak {
   const base = {
     taskId: api.taskId,
     recurrence,
+    ...(api.recurrenceInterval === undefined ? {} : { recurrenceInterval: api.recurrenceInterval }),
     longestStreak: api.longestStreak,
     lastCompletedOn: api.lastCompletedOn,
   };
@@ -96,7 +104,7 @@ export function toTaskStreak(
   // The streak that ended on `last`. A daily streak the server has already reset tells us only
   // that `last` itself was done.
   const runLength = Math.max(api.currentStreak, 1);
-  const { start, end } = nextDueWindow(last, recurrence);
+  const { start, end } = nextDueWindow(last, recurrence, api.recurrenceInterval ?? 1);
   if (today > end) {
     return {
       ...base,
@@ -119,17 +127,27 @@ export function toTaskStreak(
 }
 
 /** Where period `offset` (0 = the period of the last completion) begins. */
-function periodDate(anchor: string, recurrence: StreakRecurrence, offset: number): string {
+function periodDate(
+  anchor: string,
+  recurrence: StreakRecurrence,
+  offset: number,
+  recurrenceInterval: number,
+): string {
   if (recurrence === 'daily') return addDays(anchor, offset);
   if (recurrence === 'weekly') return addDays(anchor, offset * 7);
-  return addMonths(anchor, offset);
+  return addMonths(anchor, offset * recurrenceInterval);
 }
 
 /** The period, counted from the anchor's, that today falls in. */
-function periodOf(anchor: string, recurrence: StreakRecurrence, today: string): number {
+function periodOf(
+  anchor: string,
+  recurrence: StreakRecurrence,
+  today: string,
+  recurrenceInterval: number,
+): number {
   if (recurrence === 'daily') return diffDays(anchor, today);
   if (recurrence === 'weekly') return Math.floor(diffDays(anchor, today) / 7);
-  return diffMonths(anchor, today);
+  return Math.floor(diffMonths(anchor, today) / recurrenceInterval);
 }
 
 /**
@@ -143,12 +161,13 @@ export function streakPeriods(
   length: number = STREAK_STRIP_LENGTH,
 ): StreakPeriod[] {
   const { recurrence, lastCompletedOn: last, runLength } = streak;
+  const recurrenceInterval = streak.recurrenceInterval ?? 1;
   const anchor = last ?? (recurrence === 'monthly' ? addMonths(today, 0) : today);
-  const current = last ? Math.max(periodOf(anchor, recurrence, today), 0) : 0;
+  const current = last ? Math.max(periodOf(anchor, recurrence, today, recurrenceInterval), 0) : 0;
 
   const periods: StreakPeriod[] = [];
   for (let offset = current - length + 1; offset <= current; offset++) {
-    const date = periodDate(anchor, recurrence, offset);
+    const date = periodDate(anchor, recurrence, offset, recurrenceInterval);
     periods.push({ date, state: periodState(offset, current, date) });
   }
   return periods;

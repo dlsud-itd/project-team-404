@@ -259,6 +259,59 @@ end;
 $$;
 
 select
+  'recurring_task_seed_schema' as check_name,
+  case
+    when not exists (
+      select 1
+      from public.tbl_task as task
+      where task.deleted_at is null
+        and task.recurrence <> 'none'::public.task_recurrence
+        and (
+          task.scheduled_date is null
+          or task.due_date is not null
+          or task.recurrence_series_id is null
+          or task.recurrence_interval < 1
+          or (
+            task.recurrence in ('daily', 'weekly')
+            and task.recurrence_interval <> 1
+          )
+          or (task.recurrence = 'daily' and cardinality(task.recurrence_days) <> 0)
+          or (
+            task.recurrence = 'weekly'
+            and (
+              cardinality(task.recurrence_days) = 0
+              or not (task.recurrence_days <@ array[0, 1, 2, 3, 4, 5, 6]::smallint[])
+            )
+          )
+          or (
+            task.recurrence = 'monthly'
+            and (
+              cardinality(task.recurrence_days) = 0
+              or not (task.recurrence_days <@ array[1, 15, 32]::smallint[])
+              or task.recurrence_anchor_date is null
+            )
+          )
+        )
+    )
+    and exists (
+      select 1
+      from public.tbl_task as task
+      where task.deleted_at is null
+        and task.recurrence = 'monthly'::public.task_recurrence
+        and task.recurrence_interval = 1
+    )
+    and exists (
+      select 1
+      from public.tbl_task as task
+      where task.deleted_at is null
+        and task.recurrence = 'monthly'::public.task_recurrence
+        and task.recurrence_interval = 2
+    )
+      then 'PASS'
+    else 'FAIL'
+  end as result;
+
+select
   'streak_seed_series' as check_name,
   case
     when exists (
@@ -750,6 +803,18 @@ select
           and settings.dashboard_project_limit = 4
           and settings.font_size = 'large'
           and settings.font_family = 'serif'
+          and settings.theme = '{}'::jsonb
+          and not settings.theme_saved
+          and settings.dashboard_project_sort = 'custom'
+          and settings.default_project_id = (
+            select project.project_id
+            from public.tbl_project as project
+            where project.user_id = user_profile.user_id
+              and project.is_inbox
+              and project.deleted_at is null
+            order by project.project_id
+            limit 1
+          )
       )
     )
       then 'PASS'

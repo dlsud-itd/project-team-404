@@ -96,7 +96,13 @@ export class TableView {
         priorityColor: this.priorities.toneOf(task.priorityId).accent,
         scheduled: task.scheduledDate ? formatDate(task.scheduledDate) : null,
         due: task.dueDate ? formatDate(task.dueDate) : null,
-        recurrence: recurrenceSummary(task.recurrence, task.recurrenceDays, task.recurrenceEndDate),
+        recurrence: recurrenceSummary(
+          task.recurrence,
+          task.recurrenceDays,
+          task.recurrenceEndDate,
+          undefined,
+          task.recurrenceInterval ?? 1,
+        ),
         status: done ? 'Done' : task.dueDate && task.dueDate < today ? 'Overdue' : 'To do',
         notDue: availableOn ? availableOnLabel(availableOn) : null,
       };

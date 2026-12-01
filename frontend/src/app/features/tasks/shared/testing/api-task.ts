@@ -13,6 +13,7 @@ export function asApiTask(task: Task): ApiTask {
     dueDate: task.dueDate,
     recurrence: task.recurrence,
     recurrenceDays: task.recurrenceDays,
+    recurrenceInterval: task.recurrenceInterval ?? 1,
     recurrenceEndDate: task.recurrenceEndDate,
     isDone: task.completedAt !== null,
     doneAt: task.completedAt,

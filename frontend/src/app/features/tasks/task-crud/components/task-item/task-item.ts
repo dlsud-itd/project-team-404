@@ -214,8 +214,14 @@ export class TaskItem {
   /** The tint, left accent and name of the task's priority. */
   protected readonly tone = computed(() => this.priorities.toneOf(this.task().priorityId));
   protected readonly repeats = computed(() => {
-    const { recurrence, recurrenceDays, recurrenceEndDate } = this.task();
-    return recurrenceSummary(recurrence, recurrenceDays, recurrenceEndDate);
+    const { recurrence, recurrenceDays, recurrenceEndDate, recurrenceInterval } = this.task();
+    return recurrenceSummary(
+      recurrence,
+      recurrenceDays,
+      recurrenceEndDate,
+      undefined,
+      recurrenceInterval ?? 1,
+    );
   });
   protected readonly due = computed(() => {
     const { dueDate } = this.task();
