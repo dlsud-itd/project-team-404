@@ -74,12 +74,10 @@ export function createStatusesRouter(sessionService: SessionService): Router {
         res.status(201).json({ ...status, taskCount: 0, isArchived: false });
       } catch (error) {
         if (isUniqueError(error))
-          res
-            .status(409)
-            .json({
-              code: 'status-name-taken',
-              error: 'Status name already exists.',
-            });
+          res.status(409).json({
+            code: 'status-name-taken',
+            error: 'Status name already exists.',
+          });
         else next(error);
       }
     }
@@ -110,12 +108,10 @@ export function createStatusesRouter(sessionService: SessionService): Router {
         res.status(200).json(toStatusResponse(updated));
       } catch (error) {
         if (isUniqueError(error))
-          res
-            .status(409)
-            .json({
-              code: 'status-name-taken',
-              error: 'Status name already exists.',
-            });
+          res.status(409).json({
+            code: 'status-name-taken',
+            error: 'Status name already exists.',
+          });
         else next(error);
       }
     }
