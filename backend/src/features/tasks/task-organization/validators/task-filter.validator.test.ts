@@ -20,14 +20,15 @@ describe('taskFilterValidator', () => {
       labelIds: [7, 9],
       labelMatch: 'all',
     });
-
   });
 
   it('accepts configurable priority names', () => {
     expect(taskFilterValidator.parse({ priority: 'Urgent' })).toEqual({
       priority: 'urgent',
     });
-    expect(taskFilterValidator.parse({ priorities: 'Urgent,Review,urgent' })).toEqual({
+    expect(
+      taskFilterValidator.parse({ priorities: 'Urgent,Review,urgent' })
+    ).toEqual({
       priorities: ['urgent', 'review'],
     });
   });

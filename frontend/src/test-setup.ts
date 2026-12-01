@@ -4,7 +4,6 @@ import { vi } from 'vitest';
 // 5-second default while every spec file runs in parallel.
 vi.setConfig({ testTimeout: 15_000 });
 
-
 class MemoryStorage implements Storage {
   private readonly items = new Map<string, string>();
 
