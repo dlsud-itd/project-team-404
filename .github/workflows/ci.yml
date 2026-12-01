@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm ci --prefix ..
-      - name: Select an available local Supabase database port
+      - name: Select available local Supabase host ports
         shell: bash
         run: |
           python3 - <<'PY'
@@ -48,35 +48,67 @@ jobs:
           import socket
           from pathlib import Path
 
-          with socket.socket() as sock:
-              sock.bind(("0.0.0.0", 0))
-              db_port = sock.getsockname()[1]
-
           config_path = Path("../supabase/config.toml")
           lines = config_path.read_text().splitlines(keepends=True)
-          in_db_section = False
-          updated = 0
+          section = ""
+          replacements = {
+            "[api]": "port",
+            "[db]": "port",
+            "[studio]": "port",
+            "[local_smtp]": "port",
+          }
+          allocated = {}
+          updated = {key: 0 for key in replacements}
+          shadow_updated = 0
+          used_ports = set()
 
           for index, line in enumerate(lines):
-              section = line.strip()
-              if section.startswith("["):
-                  in_db_section = section == "[db]"
-              if in_db_section and re.match(r"^\s*port\s*=", line):
-                  lines[index] = re.sub(
-                      r"^(\s*port\s*=\s*)\d+",
-                      rf"\g<1>{db_port}",
-                      line,
-                  )
-                  updated += 1
+            stripped = line.strip()
+            if stripped.startswith("["):
+                section = stripped
+                continue
+            key = replacements.get(section)
+            matches_db_port = section == "[db]" and re.match(r"^\s*(port|shadow_port)\s*=", line)
+            matches_host_port = key and re.match(r"^\s*port\s*=", line)
+            if matches_host_port or matches_db_port:
+              while True:
+                with socket.socket() as sock:
+                    sock.bind(("0.0.0.0", 0))
+                    port = sock.getsockname()[1]
+                if port not in used_ports:
+                  used_ports.add(port)
+                  break
+              allocated[section] = port
+              lines[index] = re.sub(
+                  r"^(\s*port\s*=\s*)\d+",
+                  rf"\g<1>{port}",
+                  line,
+              )
+              if matches_host_port:
+                updated[section] += 1
+              if re.match(r"^\s*shadow_port\s*=", line):
+                lines[index] = re.sub(
+                    r"^(\s*shadow_port\s*=\s*)\d+",
+                    rf"\g<1>{port}",
+                    line,
+                )
+                shadow_updated += 1
 
-          if updated != 1:
-              raise SystemExit(f"Expected one [db] port setting, found {updated}")
+          missing = [section for section, count in updated.items() if count != 1]
+          if missing:
+            raise SystemExit(f"Expected one port setting in {missing}")
+          if shadow_updated != 1:
+            raise SystemExit(f"Expected one [db] shadow_port setting, found {shadow_updated}")
 
           config_path.write_text("".join(lines))
-          print(f"Using local Supabase database port {db_port}")
+          print("Using dynamic local Supabase ports: " + ", ".join(
+            f"{section}={port}" for section, port in allocated.items()
+          ))
           PY
       - name: Start local Supabase
-        run: npm --prefix .. run supabase:local:start
+        run: |
+          npm --prefix .. run supabase:local:stop || true
+          npm --prefix .. run supabase:local:start
       - name: Reset local database without demo data
         run: npm --prefix .. run supabase:local:reset
       - name: Configure local integration test values
