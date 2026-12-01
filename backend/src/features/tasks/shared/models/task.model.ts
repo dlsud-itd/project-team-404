@@ -12,10 +12,13 @@ export type TaskRecord = Omit<
   | 'boardStatus'
   | 'recurrenceInterval'
   | 'recurrenceAnchorDate'
+  | 'statusId'
 > & {
   recurrenceSeriesId?: string | null;
   recurrenceInterval?: number;
   recurrenceAnchorDate?: Date | null;
+  statusId?: number | null;
+  status?: { id: number; name: string; color: string | null } | null;
 };
 export type Task = Omit<
   TaskRecord,
@@ -31,6 +34,7 @@ export type Task = Omit<
   | 'priorityId'
   | 'priorityLevel'
   | 'taskLabels'
+  | 'status'
 > & {
   isArchived: boolean;
   priority: TaskPriorityLevel;
@@ -44,6 +48,7 @@ export type Task = Omit<
   recurrenceEndDate: string | null;
   doneAt: string | null;
   labels: Label[];
+  status: { id: number; name: string; color: string | null } | null;
 };
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type TaskRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
@@ -65,6 +70,7 @@ export function toTaskModel(task: TaskRecord): Task {
   return {
     id: task.id,
     projectId: task.projectId,
+    statusId: task.statusId,
     position: task.position,
     title: task.title,
     description: task.description,
@@ -99,5 +105,12 @@ export function toTaskModel(task: TaskRecord): Task {
       isArchived: label.archivedAt !== null,
       archivedAt: label.archivedAt ? new Date(label.archivedAt) : null,
     })),
+    status: task.status
+      ? {
+          id: task.status.id,
+          name: task.status.name,
+          color: task.status.color?.trim() || null,
+        }
+      : null,
   };
 }

@@ -18,6 +18,7 @@ import { reorderProjectsValidator } from './validators/reorder-projects.validato
 import { setArchivedValidator } from './validators/set-archived.validator';
 import { setFavoriteValidator } from './validators/set-favorite.validator';
 import { setSortOrderValidator } from './validators/set-sort-order.validator';
+import { getDefaultProjectId } from '../shared/db/queries/get-default-project-id.query';
 
 export function createProjectOrganizationRouter(
   sessionService: SessionService,
@@ -28,6 +29,7 @@ export function createProjectOrganizationRouter(
     setProjectSortOrder,
     updateProjectSortOrders,
     touchProjectAccess,
+    getDefaultProjectId,
   },
   findProject = findOwnedProject
 ): Router {

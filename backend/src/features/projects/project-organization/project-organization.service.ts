@@ -5,6 +5,7 @@ import {
 import { MAX_ACTIVE_PROJECTS } from '../shared/project-limit';
 import type { ProjectRecord } from '../shared/models/project.model';
 import { InboxCannotBeArchivedError } from './errors/inbox-cannot-be-archived.error';
+import { DefaultProjectMutationError } from '../project-crud/errors/project-crud.errors';
 import type { ProjectSortOrder } from './project-organization.types';
 
 export type ProjectOrganizationDependencies = {
@@ -33,6 +34,7 @@ export type ProjectOrganizationDependencies = {
     userId: string,
     at: Date
   ): Promise<{ count: number }>;
+  getDefaultProjectId?(userId: string): Promise<number | null>;
 };
 
 export class ProjectOrganizationService {
@@ -65,6 +67,13 @@ export class ProjectOrganizationService {
   ) {
     if (project.isInbox && isArchived) {
       throw new InboxCannotBeArchivedError();
+    }
+    if (
+      isArchived &&
+      this.dependencies.getDefaultProjectId &&
+      (await this.dependencies.getDefaultProjectId(userId)) === project.id
+    ) {
+      throw new DefaultProjectMutationError('archived');
     }
     // Restoring brings a project back into the active count; archiving only frees a slot.
     if (!isArchived && project.isArchived && !project.isInbox) {

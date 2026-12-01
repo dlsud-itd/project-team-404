@@ -1,0 +1,171 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, forkJoin } from 'rxjs';
+import { ToastService } from '../../../shared/services/toast.service';
+import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
+import { StatusesService } from '../services/statuses.service';
+import type { NameAndColor, StatusSetting } from '../types/settings.types';
+
+@Component({
+  selector: 'app-status-settings',
+  imports: [NameColorEditor],
+  templateUrl: './status-settings.html',
+  styleUrl: '../components/settings-list.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StatusSettings {
+  private readonly api = inject(StatusesService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly createEditor = viewChild<NameColorEditor>('createEditor');
+
+  protected readonly statuses = signal<StatusSetting[]>([]);
+  protected readonly archived = signal<StatusSetting[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly createOpen = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly editingId = signal<number | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly announcement = signal('');
+
+  constructor() {
+    this.load();
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    forkJoin([this.api.list(false), this.api.list(true)])
+      .pipe(
+        finalize(() => this.loading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: ([statuses, archived]) => {
+          this.statuses.set(statuses);
+          this.archived.set(archived);
+        },
+        error: () => this.loadError.set("Couldn't load your statuses."),
+      });
+  }
+
+  protected takenNames(exceptId: number | null): string[] {
+    return [...this.statuses(), ...this.archived()]
+      .filter((status) => status.id !== exceptId)
+      .map((status) => status.name);
+  }
+
+  protected create(input: NameAndColor): void {
+    this.creating.set(true);
+    this.createError.set(null);
+    this.api
+      .create(input)
+      .pipe(
+        finalize(() => this.creating.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (status) => {
+          this.statuses.update((statuses) => [...statuses, status]);
+          this.createEditor()?.reset();
+          this.createOpen.set(false);
+          this.announcement.set(`Status “${status.name}” created.`);
+          this.toast.info(`Status “${status.name}” created`);
+        },
+        error: (error: unknown) => this.createError.set(saveError(error, input.name)),
+      });
+  }
+
+  protected startEdit(status: StatusSetting): void {
+    this.editError.set(null);
+    this.editingId.set(status.id);
+  }
+
+  protected cancelEdit(status: StatusSetting): void {
+    this.editingId.set(null);
+    this.editError.set(null);
+    this.focusAfterRender(`status-${status.id}-edit`);
+  }
+
+  protected saveEdit(status: StatusSetting, input: NameAndColor): void {
+    this.saving.set(true);
+    this.editError.set(null);
+    this.api
+      .update(status.id, input)
+      .pipe(
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.statuses.update((statuses) =>
+            statuses.map((item) => (item.id === updated.id ? updated : item)),
+          );
+          this.editingId.set(null);
+          this.toast.neutral(`Status “${updated.name}” saved`);
+          this.focusAfterRender(`status-${status.id}-edit`);
+        },
+        error: (error: unknown) => this.editError.set(saveError(error, input.name)),
+      });
+  }
+
+  protected setArchived(status: StatusSetting, isArchived: boolean): void {
+    if (this.busyIds().has(status.id)) return;
+    const from = isArchived ? this.statuses : this.archived;
+    const to = isArchived ? this.archived : this.statuses;
+    this.busyIds.update((ids) => new Set(ids).add(status.id));
+    this.api
+      .setArchived(status.id, isArchived)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          const moved = { ...updated, isArchived };
+          from.update((items) => items.filter((item) => item.id !== status.id));
+          to.update((items) => [...items, moved]);
+          this.announcement.set(`Status “${status.name}” ${isArchived ? 'archived' : 'restored'}.`);
+          this.busyIds.update((ids) => {
+            const next = new Set(ids);
+            next.delete(status.id);
+            return next;
+          });
+        },
+        error: () => {
+          this.toast.error(`Couldn't archive “${status.name}”. Please try again.`);
+          this.busyIds.update((ids) => {
+            const next = new Set(ids);
+            next.delete(status.id);
+            return next;
+          });
+        },
+      });
+  }
+
+  protected isBusy(status: StatusSetting): boolean {
+    return this.busyIds().has(status.id);
+  }
+
+  private focusAfterRender(elementId: string): void {
+    afterNextRender(() => document.getElementById(elementId)?.focus(), { injector: this.injector });
+  }
+}
+
+function saveError(error: unknown, name: string): string {
+  if (error instanceof HttpErrorResponse && error.status === 409) {
+    return `Status “${name}” already exists.`;
+  }
+  return "Couldn't save the status. Please try again.";
+}

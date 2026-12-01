@@ -24,18 +24,15 @@ import {
 } from '../../../tasks/task-organization/components/sort-menu/sort-menu';
 import { ProjectFilterBar } from '../../project-organization/components/project-filter-bar/project-filter-bar';
 import { ProjectOrganizationService } from '../../project-organization/services/project-organization.service';
-import type { ReorderableGroup } from '../../project-organization/types/project-organization.types';
 import {
   activeProjectFilterCount,
   applyProjectQuery,
-  projectColors,
   projectQueryFromParams,
   projectQueryToParams,
   type ProjectQuery,
   type ProjectSortField,
 } from '../../project-organization/utils/project-query-params.util';
-import { reorderPayload } from '../../project-organization/utils/reorder-projects.util';
-import { splitProjects } from '../../project-organization/utils/split-projects.util';
+import { moveItem } from '../../project-organization/utils/reorder-projects.util';
 import { ProjectsHeader } from '../../shared/components/projects-header/projects-header';
 import { ProjectsStore } from '../../shared/state/projects.store';
 import type { Project } from '../../shared/types/project.types';
@@ -98,20 +95,12 @@ export class ProjectList {
   );
   protected readonly sortOptions = SORT_OPTIONS;
   protected readonly filterCount = computed(() => activeProjectFilterCount(this.query()));
-  /** Any filter or sort shows one flat list instead of the Favorites / My projects groups. */
-  protected readonly flat = computed(
-    () => this.filterCount() > 0 || this.query().orderBy !== 'sortOrder',
-  );
+  /** The Projects tab always uses one flat list. */
+  protected readonly flat = computed(() => true);
   protected readonly visible = computed(() =>
     applyProjectQuery(this.store.projects(), this.query()),
   );
-  protected readonly colors = computed(() =>
-    projectColors(this.store.active().filter((p) => !p.isInbox)),
-  );
-
-  private readonly split = computed(() => splitProjects(this.store.projects()));
-  protected readonly favorites = computed(() => this.split().favorites);
-  protected readonly others = computed(() => this.split().active);
+  protected readonly allProjects = computed(() => this.store.active());
   /** True until the first list request settles. */
   protected readonly firstLoad = computed(() => this.store.loading() && !this.store.loaded());
 
@@ -147,7 +136,7 @@ export class ProjectList {
   }
 
   protected clearFilters(): void {
-    this.setQuery({ favorites: false, color: null });
+    this.setQuery({ favorites: false });
   }
 
   protected setSort({ value, direction }: SortChange): void {
@@ -157,23 +146,27 @@ export class ProjectList {
     this.setQuery({ orderBy, orderDirection: orderBy === 'sortOrder' ? 'asc' : direction });
   }
 
-  protected dropped(group: ReorderableGroup, event: CdkDragDrop<unknown>): void {
-    this.move(group, event.previousIndex, event.currentIndex);
+  protected dropped(event: CdkDragDrop<unknown>): void {
+    this.move(event.previousIndex - 1, event.currentIndex - 1);
   }
 
   /** Alt+Up / Alt+Down on a project: the keyboard way to drag it. */
-  protected moveByKey(event: Event, group: ReorderableGroup, from: number, to: number): void {
+  protected moveByKey(event: Event, from: number, to: number): void {
     event.preventDefault();
-    this.move(group, from, to);
+    this.move(from, to);
   }
 
   /** Shows the new order at once; the service puts the old one back if saving fails. */
-  protected move(group: ReorderableGroup, from: number, to: number): void {
-    const split = this.split();
-    const payload = reorderPayload(split, group, from, to);
-    if (!payload || this.reordering()) return;
-
-    const list = split[group];
+  protected move(from: number, to: number): void {
+    if (this.reordering() || this.query().orderBy !== 'sortOrder') return;
+    const list = this.store.active().filter((project) => !project.isInbox);
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return;
+    const moved = moveItem(list, from, to);
+    const projectIds = moved.map((project) => project.projectId);
+    const payload = {
+      request: { projectIds },
+      sortOrders: projectIds.map((projectId, sortOrder) => ({ projectId, sortOrder })),
+    };
     const project: Project = list[from];
     this.actionError.set(null);
     this.reordering.set(true);

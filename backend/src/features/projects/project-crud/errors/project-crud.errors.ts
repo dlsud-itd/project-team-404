@@ -22,3 +22,10 @@ export class InboxProjectMutationError extends Error {
     this.name = 'InboxProjectMutationError';
   }
 }
+
+export class DefaultProjectMutationError extends Error {
+  constructor(action: 'archived' | 'deleted') {
+    super(`The default project cannot be ${action}`);
+    this.name = 'DefaultProjectMutationError';
+  }
+}

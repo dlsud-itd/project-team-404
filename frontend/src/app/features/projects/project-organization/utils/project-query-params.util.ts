@@ -8,8 +8,6 @@ export interface ProjectQuery {
   favorites: boolean;
   /** Show archived projects instead of active ones. */
   archived: boolean;
-  /** #RRGGBB in upper case, or null for any color. */
-  color: string | null;
   /** 'sortOrder' is the user's own (custom) order. */
   orderBy: ProjectSortField;
   orderDirection: 'asc' | 'desc';
@@ -18,7 +16,6 @@ export interface ProjectQuery {
 export const DEFAULT_PROJECT_QUERY: Readonly<ProjectQuery> = {
   favorites: false,
   archived: false,
-  color: null,
   orderBy: 'sortOrder',
   orderDirection: 'asc',
 };
@@ -30,12 +27,10 @@ const SORT_FIELDS: readonly ProjectSortField[] = ['sortOrder', 'name', 'createdA
  * from the home page's own `tab` and `view`, which share the URL.
  */
 export function projectQueryFromParams(params: ParamMap): ProjectQuery {
-  const color = params.get('color');
   const orderBy = SORT_FIELDS.find((field) => field === params.get('sort')) ?? 'sortOrder';
   return {
     favorites: params.get('favorites') === 'true',
     archived: params.get('archived') === 'true',
-    color: color && /^#[0-9a-f]{6}$/i.test(color) ? color.toUpperCase() : null,
     orderBy,
     orderDirection: orderBy !== 'sortOrder' && params.get('dir') === 'desc' ? 'desc' : 'asc',
   };
@@ -47,42 +42,33 @@ export function projectQueryToParams(query: ProjectQuery): Params {
   return {
     favorites: query.favorites ? 'true' : null,
     archived: query.archived ? 'true' : null,
-    color: query.color,
     sort: sorted ? query.orderBy : null,
     dir: sorted && query.orderDirection === 'desc' ? 'desc' : null,
   };
 }
 
 export function activeProjectFilterCount(query: ProjectQuery): number {
-  return [query.favorites, query.archived, query.color !== null].filter(Boolean).length;
-}
-
-/** The colors in use among these projects, for the color filter, in upper case. */
-export function projectColors(projects: readonly Project[]): string[] {
-  return [...new Set(projects.flatMap((p) => (p.color ? [p.color.toUpperCase()] : [])))].sort();
+  return [query.favorites, query.archived].filter(Boolean).length;
 }
 
 /**
- * The projects a query shows, Inbox excluded: active or archived ones, narrowed by favorite and
- * color, then sorted. Missing dates sort last in either direction, as the API does; ties fall
+ * The projects a query shows: active or archived ones, including the Inbox, narrowed by favorite and
+ * favorite, then sorted. Missing dates sort last in either direction, as the API does; ties fall
  * back to the custom order and then the id, so the order never jumps.
  */
 export function applyProjectQuery(projects: readonly Project[], query: ProjectQuery): Project[] {
   const direction = query.orderDirection === 'desc' ? -1 : 1;
-  return projects
-    .filter(
-      (p) =>
-        !p.isInbox &&
-        p.isArchived === query.archived &&
-        (!query.favorites || p.isFavorite) &&
-        (query.color === null || p.color?.toUpperCase() === query.color),
-    )
+  const sorted = projects
+    .filter((p) => p.isArchived === query.archived && (!query.favorites || p.isFavorite))
+    .sort((a, b) => Number(b.isInbox) - Number(a.isInbox))
     .sort(
       (a, b) =>
         compareBy(a, b, query.orderBy, direction) ||
         a.sortOrder - b.sortOrder ||
         a.projectId - b.projectId,
     );
+  const inbox = sorted.find((project) => project.isInbox);
+  return inbox ? [inbox, ...sorted.filter((project) => !project.isInbox)] : sorted;
 }
 
 function compareBy(a: Project, b: Project, field: ProjectSortField, direction: number): number {

@@ -20,61 +20,6 @@
       Archived
     </a>
 
-    <div
-      #colorWrap
-      class="chip-wrap"
-      (focusout)="onFocusOut($event, colorWrap)"
-      (keydown.escape)="closeAndFocus(colorChip)"
-    >
-      <button
-        #colorChip
-        type="button"
-        class="chip"
-        [class.active]="query().color !== null"
-        [attr.aria-expanded]="colorOpen()"
-        aria-controls="project-filter-color"
-        (click)="colorOpen.set(!colorOpen())"
-      >
-        @if (query().color; as color) {
-          <span class="swatch" [style.background]="color"></span>
-          Color: {{ color }}
-        } @else {
-          Color
-        }
-        <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
-      </button>
-      @if (colorOpen()) {
-        <fieldset id="project-filter-color" class="panel">
-          <legend class="sr-only">Color</legend>
-          <label class="option">
-            <input
-              type="radio"
-              name="project-filter-color"
-              [checked]="query().color === null"
-              (change)="setColor(null)"
-            />
-            Any color
-          </label>
-          @for (color of colors(); track color) {
-            <label class="option">
-              <input
-                type="radio"
-                name="project-filter-color"
-                [checked]="query().color === color"
-                (change)="setColor(color)"
-              />
-              <span class="swatch" [style.background]="color"></span>
-              {{ color }}
-            </label>
-          } @empty {
-            <p class="hint">None of your projects has a color yet.</p>
-          }
-        </fieldset>
-      }
-    </div>
-
     @if (count() > 0) {
       <div class="summary">
         <span class="count">{{ count() }} {{ count() === 1 ? 'filter' : 'filters' }}</span>

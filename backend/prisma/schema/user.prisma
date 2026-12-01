@@ -11,6 +11,7 @@ model User {
   tasks          Task[]
   labels         Label[]
   priorityLevels PriorityLevel[]
+  taskStatuses   TaskStatus[]
   userSetting    UserSetting?
   sessions       Session[]
   resetTokens    PasswordResetToken[]

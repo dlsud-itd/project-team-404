@@ -13,6 +13,7 @@ import { currentDateInTimeZone } from '../../../task-scheduling/utils/recurrence
 const recurrenceService = new RecurrenceService();
 const taskInclude = {
   priorityLevel: true,
+  status: true,
   taskLabels: { include: { label: true } },
 } as const;
 
@@ -236,6 +237,7 @@ async function updateTaskInTransaction(
       ...(input.priority !== undefined || input.priorityId !== undefined
         ? { priorityId: priorityLevel!.id }
         : {}),
+      ...(input.statusId !== undefined ? { statusId: input.statusId } : {}),
       ...(input.isDone !== undefined
         ? {
             isDone: input.isDone,

@@ -14,6 +14,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { path: 'config', label: 'Config' },
   { path: 'labels', label: 'Labels' },
   { path: 'priorities', label: 'Priorities' },
+  { path: 'statuses', label: 'Statuses' },
 ];
 
 /** The /settings frame: side tabs (a select on small screens) around the open settings page. */

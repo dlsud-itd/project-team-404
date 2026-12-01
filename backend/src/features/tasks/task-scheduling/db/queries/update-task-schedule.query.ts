@@ -6,6 +6,7 @@ import { toRecurrenceData } from '../../utils/recurrence-data.util';
 
 const taskInclude = {
   priorityLevel: true,
+  status: true,
   taskLabels: { include: { label: true } },
 } as const;
 

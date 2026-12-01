@@ -32,6 +32,17 @@ export interface LabelSetting {
   archivedAt: string | null;
 }
 
+/** A configurable status assigned to tasks. */
+export interface StatusSetting {
+  id: number;
+  name: string;
+  color: string | null;
+  taskCount: number | null;
+  sortOrder: number;
+  isArchived: boolean;
+  archivedAt: string | null;
+}
+
 /** Name and color, the fields a label or priority level is created or edited with. */
 export interface NameAndColor {
   name: string;

@@ -16,6 +16,7 @@ import { createProjectValidator } from './validators/create-project.validator';
 import { listProjectsQueryValidator } from './validators/list-projects-query.validator';
 import { projectIdParamValidator } from './validators/project-id-param.validator';
 import { updateProjectValidator } from './validators/update-project.validator';
+import { getDefaultProjectId } from '../shared/db/queries/get-default-project-id.query';
 import { createProjectOrganizationRouter } from '../project-organization/project-organization.routes';
 
 export function createProjectCrudRouter(
@@ -26,6 +27,7 @@ export function createProjectCrudRouter(
     findOwnedProjects,
     updateOwnedProject,
     softDeleteOwnedProject,
+    getDefaultProjectId,
   }
 ): Router {
   const router = Router();

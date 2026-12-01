@@ -76,6 +76,10 @@ describe('TaskList', () => {
     await harness.navigateByUrl(url);
     await harness.fixture.whenStable();
     http.match(LABELS_URL).forEach((req) => req.flush(labels));
+    http
+      .match((req) => req.url.includes('/api/statuses'))
+      .filter((req) => !req.cancelled)
+      .forEach((req) => req.flush([]));
   }
 
   function loadWith(tasks: Task[], project: Project | null = CAPSTONE): void {
@@ -156,6 +160,10 @@ describe('TaskList', () => {
 
   afterEach(() => {
     flushAccess();
+    http
+      .match((req) => req.url.includes('/api/statuses'))
+      .filter((req) => !req.cancelled)
+      .forEach((req) => req.flush([]));
     http.verify();
   });
 

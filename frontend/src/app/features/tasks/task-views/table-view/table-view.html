@@ -105,9 +105,10 @@
             }
           </td>
           <td class="col-status">
-            <span class="status" [attr.data-status]="row.status"
-              ><span class="dot" aria-hidden="true"></span>{{ row.status }}</span
-            >
+            <span class="status" [attr.data-status]="row.task.status?.name ?? row.status">
+              <span class="dot" aria-hidden="true"></span>
+              {{ row.task.status?.name ?? row.status }}
+            </span>
           </td>
         </tr>
       }

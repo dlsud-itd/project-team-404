@@ -36,6 +36,22 @@ describe('listTasksQueryValidator', () => {
     expect(() => listTasksQueryValidator.parse({ pageSize: '101' })).toThrow();
   });
 
+  it('accepts configurable priority names', () => {
+    expect(
+      listTasksQueryValidator.parse({
+        priority: 'Urgent',
+      })
+    ).toMatchObject({ priority: 'urgent' });
+
+    expect(
+      listTasksQueryValidator.parse({
+        priorities: 'urgent,review',
+      })
+    ).toMatchObject({
+      priorities: ['urgent', 'review'],
+    });
+  });
+
   it('rejects conflicts with legacy completion and overdue filters', () => {
     expect(() =>
       listTasksQueryValidator.parse({ status: 'active', isDone: 'false' })

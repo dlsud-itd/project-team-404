@@ -1,20 +1,16 @@
 import { z } from 'zod';
 
-const priorities = ['low', 'medium', 'high'] as const;
-
-const priorityValue = z.string().trim().toLowerCase().pipe(z.enum(priorities));
+const priorityValue = z.string().trim().toLowerCase().min(1).max(50);
 
 const prioritiesValue = z.string().transform((value, context) => {
   const values = value.split(',').map((item) => item.trim().toLowerCase());
   if (
     values.length === 0 ||
-    values.some(
-      (item) => !priorities.includes(item as (typeof priorities)[number])
-    )
+    values.some((item) => item.length === 0 || item.length > 50)
   ) {
     context.addIssue({
       code: 'custom',
-      message: 'Priorities must be comma-separated low, medium, or high values',
+      message: 'Priorities must be comma-separated non-empty names',
     });
     return z.NEVER;
   }
@@ -27,7 +23,7 @@ const prioritiesValue = z.string().transform((value, context) => {
     });
     return z.NEVER;
   }
-  return uniqueValues as (typeof priorities)[number][];
+  return uniqueValues;
 });
 
 const labelIdsValue = z.string().transform((value, context) => {

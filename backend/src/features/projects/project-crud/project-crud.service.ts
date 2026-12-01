@@ -1,5 +1,6 @@
 import {
   InboxProjectMutationError,
+  DefaultProjectMutationError,
   ProjectLimitReachedError,
   ProjectNotFoundError,
 } from './errors/project-crud.errors';
@@ -32,6 +33,7 @@ export type ProjectCrudDependencies = {
     projectId: number,
     userId: string
   ): Promise<number | null>;
+  getDefaultProjectId?(userId: string): Promise<number | null>;
 };
 
 export class ProjectCrudService {
@@ -80,6 +82,12 @@ export class ProjectCrudService {
   async delete(project: ProjectRecord, userId: string): Promise<number> {
     if (project.isInbox) {
       throw new InboxProjectMutationError();
+    }
+    if (
+      this.dependencies.getDefaultProjectId &&
+      (await this.dependencies.getDefaultProjectId(userId)) === project.id
+    ) {
+      throw new DefaultProjectMutationError('deleted');
     }
     const movedTaskCount = await this.dependencies.softDeleteOwnedProject(
       project.id,

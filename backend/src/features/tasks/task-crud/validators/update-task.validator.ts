@@ -15,6 +15,7 @@ export const updateTaskValidator = z
     title: z.string().trim().min(1).max(200).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
     projectId: z.number().int().positive().nullable().optional(),
+    statusId: z.number().int().positive().nullable().optional(),
     scheduledDate: z
       .string()
       .trim()
