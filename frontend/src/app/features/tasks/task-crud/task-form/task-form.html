@@ -201,7 +201,7 @@
             @if (form.controls.recurrence.value === 'none') {
               <app-date-picker
                 fieldId="task-due-date"
-                label="End date  "
+                label="End date"
                 [control]="form.controls.dueDate"
                 [min]="endDateMin()"
                 [error]="fieldError('dueDate')"

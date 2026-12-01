@@ -575,14 +575,14 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await openNewTask();
 
       type('#task-title', 'Submit');
-      type('#task-due-date', '2026-11-20');
+      type('#task-due-date', '2026-12-20');
       await submit();
 
       const req = http.expectOne(TASKS_API);
-      expect(req.request.body.dueDate).toBe('2026-11-20');
-      req.flush(apiTask({ id: 9, title: 'Submit', dueDate: '2026-11-20' }), status(201, 'Created'));
+      expect(req.request.body.dueDate).toBe('2026-12-20');
+      req.flush(apiTask({ id: 9, title: 'Submit', dueDate: '2026-12-20' }), status(201, 'Created'));
       await settle();
-      expect(itemMeta()).toContain('Ends Nov 20');
+      expect(itemMeta()).toContain('Ends Dec 20');
     });
   });
 

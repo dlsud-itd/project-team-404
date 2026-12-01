@@ -12,7 +12,7 @@ begin
   update public.tbl_priority_level
   set
     is_default = false,
-    sort_order = sort_order + 1000000
+    sort_order = sort_order + 1000
   where user_id = p_user_id
     and deleted_at is null
     and lower(name) in ('high', 'medium', 'low');
