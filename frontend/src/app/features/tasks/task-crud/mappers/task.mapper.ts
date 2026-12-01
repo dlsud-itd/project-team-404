@@ -64,10 +64,14 @@ export function toTask(task: ApiTask): Task {
 }
 
 export function toCreateTaskBody(
-  { priorityId, ...rest }: CreateTaskRequest,
+  { priorityId, statusId, ...rest }: CreateTaskRequest,
   legacyName: LegacyPriorityLookup = builtInName,
 ): CreateTaskBody {
-  return { ...rest, ...priorityField(priorityId, legacyName) };
+  return {
+    ...rest,
+    ...(statusId === undefined || statusId === null ? {} : { statusId }),
+    ...priorityField(priorityId, legacyName),
+  };
 }
 
 export function toUpdateTaskBody(

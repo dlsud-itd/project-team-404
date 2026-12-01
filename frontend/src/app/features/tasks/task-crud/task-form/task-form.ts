@@ -170,6 +170,8 @@ export class TaskForm implements OnInit {
   protected readonly labelsError = signal<string | null>(null);
   protected readonly statuses = signal<StatusSetting[]>([]);
   protected readonly statusesError = signal<string | null>(null);
+  protected readonly statusesLoading = signal(false);
+  private statusesLoaded = false;
   protected readonly pendingStreakLoss = signal<number | null>(null);
   private readonly loadingStreakWarning = signal(false);
   private recurrenceChangeConfirmed = false;
@@ -261,16 +263,24 @@ export class TaskForm implements OnInit {
         .subscribe({ error: () => {} });
     }
     this.loadLabels();
-    this.loadStatuses();
     if (this.mode === 'edit') this.load();
   }
 
-  private loadStatuses(): void {
+  protected loadStatuses(): void {
+    if (this.statusesLoaded || this.statusesLoading()) return;
+    this.statusesLoading.set(true);
+    this.statusesError.set(null);
     this.statusesApi
       .list(false)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.statusesLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (statuses) => this.statuses.set(statuses),
+        next: (statuses) => {
+          this.statusesLoaded = true;
+          this.statuses.set(statuses);
+        },
         error: () => this.statusesError.set('Could not load statuses. Please try again.'),
       });
   }

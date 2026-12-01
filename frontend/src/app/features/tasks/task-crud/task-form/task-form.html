@@ -140,6 +140,7 @@
             formControlName="statusId"
             [attr.aria-invalid]="!!fieldError('statusId')"
             aria-describedby="task-status-status"
+            (focus)="loadStatuses()"
             (change)="clearServerError('statusId')"
           >
             <option [ngValue]="null">No status</option>
