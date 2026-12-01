@@ -2,6 +2,7 @@ import { prisma } from '../../../../../shared/db/prisma.client';
 
 const taskInclude = {
   priorityLevel: true,
+  status: true,
   taskLabels: { include: { label: true } },
 } as const;
 

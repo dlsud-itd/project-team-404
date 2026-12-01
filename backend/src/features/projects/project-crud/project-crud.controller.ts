@@ -3,6 +3,7 @@ import {
   InboxProjectMutationError,
   ProjectLimitReachedError,
   ProjectNotFoundError,
+  DefaultProjectMutationError,
 } from './errors/project-crud.errors';
 import type { ProjectRecord } from '../shared/models/project.model';
 import { toProjectModel } from '../shared/models/project.model';
@@ -35,6 +36,12 @@ export function createProjectCrudController(service: ProjectCrudService): {
     }
     if (error instanceof ProjectLimitReachedError) {
       res.status(409).json({ error: error.message, code: error.code });
+      return;
+    }
+    if (error instanceof DefaultProjectMutationError) {
+      res
+        .status(409)
+        .json({ error: error.message, code: 'default-project-protected' });
       return;
     }
     next(error);

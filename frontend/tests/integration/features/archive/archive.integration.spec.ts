@@ -480,7 +480,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await settle();
       answerProjects([INBOX, CAPSTONE, { ...OLD_CLASS, isArchived: false, archivedAt: null }], []);
       await settle();
-      const active = all('section[aria-labelledby="projects-heading"] .item .tasks-link').map((n) =>
+      const active = all('section[aria-labelledby="results-heading"] .item .tasks-link').map((n) =>
         clean(n.textContent),
       );
       expect(active).toContain('Old class');

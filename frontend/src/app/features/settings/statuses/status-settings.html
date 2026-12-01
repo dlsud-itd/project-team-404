@@ -1,0 +1,105 @@
+<h2>Statuses</h2>
+<p class="intro">Define workflow stages and assign one status to each task.</p>
+<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+@if (loadError(); as message) {
+  <div class="alert" role="alert">
+    {{ message }} <button type="button" class="action" (click)="load()">Try again</button>
+  </div>
+}
+@if (loading()) {
+  <p class="status" role="status">Loading statuses…</p>
+} @else if (!loadError()) {
+  <button type="button" class="action" (click)="createOpen.set(true)">+ New status</button>
+  <ul class="list" aria-label="Statuses">
+    @for (status of statuses(); track status.id) {
+      <li class="row" [attr.data-status-id]="status.id">
+        @if (editingId() === status.id) {
+          <app-name-color-editor
+            [idPrefix]="'status-' + status.id + '-editor'"
+            kind="Status"
+            submitLabel="Save"
+            [autofocus]="true"
+            [initialName]="status.name"
+            [initialColor]="status.color"
+            [takenNames]="takenNames(status.id)"
+            [busy]="saving()"
+            [serverError]="editError()"
+            (saved)="saveEdit(status, $event)"
+            (cancelled)="cancelEdit(status)"
+          />
+        } @else {
+          <span class="name">{{ status.name }}</span>
+          <span class="count"
+            >{{ status.taskCount ?? 0 }} {{ status.taskCount === 1 ? 'task' : 'tasks' }}</span
+          >
+          <div class="actions">
+            <button
+              type="button"
+              class="action"
+              [id]="'status-' + status.id + '-edit'"
+              (click)="startEdit(status)"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              class="action"
+              [disabled]="isBusy(status)"
+              (click)="setArchived(status, true)"
+            >
+              Archive
+            </button>
+          </div>
+        }
+      </li>
+    } @empty {
+      <li class="empty">No statuses yet. Add one above.</li>
+    }
+  </ul>
+  @if (archived().length) {
+    <h3>Archived</h3>
+    <ul class="list" aria-label="Archived statuses">
+      @for (status of archived(); track status.id) {
+        <li class="row">
+          <span class="name">{{ status.name }}</span>
+          <div class="actions">
+            <button
+              type="button"
+              class="action"
+              [disabled]="isBusy(status)"
+              (click)="setArchived(status, false)"
+            >
+              Restore
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+}
+
+@if (createOpen()) {
+  <div class="backdrop" (click)="createOpen.set(false)"></div>
+  <section
+    class="dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="new-status-title"
+    (keydown.escape)="createOpen.set(false)"
+  >
+    <h3 id="new-status-title">New status</h3>
+    <app-name-color-editor
+      #createEditor
+      idPrefix="new-status"
+      kind="Status"
+      placeholder="New status name"
+      submitLabel="Add status"
+      [takenNames]="takenNames(null)"
+      [busy]="creating()"
+      [serverError]="createError()"
+      (saved)="create($event)"
+      (cancelled)="createOpen.set(false)"
+    />
+  </section>
+}

@@ -27,9 +27,6 @@ import { projectPermissions } from '../../utils/project-permissions.util';
           <a class="tasks-link" [routerLink]="['/projects', project().projectId, 'tasks']">{{
             project().name
           }}</a>
-          @if (project().isInbox) {
-            <span class="badge">Read-only</span>
-          }
           @if (isDefault()) {
             <span class="badge" title="New tasks go here">Default</span>
           }
@@ -90,7 +87,13 @@ import { projectPermissions } from '../../utils/project-permissions.util';
         </button>
         @if (permissions().canEdit) {
           <div class="separator" role="separator"></div>
-          <button type="button" class="item" cdkMenuItem (cdkMenuItemTriggered)="archive()">
+          <button
+            type="button"
+            class="item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="isDefault()"
+            (cdkMenuItemTriggered)="archive()"
+          >
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="4" width="18" height="5" rx="1" />
               <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
@@ -333,6 +336,10 @@ export class ProjectCard {
   /** Archiving takes the project off the page at once and offers Undo for 5 seconds. */
   protected archive(): void {
     const project = this.project();
+    if (this.isDefault()) {
+      this.toast.error('The default project cannot be archived.');
+      return;
+    }
     this.archiveUndo.archive({ kind: 'project', id: project.projectId, name: project.name });
   }
 }

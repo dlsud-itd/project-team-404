@@ -22,6 +22,17 @@ describe('taskFilterValidator', () => {
     });
   });
 
+  it('accepts configurable priority names', () => {
+    expect(taskFilterValidator.parse({ priority: 'Urgent' })).toEqual({
+      priority: 'urgent',
+    });
+    expect(
+      taskFilterValidator.parse({ priorities: 'Urgent,Review,urgent' })
+    ).toEqual({
+      priorities: ['urgent', 'review'],
+    });
+  });
+
   it('parses date, due-date, recurring, and completion filters', () => {
     expect(
       taskFilterValidator.parse({
@@ -43,8 +54,9 @@ describe('taskFilterValidator', () => {
   });
 
   it.each([
-    ['priority', { priority: 'urgent' }],
-    ['priorities', { priorities: 'low,urgent' }],
+    ['priority empty', { priority: '' }],
+    ['priority too long', { priority: 'x'.repeat(51) }],
+    ['priorities too long', { priorities: 'low,' + 'x'.repeat(51) }],
     ['priorities empty member', { priorities: 'low,,high' }],
     ['label ID', { labelId: '0' }],
     ['label IDs', { labelIds: '1,invalid' }],

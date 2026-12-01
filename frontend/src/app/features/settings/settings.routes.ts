@@ -38,6 +38,11 @@ export const SETTINGS_ROUTES: Routes = [
         loadComponent: () =>
           import('./priorities/priority-settings').then((m) => m.PrioritySettings),
       },
+      {
+        path: 'statuses',
+        title: 'Statuses · HabitFlow',
+        loadComponent: () => import('./statuses/status-settings').then((m) => m.StatusSettings),
+      },
     ],
   },
 ];

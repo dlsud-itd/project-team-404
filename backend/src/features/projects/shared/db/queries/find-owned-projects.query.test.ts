@@ -26,14 +26,12 @@ describe('findOwnedProjects query builders', () => {
       buildFindOwnedProjectsWhere('user-123', {
         isFavorite: true,
         isArchived: true,
-        color: '#D9F2FF',
       })
     ).toEqual({
       userId: 'user-123',
       deletedAt: null,
       isArchived: true,
       isFavorite: true,
-      color: { equals: '#D9F2FF', mode: 'insensitive' },
     });
 
     expect(buildFindOwnedProjectsWhere('user-123')).toEqual({

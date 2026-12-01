@@ -31,6 +31,8 @@ export type PriorityField = { priority: ApiTaskPriority } | { priorityId: number
 export interface ApiTask {
   id: number;
   projectId: number | null;
+  statusId?: number | null;
+  status?: { id: number; name: string; color: string | null } | null;
   position?: number;
   title: string;
   description: string | null;
@@ -64,6 +66,8 @@ export interface ApiTask {
 export interface Task {
   taskId: number;
   projectId: number;
+  statusId?: number | null;
+  status?: { id: number; name: string; color: string | null } | null;
   /** One of the user's priority levels; PrioritiesStore has its name, color and order. */
   priorityId: number;
   /** The user's configured order for the priority; used to order dashboard task groups. */
@@ -94,6 +98,7 @@ export interface Task {
 export interface CreateTaskRequest {
   /** Omit to put the task in the Inbox. */
   projectId?: number;
+  statusId?: number | null;
   priorityId: number;
   title: string;
   description: string | null;
@@ -111,6 +116,7 @@ export type CreateTaskBody = Omit<CreateTaskRequest, 'priorityId'> & PriorityFie
 /** The details that changed in an edit. */
 export interface UpdateTaskRequest {
   projectId?: number;
+  statusId?: number | null;
   title?: string;
   description?: string | null;
   priorityId?: number;
@@ -152,6 +158,7 @@ export type TaskField =
   | 'description'
   | 'priorityId'
   | 'projectId'
+  | 'statusId'
   | 'scheduledDate'
   | 'dueDate'
   | 'recurrence'

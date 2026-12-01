@@ -8,11 +8,6 @@ export const listProjectsQueryValidator = z
   .object({
     isFavorite: queryBoolean.optional(),
     isArchived: queryBoolean.optional(),
-    color: z
-      .string()
-      .regex(/^#[0-9a-fA-F]{6}$/)
-      .transform((value) => value.toUpperCase())
-      .optional(),
     orderBy: z.enum(['sortOrder', 'name', 'createdAt', 'updatedAt']).optional(),
     orderDirection: z.enum(['asc', 'desc']).optional(),
     limit: z

@@ -45,6 +45,8 @@ import {
   type ArchiveHooks,
   ArchiveUndoService,
 } from '../../../archive/services/archive-undo.service';
+import { StatusesService } from '../../../settings/services/statuses.service';
+import type { StatusSetting } from '../../../settings/types/settings.types';
 
 export type TaskFormMode = 'create' | 'edit';
 
@@ -90,6 +92,7 @@ export class TaskForm implements OnInit {
   private readonly projects = inject(ProjectService);
   private readonly projectsStore = inject(ProjectsStore);
   private readonly prioritiesStore = inject(PrioritiesStore);
+  private readonly statusesApi = inject(StatusesService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot;
@@ -165,6 +168,10 @@ export class TaskForm implements OnInit {
   protected readonly serverErrors = signal<Partial<Record<TaskField, string>>>({});
   protected readonly labels = signal<Label[]>([]);
   protected readonly labelsError = signal<string | null>(null);
+  protected readonly statuses = signal<StatusSetting[]>([]);
+  protected readonly statusesError = signal<string | null>(null);
+  protected readonly statusesLoading = signal(false);
+  private statusesLoaded = false;
   protected readonly pendingStreakLoss = signal<number | null>(null);
   private readonly loadingStreakWarning = signal(false);
   private recurrenceChangeConfirmed = false;
@@ -175,6 +182,7 @@ export class TaskForm implements OnInit {
       description: [''],
       priorityId: [this.prioritiesStore.defaultLevel().id],
       projectId: [this.projectId],
+      statusId: [null as number | null],
       labelIds: [[] as number[]],
       scheduledDate: [''],
       dueDate: [''],
@@ -256,6 +264,25 @@ export class TaskForm implements OnInit {
     }
     this.loadLabels();
     if (this.mode === 'edit') this.load();
+  }
+
+  protected loadStatuses(): void {
+    if (this.statusesLoaded || this.statusesLoading()) return;
+    this.statusesLoading.set(true);
+    this.statusesError.set(null);
+    this.statusesApi
+      .list(false)
+      .pipe(
+        finalize(() => this.statusesLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (statuses) => {
+          this.statusesLoaded = true;
+          this.statuses.set(statuses);
+        },
+        error: () => this.statusesError.set('Could not load statuses. Please try again.'),
+      });
   }
 
   private loadLabels(): void {
@@ -487,6 +514,7 @@ export class TaskForm implements OnInit {
       description: task.description ?? '',
       priorityId: task.priorityId,
       projectId: task.projectId,
+      statusId: task.statusId,
       labelIds: task.labels.map((label) => label.labelId),
       scheduledDate: task.scheduledDate ?? '',
       dueDate: task.recurrence === 'none' ? (task.dueDate ?? '') : '',
@@ -521,6 +549,7 @@ export class TaskForm implements OnInit {
       description,
       priorityId,
       projectId,
+      statusId,
       scheduledDate,
       dueDate,
       recurrence,
@@ -532,6 +561,7 @@ export class TaskForm implements OnInit {
     return {
       // Left out if the Inbox never loaded; the server then uses the Inbox itself.
       projectId: projectId || undefined,
+      statusId,
       priorityId,
       title: title.trim(),
       description: description.trim() || null,
@@ -558,6 +588,7 @@ export class TaskForm implements OnInit {
     if (values.description !== task.description) details.description = values.description;
     if (values.priorityId !== task.priorityId) details.priorityId = values.priorityId;
     if (values.projectId !== task.projectId) details.projectId = values.projectId;
+    if (values.statusId !== (task.statusId ?? null)) details.statusId = values.statusId;
     if (values.scheduledDate !== task.scheduledDate) schedule.scheduledDate = values.scheduledDate;
     if (
       values.dueDate !== task.dueDate &&

@@ -133,6 +133,26 @@
           </div>
         </div>
 
+        <div class="field">
+          <label for="task-status">Status</label>
+          <select
+            id="task-status"
+            formControlName="statusId"
+            [attr.aria-invalid]="!!fieldError('statusId')"
+            aria-describedby="task-status-status"
+            (focus)="loadStatuses()"
+            (change)="clearServerError('statusId')"
+          >
+            <option [ngValue]="null">No status</option>
+            @for (status of statuses(); track status.id) {
+              <option [ngValue]="status.id">{{ status.name }}</option>
+            }
+          </select>
+          @if (statusesError(); as message) {
+            <p id="task-status-status" class="field-message" role="alert">{{ message }}</p>
+          }
+        </div>
+
         <section class="field" aria-labelledby="task-labels-heading">
           <div class="label-row">
             <h2 id="task-labels-heading">Labels</h2>

@@ -1,0 +1,17 @@
+model TaskStatus {
+  id         Int       @id @default(autoincrement()) @map("status_id")
+  userId     String    @db.Uuid @map("user_id")
+  name       String    @db.VarChar(50)
+  color      String?   @db.Char(7)
+  sortOrder  Int       @default(0) @map("sort_order")
+  archivedAt DateTime? @db.Timestamptz(6) @map("archived_at")
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt  DateTime  @default(now()) @db.Timestamptz(6) @map("updated_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks      Task[]
+
+  @@unique([userId, name], map: "tbl_task_status_user_name_key")
+  @@index([userId], map: "tbl_task_status_user_id_idx")
+  @@index([userId, sortOrder], map: "tbl_task_status_user_sort_order_idx")
+  @@map("tbl_task_status")
+}

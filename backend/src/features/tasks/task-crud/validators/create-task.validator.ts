@@ -25,6 +25,7 @@ export const createTaskValidator = z
     title: taskTitle,
     description: taskDescription,
     projectId: taskProjectId,
+    statusId: z.number().int().positive().nullable().optional(),
     scheduledDate: taskDate,
     dueDate: taskDate,
     recurrence: taskRecurrenceField,

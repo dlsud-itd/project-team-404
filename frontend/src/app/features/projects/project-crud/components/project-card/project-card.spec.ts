@@ -56,6 +56,7 @@ describe('ProjectCard', () => {
   }
 
   beforeEach(async () => {
+    localStorage.removeItem('habittracker.settings');
     await TestBed.configureTestingModule({
       imports: [ProjectCard],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -98,7 +99,7 @@ describe('ProjectCard', () => {
   it('marks the Inbox read-only: no star, edit or archive', () => {
     render(INBOX);
 
-    expect(el('.badge')?.textContent).toContain('Read-only');
+    expect(page.textContent).not.toContain('Read-only');
     expect(el('button.star')).toBeNull();
     openMenu();
     expect(menuItem('Edit')).toBeUndefined();

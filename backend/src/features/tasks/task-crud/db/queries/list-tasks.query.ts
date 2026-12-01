@@ -5,6 +5,7 @@ import type { ListTasksFilters } from '../../types/task-crud.types';
 
 const taskInclude = {
   priorityLevel: true,
+  status: true,
   taskLabels: { include: { label: true } },
 } as const;
 

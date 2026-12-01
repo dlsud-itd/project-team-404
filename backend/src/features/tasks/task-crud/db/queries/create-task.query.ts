@@ -44,6 +44,7 @@ export async function createTask(userId: string, input: CreateTaskInput) {
         title: input.title,
         description: input.description ?? null,
         projectId: input.projectId ?? null,
+        statusId: input.statusId ?? null,
         position,
         priorityId: priorityLevel.id,
         scheduledDate: scheduledDate
@@ -69,6 +70,7 @@ export async function createTask(userId: string, input: CreateTaskInput) {
       },
       include: {
         priorityLevel: true,
+        status: true,
         taskLabels: { include: { label: true } },
       },
     });

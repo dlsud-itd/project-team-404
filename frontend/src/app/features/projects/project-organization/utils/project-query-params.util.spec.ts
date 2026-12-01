@@ -4,7 +4,6 @@ import {
   DEFAULT_PROJECT_QUERY,
   activeProjectFilterCount,
   applyProjectQuery,
-  projectColors,
   projectQueryFromParams,
   projectQueryToParams,
   type ProjectQuery,
@@ -58,7 +57,6 @@ describe('project query params', () => {
     const original = query({
       favorites: true,
       archived: true,
-      color: '#D9F2FF',
       orderBy: 'name',
       orderDirection: 'desc',
     });
@@ -67,7 +65,6 @@ describe('project query params', () => {
     expect(params).toEqual({
       favorites: 'true',
       archived: 'true',
-      color: '#D9F2FF',
       sort: 'name',
       dir: 'desc',
     });
@@ -77,59 +74,54 @@ describe('project query params', () => {
     ).toBe(true);
   });
 
-  it('ignores malformed values and upper-cases the color', () => {
+  it('ignores malformed and removed color values', () => {
     expect(
       projectQueryFromParams(
         convertToParamMap({ favorites: 'yes', color: '#abc', sort: 'size', dir: 'desc' }),
       ),
     ).toEqual(DEFAULT_PROJECT_QUERY);
-    expect(projectQueryFromParams(convertToParamMap({ color: '#d9f2ff' })).color).toBe('#D9F2FF');
   });
 
   it('counts filters but not the sort', () => {
     expect(activeProjectFilterCount(query({ orderBy: 'name' }))).toBe(0);
-    expect(activeProjectFilterCount(query({ favorites: true, color: '#2563EB' }))).toBe(2);
-  });
-});
-
-describe('projectColors', () => {
-  it('lists each color once, upper case and sorted', () => {
-    expect(projectColors([...ALL, project({ projectId: 13, color: '#2563EB' })])).toEqual([
-      '#2563EB',
-      '#D9F2FF',
-    ]);
+    expect(activeProjectFilterCount(query({ favorites: true }))).toBe(1);
   });
 });
 
 describe('applyProjectQuery', () => {
-  it('shows active projects in custom order, without the Inbox', () => {
-    expect(names(applyProjectQuery(ALL, query()))).toEqual(['Beta', 'alpha']);
+  it('shows active projects, including the Inbox, in custom order', () => {
+    expect(names(applyProjectQuery(ALL, query()))).toEqual(['Inbox', 'Beta', 'alpha']);
   });
 
-  it('filters by favorite, archived and color', () => {
+  it('filters by favorite and archived', () => {
     expect(names(applyProjectQuery(ALL, query({ favorites: true })))).toEqual(['Beta']);
     expect(names(applyProjectQuery(ALL, query({ archived: true })))).toEqual(['Gamma']);
-    expect(names(applyProjectQuery(ALL, query({ color: '#2563EB' })))).toEqual(['alpha']);
   });
 
   it('sorts by name without regard to case', () => {
-    expect(names(applyProjectQuery(ALL, query({ orderBy: 'name' })))).toEqual(['alpha', 'Beta']);
+    expect(names(applyProjectQuery(ALL, query({ orderBy: 'name' })))).toEqual([
+      'Inbox',
+      'alpha',
+      'Beta',
+    ]);
     expect(
       names(applyProjectQuery(ALL, query({ orderBy: 'name', orderDirection: 'desc' }))),
-    ).toEqual(['Beta', 'alpha']);
+    ).toEqual(['Inbox', 'Beta', 'alpha']);
   });
 
   it('sorts by date with missing dates last in either direction', () => {
     expect(names(applyProjectQuery(ALL, query({ orderBy: 'createdAt' })))).toEqual([
+      'Inbox',
       'Beta',
       'alpha',
     ]);
     expect(names(applyProjectQuery(ALL, query({ orderBy: 'updatedAt' })))).toEqual([
+      'Inbox',
       'alpha',
       'Beta',
     ]);
     expect(
       names(applyProjectQuery(ALL, query({ orderBy: 'updatedAt', orderDirection: 'desc' }))),
-    ).toEqual(['alpha', 'Beta']);
+    ).toEqual(['Inbox', 'alpha', 'Beta']);
   });
 });

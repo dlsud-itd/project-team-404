@@ -36,6 +36,10 @@ export function toTask(task: ApiTask): Task {
     taskId: task.id,
     // A task loses its project when that project is deleted; 0 is never a real project id.
     projectId: task.projectId ?? 0,
+    ...(task.statusId !== undefined || task.status !== undefined
+      ? { statusId: task.statusId ?? task.status?.id ?? null }
+      : {}),
+    ...(task.status ? { status: task.status } : {}),
     priorityId: toPriorityId(task.priority),
     ...(typeof task.priority === 'object' ? { prioritySortOrder: task.priority.sortOrder } : {}),
     title: task.title,
@@ -62,10 +66,14 @@ export function toTask(task: ApiTask): Task {
 }
 
 export function toCreateTaskBody(
-  { priorityId, ...rest }: CreateTaskRequest,
+  { priorityId, statusId, ...rest }: CreateTaskRequest,
   legacyName: LegacyPriorityLookup = builtInName,
 ): CreateTaskBody {
-  return { ...rest, ...priorityField(priorityId, legacyName) };
+  return {
+    ...rest,
+    ...(statusId === undefined || statusId === null ? {} : { statusId }),
+    ...priorityField(priorityId, legacyName),
+  };
 }
 
 export function toUpdateTaskBody(

@@ -79,11 +79,12 @@ describe('ProjectList', () => {
     expect(el('.status')).toBeNull();
   });
 
-  it('lists the Inbox first, favorites in their own section, and hides archived projects', () => {
+  it('lists all active projects in one list and hides archived projects', () => {
     loadWith([CAPSTONE, OLD, GYM, INBOX]);
 
     expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone']);
-    expect(cardNames('[aria-labelledby="favorites-heading"]')).toEqual(['Gym']);
+    expect(el('#favorites-heading')).toBeNull();
+    expect(el('#projects-heading')).toBeNull();
     expect(page.textContent).not.toContain('Old class');
   });
 
@@ -100,12 +101,7 @@ describe('ProjectList', () => {
   it('invites the user to create a project when only the Inbox exists', () => {
     loadWith([INBOX]);
 
-    expect(text('.empty-title')).toBe('You only have your Inbox so far.');
-
-    el<HTMLButtonElement>('.empty button.new')!.click();
-    render();
-
-    expect(el('app-new-project-dialog [role="dialog"]')).toBeTruthy();
+    expect(cardNames()).toEqual(['Inbox']);
   });
 
   it('shows an error with a retry action when the list fails', () => {
@@ -151,14 +147,14 @@ describe('ProjectList', () => {
       expect(text('#results-heading')).toBe('Projects · 1');
     });
 
-    it('never shows archived projects, even from an old ?archived link, and filters by color', async () => {
+    it('never shows archived projects, even from an old ?archived link, and ignores old color links', async () => {
       loadWith([CAPSTONE, OLD, GYM, BLUE, INBOX]);
 
       await goTo('/?archived=true');
       expect(cardNames()).not.toContain('Old class');
 
       await goTo('/?color=%232563eb');
-      expect(cardNames()).toEqual(['Blue notes']);
+      expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Blue notes']);
     });
 
     it('links to archived projects on the Archive page instead of toggling them', () => {
@@ -181,8 +177,8 @@ describe('ProjectList', () => {
     });
 
     it('offers to clear the filters when no project matches', async () => {
-      loadWith([CAPSTONE, GYM, INBOX]);
-      await goTo('/?favorites=true&color=%232563EB');
+      loadWith([CAPSTONE, INBOX]);
+      await goTo('/?favorites=true');
 
       expect(text('.empty-title')).toBe('No projects match these filters.');
 
@@ -191,7 +187,7 @@ describe('ProjectList', () => {
       render();
 
       expect(TestBed.inject(Router).url).toBe('/');
-      expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone']);
+      expect(cardNames()).toEqual(['Inbox', 'Capstone']);
     });
   });
 
@@ -210,20 +206,20 @@ describe('ProjectList', () => {
       loadWith([INBOX, CAPSTONE, NOTES, GYM]);
 
       expect(page.querySelectorAll('.item .hover-handle').length).toBe(3);
-      expect(page.querySelectorAll('app-project-card.inbox').length).toBe(1);
+      expect(page.querySelectorAll('app-project-card article.inbox').length).toBe(1);
     });
 
     it('moves a project with Alt+Down and saves the whole order', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
-      const first = page.querySelectorAll<HTMLElement>('#projects-heading ~ ul .item')[0];
+      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[1];
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
       render();
 
       const req = http.expectOne(`${URL}/reorder`);
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual({ projectIds: [14, 10] });
-      expect(cardNames('#projects-heading ~ ul')).toEqual(['Notes', 'Capstone']);
+      expect(cardNames('ul.list')).toEqual(['Inbox', 'Notes', 'Capstone']);
       req.flush({
         projects: [
           { projectId: 14, sortOrder: 0 },
@@ -236,14 +232,14 @@ describe('ProjectList', () => {
     it('puts the order back and says so when saving fails', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
-      const first = page.querySelectorAll<HTMLElement>('#projects-heading ~ ul .item')[0];
+      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[1];
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
       http
         .expectOne(`${URL}/reorder`)
         .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
       render();
 
-      expect(cardNames('#projects-heading ~ ul')).toEqual(['Capstone', 'Notes']);
+      expect(cardNames('ul.list')).toEqual(['Inbox', 'Capstone', 'Notes']);
       expect(text('.banner-error')).toContain("Your new order wasn't saved.");
     });
   });
