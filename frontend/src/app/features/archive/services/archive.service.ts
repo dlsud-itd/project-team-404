@@ -116,15 +116,32 @@ export class ArchiveService {
 
   private synced(kind: ArchiveKind, id: number, isArchived: boolean): void {
     if (kind === 'task') {
+      const existing = this.tasks.byId(id);
+      const inbox = this.projects.projects().find((p) => p.isInbox);
+      const projectArchived =
+        existing !== undefined && this.projects.byId(existing.projectId)?.isArchived === true;
       this.tasks.patch(id, {
         isArchived,
         archivedAt: isArchived ? new Date().toISOString() : null,
+        ...(!isArchived && projectArchived && inbox ? { projectId: inbox.projectId } : {}),
       });
     } else if (kind === 'project') {
       this.projects.patch(id, { isArchived });
+      if (isArchived) {
+        this.tasks.archiveByProject(id, new Date().toISOString());
+      }
     } else if (kind === 'priority') {
+      if (isArchived) {
+        const fallback = this.priorities.defaultLevel();
+        if (fallback.id !== id) {
+          this.tasks.reassignPriority(id, fallback.id, fallback.sortOrder);
+        }
+      }
       this.priorities.setArchivedLocal(id, isArchived);
     } else {
+      if (isArchived) {
+        this.tasks.removeLabelFromAll(id);
+      }
       this.labelChanges.next({ labelId: id, isArchived });
     }
   }

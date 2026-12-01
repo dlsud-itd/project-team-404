@@ -11,25 +11,54 @@ export async function setTaskArchived(
   userId: string,
   isArchived: boolean
 ) {
-  const updated = await prisma.task.updateMany({
-    where: {
-      id: taskId,
-      userId,
-      deletedAt: null,
-      archivedAt: isArchived ? null : { not: null },
-    },
-    data: { archivedAt: isArchived ? new Date() : null },
-  });
+  return prisma.$transaction(async (transaction) => {
+    const existing = await transaction.task.findFirst({
+      where: { id: taskId, userId, deletedAt: null },
+      include: {
+        project: { select: { id: true, isArchived: true, deletedAt: true } },
+      },
+    });
+    if (!existing) return null;
 
-  const task = await prisma.task.findFirst({
-    where: { id: taskId, userId, deletedAt: null },
-    include: taskInclude,
+    let movedProjectId: number | null | undefined;
+    if (
+      !isArchived &&
+      existing.project !== null &&
+      (existing.project.isArchived || existing.project.deletedAt !== null)
+    ) {
+      // Restoring a task whose project is still archived or deleted moves it to the Inbox.
+      const inbox = await transaction.project.findFirst({
+        where: { userId, isInbox: true, deletedAt: null },
+        select: { id: true },
+      });
+      movedProjectId = inbox?.id ?? null;
+    }
+
+    const updated = await transaction.task.updateMany({
+      where: {
+        id: taskId,
+        userId,
+        deletedAt: null,
+        ...(movedProjectId === undefined
+          ? { archivedAt: isArchived ? null : { not: null } }
+          : {}),
+      },
+      data: {
+        archivedAt: isArchived ? (existing.archivedAt ?? new Date()) : null,
+        ...(movedProjectId !== undefined ? { projectId: movedProjectId } : {}),
+      },
+    });
+
+    const task = await transaction.task.findFirst({
+      where: { id: taskId, userId, deletedAt: null },
+      include: taskInclude,
+    });
+    if (
+      !task ||
+      (updated.count === 0 && (task.archivedAt !== null) !== isArchived)
+    ) {
+      return null;
+    }
+    return task;
   });
-  if (
-    !task ||
-    (updated.count === 0 && (task.archivedAt !== null) !== isArchived)
-  ) {
-    return null;
-  }
-  return task;
 }

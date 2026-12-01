@@ -537,7 +537,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         await pick('task-filter-due', 'Overdue');
         await openChip('Status');
         await pick('task-filter-status', 'Active');
-        await sortBy('End date');
+        await sortBy('Due Date');
         await press(directionButton()!);
       });
       const before = expectTaskList();
@@ -570,7 +570,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         'Status: Active',
       ]);
       expect(text('app-task-filter-bar .count')).toBe('4 filters');
-      expect(sortText()).toBe('Sort: End date');
+      expect(sortText()).toBe('Sort: Due Date');
       expect(directionButton()?.getAttribute('aria-pressed')).toBe('true');
       expect(titles()).toEqual(['Write report']);
 
@@ -639,7 +639,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   // Case 4
   describe('Sorting tasks', () => {
     const FIELDS = [
-      ['End date', 'dueDate'],
+      ['Due Date', 'dueDate'],
       ['Start date', 'scheduledDate'],
       ['Priority', 'priority'],
       ['Title', 'title'],
@@ -699,7 +699,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await startSignedIn();
       await openTaskList();
 
-      await changeFilters(() => sortBy('End date'));
+      await changeFilters(() => sortBy('Due Date'));
       // As the server sorts by due date ascending: dated tasks first, null dates last, ties by id.
       const tie = apiTask(40, 'Also due Nov 18', LOW, { dueDate: '2026-11-18' });
       const early = apiTask(41, 'Due Nov 10', LOW, { dueDate: '2026-11-10' });

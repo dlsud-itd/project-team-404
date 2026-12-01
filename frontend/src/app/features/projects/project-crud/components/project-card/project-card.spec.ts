@@ -139,11 +139,77 @@ describe('ProjectCard', () => {
     req.flush({ projectId: 10, isFavorite: true, message: 'ok' });
   });
 
-  it('archives the project at once', () => {
+  it('archives the project at once when it has no unfinished tasks', () => {
     render(CAPSTONE);
     openMenu();
     menuItem('Archive')!.click();
 
+    http.expectOne(`${API}/tasks?projectId=10&status=active&pageSize=100`).flush([]);
+    const req = http.expectOne(`${API}/projects/10/archive`);
+    expect(req.request.body).toEqual({ isArchived: true });
+    expect(store.byId(10)?.isArchived).toBe(true);
+    req.flush({ projectId: 10, isArchived: true, message: 'ok' });
+  });
+
+  it('asks for confirmation before archiving a project with unfinished tasks', () => {
+    render(CAPSTONE);
+    openMenu();
+    menuItem('Archive')!.click();
+
+    http.expectOne(`${API}/tasks?projectId=10&status=active&pageSize=100`).flush([
+      {
+        id: 101,
+        projectId: 10,
+        title: 'Finish report',
+        description: null,
+        priority: 'medium',
+        scheduledDate: null,
+        dueDate: null,
+        recurrence: 'none',
+        isDone: false,
+        doneAt: null,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        updatedAt: '2026-11-01T00:00:00.000Z',
+        labels: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('[role="alertdialog"]');
+    expect(dialog?.textContent).toContain(
+      'Are you sure? There is 1 unfinished task in this project.',
+    );
+    http.expectNone(`${API}/projects/10/archive`);
+
+    // Cancelling closes the dialog without archiving.
+    dialog!.querySelector<HTMLButtonElement>('button.cancel')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(store.byId(10)?.isArchived).toBe(false);
+
+    // Re-trigger and confirm archives the project.
+    openMenu();
+    menuItem('Archive')!.click();
+    http.expectOne(`${API}/tasks?projectId=10&status=active&pageSize=100`).flush([
+      {
+        id: 101,
+        projectId: 10,
+        title: 'Finish report',
+        description: null,
+        priority: 'medium',
+        scheduledDate: null,
+        dueDate: null,
+        recurrence: 'none',
+        isDone: false,
+        doneAt: null,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        updatedAt: '2026-11-01T00:00:00.000Z',
+        labels: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('[role="alertdialog"] button.confirm')!.click();
     const req = http.expectOne(`${API}/projects/10/archive`);
     expect(req.request.body).toEqual({ isArchived: true });
     expect(store.byId(10)?.isArchived).toBe(true);

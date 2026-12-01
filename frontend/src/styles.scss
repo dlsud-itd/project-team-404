@@ -421,6 +421,44 @@ textarea:focus-visible {
   }
 }
 
+/* High-contrast checked checkbox in dark mode, matching the active theme's primary/on-primary pair. */
+:root[data-theme='dark'] input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--field-border);
+  border-radius: 0.25rem;
+  background: var(--theme-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+
+  &:checked {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary);
+
+    &::after {
+      content: '';
+      width: 0.3125rem;
+      height: 0.5625rem;
+      margin-bottom: 0.125rem;
+      border: solid var(--on-primary);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
 /* Only a box the user just ticked is focused, so boxes already ticked on load stay still. */
 input[type='checkbox']:checked:focus {
   animation: check-pop var(--duration-base) var(--ease-out);

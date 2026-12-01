@@ -194,13 +194,14 @@
               [label]="form.controls.recurrence.value === 'none' ? 'Start date' : 'Due date'"
               [control]="form.controls.scheduledDate"
               [min]="today"
+              [required]="true"
               [error]="fieldError('scheduledDate')"
               (edited)="clearServerError('scheduledDate')"
             />
             @if (form.controls.recurrence.value === 'none') {
               <app-date-picker
                 fieldId="task-due-date"
-                label="End date"
+                label="End date  "
                 [control]="form.controls.dueDate"
                 [min]="endDateMin()"
                 [error]="fieldError('dueDate')"

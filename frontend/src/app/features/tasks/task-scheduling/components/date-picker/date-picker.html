@@ -1,6 +1,11 @@
 <div class="label-row">
-  <label [for]="fieldId()">{{ label() }} <span>(optional)</span></label>
-  @if (control().value) {
+  <label [for]="fieldId()">
+    {{ label() }}
+    @if (!required()) {
+      <span>(optional)</span>
+    }
+  </label>
+  @if (!required() && control().value) {
     <button
       type="button"
       class="clear"

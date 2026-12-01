@@ -1,9 +1,21 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
+import { ConfirmDialog } from '../../../../archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../../../archive/services/archive-undo.service';
 import { SettingsStore } from '../../../../settings/state/settings.store';
+import { TaskService } from '../../../../tasks/task-crud/services/task.service';
 import { mapProjectError } from '../../mappers/project-error.mapper';
 import { ProjectOrganizationService } from '../../../project-organization/services/project-organization.service';
 import { ProjectsStore } from '../../../shared/state/projects.store';
@@ -17,7 +29,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
  */
 @Component({
   selector: 'app-project-card',
-  imports: [RouterLink, CdkMenuTrigger, CdkMenu, CdkMenuItem],
+  imports: [RouterLink, CdkMenuTrigger, CdkMenu, CdkMenuItem, ConfirmDialog],
   template: `
     <article class="card" [class.inbox]="project().isInbox">
       <span class="dot" [style.background]="project().color ?? null" aria-hidden="true"></span>
@@ -91,7 +103,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
             type="button"
             class="item"
             cdkMenuItem
-            [cdkMenuItemDisabled]="isDefault()"
+            [cdkMenuItemDisabled]="isDefault() || checkingArchive()"
             (cdkMenuItemTriggered)="archive()"
           >
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
@@ -103,6 +115,17 @@ import { projectPermissions } from '../../utils/project-permissions.util';
         }
       </div>
     </ng-template>
+
+    @if (unfinishedTaskCount(); as count) {
+      <app-confirm-dialog
+        [title]="'Archive “' + project().name + '”?'"
+        [message]="archiveConfirmMessage(count)"
+        confirmLabel="Archive"
+        busyLabel="Archiving…"
+        (confirmed)="confirmArchive()"
+        (cancelled)="cancelArchive()"
+      />
+    }
   `,
   styles: `
     :host {
@@ -289,9 +312,11 @@ export class ProjectCard {
   private readonly store = inject(ProjectsStore);
   private readonly settings = inject(SettingsStore);
   private readonly organization = inject(ProjectOrganizationService);
+  private readonly tasksApi = inject(TaskService);
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly permissions = computed(() => projectPermissions(this.project()));
   /** Whether new tasks go to this project; the Inbox is the default until another is chosen. */
@@ -299,6 +324,9 @@ export class ProjectCard {
     () => this.store.defaultProject()?.projectId === this.project().projectId,
   );
   protected readonly starring = signal(false);
+  protected readonly checkingArchive = signal(false);
+  /** Unfinished task count awaiting user confirmation before archiving the project. */
+  protected readonly unfinishedTaskCount = signal<number | null>(null);
 
   /** Starred projects are the ones pinned to the dashboard. */
   protected toggleFavorite(): void {
@@ -333,13 +361,54 @@ export class ProjectCard {
     });
   }
 
-  /** Archiving takes the project off the page at once and offers Undo for 5 seconds. */
+  /**
+   * Checks for unfinished tasks before archiving. If any exist, asks for confirmation first;
+   * otherwise archives at once and offers Undo for 5 seconds.
+   */
   protected archive(): void {
     const project = this.project();
     if (this.isDefault()) {
       this.toast.error('The default project cannot be archived.');
       return;
     }
+    if (this.checkingArchive()) return;
+    this.checkingArchive.set(true);
+    this.tasksApi
+      .list({ projectId: project.projectId, status: 'active' })
+      .pipe(
+        finalize(() => this.checkingArchive.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (tasks) => {
+          if (tasks.length > 0) {
+            this.unfinishedTaskCount.set(tasks.length);
+          } else {
+            this.performArchive();
+          }
+        },
+        error: () => {
+          this.toast.error(`Couldn't check tasks for “${project.name}”. Please try again.`);
+        },
+      });
+  }
+
+  protected archiveConfirmMessage(count: number): string {
+    const noun = count === 1 ? 'is 1 unfinished task' : `are ${count} unfinished tasks`;
+    return `Are you sure? There ${noun} in this project. Archiving it will also archive its tasks.`;
+  }
+
+  protected confirmArchive(): void {
+    this.unfinishedTaskCount.set(null);
+    this.performArchive();
+  }
+
+  protected cancelArchive(): void {
+    this.unfinishedTaskCount.set(null);
+  }
+
+  private performArchive(): void {
+    const project = this.project();
     this.archiveUndo.archive({ kind: 'project', id: project.projectId, name: project.name });
   }
 }

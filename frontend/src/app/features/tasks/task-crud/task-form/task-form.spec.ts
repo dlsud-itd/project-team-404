@@ -273,7 +273,12 @@ describe('TaskForm', () => {
       http.expectNone(URL);
     });
 
-    it('sends a trimmed title with empty optional fields as null', () => {
+    it('sends a trimmed title with today as start date and empty optional fields as null', () => {
+      expect(value('task-scheduled-date')).toBe('2026-09-30');
+      expect(text('label[for="task-scheduled-date"]')).not.toContain('(optional)');
+      expect(el('button[aria-label="Clear start date"]')).toBeNull();
+      expect(text('label[for="task-due-date"]')).toContain('(optional)');
+
       type('task-title', '  Study ILT Module 4  ');
       submit();
 
@@ -284,7 +289,7 @@ describe('TaskForm', () => {
         priority: 'medium',
         title: 'Study ILT Module 4',
         description: null,
-        scheduledDate: null,
+        scheduledDate: '2026-09-30',
         dueDate: null,
         recurrence: 'none',
         recurrenceDays: [],
@@ -292,6 +297,16 @@ describe('TaskForm', () => {
         recurrenceEndDate: null,
       });
       req.flush(TASK_REPLY);
+    });
+
+    it('requires a start date and blocks submit when cleared', () => {
+      type('task-title', 'Study ILT Module 4');
+      type('task-scheduled-date', '');
+
+      expect(messageFor('task-scheduled-date')).toBe('Start date is required.');
+      expect(saveButton().disabled).toBe(true);
+      submit();
+      http.expectNone(URL);
     });
 
     it('sends every field the user filled in', () => {
@@ -322,7 +337,7 @@ describe('TaskForm', () => {
 
     it('repeats weekly on the days the user ticks, Sunday to Saturday', () => {
       type('task-title', 'Gym');
-      type('task-due-date', '2026-10-02');
+      type('task-scheduled-date', '2026-10-02');
       repeat('Weekly');
 
       expect(el('#task-due-date')).toBeNull();
@@ -411,7 +426,7 @@ describe('TaskForm', () => {
 
     it('needs at least one day for a weekly repeat', () => {
       type('task-title', 'Gym');
-      type('task-due-date', '2026-10-02');
+      type('task-scheduled-date', '2026-10-02');
       repeat('Weekly');
       toggleDay('Friday');
 
@@ -436,7 +451,7 @@ describe('TaskForm', () => {
 
     it('ends on the chosen date', () => {
       type('task-title', 'Gym');
-      type('task-due-date', '2026-10-02');
+      type('task-scheduled-date', '2026-10-02');
       repeat('Weekly');
       endsRadio('Date').click();
       harness.detectChanges();
@@ -455,7 +470,7 @@ describe('TaskForm', () => {
 
     it("needs a repeat-until date once Date is chosen, no earlier than the task's end date", () => {
       type('task-title', 'Gym');
-      type('task-due-date', '2026-10-02');
+      type('task-scheduled-date', '2026-10-02');
       repeat('Daily');
       endsRadio('Date').click();
       harness.detectChanges();
@@ -840,10 +855,9 @@ describe('TaskForm', () => {
       set.flush({ ...TASK_REPLY, recurrence: 'weekly', recurrenceDays: [2, 4, 6] });
     });
 
-    it('saves details first, then clears the schedule with nulls', async () => {
+    it('saves details first, then clears the optional end date with null', async () => {
       await open({ ...STUDY, scheduledDate: '2026-09-28' });
       type('task-description', '');
-      type('task-scheduled-date', '');
       type('task-due-date', '');
       submit();
 
@@ -851,13 +865,9 @@ describe('TaskForm', () => {
       expect(details.request.body).toEqual({ description: null });
       details.flush({ taskId: 1, message: 'Task updated successfully' });
 
-      const start = http.expectOne(`${URL}/1/schedule`);
-      expect(start.request.body).toEqual({ scheduledDate: null });
-      start.flush({ ...TASK_REPLY, scheduledDate: null });
-
       const end = http.expectOne(`${URL}/1/due-date`);
       expect(end.request.body).toEqual({ dueDate: null });
-      end.flush({ ...TASK_REPLY, scheduledDate: null, dueDate: null });
+      end.flush({ ...TASK_REPLY, scheduledDate: '2026-09-28', dueDate: null });
       harness.detectChanges();
 
       expect(text('.form-notice')).toBe('Changes saved.');

@@ -4,7 +4,8 @@ import { LastPriorityError } from '../../errors/last-priority.error';
 
 /**
  * Archives or restores a level. The default level, and the last level that is still active,
- * can't be archived. Returns null when the level doesn't exist or isn't the user's.
+ * can't be archived. Archiving reassigns all tasks using this level to the user's default
+ * priority. Returns null when the level doesn't exist or isn't the user's.
  */
 export async function setPriorityArchived(
   priorityId: number,
@@ -28,6 +29,35 @@ export async function setPriorityArchived(
         },
       });
       if (othersActive === 0) throw new LastPriorityError();
+    }
+
+    if (isArchived) {
+      const defaultPriority =
+        (await transaction.priorityLevel.findFirst({
+          where: {
+            userId,
+            deletedAt: null,
+            archivedAt: null,
+            isDefault: true,
+            id: { not: priorityId },
+          },
+        })) ??
+        (await transaction.priorityLevel.findFirst({
+          where: {
+            userId,
+            deletedAt: null,
+            archivedAt: null,
+            id: { not: priorityId },
+          },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        }));
+
+      if (defaultPriority) {
+        await transaction.task.updateMany({
+          where: { userId, priorityId, deletedAt: null },
+          data: { priorityId: defaultPriority.id, updatedAt: new Date() },
+        });
+      }
     }
 
     return transaction.priorityLevel.update({

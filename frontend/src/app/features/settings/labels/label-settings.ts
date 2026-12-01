@@ -208,6 +208,7 @@ export class LabelSettings {
       ...label,
       isArchived,
       archivedAt: isArchived ? new Date().toISOString() : null,
+      ...(isArchived && label.taskCount !== null ? { taskCount: 0 } : {}),
     };
 
     const apply = () => {

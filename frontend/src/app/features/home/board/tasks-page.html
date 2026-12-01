@@ -80,6 +80,15 @@
       <button type="button" class="retry" (click)="load()">Try again</button>
     </div>
   } @else {
+    @if (tasks().length > 0) {
+      <div class="list-header" aria-hidden="true">
+        <span class="col-title">Task Title</span>
+        <span class="col-priority">Priority</span>
+        <span class="col-project">Project</span>
+        <span class="col-due">Due Date</span>
+        <span class="col-actions"></span>
+      </div>
+    }
     <ul class="list" [attr.aria-busy]="refreshing()">
       @for (task of tasks(); track task.taskId) {
         <li
@@ -116,9 +125,11 @@
               <app-streak-badge class="streak" [task]="task" />
             }
           </span>
+          <!-- Seen as text too, so the priority never depends on color alone. -->
+          <span class="priority-name" aria-hidden="true">{{ tone(task.priorityId).name }}</span>
           <span class="project">
             <span class="swatch" [style.background]="projectColor(task.projectId)"></span>
-            {{ projectName(task.projectId) }}
+            <span class="project-name">{{ projectName(task.projectId) }}</span>
           </span>
           <span class="due" [class.overdue]="isOverdue(task)">
             {{ formatDueDate(task.dueDate) }}

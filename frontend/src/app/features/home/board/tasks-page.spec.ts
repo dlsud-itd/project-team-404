@@ -245,7 +245,7 @@ describe('TasksPage filters and sort', () => {
     );
 
     expect(titles()).toEqual(['Later task', 'Review actual project work']);
-    expect(el('app-sort-menu .trigger')?.textContent).toContain('End date');
+    expect(el('app-sort-menu .trigger')?.textContent).toContain('Due Date');
   });
 
   it('offers to clear the filters when nothing matches them', async () => {

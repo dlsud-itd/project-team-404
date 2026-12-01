@@ -22,9 +22,19 @@ export const TASK_SORT_FIELDS: readonly TaskSortField[] = [
 /** The task sort menu's choices; '' keeps the list's own order. */
 export const TASK_SORT_OPTIONS: readonly SortOption[] = [
   { value: '', label: 'Default order' },
-  { value: 'dueDate', label: 'End date' },
+  { value: 'dueDate', label: 'Due Date' },
   { value: 'scheduledDate', label: 'Start date' },
   { value: 'priority', label: 'Priority' },
+  { value: 'title', label: 'Title' },
+  { value: 'createdAt', label: 'Created' },
+  { value: 'updatedAt', label: 'Updated' },
+];
+
+/** The All Tasks sort menu's choices; default sorts by priority, so Priority isn't repeated. */
+export const ALL_TASKS_SORT_OPTIONS: readonly SortOption[] = [
+  { value: '', label: 'Default (Priority)' },
+  { value: 'dueDate', label: 'Due Date' },
+  { value: 'scheduledDate', label: 'Start date' },
   { value: 'title', label: 'Title' },
   { value: 'createdAt', label: 'Created' },
   { value: 'updatedAt', label: 'Updated' },

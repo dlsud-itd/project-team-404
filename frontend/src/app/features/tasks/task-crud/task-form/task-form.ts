@@ -184,7 +184,7 @@ export class TaskForm implements OnInit {
       projectId: [this.projectId],
       statusId: [null as number | null],
       labelIds: [[] as number[]],
-      scheduledDate: [''],
+      scheduledDate: [this.today],
       dueDate: [''],
       recurrence: [DEFAULT_TASK_RECURRENCE],
       /** Weekdays for weekly repeats or 1st, 15th, and last day for monthly repeats. */
@@ -202,12 +202,11 @@ export class TaskForm implements OnInit {
         (group) => {
           const startDate: unknown = group.get('scheduledDate')?.value;
           const startDateChanged = this.mode === 'create' || group.get('scheduledDate')?.dirty;
-          return startDateChanged &&
-            typeof startDate === 'string' &&
-            !!startDate &&
-            startDate < this.today
-            ? { startDateInPast: true }
-            : null;
+          if (!startDateChanged) return null;
+          if (typeof startDate !== 'string' || !startDate) {
+            return { startDateRequired: true };
+          }
+          return startDate < this.today ? { startDateInPast: true } : null;
         },
       ],
     },
@@ -336,6 +335,7 @@ export class TaskForm implements OnInit {
     if (
       this.submitting() ||
       this.archived() ||
+      this.form.hasError('startDateRequired') ||
       this.form.hasError('startDateInPast') ||
       this.form.hasError('recurrenceIntervalInvalid')
     ) {
@@ -468,6 +468,9 @@ export class TaskForm implements OnInit {
 
     if (field === 'dueDate' && this.form.hasError('endBeforeStart')) {
       return "The end date can't be before the start date.";
+    }
+    if (field === 'scheduledDate' && this.form.hasError('startDateRequired')) {
+      return 'Start date is required.';
     }
     if (field === 'scheduledDate' && this.form.hasError('startDateInPast')) {
       return "The start date can't be before today.";
