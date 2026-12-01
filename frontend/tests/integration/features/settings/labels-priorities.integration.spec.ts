@@ -347,6 +347,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Config',
         'Labels',
         'Priorities',
+        'Statuses',
       ]);
       expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
         '/settings/profile',
@@ -354,6 +355,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         '/settings/config',
         '/settings/labels',
         '/settings/priorities',
+        '/settings/statuses',
       ]);
       expect(tabs[0].getAttribute('aria-current')).toBe('page');
       expect(el('app-profile-settings')).toBeTruthy();

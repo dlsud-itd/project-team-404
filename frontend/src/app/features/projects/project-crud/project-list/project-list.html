@@ -80,7 +80,11 @@
                   </svg>
                 </span>
               }
-              <app-project-card [class.item-card]="!project.isInbox" [project]="project" />
+              <app-project-card
+                [class.inbox]="project.isInbox"
+                [class.item-card]="!project.isInbox"
+                [project]="project"
+              />
               <div class="placeholder" *cdkDragPlaceholder></div>
             </li>
           }

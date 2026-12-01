@@ -588,7 +588,7 @@ export class TaskForm implements OnInit {
     if (values.description !== task.description) details.description = values.description;
     if (values.priorityId !== task.priorityId) details.priorityId = values.priorityId;
     if (values.projectId !== task.projectId) details.projectId = values.projectId;
-    if (values.statusId !== task.statusId) details.statusId = values.statusId;
+    if (values.statusId !== (task.statusId ?? null)) details.statusId = values.statusId;
     if (values.scheduledDate !== task.scheduledDate) schedule.scheduledDate = values.scheduledDate;
     if (
       values.dueDate !== task.dueDate &&

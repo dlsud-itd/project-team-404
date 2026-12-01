@@ -828,7 +828,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     }
 
     // FE-SF-06
-    it('keeps the grouped project list without filters', async () => {
+    it('keeps the flat project list without filters', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -836,14 +836,14 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await settle();
 
       expect(router.url).toBe('/home?tab=projects');
-      expect(text('#favorites-heading')).toBe('Favorites');
-      expect(text('#projects-heading')).toBe('My projects');
+      expect(el('#favorites-heading')).toBeNull();
+      expect(el('#projects-heading')).toBeNull();
       expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
       expect(sortText('app-projects-page')).toBe('Sort: Custom order');
     });
 
     // FE-SF-03, FE-SF-04
-    it('writes favorites, color and sort to the URL and filters the loaded projects', async () => {
+    it('writes favorites and sort to the URL and filters the loaded projects', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -855,19 +855,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(projectChip('Favorites')?.getAttribute('aria-pressed')).toBe('true');
       expect(cardNames()).toEqual(['Capstone', 'Biology']);
 
-      await press(projectChip('Color'));
-      const blue = all('#project-filter-color .option').find(
-        (o) => clean(o.textContent) === '#2563EB',
-      );
-      await press(blue?.querySelector('input') ?? undefined);
-      expect(urlParams()).toMatchObject({ color: '#2563EB' });
-      expect(router.url).toContain('color=%232563EB');
-
       await sortBy('Name', 'app-projects-page');
       expect(urlParams()).toEqual({
         tab: 'projects',
         favorites: 'true',
-        color: '#2563EB',
         sort: 'name',
       });
       expect(cardNames()).toEqual(['Biology', 'Capstone']);
@@ -904,13 +895,12 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     // FE-SF-04
     it('restores project filters and sort from the URL on reload', async () => {
       await startSignedIn();
-      await reload('/home?tab=projects&favorites=true&color=%232563EB&sort=name&dir=desc');
+      await reload('/home?tab=projects&favorites=true&sort=name&dir=desc');
       answerProjectLists();
       await settle();
 
       expect(projectChip('Favorites')?.getAttribute('aria-pressed')).toBe('true');
-      expect(clean(projectChip('Color')?.textContent)).toBe('Color: #2563EB');
-      expect(text('app-project-filter-bar .count')).toBe('2 filters');
+      expect(text('app-project-filter-bar .count')).toBe('1 filter');
       expect(sortText('app-projects-page')).toBe('Sort: Name');
       expect(directionButton('app-projects-page')?.getAttribute('aria-pressed')).toBe('true');
       expect(cardNames()).toEqual(['Capstone', 'Biology']);

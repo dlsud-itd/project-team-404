@@ -35,7 +35,7 @@ describe('SettingsLayout', () => {
     router = TestBed.inject(Router);
   });
 
-  it('shows the five side tabs in order, linking to each settings page', async () => {
+  it('shows every side tab in order, linking to each settings page', async () => {
     await harness.navigateByUrl('/settings/profile');
 
     expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
@@ -44,6 +44,7 @@ describe('SettingsLayout', () => {
       'Config',
       'Labels',
       'Priorities',
+      'Statuses',
     ]);
     expect(tabs().map((tab) => tab.getAttribute('href'))).toEqual([
       '/settings/profile',
@@ -51,6 +52,7 @@ describe('SettingsLayout', () => {
       '/settings/config',
       '/settings/labels',
       '/settings/priorities',
+      '/settings/statuses',
     ]);
     expect(document.querySelector('nav.tabs')?.getAttribute('aria-label')).toBe(
       'Settings sections',
@@ -113,6 +115,7 @@ describe('SETTINGS_ROUTES', () => {
       'config',
       'labels',
       'priorities',
+      'statuses',
     ]);
     expect(children[0].redirectTo).toBe('profile');
     expect(children.find((route) => route.path === 'profile')?.title).toBe('Profile · HabitFlow');

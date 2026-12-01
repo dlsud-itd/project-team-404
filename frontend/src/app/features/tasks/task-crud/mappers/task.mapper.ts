@@ -36,8 +36,10 @@ export function toTask(task: ApiTask): Task {
     taskId: task.id,
     // A task loses its project when that project is deleted; 0 is never a real project id.
     projectId: task.projectId ?? 0,
-    statusId: task.statusId ?? task.status?.id ?? null,
-    status: task.status ?? null,
+    ...(task.statusId !== undefined || task.status !== undefined
+      ? { statusId: task.statusId ?? task.status?.id ?? null }
+      : {}),
+    ...(task.status ? { status: task.status } : {}),
     priorityId: toPriorityId(task.priority),
     ...(typeof task.priority === 'object' ? { prioritySortOrder: task.priority.sortOrder } : {}),
     title: task.title,
