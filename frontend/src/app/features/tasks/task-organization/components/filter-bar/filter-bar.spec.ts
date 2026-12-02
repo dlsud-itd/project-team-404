@@ -1,5 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { environment } from '../../../../../../environments/environment';
 import { BUILT_IN_PRIORITIES } from '../../../../settings/state/priorities.store';
+import type { StatusSetting } from '../../../../settings/types/settings.types';
 import type { Label } from '../../services/label.service';
 import { DEFAULT_TASK_QUERY, type TaskQuery } from '../../types/task-query.types';
 import { TaskFilterBar } from './filter-bar';
@@ -9,12 +13,38 @@ const LABELS: Label[] = [
   { labelId: 9, name: 'Study', color: null },
   { labelId: 12, name: 'Home', color: null },
 ];
+const STATUSES: StatusSetting[] = [
+  {
+    id: 21,
+    name: 'Not started',
+    color: null,
+    category: 'todo',
+    isDefault: true,
+    taskCount: 0,
+    sortOrder: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+  {
+    id: 22,
+    name: 'Review',
+    color: null,
+    category: 'in_progress',
+    isDefault: false,
+    taskCount: 0,
+    sortOrder: 1,
+    isArchived: false,
+    archivedAt: null,
+  },
+];
 
 describe('TaskFilterBar', () => {
   let fixture: ComponentFixture<TaskFilterBar>;
   let host: HTMLElement;
+  let http: HttpTestingController;
   let changes: Partial<TaskQuery>[];
   let cleared: number;
+  let statusesLoaded: boolean;
 
   const el = <T extends HTMLElement>(selector: string) => host.querySelector(selector) as T | null;
   const clean = (value: string | null | undefined) => value?.trim().replace(/\s+/g, ' ') ?? '';
@@ -33,15 +63,25 @@ describe('TaskFilterBar', () => {
   function openChip(name: string): void {
     chip(name).click();
     fixture.detectChanges();
+    if (name === 'Status' && !statusesLoaded) {
+      http.expectOne(`${environment.apiBaseUrl}/api/statuses?isArchived=false`).flush(STATUSES);
+      statusesLoaded = true;
+      fixture.detectChanges();
+    }
   }
 
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     fixture = TestBed.createComponent(TaskFilterBar);
     host = fixture.nativeElement;
+    http = TestBed.inject(HttpTestingController);
     fixture.componentRef.setInput('levels', BUILT_IN_PRIORITIES);
     fixture.componentRef.setInput('labels', LABELS);
     changes = [];
     cleared = 0;
+    statusesLoaded = false;
     fixture.componentInstance.changed.subscribe((change) => changes.push(change));
     fixture.componentInstance.cleared.subscribe(() => cleared++);
     render();
@@ -62,14 +102,15 @@ describe('TaskFilterBar', () => {
       labelMatch: 'all',
       due: 'next7',
       recurring: false,
-      status: 'completed',
+      statusIds: [21, 22],
     });
 
     expect(clean(chip('Priority').textContent)).toBe('Priority: High +2');
     expect(clean(chip('Labels').textContent)).toBe('Labels (all): Planning, Study');
     expect(clean(chip('Due').textContent)).toBe('Due: Next 7 days');
     expect(clean(chip('One-time').textContent)).toBe('One-time');
-    expect(clean(chip('Status').textContent)).toBe('Status: Completed');
+    openChip('Status');
+    expect(clean(chip('Status').textContent)).toBe('Status: Not started, Review');
     expect(host.querySelectorAll('.chip.active')).toHaveLength(5);
   });
 
@@ -119,15 +160,30 @@ describe('TaskFilterBar', () => {
     expect(changes).toEqual([{ labelMatch: 'all' }, { labelIds: [4, 9, 12] }]);
   });
 
-  it('picks a due preset, repeat and status with radios', () => {
+  it('picks a due preset, repeat and configured statuses', () => {
     openChip('Due');
     option('Overdue').querySelector('input')!.click();
     openChip('Repeat');
     option('Repeating').querySelector('input')!.click();
     openChip('Status');
-    option('Active').querySelector('input')!.click();
+    option('Not started').querySelector('input')!.click();
 
-    expect(changes).toEqual([{ due: 'overdue' }, { recurring: true }, { status: 'active' }]);
+    expect(changes).toEqual([
+      { due: 'overdue' },
+      { recurring: true },
+      { status: 'all', statusIds: [21] },
+    ]);
+  });
+
+  it('checks only selected statuses and emits the selected IDs when changed', () => {
+    render({ statusIds: [21] });
+    openChip('Status');
+
+    expect(option('Not started').querySelector<HTMLInputElement>('input')!.checked).toBe(true);
+    expect(option('Review').querySelector<HTMLInputElement>('input')!.checked).toBe(false);
+    option('Review').querySelector<HTMLInputElement>('input')!.click();
+
+    expect(changes).toEqual([{ status: 'all', statusIds: [21, 22] }]);
   });
 
   it('shows labelled date fields for a custom range and moves focus to the first', async () => {
@@ -159,7 +215,7 @@ describe('TaskFilterBar', () => {
     expect(el('.clear')).toBeNull();
     expect(live.textContent).toBe('No filters applied');
 
-    render({ status: 'active', recurring: true });
+    render({ statusIds: [21], recurring: true });
     expect(clean(el('.count')?.textContent)).toBe('2 filters');
     expect(live.textContent).toBe('2 filters applied');
 
@@ -169,10 +225,10 @@ describe('TaskFilterBar', () => {
 
   it('closes with Escape, returning focus to the chip', () => {
     openChip('Status');
-    const radio = el<HTMLInputElement>('#task-filter-status input')!;
-    radio.focus();
+    const checkbox = el<HTMLInputElement>('#task-filter-status input')!;
+    checkbox.focus();
 
-    radio.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    checkbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     expect(el('#task-filter-status')).toBeNull();

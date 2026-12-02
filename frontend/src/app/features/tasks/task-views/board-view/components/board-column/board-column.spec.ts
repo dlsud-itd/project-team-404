@@ -21,7 +21,7 @@ describe('BoardColumn', () => {
   const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 
   function render(
-    key: BoardColumnKey,
+    key: string,
     cards: BoardCard[],
     count = cards.length,
     extra: Record<string, unknown> = {},
@@ -42,7 +42,7 @@ describe('BoardColumn', () => {
       previousContainer: from === container.data ? container : { data: from },
       previousIndex,
       currentIndex,
-    } as unknown as CdkDragDrop<BoardColumnKey, BoardColumnKey, number>;
+    } as unknown as CdkDragDrop<string, string, number>;
     fixture.componentInstance['drop'](event);
   }
 
@@ -94,6 +94,37 @@ describe('BoardColumn', () => {
     expect(text('.hint')).toBe('Drop a task here to mark it done');
   });
 
+  it('uses the whole status column as the drag preview and clears drag state afterward', () => {
+    const started: number[] = [];
+    const ended: void[] = [];
+    const dragImages: Array<[Element, number, number]> = [];
+    const dragData: string[] = [];
+    render('status-101', [OUTLINE], 1, { statusId: 101, reorderable: true });
+    const dataTransfer = {
+      effectAllowed: '',
+      setData: (_format: string, value: string) => dragData.push(value),
+      setDragImage: (element: Element, x: number, y: number) => dragImages.push([element, x, y]),
+    };
+    const event = {
+      currentTarget: el('.head'),
+      clientX: 20,
+      clientY: 30,
+      dataTransfer,
+    } as unknown as DragEvent;
+    fixture.componentInstance.statusDragStarted.subscribe((id) => started.push(id));
+    fixture.componentInstance.statusDragEnded.subscribe(() => ended.push(undefined));
+
+    fixture.componentInstance['startStatusDrag'](event);
+    expect(dragData).toEqual(['101']);
+    expect(dragImages[0][0]).toBe(el('.column'));
+    expect(el('.column')!.classList).toContain('status-dragging');
+    expect(started).toEqual([101]);
+
+    fixture.componentInstance['endStatusDrag'](event);
+    expect(el('.column')!.classList).not.toContain('status-dragging');
+    expect(ended.length).toBe(1);
+  });
+
   it('reports a card dropped into it from another column', () => {
     render('done', [OUTLINE]);
     drop('todo', 3, 1, 9);
@@ -129,5 +160,21 @@ describe('BoardColumn', () => {
     el<HTMLButtonElement>('.move')!.click();
     fixture.detectChanges();
     expect(items().every((i) => i.getAttribute('aria-disabled') === 'true')).toBe(true);
+  });
+
+  it('renders non-status groups without drag or workflow move actions', () => {
+    render('label-7', [OUTLINE], 1, {
+      title: 'Study',
+      workflowColumn: null,
+      moveEnabled: false,
+    });
+
+    expect(text('h2')).toBe('Study 1');
+    expect(el('.list')!.classList).toContain('cdk-drop-list-disabled');
+    expect(el('.slot')!.classList).toContain('cdk-drag-disabled');
+
+    el<HTMLButtonElement>('.move')!.click();
+    fixture.detectChanges();
+    expect(items().map((item) => item.textContent?.trim())).toEqual(['Archive']);
   });
 });

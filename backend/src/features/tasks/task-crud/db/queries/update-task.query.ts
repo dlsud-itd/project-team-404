@@ -4,6 +4,7 @@ import type { UpdateTaskInput } from '../../types/task-crud.types';
 import { toRecurrenceData } from '../../../task-scheduling/utils/recurrence-data.util';
 import { RecurrenceService } from '../../../task-scheduling/services/recurrence.service';
 import { InvalidTaskPriorityError } from '../../errors/invalid-task-priority.error';
+import { InvalidTaskStatusError } from '../../errors/invalid-task-status.error';
 import { TaskArchivedError } from '../../../shared/errors/task-archived.error';
 import { TaskNotDueYetError } from '../../../shared/errors/task-not-due-yet.error';
 import { getNextTaskPosition } from './get-next-task-position.query';
@@ -46,8 +47,16 @@ async function updateTaskInTransaction(
     throw new TaskArchivedError();
   }
 
-  const completing = input.isDone === true && !currentTask.isDone;
-  const uncompleting = input.isDone === false && currentTask.isDone;
+  const changesStatus =
+    input.statusId !== undefined || input.isDone !== undefined;
+  const targetStatus = changesStatus
+    ? await resolveTaskStatus(transaction, userId, currentTask, input)
+    : currentTask.status;
+  const targetIsDone = changesStatus
+    ? targetStatus?.category === 'complete'
+    : currentTask.isDone;
+  const completing = targetIsDone && !currentTask.isDone;
+  const uncompleting = !targetIsDone && currentTask.isDone;
   const oldRecurrence = currentTask.recurrence ?? 'none';
   const recurrence = input.recurrence ?? oldRecurrence;
   const recurrenceDays =
@@ -237,15 +246,15 @@ async function updateTaskInTransaction(
       ...(input.priority !== undefined || input.priorityId !== undefined
         ? { priorityId: priorityLevel!.id }
         : {}),
-      ...(input.statusId !== undefined ? { statusId: input.statusId } : {}),
-      ...(input.isDone !== undefined
+      ...(changesStatus && targetStatus
         ? {
-            isDone: input.isDone,
-            boardStatus: input.isDone
-              ? 'done'
-              : currentTask.isDone
-                ? 'todo'
-                : currentTask.boardStatus,
+            statusId: targetStatus.id,
+            boardStatus: boardStatusForCategory(targetStatus.category),
+          }
+        : {}),
+      ...(changesStatus
+        ? {
+            isDone: targetIsDone,
           }
         : {}),
       ...(completing
@@ -317,11 +326,23 @@ async function updateTaskInTransaction(
         },
         select: { id: true },
       });
-      if (!existingNext)
+      if (!existingNext) {
+        const defaultStatus = await transaction.taskStatus.findFirst({
+          where: {
+            userId: updatedTask.userId,
+            category: 'todo',
+            isDefault: true,
+            archivedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!defaultStatus) throw new InvalidTaskStatusError();
         await transaction.task.create({
           data: {
             userId: updatedTask.userId,
             projectId: updatedTask.projectId,
+            statusId: defaultStatus.id,
+            boardStatus: 'todo',
             position: await getNextTaskPosition(
               transaction,
               updatedTask.userId,
@@ -348,10 +369,51 @@ async function updateTaskInTransaction(
             },
           },
         });
+      }
     }
   }
 
   return updatedTask;
+}
+
+async function resolveTaskStatus(
+  transaction: Prisma.TransactionClient,
+  userId: string,
+  currentTask: {
+    isDone: boolean;
+    status?: {
+      id: number;
+      category: 'todo' | 'in_progress' | 'complete';
+    } | null;
+  },
+  input: UpdateTaskInput
+) {
+  if (input.statusId !== undefined && input.statusId !== null) {
+    const status = await transaction.taskStatus.findFirst({
+      where: { id: input.statusId, userId, archivedAt: null },
+      select: { id: true, category: true },
+    });
+    if (!status) throw new InvalidTaskStatusError();
+    return status;
+  }
+
+  if (input.isDone === currentTask.isDone && currentTask.status)
+    return currentTask.status;
+  const category = input.isDone
+    ? 'complete'
+    : currentTask.status?.category === 'complete'
+      ? 'todo'
+      : (currentTask.status?.category ?? 'todo');
+  const status = await transaction.taskStatus.findFirst({
+    where: { userId, category, isDefault: true, archivedAt: null },
+    select: { id: true, category: true },
+  });
+  if (!status) throw new InvalidTaskStatusError();
+  return status;
+}
+
+function boardStatusForCategory(category: 'todo' | 'in_progress' | 'complete') {
+  return category === 'complete' ? 'done' : category;
 }
 
 function sameDays(left: readonly number[], right: readonly number[]): boolean {

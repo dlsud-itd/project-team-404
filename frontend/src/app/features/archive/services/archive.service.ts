@@ -28,17 +28,24 @@ const PATH: Record<ArchiveKind, string> = {
   project: 'projects',
   label: 'labels',
   priority: 'priorities',
+  status: 'statuses',
 };
 
 /**
  * Order inside one archivedAt instant, the same as the server's: tasks, projects, labels,
- * priorities.
+ * priorities and statuses.
  */
-const KIND_RANK: Record<ArchiveKind, number> = { task: 0, project: 1, label: 2, priority: 3 };
+const KIND_RANK: Record<ArchiveKind, number> = {
+  task: 0,
+  project: 1,
+  label: 2,
+  priority: 3,
+  status: 4,
+};
 
 /**
- * GET /api/archive, plus archive, restore and permanent delete for tasks, projects, labels and
- * priorities.
+ * GET /api/archive, plus archive, restore and permanent delete for tasks, projects, labels,
+ * priorities and statuses.
  * Successful calls also update the shared task and project stores, so an archived item drops
  * out of every active list without a reload.
  */
@@ -108,7 +115,9 @@ export class ArchiveService {
       tap(() => {
         if (kind === 'task') this.tasks.remove(id);
         else if (kind === 'project') this.projects.remove(id);
-        else this.labelChanges.next({ labelId: id, isArchived: true, deleted: true });
+        else if (kind === 'label') {
+          this.labelChanges.next({ labelId: id, isArchived: true, deleted: true });
+        }
       }),
       map(() => undefined),
     );
@@ -138,7 +147,7 @@ export class ArchiveService {
         }
       }
       this.priorities.setArchivedLocal(id, isArchived);
-    } else {
+    } else if (kind === 'label') {
       if (isArchived) {
         this.tasks.removeLabelFromAll(id);
       }
@@ -183,6 +192,14 @@ export class ArchiveService {
         color: level.color,
         taskCount: level.taskCount ?? null,
       })),
+      ...(body.statuses?.items ?? []).map((status): ArchiveItem => ({
+        kind: 'status',
+        id: status.id,
+        name: status.name,
+        archivedAt: status.archivedAt ?? '',
+        color: status.color,
+        category: status.category,
+      })),
     ].sort(newestFirst);
 
     const counts = {
@@ -190,12 +207,13 @@ export class ArchiveService {
       projects: body.projects.total,
       labels: body.labels.total,
       priorities: body.priorities?.total ?? 0,
+      statuses: body.statuses?.total ?? 0,
     };
     return {
       items,
       counts: {
         ...counts,
-        all: counts.tasks + counts.projects + counts.labels + counts.priorities,
+        all: counts.tasks + counts.projects + counts.labels + counts.priorities + counts.statuses,
       },
       nextCursor: body.nextCursor,
     };

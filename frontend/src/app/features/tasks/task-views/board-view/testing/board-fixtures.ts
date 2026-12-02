@@ -13,6 +13,8 @@ export function boardTask(taskId: number, title: string, changes: Partial<Task> 
   return {
     taskId,
     projectId: 10,
+    createdAt: '2026-11-01T10:00:00.000Z',
+    updatedAt: '2026-11-02T11:00:00.000Z',
     priorityId: 3,
     title,
     description: null,
@@ -56,6 +58,18 @@ const STATUS: Record<BoardColumnKey, ApiBoardStatus> = {
 export function apiBoard(
   columns: Partial<Record<BoardColumnKey, Task[]>>,
   counts: Partial<Record<BoardColumnKey, number>> = {},
+  statuses: ApiTaskBoard['statuses'] = [
+    { id: 101, name: 'Not started', color: null, category: 'todo', isDefault: true, sortOrder: 0 },
+    {
+      id: 102,
+      name: 'In progress',
+      color: null,
+      category: 'in_progress',
+      isDefault: true,
+      sortOrder: 1,
+    },
+    { id: 103, name: 'Done', color: null, category: 'complete', isDefault: true, sortOrder: 2 },
+  ],
 ): ApiTaskBoard {
   const toApi = (column: BoardColumnKey): ApiBoardTask[] =>
     (columns[column] ?? []).map((task, position) => ({
@@ -74,5 +88,6 @@ export function apiBoard(
       inProgress: counts.inProgress ?? columns.inProgress?.length ?? 0,
       done: counts.done ?? columns.done?.length ?? 0,
     },
+    statuses,
   };
 }

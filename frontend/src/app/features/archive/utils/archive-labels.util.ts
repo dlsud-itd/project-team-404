@@ -6,6 +6,7 @@ const NOUN: Record<ArchiveKind, string> = {
   project: 'Project',
   label: 'Label',
   priority: 'Priority',
+  status: 'Status',
 };
 
 const TAB_LABEL: Record<ArchiveTab, string> = {
@@ -14,6 +15,7 @@ const TAB_LABEL: Record<ArchiveTab, string> = {
   projects: 'Projects',
   labels: 'Labels',
   priorities: 'Priorities',
+  statuses: 'Statuses',
 };
 
 /** "Task", "Project" or "Label". */
@@ -76,10 +78,15 @@ export function emptyState(tab: ArchiveTab): { title: string; hint: string } {
         title: 'No archived priorities',
         hint: 'Archive a priority from Settings → Priorities to hide it from pickers and filters.',
       };
+    case 'statuses':
+      return {
+        title: 'No archived statuses',
+        hint: 'Archive a status from Settings → Statuses to remove it from your workflow.',
+      };
     default:
       return {
         title: 'Nothing archived yet',
-        hint: 'Archived tasks, projects, labels and priorities show up here so you can restore them.',
+        hint: 'Archived tasks, projects, labels, priorities and statuses show up here so you can restore them.',
       };
   }
 }
@@ -112,6 +119,12 @@ export function deleteConfirm(item: Pick<ArchiveItem, 'kind' | 'name' | 'taskCou
         message: item.taskCount
           ? "Choose a level for its tasks first. This can't be undone."
           : "This can't be undone.",
+      };
+    case 'status':
+      return {
+        title,
+        message:
+          "Tasks assigned to it were moved to the category's default status. This can't be undone.",
       };
     default:
       return { title, message: "The task and its history will be removed. This can't be undone." };

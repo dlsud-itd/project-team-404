@@ -46,22 +46,13 @@
         <button type="button" class="retry" (click)="load()">Try again</button>
       </div>
     } @else {
-      <div class="board-project">
-        <label for="board-project">Project</label>
-        <select id="board-project" (change)="selectBoardProject($event)">
-          <!-- Every active project; the default. -->
-          <option value="" [selected]="boardProjectId() === null">All Projects</option>
-          @for (project of projectsStore.active(); track project.projectId) {
-            <option [value]="project.projectId" [selected]="project.projectId === boardProjectId()">
-              {{ project.name }}
-            </option>
-          }
-        </select>
-      </div>
       <app-board-view
         [projectId]="boardProjectId()"
+        [showProjectSelector]="true"
+        [labels]="labels()"
         [filter]="boardFilter()"
         [filtersActive]="query.count() > 0"
+        (projectSelected)="selectBoardProject($event)"
         (clearFilters)="query.clear()"
         (newTask)="openNewTaskDialog()"
       />
@@ -102,25 +93,27 @@
         >
           <!-- The badge sits beside the label, not in it, so clicking it never ticks the task. -->
           <span class="name">
-            <label class="check" [attr.title]="notDueLabel(task)">
-              <input
-                type="checkbox"
-                [checked]="task.completedAt !== null"
-                [disabled]="isBusy(task) || notDueLabel(task) !== null"
-                [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.taskId : null"
-                [attr.aria-label]="
-                  task.completedAt !== null
-                    ? 'Mark ' + task.title + ' incomplete'
-                    : 'Mark ' + task.title + ' complete'
-                "
-                (change)="toggleCompleted(task)"
-              />
-              <span class="title strike-sweep">{{ task.title }}</span>
-              <span class="visually-hidden">, {{ tone(task.priorityId).name }} priority</span>
-              @if (notDueLabel(task); as label) {
-                <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
-              }
-            </label>
+            <span class="task-main">
+              <label class="check" [attr.title]="notDueLabel(task)">
+                <input
+                  type="checkbox"
+                  [checked]="task.completedAt !== null"
+                  [disabled]="isBusy(task) || notDueLabel(task) !== null"
+                  [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.taskId : null"
+                  [attr.aria-label]="
+                    task.completedAt !== null
+                      ? 'Mark ' + task.title + ' incomplete'
+                      : 'Mark ' + task.title + ' complete'
+                  "
+                  (change)="toggleCompleted(task)"
+                />
+                <span class="title strike-sweep">{{ task.title }}</span>
+                <span class="visually-hidden">, {{ tone(task.priorityId).name }} priority</span>
+                @if (notDueLabel(task); as label) {
+                  <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
+                }
+              </label>
+            </span>
             @if (task.isRecurring) {
               <app-streak-badge class="streak" [task]="task" />
             }

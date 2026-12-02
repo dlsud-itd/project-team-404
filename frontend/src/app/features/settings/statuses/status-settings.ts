@@ -14,13 +14,18 @@ import { finalize, forkJoin } from 'rxjs';
 import { ToastService } from '../../../shared/services/toast.service';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { StatusesService } from '../services/statuses.service';
-import type { NameAndColor, StatusSetting } from '../types/settings.types';
+import {
+  STATUS_CATEGORIES,
+  type NameAndColor,
+  type StatusCategory,
+  type StatusSetting,
+} from '../types/settings.types';
 
 @Component({
   selector: 'app-status-settings',
   imports: [NameColorEditor],
   templateUrl: './status-settings.html',
-  styleUrl: '../components/settings-list.scss',
+  styleUrl: './status-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatusSettings {
@@ -31,10 +36,11 @@ export class StatusSettings {
   private readonly createEditor = viewChild<NameColorEditor>('createEditor');
 
   protected readonly statuses = signal<StatusSetting[]>([]);
-  protected readonly archived = signal<StatusSetting[]>([]);
+  private readonly archivedStatuses = signal<StatusSetting[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly createOpen = signal(false);
+  protected readonly createCategory = signal<StatusCategory>('todo');
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly editingId = signal<number | null>(null);
@@ -42,6 +48,7 @@ export class StatusSettings {
   protected readonly editError = signal<string | null>(null);
   protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
   protected readonly announcement = signal('');
+  protected readonly categories = STATUS_CATEGORIES;
 
   constructor() {
     this.load();
@@ -57,23 +64,27 @@ export class StatusSettings {
       .subscribe({
         next: ([statuses, archived]) => {
           this.statuses.set(statuses);
-          this.archived.set(archived);
+          this.archivedStatuses.set(archived);
         },
         error: () => this.loadError.set("Couldn't load your statuses."),
       });
   }
 
   protected takenNames(exceptId: number | null): string[] {
-    return [...this.statuses(), ...this.archived()]
+    return [...this.statuses(), ...this.archivedStatuses()]
       .filter((status) => status.id !== exceptId)
       .map((status) => status.name);
+  }
+
+  protected statusesForCategory(category: StatusCategory): StatusSetting[] {
+    return this.statuses().filter((status) => status.category === category);
   }
 
   protected create(input: NameAndColor): void {
     this.creating.set(true);
     this.createError.set(null);
     this.api
-      .create(input)
+      .create({ ...input, category: this.createCategory() })
       .pipe(
         finalize(() => this.creating.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -105,7 +116,7 @@ export class StatusSettings {
     this.saving.set(true);
     this.editError.set(null);
     this.api
-      .update(status.id, input)
+      .update(status.id, { ...input, color: status.color })
       .pipe(
         finalize(() => this.saving.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -123,33 +134,54 @@ export class StatusSettings {
       });
   }
 
-  protected setArchived(status: StatusSetting, isArchived: boolean): void {
-    if (this.busyIds().has(status.id)) return;
-    const from = isArchived ? this.statuses : this.archived;
-    const to = isArchived ? this.archived : this.statuses;
+  protected setCreateCategory(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLSelectElement)) return;
+    if (isStatusCategory(target.value)) this.createCategory.set(target.value);
+  }
+
+  protected setDefault(status: StatusSetting): void {
+    if (status.isDefault || this.isBusy(status)) return;
     this.busyIds.update((ids) => new Set(ids).add(status.id));
     this.api
-      .setArchived(status.id, isArchived)
+      .setDefault(status.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
-          const moved = { ...updated, isArchived };
-          from.update((items) => items.filter((item) => item.id !== status.id));
-          to.update((items) => [...items, moved]);
-          this.announcement.set(`Status “${status.name}” ${isArchived ? 'archived' : 'restored'}.`);
-          this.busyIds.update((ids) => {
-            const next = new Set(ids);
-            next.delete(status.id);
-            return next;
-          });
+          this.statuses.update((statuses) =>
+            statuses.map((item) =>
+              item.category === updated.category
+                ? { ...item, isDefault: item.id === updated.id }
+                : item,
+            ),
+          );
+          this.announcement.set(`“${updated.name}” is now the default status.`);
+          this.toast.neutral(`“${updated.name}” is now the default status`);
+          this.clearBusy(status.id);
+        },
+        error: () => {
+          this.toast.error(`Couldn't set “${status.name}” as the default. Please try again.`);
+          this.clearBusy(status.id);
+        },
+      });
+  }
+
+  protected setArchived(status: StatusSetting): void {
+    if (this.busyIds().has(status.id) || status.isDefault) return;
+    this.busyIds.update((ids) => new Set(ids).add(status.id));
+    this.api
+      .setArchived(status.id, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (archived) => {
+          this.statuses.update((items) => items.filter((item) => item.id !== status.id));
+          this.archivedStatuses.update((items) => [...items, archived]);
+          this.announcement.set(`Status “${status.name}” archived.`);
+          this.clearBusy(status.id);
         },
         error: () => {
           this.toast.error(`Couldn't archive “${status.name}”. Please try again.`);
-          this.busyIds.update((ids) => {
-            const next = new Set(ids);
-            next.delete(status.id);
-            return next;
-          });
+          this.clearBusy(status.id);
         },
       });
   }
@@ -158,9 +190,21 @@ export class StatusSettings {
     return this.busyIds().has(status.id);
   }
 
+  private clearBusy(statusId: number): void {
+    this.busyIds.update((ids) => {
+      const next = new Set(ids);
+      next.delete(statusId);
+      return next;
+    });
+  }
+
   private focusAfterRender(elementId: string): void {
     afterNextRender(() => document.getElementById(elementId)?.focus(), { injector: this.injector });
   }
+}
+
+function isStatusCategory(value: string): value is StatusCategory {
+  return value === 'todo' || value === 'in_progress' || value === 'complete';
 }
 
 function saveError(error: unknown, name: string): string {

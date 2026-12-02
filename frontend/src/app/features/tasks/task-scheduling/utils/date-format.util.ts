@@ -10,6 +10,18 @@ export function formatDate(date: string, today: Date = new Date()): string {
   });
 }
 
+/** An ISO instant → a compact date and time in the user's timezone. */
+export function formatTimestamp(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(instant));
+}
+
 /** The user's timezone, or the browser's when theirs is missing or not a real timezone. */
 export function userTimeZone(timeZone?: string | null): string {
   if (timeZone) {

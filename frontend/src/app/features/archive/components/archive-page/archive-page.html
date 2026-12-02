@@ -6,8 +6,8 @@
     </a>
     <h1>Archive</h1>
     <p class="intro">
-      Archived tasks, projects, labels and priorities are hidden everywhere else. Restore them, or
-      delete them for good.
+      Archived tasks, projects, labels, priorities and statuses are hidden elsewhere. Restore them,
+      or delete them for good.
     </p>
   </header>
 
@@ -57,7 +57,7 @@
           >
             <div class="details">
               <p class="name">
-                @if (item.kind === 'priority') {
+                @if (item.kind === 'priority' || item.kind === 'status') {
                   <span
                     class="dot"
                     [style.background]="item.color ?? null"
@@ -87,6 +87,8 @@
                   }
                 } @else if ((item.kind === 'label' || item.kind === 'priority') && item.taskCount) {
                   <span>{{ item.taskCount }} {{ item.taskCount === 1 ? 'task' : 'tasks' }}</span>
+                } @else if (item.kind === 'status' && item.category) {
+                  <span>{{ statusCategoryLabel(item.category) }}</span>
                 }
                 <span class="when">{{ archivedLabel(item) }}</span>
               </p>

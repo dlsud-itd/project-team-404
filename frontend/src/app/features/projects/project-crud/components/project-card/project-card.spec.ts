@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../../environments/environment';
+import { SessionService } from '../../../../auth/session/session.service';
 import { DEFAULT_SETTINGS } from '../../../../settings/types/user-settings.types';
 import { ProjectsStore } from '../../../shared/state/projects.store';
 import type { Project } from '../../../shared/types/project.types';
@@ -12,6 +13,8 @@ const API = `${environment.apiBaseUrl}/api`;
 
 const CAPSTONE: Project = {
   projectId: 10,
+  createdAt: '2026-10-02T18:00:00.000Z',
+  updatedAt: '2026-10-02T19:45:00.000Z',
   name: 'Capstone',
   description: 'Final requirements',
   color: '#2563EB',
@@ -59,7 +62,12 @@ describe('ProjectCard', () => {
     localStorage.removeItem('habittracker.settings');
     await TestBed.configureTestingModule({
       imports: [ProjectCard],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SessionService, useValue: { currentUser: () => ({ timezone: 'Asia/Manila' }) } },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     store = TestBed.inject(ProjectsStore);
@@ -75,6 +83,22 @@ describe('ProjectCard', () => {
     expect(el('.name')?.textContent).toContain('Capstone');
     expect(el('.description')?.textContent).toContain('Final requirements');
     expect(el<HTMLElement>('.dot')?.style.background).toBe('rgb(37, 99, 235)');
+  });
+
+  it('shows creation and update date and time in the user timezone', () => {
+    render(CAPSTONE);
+
+    expect(
+      el('.timestamps')
+        ?.textContent?.replace(/\u00a0/g, ' ')
+        .trim(),
+    ).toBe('Created: Oct 3, 2026, 2:00 AM · Updated: Oct 3, 2026, 3:45 AM');
+  });
+
+  it('does not show timestamps for the system Inbox project', () => {
+    render(INBOX);
+
+    expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
   it("links the name to the project's tasks, Inbox included", () => {

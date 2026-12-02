@@ -229,6 +229,14 @@ describe('TimelineView', () => {
       status: 'active',
     });
 
+    render({ projectId: 10, filter: { statusIds: [101, 102] } });
+    expect(answer([DRAFT])).toEqual({
+      from: '2026-11-23',
+      to: '2026-11-29',
+      projectId: '10',
+      statusIds: '101,102',
+    });
+
     render({ projectId: 10, filter: { recurring: true } });
     expect(answer([])['recurring']).toBe('true');
 

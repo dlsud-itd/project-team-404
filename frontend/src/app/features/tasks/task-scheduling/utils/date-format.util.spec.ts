@@ -1,4 +1,4 @@
-import { formatDate, instantToDate, userTimeZone } from './date-format.util';
+import { formatDate, formatTimestamp, instantToDate, userTimeZone } from './date-format.util';
 
 describe('formatDate', () => {
   const today = new Date(2026, 9, 30);
@@ -20,6 +20,12 @@ describe('instantToDate', () => {
   it('can differ from the UTC date', () => {
     expect(instantToDate('2026-11-05T17:00:00.000Z', 'Asia/Manila')).toBe('2026-11-06');
     expect(instantToDate('2026-11-05T03:00:00.000Z', 'Pacific/Honolulu')).toBe('2026-11-04');
+  });
+});
+
+describe('formatTimestamp', () => {
+  it('shows the date and time in the requested timezone', () => {
+    expect(formatTimestamp('2026-10-02T18:00:00.000Z', 'Asia/Manila')).toBe('Oct 3, 2026, 2:00 AM');
   });
 });
 

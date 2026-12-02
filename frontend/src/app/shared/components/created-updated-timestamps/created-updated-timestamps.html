@@ -1,0 +1,21 @@
+@if (createdAt() || updatedAt()) {
+  <p class="timestamps" aria-label="Created and updated timestamps">
+    @if (createdAt(); as created) {
+      <span class="entry"
+        ><span class="timestamp-label">Created:</span>&nbsp;<time [attr.datetime]="created">{{
+          format(created)
+        }}</time></span
+      >
+    }
+    @if (updatedAt(); as updated) {
+      @if (createdAt()) {
+        <span class="separator" aria-hidden="true">&nbsp;·&nbsp;</span>
+      }
+      <span class="entry"
+        ><span class="timestamp-label">Updated:</span>&nbsp;<time [attr.datetime]="updated">{{
+          format(updated)
+        }}</time></span
+      >
+    }
+  </p>
+}

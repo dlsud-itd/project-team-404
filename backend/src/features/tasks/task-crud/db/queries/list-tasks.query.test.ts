@@ -85,6 +85,14 @@ describe('listTasks query builders', () => {
     });
   });
 
+  it('filters tasks by the selected configured status IDs', () => {
+    const filters = listTasksQueryValidator.parse({ statusIds: '7,9' });
+
+    expect(buildListTasksWhere('user-123', filters)).toMatchObject({
+      statusId: { in: [7, 9] },
+    });
+  });
+
   it('requires an EXISTS match for every requested label in all mode', () => {
     const filters = listTasksQueryValidator.parse({
       labelIds: '4,9',

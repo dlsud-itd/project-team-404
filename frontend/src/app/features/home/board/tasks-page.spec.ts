@@ -18,6 +18,20 @@ const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const LIST_URL = `${TASKS_URL}?status=all&pageSize=100&page=1`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
+const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses?isArchived=false`;
+const STATUSES = [
+  {
+    id: 51,
+    name: 'Not started',
+    color: null,
+    category: 'todo',
+    isDefault: true,
+    sortOrder: 0,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+];
 const INBOX: Project = {
   projectId: 1,
   name: 'Inbox',
@@ -96,6 +110,7 @@ describe('TasksPage', () => {
     expect(element('li.task .priority')).toBeNull();
     expect(element('li.task')?.getAttribute('title')).toBe('Priority: High');
     expect(element('li.task')?.classList).toContain('priority-tint');
+    expect(element('li.task app-created-updated-timestamps')).toBeNull();
     expect(element('app-priority-legend')).toBeTruthy();
   });
 
@@ -188,6 +203,8 @@ describe('TasksPage filters and sort', () => {
     )!;
     chip.click();
     fixture.detectChanges();
+    if (chipName === 'Status') http.expectOne(STATUSES_URL).flush(STATUSES);
+    fixture.detectChanges();
     const input = [...page().querySelectorAll('.panel .option')]
       .find((o) => o.textContent?.trim() === option)
       ?.querySelector('input');
@@ -218,11 +235,11 @@ describe('TasksPage filters and sort', () => {
 
     await pick('Priority', 'High');
     http.expectOne(listUrl('priority=high')).flush([asApiTask(TASK)]);
-    await pick('Status', 'Active');
-    http.expectOne(listUrl('priority=high').replace('status=all', 'status=active')).flush([]);
+    await pick('Status', 'Not started');
+    http.expectOne(listUrl('priority=high&statusIds=51')).flush([]);
     fixture.detectChanges();
 
-    expect(router.url).toBe('/?tab=tasks&priorities=high&status=active');
+    expect(router.url).toBe('/?tab=tasks&priorities=high&statusIds=51');
     expect(el('app-task-filter-bar .count')?.textContent?.trim()).toBe('2 filters');
   });
 

@@ -25,6 +25,8 @@ export async function listTimelineTasks(
     select: {
       id: true,
       title: true,
+      createdAt: true,
+      updatedAt: true,
       projectId: true,
       scheduledDate: true,
       dueDate: true,
@@ -115,6 +117,9 @@ export function buildTimelineTasksWhere(
   }
   if (query.overdue) {
     and.push({ isDone: false, dueDate: { lt: toDate(today) } });
+  }
+  if (query.statusIds !== undefined) {
+    and.push({ statusId: { in: query.statusIds } });
   }
   if (query.recurring !== undefined) {
     and.push(

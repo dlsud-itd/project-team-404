@@ -231,9 +231,7 @@ export class TasksPage {
   }
 
   /** The empty value is All Projects, which drops the parameter. */
-  protected selectBoardProject(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    const projectId = value ? Number(value) : null;
+  protected selectBoardProject(projectId: number | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { [BOARD_PROJECT_PARAM]: projectId },

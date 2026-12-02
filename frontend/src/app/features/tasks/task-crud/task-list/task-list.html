@@ -3,13 +3,20 @@
     <a class="back" routerLink="/projects">← Projects</a>
     <div class="title-row">
       <h1>{{ project()?.name ?? 'Tasks' }}</h1>
-      <a routerLink="/settings/labels">Manage labels</a>
       @if (!projectMissing()) {
         <button type="button" class="new" (click)="newTask()">+ New task</button>
       }
     </div>
     @if (project()?.description; as description) {
       <p class="subtitle">{{ description }}</p>
+    }
+    @if (project(); as project) {
+      @if (!project.isInbox) {
+        <app-created-updated-timestamps
+          [createdAt]="project.createdAt ?? null"
+          [updatedAt]="project.updatedAt ?? null"
+        />
+      }
     }
   </header>
 
@@ -62,6 +69,7 @@
       @if (boardFilter(); as filter) {
         <app-board-view
           [projectId]="projectId()"
+          [labels]="labels()"
           [filter]="filter"
           [filtersActive]="query.count() > 0"
           (loadFailed)="dropRejectedFilters($event)"

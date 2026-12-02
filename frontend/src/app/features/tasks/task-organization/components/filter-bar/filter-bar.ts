@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -11,10 +12,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { PriorityLevel } from '../../../../settings/types/settings.types';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import type {
+  PriorityLevel,
+  StatusCategory,
+  StatusSetting,
+} from '../../../../settings/types/settings.types';
+import { STATUS_CATEGORIES } from '../../../../settings/types/settings.types';
+import { StatusesService } from '../../../../settings/services/statuses.service';
 import { formatDate } from '../../../task-scheduling/utils/date-format.util';
 import type { Label } from '../../services/label.service';
-import type { DuePreset, TaskQuery, TaskStatusFilter } from '../../types/task-query.types';
+import type { DuePreset, TaskQuery } from '../../types/task-query.types';
 import { activeFilterCount, hasInvalidRange } from '../../utils/task-query-params.util';
 
 type Panel = 'priority' | 'labels' | 'due' | 'repeat' | 'status';
@@ -32,12 +41,7 @@ const REPEAT_OPTIONS: readonly { value: boolean | null; label: string }[] = [
   { value: true, label: 'Repeating' },
   { value: false, label: 'One-time' },
 ];
-const STATUS_OPTIONS: readonly { value: TaskStatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'completed', label: 'Completed' },
-];
-
+const MAX_STATUS_FILTER_SELECTIONS = 50;
 /**
  * The task list's filter chips. Each chip opens a small panel of native checkboxes or radios
  * (a disclosure, so screen readers announce it as expanded and every option is a real form
@@ -61,13 +65,20 @@ export class TaskFilterBar {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly statusesApi = inject(StatusesService);
   private readonly dueFrom = viewChild<ElementRef<HTMLInputElement>>('dueFrom');
 
   protected readonly dueOptions = DUE_OPTIONS;
   protected readonly repeatOptions = REPEAT_OPTIONS;
-  protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly statusCategories = STATUS_CATEGORIES;
 
   protected readonly open = signal<Panel | null>(null);
+  protected readonly statuses = signal<StatusSetting[]>([]);
+  protected readonly statusesError = signal(false);
+  protected readonly statusesLoading = signal(false);
+  protected readonly statusesLoaded = signal(false);
+  protected readonly statusSelectionLimit = MAX_STATUS_FILTER_SELECTIONS;
   protected readonly count = computed(() => activeFilterCount(this.query()));
   protected readonly invalidRange = computed(() => hasInvalidRange(this.query()));
   protected readonly announcement = computed(() => {
@@ -105,12 +116,54 @@ export class TaskFilterBar {
     return recurring === null ? 'Repeat' : recurring ? 'Repeating' : 'One-time';
   });
   protected readonly statusText = computed(() => {
-    const { status } = this.query();
+    const { status, statusIds } = this.query();
+    if (statusIds.length && !this.statusesLoaded()) {
+      return `Status: ${statusIds.length} selected`;
+    }
+    const names = statusIds.map(
+      (id) => this.statuses().find((item) => item.id === id)?.name ?? `#${id}`,
+    );
+    if (names.length) return summary('Status', names);
     return status === 'all' ? 'Status' : `Status: ${status === 'active' ? 'Active' : 'Completed'}`;
   });
 
+  protected statusesFor(category: StatusCategory): StatusSetting[] {
+    return this.statuses()
+      .filter((status) => status.category === category)
+      .sort((left, right) => left.sortOrder - right.sortOrder || left.id - right.id);
+  }
+
+  protected loadStatuses(): void {
+    if (this.statusesLoading()) return;
+    this.statusesError.set(false);
+    this.statusesLoading.set(true);
+    this.statusesApi
+      .list()
+      .pipe(
+        finalize(() => this.statusesLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (statuses) => {
+          this.statuses.set(statuses);
+          this.statusesLoaded.set(true);
+        },
+        error: () => this.statusesError.set(true),
+      });
+  }
+
   protected toggle(panel: Panel): void {
-    this.open.update((current) => (current === panel ? null : panel));
+    const opening = this.open() !== panel;
+    this.open.set(opening ? panel : null);
+    if (
+      opening &&
+      panel === 'status' &&
+      !this.statusesLoaded() &&
+      !this.statusesLoading() &&
+      !this.statusesError()
+    ) {
+      this.loadStatuses();
+    }
   }
 
   /** Escape closes the open panel and puts focus back on its chip. */
@@ -179,8 +232,29 @@ export class TaskFilterBar {
     this.changed.emit({ recurring });
   }
 
-  protected setStatus(status: TaskStatusFilter): void {
-    this.changed.emit({ status });
+  protected isStatusSelected(statusId: number): boolean {
+    return this.query().statusIds.includes(statusId);
+  }
+
+  protected canSelectStatus(statusId: number): boolean {
+    return (
+      this.isStatusSelected(statusId) ||
+      this.query().statusIds.length < MAX_STATUS_FILTER_SELECTIONS
+    );
+  }
+
+  protected toggleStatus(statusId: number): void {
+    const current = this.query().statusIds;
+    this.changed.emit({
+      status: 'all',
+      statusIds: current.includes(statusId)
+        ? current.filter((id) => id !== statusId)
+        : [...current, statusId],
+    });
+  }
+
+  protected clearStatusSelection(): void {
+    this.changed.emit({ status: 'all', statusIds: [] });
   }
 
   protected clear(): void {

@@ -54,6 +54,34 @@ const labelIdsValue = z.string().transform((value, context) => {
   return uniqueValues;
 });
 
+const statusIdsValue = z.string().transform((value, context) => {
+  const values = value.split(',').map((item) => item.trim());
+  if (values.some((item) => !/^[1-9]\d*$/.test(item))) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Status IDs must be comma-separated positive integers',
+    });
+    return z.NEVER;
+  }
+
+  const uniqueValues = [...new Set(values.map(Number))];
+  if (uniqueValues.some((item) => !Number.isSafeInteger(item))) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Status IDs must be safe positive integers',
+    });
+    return z.NEVER;
+  }
+  if (uniqueValues.length > 50) {
+    context.addIssue({
+      code: 'custom',
+      message: 'At most 50 distinct statuses may be requested',
+    });
+    return z.NEVER;
+  }
+  return uniqueValues;
+});
+
 const priorityIdsValue = z.string().transform((value, context) => {
   const values = value.split(',').map((item) => item.trim());
   if (values.some((item) => !/^[1-9]\d*$/.test(item))) {
@@ -102,6 +130,7 @@ const taskFilterFields = {
   priorityIds: priorityIdsValue.optional(),
   labelId: z.coerce.number().int().positive().optional(),
   labelIds: labelIdsValue.optional(),
+  statusIds: statusIdsValue.optional(),
   labelMatch: z.enum(['any', 'all']).optional(),
   dueFrom: dateValue.optional(),
   dueTo: dateValue.optional(),

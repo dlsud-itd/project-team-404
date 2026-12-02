@@ -14,6 +14,7 @@ import type {
   BoardCard as BoardCardModel,
   BoardColumnKey,
   BoardMove,
+  BoardStatus,
 } from '../../types/task-board.types';
 import { BOARD_COLUMN_NAMES } from '../../utils/board-move.util';
 import { BoardCard } from '../board-card/board-card';
@@ -21,9 +22,12 @@ import { BoardCard } from '../board-card/board-card';
 /** Long-press before a touch drag starts, so a swipe still scrolls the board. */
 const DRAG_START_DELAY = { touch: 250, mouse: 0 };
 
+function isBoardColumnKey(key: string): key is BoardColumnKey {
+  return key === 'todo' || key === 'inProgress' || key === 'done';
+}
+
 /**
- * One board column. Its drop list joins the board's cdkDropListGroup, so cards can be dragged
- * between columns. Done can be collapsed; it then keeps a slim drop zone.
+ * One board group. Status groups are draggable; Done can be collapsed while keeping a slim drop zone.
  */
 @Component({
   selector: 'app-board-column',
@@ -33,7 +37,17 @@ const DRAG_START_DELAY = { touch: 250, mouse: 0 };
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BoardColumn {
-  readonly key = input.required<BoardColumnKey>();
+  readonly key = input.required<string>();
+  /** Null for non-status groups, where cards cannot be moved between workflow columns. */
+  readonly workflowColumn = input<BoardColumnKey | null>(null);
+  readonly statusId = input<number | null>(null);
+  readonly statusTargets = input<readonly BoardStatus[] | null>(null);
+  readonly title = input<string | null>(null);
+  readonly accent = input<string | null>(null);
+  readonly showAccent = input(true);
+  readonly moveEnabled = input(true);
+  readonly reorderable = input(false);
+  readonly statusDragging = input(false);
   readonly cards = input.required<readonly BoardCardModel[]>();
   /** Every matching task in the column; Done can hold more than it shows. */
   readonly count = input.required<number>();
@@ -52,9 +66,27 @@ export class BoardColumn {
   readonly toggled = output<void>();
   /** A card's menu asked to archive it. */
   readonly archived = output<BoardCardModel>();
+  readonly statusDragStarted = output<number>();
+  readonly statusDragEnded = output<void>();
+  readonly statusDropped = output<{ statusId: number; event: DragEvent }>();
 
+  protected readonly statusDropTarget = signal(false);
   protected readonly dragDelay = DRAG_START_DELAY;
-  protected readonly name = computed(() => BOARD_COLUMN_NAMES[this.key()]);
+  protected readonly name = computed(() => {
+    const title = this.title();
+    if (title) return title;
+    const key = this.key();
+    return isBoardColumnKey(key) ? BOARD_COLUMN_NAMES[key] : key;
+  });
+  protected readonly actualWorkflowColumn = computed<BoardColumnKey | null>(() => {
+    const column = this.workflowColumn();
+    if (column !== null) return column;
+    const key = this.key();
+    return isBoardColumnKey(key) ? key : null;
+  });
+  protected readonly cardColumn = computed<BoardColumnKey>(
+    () => this.actualWorkflowColumn() ?? 'todo',
+  );
   protected readonly headingId = computed(() => `board-column-${this.key()}`);
   protected readonly listId = computed(() => `board-column-${this.key()}-list`);
   /** Done only returns the most recent tasks. */
@@ -76,19 +108,100 @@ export class BoardColumn {
     this.extra.update((extra) => extra + (this.limit() ?? 0));
   }
 
-  protected drop(event: CdkDragDrop<BoardColumnKey, BoardColumnKey, number>): void {
+  protected startStatusDrag(event: DragEvent): void {
+    const statusId = this.statusId();
+    if (!this.reorderable() || statusId === null) return;
+    event.dataTransfer?.setData('text/plain', String(statusId));
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    const header = event.currentTarget;
+    if (header instanceof HTMLElement && event.dataTransfer) {
+      const column = header.closest<HTMLElement>('.column');
+      if (column) {
+        const bounds = column.getBoundingClientRect();
+        column.classList.add('status-dragging');
+        event.dataTransfer.setDragImage(
+          column,
+          event.clientX - bounds.left,
+          event.clientY - bounds.top,
+        );
+      }
+    }
+    this.statusDragStarted.emit(statusId);
+  }
+
+  protected allowStatusDrop(event: DragEvent): void {
+    if (this.reorderable() && this.statusId() !== null) {
+      event.preventDefault();
+      this.statusDropTarget.set(true);
+    }
+  }
+
+  protected leaveStatusDrop(event: DragEvent): void {
+    const column = event.currentTarget;
+    if (column instanceof HTMLElement && event.relatedTarget instanceof Node) {
+      if (column.contains(event.relatedTarget)) return;
+    }
+    this.statusDropTarget.set(false);
+  }
+
+  protected dropStatus(event: DragEvent): void {
+    this.statusDropTarget.set(false);
+    const statusId = this.statusId();
+    if (!this.reorderable() || statusId === null) return;
+    event.preventDefault();
+    this.statusDropped.emit({ statusId, event });
+  }
+
+  protected endStatusDrag(event: DragEvent): void {
+    const header = event.currentTarget;
+    if (header instanceof HTMLElement) {
+      header.closest<HTMLElement>('.column')?.classList.remove('status-dragging');
+    }
+    this.statusDragEnded.emit();
+  }
+
+  protected drop(event: CdkDragDrop<string, string, number>): void {
+    const column = this.actualWorkflowColumn();
+    if (!this.moveEnabled() || column === null) return;
     if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
       return;
     }
-    this.moved.emit({ taskId: event.item.data, to: this.key(), index: event.currentIndex });
+    if (this.statusId() !== null && event.previousContainer === event.container) return;
+    this.moved.emit({
+      taskId: event.item.data,
+      to: column,
+      index: event.currentIndex,
+      ...(this.statusId() === null ? {} : { statusId: this.statusId()! }),
+    });
+  }
+
+  protected moveToStatus(card: BoardCardModel, statusId: number): void {
+    const target = this.statusTargets()?.find((status) => status.id === statusId);
+    if (!this.moveEnabled() || !target) return;
+    this.moved.emit({
+      taskId: card.taskId,
+      to: categoryColumn(target.category),
+      index: 0,
+      statusId,
+      fromMenu: true,
+    });
   }
 
   protected moveTo(card: BoardCardModel, to: BoardColumnKey): void {
+    if (!this.moveEnabled()) return;
     // A card sent to another column with the menu goes to the top, where it is easy to find.
     this.moved.emit({ taskId: card.taskId, to, index: 0, fromMenu: true });
   }
 
   protected moveBy(card: BoardCardModel, index: number, delta: -1 | 1): void {
-    this.moved.emit({ taskId: card.taskId, to: this.key(), index: index + delta, fromMenu: true });
+    const column = this.actualWorkflowColumn();
+    if (!this.moveEnabled()) return;
+    if (column === null) return;
+    this.moved.emit({ taskId: card.taskId, to: column, index: index + delta, fromMenu: true });
   }
+}
+
+function categoryColumn(category: BoardStatus['category']): BoardColumnKey {
+  if (category === 'in_progress') return 'inProgress';
+  return category === 'complete' ? 'done' : 'todo';
 }

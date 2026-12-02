@@ -56,5 +56,12 @@ describe('archive cursor utilities', () => {
         archivedAt: archivedAt.toISOString(),
       })
     ).toEqual([{ archivedAt: { lt: archivedAt } }, { archivedAt }]);
+    expect(
+      buildArchiveCursorConditions('statuses', {
+        type: 'priorities',
+        id: 3,
+        archivedAt: archivedAt.toISOString(),
+      })
+    ).toEqual([{ archivedAt: { lt: archivedAt } }, { archivedAt }]);
   });
 });

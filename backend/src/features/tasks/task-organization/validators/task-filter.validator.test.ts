@@ -22,6 +22,12 @@ describe('taskFilterValidator', () => {
     });
   });
 
+  it('parses distinct configured status IDs', () => {
+    expect(taskFilterValidator.parse({ statusIds: '7, 9,7' })).toEqual({
+      statusIds: [7, 9],
+    });
+  });
+
   it('accepts configurable priority names', () => {
     expect(taskFilterValidator.parse({ priority: 'Urgent' })).toEqual({
       priority: 'urgent',
@@ -60,6 +66,15 @@ describe('taskFilterValidator', () => {
     ['priorities empty member', { priorities: 'low,,high' }],
     ['label ID', { labelId: '0' }],
     ['label IDs', { labelIds: '1,invalid' }],
+    ['status IDs', { statusIds: '1,invalid' }],
+    [
+      'too many statuses',
+      {
+        statusIds: Array.from({ length: 51 }, (_, index) => index + 1).join(
+          ','
+        ),
+      },
+    ],
     ['label match', { labelMatch: 'every' }],
     ['date format', { dueFrom: '11-10-2026' }],
     ['invalid calendar date', { dueTo: '2026-02-30' }],

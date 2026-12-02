@@ -2,6 +2,7 @@ import { prisma } from '../../../../../shared/db/prisma.client';
 import type { CreateTaskInput } from '../../types/task-crud.types';
 import { toRecurrenceData } from '../../../task-scheduling/utils/recurrence-data.util';
 import { InvalidTaskPriorityError } from '../../errors/invalid-task-priority.error';
+import { InvalidTaskStatusError } from '../../errors/invalid-task-status.error';
 import { getNextTaskPosition } from './get-next-task-position.query';
 import { randomUUID } from 'node:crypto';
 import { currentDateInTimeZone } from '../../../task-scheduling/utils/recurrence-instances.util';
@@ -16,6 +17,23 @@ export async function createTask(userId: string, input: CreateTaskInput) {
   }
 
   return prisma.$transaction(async (transaction) => {
+    const status = input.statusId
+      ? await transaction.taskStatus.findFirst({
+          where: {
+            id: input.statusId,
+            userId,
+            archivedAt: null,
+          },
+        })
+      : await transaction.taskStatus.findFirst({
+          where: {
+            userId,
+            category: input.isDone ? 'complete' : 'todo',
+            isDefault: true,
+            archivedAt: null,
+          },
+        });
+    if (!status) throw new InvalidTaskStatusError();
     const position = await getNextTaskPosition(
       transaction,
       userId,
@@ -44,7 +62,7 @@ export async function createTask(userId: string, input: CreateTaskInput) {
         title: input.title,
         description: input.description ?? null,
         projectId: input.projectId ?? null,
-        statusId: input.statusId ?? null,
+        statusId: status.id,
         position,
         priorityId: priorityLevel.id,
         scheduledDate: scheduledDate
@@ -63,8 +81,8 @@ export async function createTask(userId: string, input: CreateTaskInput) {
             ? new Date(`${today.slice(0, 7)}-01T00:00:00.000Z`)
             : null,
         }),
-        isDone: input.isDone ?? false,
-        boardStatus: input.isDone ? 'done' : 'todo',
+        isDone: status.category === 'complete',
+        boardStatus: boardStatusForCategory(status.category),
         doneAt: input.doneAt ? new Date(input.doneAt) : null,
         recurrenceSeriesId: seriesId,
       },
@@ -77,6 +95,10 @@ export async function createTask(userId: string, input: CreateTaskInput) {
 
     return task;
   });
+}
+
+function boardStatusForCategory(category: 'todo' | 'in_progress' | 'complete') {
+  return category === 'complete' ? 'done' : category;
 }
 
 async function resolveUserPriorityLevel(

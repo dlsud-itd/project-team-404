@@ -8,6 +8,8 @@ import { TaskItem } from './task-item';
 const STUDY: Task = {
   taskId: 1,
   projectId: 10,
+  createdAt: '2026-10-02T18:00:00.000Z',
+  updatedAt: '2026-10-02T19:45:00.000Z',
   priorityId: 1,
   title: 'Study ILT Module 4',
   description: 'Read all lessons',
@@ -68,6 +70,12 @@ describe('TaskItem', () => {
     render(STUDY);
 
     expect(text('.due')).toBe(`Ends ${formatDate('2026-10-02')}`);
+  });
+
+  it('keeps creation and update timestamps out of the task list', () => {
+    render(STUDY);
+
+    expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
   it('shows a start date even when the task has no end date', () => {

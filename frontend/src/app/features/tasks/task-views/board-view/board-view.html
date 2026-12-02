@@ -1,5 +1,27 @@
 <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
+<div class="board-controls">
+  @if (showProjectSelector()) {
+    <div class="control">
+      <label for="board-project">Project</label>
+      <select id="board-project" [value]="projectId() ?? ''" (change)="chooseProject($event)">
+        <option value="">All Projects</option>
+        @for (project of projectsStore.active(); track project.projectId) {
+          <option [value]="project.projectId">{{ project.name }}</option>
+        }
+      </select>
+    </div>
+  }
+  <div class="control">
+    <label for="board-group-by">Group by</label>
+    <select id="board-group-by" [value]="groupBySelection()" (change)="chooseGroup($event)">
+      @for (option of groupByOptions(); track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+</div>
+
 @if (error(); as message) {
   <div class="load-error" role="alert">
     <p>Couldn't load the board. {{ message }}</p>
@@ -20,31 +42,60 @@
     } @else {
       <div class="empty">
         <p class="empty-title">No tasks here yet.</p>
-        <p>Add the first thing you need to get done, then drag it across as you work on it.</p>
+        <p>
+          @if (groupBy() === 'status') {
+            Add the first thing you need to get done, then move it across as you work on it.
+          } @else {
+            Add a task to get started.
+          }
+        </p>
         <button type="button" class="action" (click)="newTask.emit()">Add a task</button>
       </div>
     }
   } @else {
     @if (filtersActive()) {
       <p class="filter-note">
-        Filters are on, so some tasks are hidden. A moved card stays next to the cards you can see.
+        @if (groupBy() === 'status') {
+          Filters are on, so some tasks are hidden. A moved card stays next to the cards you can
+          see.
+        } @else {
+          Filters are on, so some tasks are hidden.
+        }
       </p>
     }
-    <div class="board" cdkDropListGroup cdkScrollable [attr.aria-busy]="saving() || loading()">
-      @for (key of columns; track key) {
+    <div
+      class="board"
+      cdkDropListGroup
+      cdkScrollable
+      [attr.data-group-by]="groupBy()"
+      [attr.aria-busy]="saving() || loading()"
+    >
+      @for (group of groups(); track group.id) {
         <app-board-column
-          [key]="key"
-          [cards]="board.columns[key]"
-          [count]="board.counts[key]"
+          [key]="group.id"
+          [attr.data-flip-key]="group.id"
+          [title]="group.title"
+          [accent]="group.accent"
+          [showAccent]="groupBy() !== 'status'"
+          [workflowColumn]="group.workflowColumn"
+          [moveEnabled]="group.workflowColumn !== null"
+          [statusId]="group.statusId ?? null"
+          [reorderable]="groupBy() === 'status' && group.statusId !== null"
+          [statusDragging]="draggedStatusId() === group.statusId"
+          [statusTargets]="groupBy() === 'status' ? (board.statuses ?? []) : null"
+          [cards]="group.cards"
+          [count]="group.count"
           [projectId]="projectId()"
           [showProject]="projectId() === null"
-          [collapsible]="key === 'done'"
-          [collapsed]="key === 'done' && doneCollapsed()"
+          [collapsible]="group.collapsible"
+          [collapsed]="group.collapsed"
           [busy]="saving()"
           [limit]="cardLimit()"
           (moved)="move($event)"
-          (toggled)="toggleDone()"
           (archived)="archive($event)"
+          (statusDragStarted)="startStatusReorder($event)"
+          (statusDragEnded)="endStatusReorder()"
+          (statusDropped)="dropStatus($event)"
         />
       }
     </div>

@@ -5,12 +5,14 @@ const archiveItemTypes: ArchiveItemType[] = [
   'projects',
   'labels',
   'priorities',
+  'statuses',
 ];
 const archiveItemTypeRank: Record<ArchiveItemType, number> = {
   tasks: 0,
   projects: 1,
   labels: 2,
   priorities: 3,
+  statuses: 4,
 };
 
 export function encodeArchiveCursor(cursor: ArchiveCursor) {

@@ -16,6 +16,31 @@ import { TaskList } from './task-list';
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
+const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses?isArchived=false`;
+const STATUSES = [
+  {
+    id: 101,
+    name: 'Not started',
+    color: null,
+    category: 'todo',
+    isDefault: true,
+    sortOrder: 0,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+  {
+    id: 103,
+    name: 'Done',
+    color: null,
+    category: 'complete',
+    isDefault: true,
+    sortOrder: 1,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+];
 
 /** Projects as the API sends them: `id` instead of `projectId`. */
 const asApi = ({ projectId, ...rest }: Project): ApiProject => ({ id: projectId, ...rest });
@@ -24,6 +49,8 @@ const LIST_URL = `${TASKS_URL}?projectId=10&status=all&pageSize=100&${POSITION_O
 
 const CAPSTONE: Project = {
   projectId: 10,
+  createdAt: '2026-10-02T18:00:00.000Z',
+  updatedAt: '2026-10-02T19:45:00.000Z',
   name: 'Capstone',
   description: 'Final requirements',
   color: null,
@@ -94,6 +121,8 @@ describe('TaskList', () => {
   /** Opens a chip's panel and clicks the option with this text. */
   async function pick(chipName: string, option: string): Promise<void> {
     if (chip(chipName).getAttribute('aria-expanded') !== 'true') chip(chipName).click();
+    harness.detectChanges();
+    if (chipName === 'Status') http.expectOne(STATUSES_URL).flush(STATUSES);
     harness.detectChanges();
     const input = [...page().querySelectorAll('.panel .option')]
       .find((o) => o.textContent?.trim() === option)
@@ -174,6 +203,8 @@ describe('TaskList', () => {
 
     expect(text('h1')).toBe('Capstone');
     expect(text('.subtitle')).toBe('Final requirements');
+    expect(el('app-created-updated-timestamps')).not.toBeNull();
+    expect(el('a[routerLink="/settings/labels"]')).toBeNull();
   });
 
   it('lists open tasks in the project order the server sends, with completed tasks in their own section', async () => {
@@ -234,7 +265,7 @@ describe('TaskList', () => {
     expect(el('app-sort-menu .direction')!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('filters by due date, repeat and status, and drops Overdue when Completed is picked', async () => {
+  it('filters by due date, repeat and configured status', async () => {
     await open();
     loadWith([CHAPTER]);
     const today = instantToDate(new Date().toISOString(), userTimeZone());
@@ -246,14 +277,9 @@ describe('TaskList', () => {
     await pick('Repeat', 'Repeating');
     http.expectOne(listUrl('overdue=true&recurring=true')).flush([]);
 
-    // The server refuses overdue together with completed; the newest choice wins.
-    await pick('Status', 'Completed');
-    http
-      .expectOne(
-        `${TASKS_URL}?projectId=10&status=completed&pageSize=100&recurring=true&${POSITION_ORDER}`,
-      )
-      .flush([]);
-    expect(chipText('Due')).toBe('Due');
+    await pick('Status', 'Done');
+    http.expectOne(listUrl('statusIds=103&overdue=true&recurring=true')).flush([]);
+    expect(chipText('Due')).toBe('Due: Overdue');
   });
 
   it('offers to clear the filters when nothing matches them', async () => {
@@ -283,6 +309,8 @@ describe('TaskList', () => {
     loadWith([CHAPTER]);
 
     chip('Status').click();
+    harness.detectChanges();
+    http.expectOne(STATUSES_URL).flush(STATUSES);
     harness.detectChanges();
     expect(chip('Status').getAttribute('aria-expanded')).toBe('true');
     const option = el<HTMLInputElement>('#task-filter-status input')!;

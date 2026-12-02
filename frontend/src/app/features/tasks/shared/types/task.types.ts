@@ -15,6 +15,7 @@ export interface TaskLabel {
 
 /** The Sprint 3 priority names, still accepted and sent by older servers. */
 export type ApiTaskPriority = 'high' | 'medium' | 'low';
+export type TaskStatusCategory = 'todo' | 'in_progress' | 'complete';
 
 /** A task's priority as Sprint 5 servers send it: one of the user's own levels. */
 export interface ApiTaskPriorityLevel {
@@ -32,7 +33,12 @@ export interface ApiTask {
   id: number;
   projectId: number | null;
   statusId?: number | null;
-  status?: { id: number; name: string; color: string | null } | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category?: TaskStatusCategory;
+  } | null;
   position?: number;
   title: string;
   description: string | null;
@@ -66,8 +72,16 @@ export interface ApiTask {
 export interface Task {
   taskId: number;
   projectId: number;
+  /** ISO instants; present on tasks returned by the task APIs. */
+  createdAt?: string;
+  updatedAt?: string;
   statusId?: number | null;
-  status?: { id: number; name: string; color: string | null } | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category?: TaskStatusCategory;
+  } | null;
   /** One of the user's priority levels; PrioritiesStore has its name, color and order. */
   priorityId: number;
   /** The user's configured order for the priority; used to order dashboard task groups. */
@@ -141,6 +155,14 @@ export interface UpdateTaskResponse {
   isDone: boolean;
   doneAt: string | null;
   position: number;
+  updatedAt: string;
+  statusId?: number | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category: TaskStatusCategory;
+  } | null;
 }
 
 /** Everything an edit form can change, split by the service that saves it. */

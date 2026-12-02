@@ -55,6 +55,36 @@
   border: 0;
 }
 
+.status-panel {
+  max-height: min(28rem, 70vh);
+  overflow: auto;
+}
+
+.status-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  & + .status-group {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--cream);
+  }
+
+  legend {
+    padding: 0.25rem 0.625rem;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+}
+
+.clear-status,
+.retry-status {
+  @include chips.clear-button;
+  margin: 0.375rem 0.625rem;
+}
+
 .match {
   margin-top: 0.375rem;
   padding-top: 0.375rem;

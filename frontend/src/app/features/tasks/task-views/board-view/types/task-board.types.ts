@@ -1,4 +1,5 @@
 import type { Task } from '../../../shared/types/task.types';
+import type { TaskStatusCategory } from '../../../shared/types/task.types';
 import type { TaskListFilter } from '../../../task-crud/services/task.service';
 
 /** A board column, as GET /api/tasks/board names it in `columns` and `counts`. */
@@ -24,6 +25,16 @@ export interface ApiTaskBoard {
   columns: Record<BoardColumnKey, ApiBoardTask[]>;
   /** Every matching task per column; Done may hold more than the 50 it returns. */
   counts: Record<BoardColumnKey, number>;
+  statuses: BoardStatus[];
+}
+
+export interface BoardStatus {
+  id: number;
+  name: string;
+  color: string | null;
+  category: TaskStatusCategory;
+  isDefault: boolean;
+  sortOrder: number;
 }
 
 /** Body of PUT /api/tasks/board/reorder: the target column's full order after a move. */
@@ -52,6 +63,9 @@ export interface BoardCard {
 export interface BoardState {
   columns: Record<BoardColumnKey, BoardCard[]>;
   counts: Record<BoardColumnKey, number>;
+  /** All matching tasks, including completed tasks beyond the status board's display cap. */
+  allCards?: BoardCard[];
+  statuses?: BoardStatus[];
 }
 
 /** Where a card should go: a column and a position in it. */
@@ -59,6 +73,8 @@ export interface BoardMove {
   taskId: number;
   to: BoardColumnKey;
   index: number;
+  /** The target custom status when moving within Status grouping. */
+  statusId?: number;
   /** Made with the card's Move menu, so keyboard focus should follow the card. */
   fromMenu?: boolean;
 }

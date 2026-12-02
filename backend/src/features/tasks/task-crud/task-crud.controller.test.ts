@@ -124,6 +124,9 @@ describe('TaskCrudController', () => {
       isDone: task.isDone,
       doneAt: task.doneAt,
       position: task.position,
+      updatedAt: task.updatedAt.toISOString(),
+      statusId: undefined,
+      status: null,
     });
     expect(next).not.toHaveBeenCalled();
   });

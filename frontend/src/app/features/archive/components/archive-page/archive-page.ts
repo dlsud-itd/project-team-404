@@ -16,7 +16,11 @@ import { ProjectService } from '../../../projects/project-crud/services/project.
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { DeletePriorityDialog } from '../../../settings/priorities/delete-priority-dialog/delete-priority-dialog';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
-import type { PriorityLevel } from '../../../settings/types/settings.types';
+import {
+  STATUS_CATEGORIES,
+  type PriorityLevel,
+  type StatusCategory,
+} from '../../../settings/types/settings.types';
 import { ArchiveService } from '../../services/archive.service';
 import { ArchiveUndoService } from '../../services/archive-undo.service';
 import {
@@ -46,10 +50,11 @@ const COUNT_KEY: Record<ArchiveItem['kind'], Exclude<ArchiveTab, 'all'>> = {
   project: 'projects',
   label: 'labels',
   priority: 'priorities',
+  status: 'statuses',
 };
 
 /**
- * /archive: every archived task, project, label and priority in one place, newest first. Items
+ * /archive: every archived task, project, label, priority and status in one place, newest first. Items
  * can be restored (optimistically) or deleted for good after a confirmation. This is the only
  * place anything is deleted permanently.
  */
@@ -172,6 +177,10 @@ export class ArchivePage {
 
   protected archivedLabel(item: ArchiveItem): string {
     return relativeArchived(item.archivedAt, this.now());
+  }
+
+  protected statusCategoryLabel(category: StatusCategory): string {
+    return STATUS_CATEGORIES.find((item) => item.value === category)?.label ?? category;
   }
 
   /** A task's project name, looked up again once the project list has loaded. */
@@ -304,11 +313,18 @@ export class ArchivePage {
       this.counts.set(counts);
       return;
     }
-    const previous = this.counts() ?? { all: 0, tasks: 0, projects: 0, labels: 0, priorities: 0 };
+    const previous = this.counts() ?? {
+      all: 0,
+      tasks: 0,
+      projects: 0,
+      labels: 0,
+      priorities: 0,
+      statuses: 0,
+    };
     const next = { ...previous, [tab]: counts[tab] };
     this.counts.set({
       ...next,
-      all: next.tasks + next.projects + next.labels + next.priorities,
+      all: next.tasks + next.projects + next.labels + next.priorities + next.statuses,
     });
   }
 

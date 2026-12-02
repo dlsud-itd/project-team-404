@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import type { NameAndColor, StatusSetting } from '../types/settings.types';
+import type { NameAndColor, StatusCategory, StatusSetting } from '../types/settings.types';
 
 @Injectable({ providedIn: 'root' })
 export class StatusesService {
@@ -16,6 +16,8 @@ export class StatusesService {
         statuses
           .map((status, index) => ({
             ...status,
+            category: status.category ?? 'todo',
+            isDefault: status.isDefault ?? false,
             taskCount: status.taskCount ?? null,
             sortOrder: status.sortOrder ?? index,
             isArchived: status.isArchived ?? archived,
@@ -26,7 +28,7 @@ export class StatusesService {
     );
   }
 
-  create(input: NameAndColor): Observable<StatusSetting> {
+  create(input: NameAndColor & { category: StatusCategory }): Observable<StatusSetting> {
     return this.http.post<StatusSetting>(this.baseUrl, input);
   }
 
@@ -36,6 +38,14 @@ export class StatusesService {
 
   setArchived(statusId: number, isArchived: boolean): Observable<StatusSetting> {
     return this.http.put<StatusSetting>(`${this.baseUrl}/${statusId}/archive`, { isArchived });
+  }
+
+  setDefault(statusId: number): Observable<StatusSetting> {
+    return this.http.put<StatusSetting>(`${this.baseUrl}/${statusId}/default`, {});
+  }
+
+  reorder(statusIds: number[]): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/reorder`, { statusIds });
   }
 
   delete(statusId: number): Observable<void> {

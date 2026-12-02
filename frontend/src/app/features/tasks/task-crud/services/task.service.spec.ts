@@ -10,9 +10,12 @@ import { TaskService } from './task.service';
 
 const URL = `${environment.apiBaseUrl}/api/tasks`;
 const LIST_QUERY = 'status=all&pageSize=100';
+const UPDATED_AT = '2026-10-04T12:30:00.000Z';
 const STUDY: Task = {
   taskId: 1,
   projectId: 10,
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-02T00:00:00.000Z',
   priorityId: 3,
   title: 'Study ILT Module 4',
   description: 'Read all lessons',
@@ -196,9 +199,42 @@ describe('TaskService', () => {
     const req = http.expectOne(`${URL}/1`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ title: 'Study module 5', priority: 'high' });
-    req.flush({ taskId: 1, message: 'Task updated successfully' });
+    req.flush({ id: 1, isDone: false, doneAt: null, position: 0, updatedAt: UPDATED_AT });
 
-    expect(store.byId(1)).toEqual({ ...STUDY, title: 'Study module 5', priorityId: 1 });
+    expect(store.byId(1)).toEqual({
+      ...STUDY,
+      title: 'Study module 5',
+      priorityId: 1,
+      updatedAt: UPDATED_AT,
+    });
+  });
+
+  it('patches the configured status returned by the update API', () => {
+    store.setTasks(10, [STUDY]);
+    service.update(1, { statusId: 14 }).subscribe();
+    const status = {
+      id: 14,
+      name: 'Waiting',
+      color: '#54A6A1',
+      category: 'in_progress' as const,
+    };
+
+    http.expectOne(`${URL}/1`).flush({
+      id: 1,
+      isDone: false,
+      doneAt: null,
+      position: 0,
+      updatedAt: UPDATED_AT,
+      statusId: status.id,
+      status,
+    });
+
+    expect(store.byId(1)).toEqual({
+      ...STUDY,
+      statusId: status.id,
+      status,
+      updatedAt: UPDATED_AT,
+    });
   });
 
   it('updates completion using the backend completion fields', () => {
@@ -209,16 +245,19 @@ describe('TaskService', () => {
     const req = http.expectOne(`${URL}/1`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ isDone: true, doneAt: completedAt });
-    req.flush({ taskId: 1, message: 'Task updated successfully' });
+    req.flush({ id: 1, isDone: true, doneAt: completedAt, position: 0, updatedAt: UPDATED_AT });
 
     expect(store.byId(1)?.completedAt).toBe(completedAt);
+    expect(store.byId(1)?.updatedAt).toBe(UPDATED_AT);
     expect(toastList()).toEqual([['success', '“Study ILT Module 4” completed']]);
   });
 
   it('toasts reopening, and a plain message for a task not loaded here', () => {
     store.setTasks(10, [STUDY]);
     service.update(1, { completedAt: null }).subscribe();
-    http.expectOne(`${URL}/1`).flush({ taskId: 1, message: 'Task updated successfully' });
+    http
+      .expectOne(`${URL}/1`)
+      .flush({ id: 1, isDone: true, doneAt: null, position: 0, updatedAt: UPDATED_AT });
 
     service.announceCompletion({ taskId: 99, completedAt: '2026-10-01T10:00:00.000Z' });
 
@@ -231,7 +270,9 @@ describe('TaskService', () => {
   it('does not toast a detail update that is not a completion', () => {
     store.setTasks(10, [STUDY]);
     service.update(1, { title: 'Renamed' }).subscribe();
-    http.expectOne(`${URL}/1`).flush({ taskId: 1, message: 'Task updated successfully' });
+    http
+      .expectOne(`${URL}/1`)
+      .flush({ id: 1, isDone: false, doneAt: null, position: 0, updatedAt: UPDATED_AT });
 
     expect(toastList()).toEqual([]);
   });
@@ -256,7 +297,9 @@ describe('TaskService', () => {
         .subscribe(() => (done = true));
 
       http.expectNone(`${URL}/1/due-date`);
-      http.expectOne(`${URL}/1`).flush({ taskId: 1, message: 'Task updated successfully' });
+      http
+        .expectOne(`${URL}/1`)
+        .flush({ id: 1, isDone: false, doneAt: null, position: 0, updatedAt: UPDATED_AT });
       const req = http.expectOne(`${URL}/1/due-date`);
       expect(req.request.body).toEqual({ dueDate: '2026-10-05' });
       expect(done).toBe(false);

@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
+import { CreatedUpdatedTimestamps } from '../../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import { ConfirmDialog } from '../../../../archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../../../archive/services/archive-undo.service';
 import { settingsSaveError } from '../../../../settings/services/settings.service';
@@ -30,7 +31,14 @@ import { projectPermissions } from '../../utils/project-permissions.util';
  */
 @Component({
   selector: 'app-project-card',
-  imports: [RouterLink, CdkMenuTrigger, CdkMenu, CdkMenuItem, ConfirmDialog],
+  imports: [
+    RouterLink,
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
+    ConfirmDialog,
+    CreatedUpdatedTimestamps,
+  ],
   template: `
     <article class="card" [class.inbox]="project().isInbox">
       <span class="dot" [style.background]="project().color ?? null" aria-hidden="true"></span>
@@ -46,6 +54,12 @@ import { projectPermissions } from '../../utils/project-permissions.util';
         </h3>
         @if (project().description; as description) {
           <p class="description">{{ description }}</p>
+        }
+        @if (!project().isInbox) {
+          <app-created-updated-timestamps
+            [createdAt]="project().createdAt ?? null"
+            [updatedAt]="project().updatedAt ?? null"
+          />
         }
       </div>
 

@@ -19,6 +19,13 @@ describe('archiveQueryValidator', () => {
     });
   });
 
+  it('accepts statuses as an archive type', () => {
+    expect(archiveQueryValidator.parse({ type: 'statuses' })).toMatchObject({
+      type: 'statuses',
+      limit: 20,
+    });
+  });
+
   it.each([
     { type: 'unknown' },
     { limit: '0' },

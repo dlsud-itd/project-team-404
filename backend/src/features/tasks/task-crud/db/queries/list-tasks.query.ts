@@ -91,6 +91,9 @@ export function buildListTasksWhere(
     ...(filters.status === 'completed' ? { isDone: true } : {}),
     archivedAt: filters.isArchived ? { not: null } : null,
     ...(filters.isDone !== undefined ? { isDone: filters.isDone } : {}),
+    ...(filters.statusIds !== undefined
+      ? { statusId: { in: filters.statusIds } }
+      : {}),
     ...(priorityNames !== undefined
       ? {
           priorityLevel: {

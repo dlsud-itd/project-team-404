@@ -22,6 +22,7 @@ function body(overrides: Partial<ApiArchiveResponse> = {}): ApiArchiveResponse {
       items: [{ id: 3, name: 'Work', color: null, taskCount: 2, archivedAt: NOW }],
       total: 1,
     },
+    statuses: { items: [], total: 0 },
     nextCursor: null,
     ...overrides,
   };
@@ -111,7 +112,14 @@ describe('ArchivePage', () => {
     await create();
     expectList().flush(body());
     await settle();
-    expect(tabs()).toEqual(['All 3', 'Tasks 1', 'Projects 1', 'Labels 1', 'Priorities 0']);
+    expect(tabs()).toEqual([
+      'All 3',
+      'Tasks 1',
+      'Projects 1',
+      'Labels 1',
+      'Priorities 0',
+      'Statuses 0',
+    ]);
     expect(el('[role="tab"][aria-selected="true"]')?.textContent).toContain('All');
   });
 
@@ -124,7 +132,14 @@ describe('ArchivePage', () => {
     await settle();
 
     expect(rows()).toEqual(['Work']);
-    expect(tabs()).toEqual(['All 6', 'Tasks 4', 'Projects 1', 'Labels 1', 'Priorities 0']);
+    expect(tabs()).toEqual([
+      'All 6',
+      'Tasks 4',
+      'Projects 1',
+      'Labels 1',
+      'Priorities 0',
+      'Statuses 0',
+    ]);
   });
 
   it('moves between tabs with the arrow keys', async () => {
@@ -150,6 +165,47 @@ describe('ArchivePage', () => {
     expect(el('.empty-title')?.textContent).toBe('Nothing archived yet');
   });
 
+  it('shows archived statuses with their workflow category', async () => {
+    await create('statuses');
+    expectList('statuses').flush(
+      body({
+        tasks: empty,
+        projects: empty,
+        labels: empty,
+        statuses: {
+          items: [
+            {
+              id: 12,
+              name: 'Waiting',
+              color: '#54A6A1',
+              category: 'in_progress',
+              archivedAt: NOW,
+            },
+          ],
+          total: 1,
+        },
+      }),
+    );
+    http
+      .expectOne(
+        (request) => request.url === `${API}/archive` && request.params.get('limit') === '1',
+      )
+      .flush(
+        body({
+          tasks: { items: [], total: 0 },
+          projects: { items: [], total: 0 },
+          labels: { items: [], total: 0 },
+          priorities: { items: [], total: 0 },
+          statuses: { items: [], total: 1 },
+        }),
+      );
+    await settle();
+
+    expect(rows()).toEqual(['Waiting']);
+    expect(el('.row[data-kind="status"] .meta')?.textContent).toContain('In progress');
+    expect(tabs()).toContain('Statuses 1');
+  });
+
   it('shows an error with a way to retry', async () => {
     await create();
     expectList().flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
@@ -171,7 +227,14 @@ describe('ArchivePage', () => {
     button('Restore task Buy milk')!.click();
     await settle();
     expect(rows()).toEqual(['Old', 'Work']);
-    expect(tabs()).toEqual(['All 2', 'Tasks 0', 'Projects 1', 'Labels 1', 'Priorities 0']);
+    expect(tabs()).toEqual([
+      'All 2',
+      'Tasks 0',
+      'Projects 1',
+      'Labels 1',
+      'Priorities 0',
+      'Statuses 0',
+    ]);
 
     const req = http.expectOne(`${API}/tasks/9/archive`);
     expect(req.request.body).toEqual({ isArchived: false });
@@ -192,7 +255,14 @@ describe('ArchivePage', () => {
     await settle();
 
     expect(rows()).toEqual(['Buy milk', 'Old', 'Work']);
-    expect(tabs()).toEqual(['All 3', 'Tasks 1', 'Projects 1', 'Labels 1', 'Priorities 0']);
+    expect(tabs()).toEqual([
+      'All 3',
+      'Tasks 1',
+      'Projects 1',
+      'Labels 1',
+      'Priorities 0',
+      'Statuses 0',
+    ]);
     const toast = toasts.toasts().at(-1)!;
     expect(toast.kind).toBe('error');
     expect(toast.message).toBe("Couldn't restore label “Work”. Please try again.");

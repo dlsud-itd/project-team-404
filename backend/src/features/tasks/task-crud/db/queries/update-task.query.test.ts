@@ -16,6 +16,8 @@ describe('updateTask', () => {
     userId: 'user-1',
     projectId: 3,
     isDone: false,
+    statusId: 11,
+    status: { id: 11, category: 'todo' as const },
     archivedAt: null,
     taskLabels: [],
   };
@@ -29,6 +31,20 @@ describe('updateTask', () => {
       createMany: vi.fn(),
     },
     taskCompletionEvent: { upsert: vi.fn() },
+    taskStatus: {
+      findFirst: vi.fn(
+        ({ where }: { where: { id?: number; category?: string } }) =>
+          Promise.resolve(
+            where.id !== undefined
+              ? { id: where.id, category: 'in_progress' }
+              : where.category === 'complete'
+                ? { id: 13, category: 'complete' }
+                : where.category === 'in_progress'
+                  ? { id: 12, category: 'in_progress' }
+                  : { id: 11, category: 'todo' }
+          )
+      ),
+    },
     priorityLevel: { findFirst: vi.fn() },
     user: { findUnique: vi.fn().mockResolvedValue({ timezone: 'UTC' }) },
   };
@@ -76,6 +92,7 @@ describe('updateTask', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           isDone: true,
+          statusId: 13,
           boardStatus: 'done',
         }),
       })
@@ -85,8 +102,18 @@ describe('updateTask', () => {
   it('keeps an in-progress status when completion remains false', async () => {
     transaction.task.findFirst
       .mockReset()
-      .mockResolvedValueOnce({ ...currentTask, boardStatus: 'in_progress' })
-      .mockResolvedValueOnce({ ...currentTask, boardStatus: 'in_progress' });
+      .mockResolvedValueOnce({
+        ...currentTask,
+        boardStatus: 'in_progress',
+        statusId: 12,
+        status: { id: 12, category: 'in_progress' },
+      })
+      .mockResolvedValueOnce({
+        ...currentTask,
+        boardStatus: 'in_progress',
+        statusId: 12,
+        status: { id: 12, category: 'in_progress' },
+      });
 
     await updateTask(1, 'user-1', { isDone: false });
 
