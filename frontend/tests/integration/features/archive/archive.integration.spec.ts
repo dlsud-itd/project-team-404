@@ -689,9 +689,9 @@ describe('Archive integration (task list, task form, project switcher, Archive p
         return items;
       };
 
-      expect(
-        all('app-project-card a.tasks-link').map((link) => clean(link.textContent)),
-      ).toContain('Inbox');
+      expect(all('app-project-card a.tasks-link').map((link) => clean(link.textContent))).toContain(
+        'Inbox',
+      );
       expect(await menuItems('Inbox')).not.toContain('Archive');
       expect(await menuItems('Capstone')).toContain('Archive');
     });
