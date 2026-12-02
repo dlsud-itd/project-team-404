@@ -154,12 +154,19 @@ describe('ConfigSettings', () => {
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ dashboardTaskLimit: 12, dashboardProjectLimit: 3 });
+    expect(req.request.body).toEqual({
+      dashboardTaskLimit: 12,
+      dashboardProjectLimit: 3,
+      // The task view limits are saved too; these are their defaults.
+      listTaskLimit: 50,
+      boardTaskLimit: 20,
+      timelineTaskLimit: 10,
+    });
     expect(button('Saving…').disabled).toBe(true);
     req.flush({ ...SAVED, dashboardTaskLimit: 12 });
     render();
 
-    expect(text('[role="status"]')).toBe('Dashboard limits saved.');
+    expect(text('[role="status"]')).toBe('Limits saved.');
     expect(TestBed.inject(SettingsStore).taskLimit()).toBe(12);
     expect(button('Save').disabled).toBe(true);
   });
@@ -182,7 +189,14 @@ describe('ConfigSettings', () => {
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ dashboardTaskLimit: 5, dashboardProjectLimit: 5 });
+    expect(req.request.body).toEqual({
+      dashboardTaskLimit: 5,
+      dashboardProjectLimit: 5,
+      // The task view limits are saved too; these are their defaults.
+      listTaskLimit: 50,
+      boardTaskLimit: 20,
+      timelineTaskLimit: 10,
+    });
     req.flush(DEFAULT_SETTINGS);
     render();
 

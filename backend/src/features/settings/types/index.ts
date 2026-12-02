@@ -64,6 +64,9 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
 export type UpdateSettingsInput = Partial<{
   dashboardTaskLimit: number;
   dashboardProjectLimit: number;
+  listTaskLimit: number;
+  boardTaskLimit: number;
+  timelineTaskLimit: number;
   fontSize: 'small' | 'medium' | 'large' | 'x-large';
   fontFamily:
     'system' | 'sans-serif' | 'serif' | 'monospace' | 'atkinson-hyperlegible';

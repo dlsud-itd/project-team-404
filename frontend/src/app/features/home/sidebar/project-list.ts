@@ -113,7 +113,7 @@ import { sortDashboardProjects } from './sort-dashboard-projects.util';
     }
     h2 {
       margin: 0;
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 600;
     }
     .sort select {
@@ -124,7 +124,7 @@ import { sortDashboardProjects } from './sort-dashboard-projects.util';
       background: transparent;
       color: var(--ink-muted);
       font: inherit;
-      font-size: 0.6875rem;
+      font-size: var(--text-xs);
       cursor: pointer;
       transition: background-color var(--duration-fast) var(--ease-out);
       &:hover {
@@ -161,7 +161,7 @@ import { sortDashboardProjects } from './sort-dashboard-projects.util';
       background: none;
       color: inherit;
       font: inherit;
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       font-weight: 400;
       text-align: left;
       cursor: pointer;
@@ -211,7 +211,7 @@ import { sortDashboardProjects } from './sort-dashboard-projects.util';
       border-radius: 0.375rem;
       background: var(--hover-bg);
       color: var(--ink-muted);
-      font-size: 0.6875rem;
+      font-size: var(--text-xs);
       line-height: 1.4;
       svg {
         width: 0.875rem;

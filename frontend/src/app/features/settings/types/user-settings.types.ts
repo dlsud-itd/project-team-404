@@ -51,6 +51,12 @@ export interface UserSettings {
   dashboardTaskLimit: number;
   /** How many projects the dashboard project list shows before "View all". */
   dashboardProjectLimit: number;
+  /** How many tasks the List view shows before "Show more". */
+  listTaskLimit: number;
+  /** How many tasks each Board column shows before "Show more". */
+  boardTaskLimit: number;
+  /** How many tasks the Timeline shows before "Show more". */
+  timelineTaskLimit: number;
   fontSize: FontSize;
   fontFamily: FontFamily;
   theme: ThemeSettings;
@@ -75,6 +81,9 @@ export type Appearance = Pick<UserSettings, 'fontSize' | 'fontFamily' | 'theme'>
 export const DEFAULT_SETTINGS: UserSettings = {
   dashboardTaskLimit: 5,
   dashboardProjectLimit: 5,
+  listTaskLimit: 50,
+  boardTaskLimit: 20,
+  timelineTaskLimit: 10,
   fontSize: 'medium',
   fontFamily: 'system',
   theme: {
@@ -283,12 +292,16 @@ export function isThemePresetId(value: unknown): value is ThemePresetId {
 export const DASHBOARD_LIMIT_MIN = 1;
 export const DASHBOARD_LIMIT_MAX = 50;
 
+/** Bounds for the List, Board and Timeline "tasks shown" limits. */
+export const VIEW_LIMIT_MIN = 1;
+export const VIEW_LIMIT_MAX = 200;
+
 /** Each size's label and the root font size it sets; every rem in the app scales with it. */
 export const FONT_SIZES: readonly { value: FontSize; label: string; css: string }[] = [
-  { value: 'small', label: 'Small', css: '87.5%' },
-  { value: 'medium', label: 'Medium', css: '100%' },
-  { value: 'large', label: 'Large', css: '112.5%' },
-  { value: 'x-large', label: 'Extra large', css: '125%' },
+  { value: 'small', label: 'Small', css: '0.875' },
+  { value: 'medium', label: 'Medium', css: '1' },
+  { value: 'large', label: 'Large', css: '1.125' },
+  { value: 'x-large', label: 'Extra large', css: '1.25' },
 ];
 
 /**

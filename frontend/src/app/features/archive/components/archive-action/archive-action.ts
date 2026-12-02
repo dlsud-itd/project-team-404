@@ -106,7 +106,7 @@ import { kindNoun } from '../../utils/archive-labels.util';
       border: 1px solid var(--divider);
       border-radius: 0.5rem;
       background: var(--theme-surface);
-      font-size: var(--archive-action-font-size, 0.875rem);
+      font-size: var(--archive-action-font-size, var(--text-base));
       font-weight: 600;
       transition:
         background-color var(--duration-fast) var(--ease-out),

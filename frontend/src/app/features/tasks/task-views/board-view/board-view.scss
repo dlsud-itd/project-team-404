@@ -39,7 +39,7 @@
 .filter-note {
   margin: 0 0 0.75rem;
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .load-error {
@@ -53,7 +53,7 @@
   border-left: 3px solid var(--error);
   background: var(--theme-surface);
   color: var(--error);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 
   p {
     margin: 0;
@@ -61,13 +61,18 @@
 }
 
 .retry {
-  padding: 0.375rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--error);
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-surface);
   color: var(--error);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:disabled {
@@ -88,7 +93,7 @@
   p {
     margin: 0 0 0.5rem;
     color: var(--ink-muted);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 }
 
@@ -99,14 +104,18 @@
 
 .action {
   margin-top: 0.75rem;
-  padding: 0.5rem 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-primary);
   color: var(--on-primary);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:hover {

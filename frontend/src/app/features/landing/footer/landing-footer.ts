@@ -38,7 +38,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
     .tagline {
       margin: 0 0 0.75rem;
-      font-size: clamp(1.25rem, 3vw, 1.5rem);
+      font-size: var(--text-xl);
       font-weight: 500;
       line-height: 1.25;
     }
@@ -52,7 +52,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       max-width: 22rem;
       margin: 0;
       color: var(--ink-muted);
-      font-size: 0.9375rem;
+      font-size: var(--text-md);
       line-height: 1.5;
     }
 

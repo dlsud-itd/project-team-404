@@ -148,6 +148,7 @@
 
 @if (confirmText(); as text) {
   <app-confirm-dialog
+    animate.leave="dialog-host-leave"
     [title]="text.title"
     [message]="text.message"
     confirmLabel="Delete permanently"
@@ -160,6 +161,7 @@
 
 @if (confirmingPriority(); as level) {
   <app-delete-priority-dialog
+    animate.leave="dialog-host-leave"
     [level]="level"
     [levels]="priorities.levels()"
     [busy]="deleting()"

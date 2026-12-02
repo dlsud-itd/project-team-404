@@ -700,7 +700,8 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     const button = (label: string) => el<HTMLButtonElement>(`button[aria-label="${label}"]`);
     const names = (scope: string) =>
       all(`${scope} .item .tasks-link`).map((n) => n.textContent?.trim() ?? '');
-    const allNames = () => names('section[aria-labelledby="results-heading"]');
+    const favorites = () => names('section[aria-labelledby="favorites-heading"]');
+    const active = () => names('section[aria-labelledby="projects-heading"]');
 
     async function openPage(projects: object[] = ALL): Promise<void> {
       await open('/home?tab=projects');
@@ -718,20 +719,18 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       currentIndex: number,
     ) {
       const lists = harness.routeDebugElement!.queryAll(By.directive(CdkDropList));
-      const list = lists[0].injector.get(CdkDropList);
-      list.dropped.emit({
-        previousIndex: previousIndex + 1,
-        currentIndex: currentIndex + 1,
-      } as CdkDragDrop<unknown>);
+      const list = lists[group === 'favorites' ? 0 : 1].injector.get(CdkDropList);
+      list.dropped.emit({ previousIndex, currentIndex } as CdkDragDrop<unknown>);
       await settle();
     }
 
-    it('shows the Inbox and active projects in one flat list, excluding archived ones', async () => {
+    it('groups the Inbox, favorites and my projects, and leaves archived ones to the Archive', async () => {
       await startSignedIn();
       await openPage([OLD, THESIS, CAPSTONE, GYM, INBOX]);
 
       expect(text('app-project-card.inbox .tasks-link')).toBe('Inbox');
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+      expect(favorites()).toEqual(['Gym']);
+      expect(active()).toEqual(['Capstone', 'Thesis']);
       expect(page().textContent).not.toContain('Old class');
       expect(el('nav[aria-label="Project views"]')).toBeNull();
     });
@@ -743,7 +742,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await settle();
 
       // Optimistic: moved before the server answers.
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+      expect(favorites()).toEqual(['Gym', 'Capstone']);
       expect(button('Unstar Capstone').getAttribute('aria-pressed')).toBe('true');
 
       const req = http.expectOne(`${API}/10/favorite`);
@@ -752,7 +751,8 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       req.flush({ projectId: 10, isFavorite: true, message: 'Project added to favorites' });
       await settle();
 
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+      expect(favorites()).toEqual(['Gym', 'Capstone']);
+      expect(active()).toEqual(['Thesis']);
     });
 
     it('rolls the star back and shows an error toast on a 500', async () => {
@@ -760,12 +760,12 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await openPage();
       button('Unstar Gym').click();
       await settle();
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+      expect(favorites()).toEqual([]);
 
       http.expectOne(`${API}/12/favorite`).flush({ error: 'boom' }, status(500));
       await settle();
 
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+      expect(favorites()).toEqual(['Gym']);
       expect(TestBed.inject(ToastService).toasts()[0].kind).toBe('error');
     });
 
@@ -774,10 +774,11 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await openPage();
       await drop('active', 0, 1);
 
+      expect(active()).toEqual(['Thesis', 'Capstone']);
       const req = http.expectOne(`${API}/reorder`);
       expect(req.request.method).toBe('PUT');
       // Favorites, then my projects, then archived; never the Inbox.
-      expect(req.request.body).toEqual({ projectIds: [10, 12, 11] });
+      expect(req.request.body).toEqual({ projectIds: [12, 11, 10, 13] });
       req.flush({
         projects: [
           { projectId: 12, sortOrder: 0 },
@@ -788,7 +789,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
         message: 'Project order updated successfully',
       });
       await settle();
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Thesis', 'Capstone']);
+      expect(active()).toEqual(['Thesis', 'Capstone']);
     });
 
     it('restores the previous order and shows an error on a 500', async () => {
@@ -798,7 +799,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       http.expectOne(`${API}/reorder`).flush({ error: 'boom' }, status(500));
       await settle();
 
-      expect(allNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+      expect(active()).toEqual(['Capstone', 'Thesis']);
       expect(text('.banner-error')).toContain("Your new order wasn't saved.");
     });
 

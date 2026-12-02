@@ -23,7 +23,7 @@
   max-width: 16ch;
   margin: 0;
   color: var(--ink);
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-size: var(--text-title);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.015em;
@@ -33,7 +33,7 @@
   max-width: 24rem;
   margin: 0.75rem 0 0;
   color: var(--ink-muted);
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 
@@ -50,7 +50,7 @@
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-weight: 500;
   text-decoration: none;
   transition:

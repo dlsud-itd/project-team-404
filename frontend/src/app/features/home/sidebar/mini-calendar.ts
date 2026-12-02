@@ -158,7 +158,7 @@ export function taskCount(count: number): string {
     h2 {
       margin: 0;
       white-space: nowrap;
-      font-size: 0.875rem;
+      font-size: var(--text-base);
       font-weight: 600;
     }
     .nav {
@@ -180,7 +180,7 @@ export function taskCount(count: number): string {
       border: 0;
       border-radius: 0.25rem;
       background: none;
-      font-size: 1rem;
+      font-size: var(--text-md);
       &:hover {
         background: var(--hover-bg);
       }
@@ -191,7 +191,7 @@ export function taskCount(count: number): string {
       border: 1px solid var(--divider);
       border-radius: 0.375rem;
       color: var(--ink);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 500;
     }
     .viewport {
@@ -217,7 +217,7 @@ export function taskCount(count: number): string {
       place-items: center;
       height: 1.375rem;
       color: var(--ink);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 500;
     }
     .cell {
@@ -235,7 +235,7 @@ export function taskCount(count: number): string {
       border-radius: 50%;
       background: none;
       color: var(--theme-text);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       transition: background-color var(--duration-fast) var(--ease-out);
       &:hover {
         background: var(--hover-bg);
@@ -282,7 +282,7 @@ export function taskCount(count: number): string {
       margin-top: 0.625rem;
       padding-top: 0.5rem;
       border-top: 1px solid var(--theme-border);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       animation: fade-in 200ms ease;
       p {
         margin: 0 0 0.375rem;
@@ -297,7 +297,7 @@ export function taskCount(count: number): string {
       border: 0;
       background: none;
       color: var(--theme-primary);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 600;
       &:hover {
         text-decoration: underline;

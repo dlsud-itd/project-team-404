@@ -22,9 +22,15 @@ export class TaskTimelineService {
       userId,
       query
     );
+    const window = { from: query.from, to: query.to };
     const bars = tasks.flatMap((task: TimelineTaskRecord) => {
-      const bar = toTimelineTaskModel(task, today);
-      return bar && bar.start <= query.to && bar.end >= query.from ? [bar] : [];
+      const bar = toTimelineTaskModel(task, today, window);
+      if (!bar) return [];
+      // A repeat belongs here when any of its days does, even if its next date is earlier.
+      const inWindow =
+        bar.occurrences.length > 0 ||
+        (bar.start <= query.to && bar.end >= query.from);
+      return inWindow ? [bar] : [];
     });
     const groups = new Map<string, TimelineProjectGroup>();
 

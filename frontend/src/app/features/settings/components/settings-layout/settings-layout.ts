@@ -75,7 +75,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
     }
     h1 {
       margin: 0;
-      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-size: var(--text-title);
       font-weight: 600;
     }
     .tabs {

@@ -22,20 +22,19 @@ import {
   type SortChange,
   type SortOption,
 } from '../../../tasks/task-organization/components/sort-menu/sort-menu';
-import { ProjectFilterBar } from '../../project-organization/components/project-filter-bar/project-filter-bar';
 import { ProjectOrganizationService } from '../../project-organization/services/project-organization.service';
+import type { ReorderableGroup } from '../../project-organization/types/project-organization.types';
 import {
-  activeProjectFilterCount,
   applyProjectQuery,
   projectQueryFromParams,
   projectQueryToParams,
   type ProjectQuery,
   type ProjectSortField,
 } from '../../project-organization/utils/project-query-params.util';
-import { moveItem } from '../../project-organization/utils/reorder-projects.util';
+import { reorderPayload } from '../../project-organization/utils/reorder-projects.util';
+import { splitProjects } from '../../project-organization/utils/split-projects.util';
 import { ProjectsHeader } from '../../shared/components/projects-header/projects-header';
 import { ProjectsStore } from '../../shared/state/projects.store';
-import type { Project } from '../../shared/types/project.types';
 import { ProjectCard } from '../components/project-card/project-card';
 import { mapProjectError } from '../mappers/project-error.mapper';
 import { ProjectService } from '../services/project.service';
@@ -48,17 +47,16 @@ const SORT_OPTIONS: readonly SortOption[] = [
 ];
 
 /**
- * The Projects tab: one page with every active project. In custom order, favorites and the
- * other projects can be dragged into a new order (the handle shows on hover), or moved with
- * Alt+Up and Alt+Down; that order is the dashboard's "Custom" sort. Archived projects live on
- * the Archive page.
+ * The Projects tab: the Inbox on top, then a Favorites section and a My projects section, each
+ * sorted by the Sort menu. In custom order, projects can be dragged within their section (the
+ * handle shows on hover), or moved with Alt+Up and Alt+Down; that order is the dashboard's
+ * "Custom" sort. Archived projects live on the Archive page.
  */
 @Component({
   selector: 'app-projects-page',
   imports: [
     ProjectCard,
     ProjectsHeader,
-    ProjectFilterBar,
     SortMenu,
     NgTemplateOutlet,
     CdkDropList,
@@ -94,13 +92,13 @@ export class ProjectList {
     },
   );
   protected readonly sortOptions = SORT_OPTIONS;
-  protected readonly filterCount = computed(() => activeProjectFilterCount(this.query()));
-  /** The Projects tab always uses one flat list. */
-  protected readonly flat = computed(() => true);
-  protected readonly visible = computed(() =>
-    applyProjectQuery(this.store.projects(), this.query()),
+  /** Sorted by the Sort menu, then split into the Inbox, Favorites and My projects. */
+  protected readonly sections = computed(() =>
+    // Favorites are a section now, not a filter, so an old ?favorites=true link is ignored.
+    splitProjects(applyProjectQuery(this.store.projects(), { ...this.query(), favorites: false })),
   );
-  protected readonly allProjects = computed(() => this.store.active());
+  /** Projects can only be dragged into a new order while the list is in custom order. */
+  protected readonly customOrder = computed(() => this.query().orderBy === 'sortOrder');
   /** True until the first list request settles. */
   protected readonly firstLoad = computed(() => this.store.loading() && !this.store.loaded());
 
@@ -135,10 +133,6 @@ export class ProjectList {
     });
   }
 
-  protected clearFilters(): void {
-    this.setQuery({ favorites: false });
-  }
-
   protected setSort({ value, direction }: SortChange): void {
     const orderBy = SORT_OPTIONS.some((option) => option.value === value)
       ? (value as ProjectSortField)
@@ -146,28 +140,28 @@ export class ProjectList {
     this.setQuery({ orderBy, orderDirection: orderBy === 'sortOrder' ? 'asc' : direction });
   }
 
-  protected dropped(event: CdkDragDrop<unknown>): void {
-    this.move(event.previousIndex - 1, event.currentIndex - 1);
+  protected dropped(group: ReorderableGroup, event: CdkDragDrop<unknown>): void {
+    this.move(group, event.previousIndex, event.currentIndex);
   }
 
   /** Alt+Up / Alt+Down on a project: the keyboard way to drag it. */
-  protected moveByKey(event: Event, from: number, to: number): void {
+  protected moveByKey(event: Event, group: ReorderableGroup, from: number, to: number): void {
     event.preventDefault();
-    this.move(from, to);
+    this.move(group, from, to);
   }
 
-  /** Shows the new order at once; the service puts the old one back if saving fails. */
-  protected move(from: number, to: number): void {
-    if (this.reordering() || this.query().orderBy !== 'sortOrder') return;
-    const list = this.store.active().filter((project) => !project.isInbox);
-    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return;
-    const moved = moveItem(list, from, to);
-    const projectIds = moved.map((project) => project.projectId);
-    const payload = {
-      request: { projectIds },
-      sortOrders: projectIds.map((projectId, sortOrder) => ({ projectId, sortOrder })),
-    };
-    const project: Project = list[from];
+  /**
+   * Moves a project within its section. Shows the new order at once; the service puts the old
+   * one back if saving fails.
+   */
+  protected move(group: ReorderableGroup, from: number, to: number): void {
+    if (this.reordering() || !this.customOrder()) return;
+    const split = splitProjects(this.store.projects());
+    const payload = reorderPayload(split, group, from, to);
+    if (!payload) return;
+
+    const list = split[group];
+    const project = list[from];
     this.actionError.set(null);
     this.reordering.set(true);
     this.organization

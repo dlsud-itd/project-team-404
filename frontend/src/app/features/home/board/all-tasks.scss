@@ -47,15 +47,19 @@
 
 .heading {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
 .new {
   flex: 0 0 auto;
-  padding: 0.375rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--theme-primary);
-  border-radius: 0.375rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-primary);
   color: var(--on-primary);
   transition: filter var(--duration-fast) var(--ease-out);
@@ -64,8 +68,8 @@
     filter: brightness(1.08);
   }
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:disabled {
@@ -90,7 +94,7 @@
     border-radius: 0.375rem;
     background: var(--theme-surface);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
 
     &[aria-invalid='true'] {
       border-color: var(--error);
@@ -102,12 +106,16 @@
   }
 
   button {
-    padding: 0.375rem 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--btn-sm-height);
+    padding: 0 var(--btn-sm-padding-x);
     border: 0;
-    border-radius: 0.5rem;
+    border-radius: var(--btn-radius);
     font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--btn-sm-font-size);
+    font-weight: var(--btn-weight);
     cursor: pointer;
   }
 }
@@ -136,7 +144,7 @@
   padding-block: 0.25rem 0.5rem;
   border-bottom: 1px solid var(--divider);
   color: var(--ink-muted);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -168,7 +176,7 @@
   position: relative;
   padding-block: 0.5rem;
   border-radius: 0.375rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   transition: background-color var(--duration-fast) var(--ease-out);
 
   &:hover {
@@ -192,7 +200,7 @@
 .not-due {
   flex-shrink: 0;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 
@@ -228,7 +236,7 @@
   gap: 0.375rem;
   min-width: 0;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -249,7 +257,7 @@
   gap: 0.375rem;
   min-width: 0;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .project-name {
@@ -268,7 +276,7 @@
 
 .due {
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   text-align: right;
   white-space: nowrap;
 
@@ -312,7 +320,7 @@
 }
 
 .task-menu {
-  --archive-action-font-size: 0.75rem;
+  --archive-action-font-size: var(--text-xs);
   --archive-action-padding: 0.5rem 0.625rem;
   --archive-action-hover: var(--hover-bg);
 
@@ -332,7 +340,7 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   text-align: left;
   cursor: pointer;
 
@@ -353,7 +361,7 @@ select:focus-visible {
 .empty {
   padding: 2rem 0;
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   text-align: center;
 }
 

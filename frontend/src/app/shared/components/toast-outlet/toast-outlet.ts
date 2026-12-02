@@ -53,7 +53,7 @@ import { ToastService } from '../../services/toast.service';
       border-radius: 0.5rem;
       background: var(--theme-surface);
       color: var(--ink);
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       line-height: 1.35;
       box-shadow: var(--elevation-2);
       pointer-events: auto;
@@ -79,13 +79,18 @@ import { ToastService } from '../../services/toast.service';
     }
     .action {
       flex: none;
-      padding: 0.125rem 0.5rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-sm-height);
+      padding: 0 var(--btn-sm-padding-x);
       border: 1px solid var(--divider);
-      border-radius: 0.375rem;
+      border-radius: var(--btn-radius);
       background: none;
       color: var(--ink);
       font: inherit;
-      font-weight: 600;
+      font-size: var(--btn-sm-font-size);
+      font-weight: var(--btn-weight);
       cursor: pointer;
       &:hover {
         background: var(--hover-bg);
@@ -101,7 +106,7 @@ import { ToastService } from '../../services/toast.service';
       border-radius: 0.375rem;
       background: none;
       color: var(--ink-muted);
-      font-size: 1rem;
+      font-size: var(--text-md);
       line-height: 1;
       cursor: pointer;
       &:hover {

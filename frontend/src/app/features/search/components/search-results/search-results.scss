@@ -4,7 +4,7 @@
 
 .results {
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .toolbar {
@@ -21,7 +21,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   cursor: pointer;
 
@@ -89,19 +89,23 @@
   }
 
   .hint {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 }
 
 .retry {
-  padding: 0.375rem 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--field-border);
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-surface);
   color: var(--ink);
   font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 }
 
@@ -116,7 +120,7 @@
   margin: 0;
   padding: 0.625rem 0.875rem 0.25rem;
   color: var(--ink-muted);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 500;
 }
 
@@ -220,7 +224,7 @@
 .due {
   flex: none;
   color: var(--brown);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -231,7 +235,7 @@
   align-items: center;
   gap: 0.25rem 0.5rem;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .project {
@@ -245,7 +249,7 @@
   border-radius: 0.25rem;
   background: var(--hover-bg);
   color: var(--theme-primary);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 
   &.archived {
@@ -258,7 +262,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -281,7 +285,7 @@ mark {
   background: none;
   color: var(--theme-primary);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 
@@ -297,7 +301,7 @@ mark {
 
 /* The search page lists more and has room to breathe. */
 .page {
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
 
   .group-heading {
     padding: 1rem 1.25rem 0.375rem;

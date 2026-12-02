@@ -24,7 +24,7 @@
 .range {
   margin: 0 0 0 0.5rem;
   color: var(--ink);
-  font-size: 1.0625rem;
+  font-size: var(--text-md);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -34,14 +34,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 2.125rem;
+  height: var(--btn-height);
   border: 1px solid color-mix(in srgb, var(--theme-border) 28%, transparent);
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-surface);
   color: var(--ink);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:hover:not(:disabled) {
@@ -62,7 +62,7 @@
 }
 
 .step {
-  width: 2.125rem;
+  width: var(--btn-height);
 
   svg {
     width: 1rem;
@@ -80,7 +80,7 @@
 }
 
 .today {
-  padding: 0 0.875rem;
+  padding: 0 var(--btn-padding-x);
 }
 
 .completed {
@@ -88,7 +88,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
 
@@ -116,7 +116,7 @@
   background: none;
   color: var(--ink-muted);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 

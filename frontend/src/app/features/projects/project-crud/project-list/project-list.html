@@ -7,12 +7,7 @@
     <p class="banner-error" role="alert">{{ message }}</p>
   }
 
-  <section class="toolbar" aria-label="Filter and sort projects">
-    <app-project-filter-bar
-      [query]="query()"
-      (changed)="setQuery($event)"
-      (cleared)="clearFilters()"
-    />
+  <section class="toolbar" aria-label="Sort projects">
     <app-sort-menu
       class="sort"
       label="Sort projects"
@@ -35,72 +30,89 @@
   @if (firstLoad()) {
     <p class="status" role="status">Loading projects…</p>
   } @else if (store.loaded()) {
-    @if (visible().length) {
-      <section class="group" aria-labelledby="results-heading">
-        <h2 id="results-heading">Projects · {{ visible().length }}</h2>
-        <ul
-          class="list"
-          cdkDropList
-          cdkDropListLockAxis="y"
-          [cdkDropListDisabled]="
-            reordering() || query().orderBy !== 'sortOrder' || filterCount() > 0
-          "
-          (cdkDropListDropped)="dropped($event)"
-        >
-          @for (project of visible(); track project.projectId; let i = $index) {
-            <li
-              class="item"
-              cdkDrag
-              [cdkDragDisabled]="
-                project.isInbox ||
-                reordering() ||
-                query().orderBy !== 'sortOrder' ||
-                filterCount() > 0
-              "
-              animate.enter="row-enter"
-              animate.leave="row-leave"
-              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-              (keydown.alt.arrowup)="moveByKey($event, i - 1, i - 2)"
-              (keydown.alt.arrowdown)="moveByKey($event, i - 1, i)"
-            >
-              @if (!project.isInbox) {
-                <span
-                  class="handle hover-handle"
-                  cdkDragHandle
-                  aria-hidden="true"
-                  title="Drag to reorder"
-                >
-                  <svg viewBox="0 0 24 24">
-                    <circle cx="9" cy="6" r="1.5" />
-                    <circle cx="15" cy="6" r="1.5" />
-                    <circle cx="9" cy="12" r="1.5" />
-                    <circle cx="15" cy="12" r="1.5" />
-                    <circle cx="9" cy="18" r="1.5" />
-                    <circle cx="15" cy="18" r="1.5" />
-                  </svg>
-                </span>
-              }
-              <app-project-card
-                [class.inbox]="project.isInbox"
-                [class.item-card]="!project.isInbox"
-                [project]="project"
-              />
-              <div class="placeholder" *cdkDragPlaceholder></div>
-            </li>
-          }
-        </ul>
-      </section>
-    } @else if (filterCount() > 0) {
-      <div class="empty">
-        <p class="empty-title">No projects match these filters.</p>
-        <p>Try removing a filter, or clear them all to see every project.</p>
-        <button type="button" class="new" (click)="clearFilters()">Clear filters</button>
-      </div>
-    } @else {
-      <ng-container [ngTemplateOutlet]="onlyInbox" />
+    @if (sections().inbox; as inbox) {
+      <app-project-card class="inbox" [project]="inbox" />
     }
+
+    @if (customOrder()) {
+      <p class="hint">
+        Drag a project by its handle (or press Alt+↑ / Alt+↓) to set your custom order. Star a
+        project to pin it to the dashboard.
+      </p>
+    }
+
+    @if (sections().favorites.length) {
+      <section class="group" aria-labelledby="favorites-heading">
+        <h2 id="favorites-heading">Favorites</h2>
+        <ng-container
+          [ngTemplateOutlet]="reorderable"
+          [ngTemplateOutletContext]="{ $implicit: sections().favorites, group: 'favorites' }"
+        />
+      </section>
+    }
+
+    <section class="group" aria-labelledby="projects-heading">
+      <h2 id="projects-heading">My projects</h2>
+      @if (sections().active.length) {
+        <ng-container
+          [ngTemplateOutlet]="reorderable"
+          [ngTemplateOutletContext]="{ $implicit: sections().active, group: 'active' }"
+        />
+      } @else if (!sections().favorites.length) {
+        <ng-container [ngTemplateOutlet]="onlyInbox" />
+      } @else {
+        <p class="status">Every project is a favorite.</p>
+      }
+    </section>
   }
 </main>
+
+<!-- One section's projects. In custom order they can be dragged, but only within the section. -->
+<ng-template #reorderable let-projects let-group="group">
+  <ul
+    class="list"
+    cdkDropList
+    cdkDropListLockAxis="y"
+    [cdkDropListDisabled]="reordering() || !customOrder()"
+    (cdkDropListDropped)="dropped(group, $event)"
+  >
+    @for (project of projects; track project.projectId; let i = $index) {
+      <li
+        class="item"
+        cdkDrag
+        [cdkDragData]="project"
+        animate.enter="row-enter"
+        animate.leave="row-leave"
+        [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"
+        (keydown.alt.arrowup)="moveByKey($event, group, i, i - 1)"
+        (keydown.alt.arrowdown)="moveByKey($event, group, i, i + 1)"
+      >
+        @if (customOrder()) {
+          <span
+            class="handle hover-handle"
+            cdkDragHandle
+            aria-hidden="true"
+            title="Drag to reorder"
+          >
+            <svg viewBox="0 0 24 24">
+              <circle cx="9" cy="6" r="1.5" />
+              <circle cx="15" cy="6" r="1.5" />
+              <circle cx="9" cy="12" r="1.5" />
+              <circle cx="15" cy="12" r="1.5" />
+              <circle cx="9" cy="18" r="1.5" />
+              <circle cx="15" cy="18" r="1.5" />
+            </svg>
+          </span>
+        } @else {
+          <!-- Keeps the card where it sits in custom order. -->
+          <span class="handle-space" aria-hidden="true"></span>
+        }
+        <app-project-card class="item-card" [project]="project" />
+        <div class="placeholder" *cdkDragPlaceholder></div>
+      </li>
+    }
+  </ul>
+</ng-template>
 
 <ng-template #onlyInbox>
   <div class="empty">

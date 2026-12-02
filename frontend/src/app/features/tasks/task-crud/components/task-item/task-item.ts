@@ -104,14 +104,14 @@ import { TasksStore } from '../../../shared/state/tasks.store';
     }
     .title {
       margin: 0;
-      font-size: 0.9375rem;
+      font-size: var(--text-md);
       font-weight: 600;
       overflow-wrap: anywhere;
     }
     .description {
       margin: 0.25rem 0 0;
       color: var(--ink-muted);
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       overflow-wrap: anywhere;
       white-space: pre-line;
     }
@@ -121,7 +121,7 @@ import { TasksStore } from '../../../shared/state/tasks.store';
       gap: 0.25rem 0.75rem;
       margin: 0.375rem 0 0;
       color: var(--ink-muted);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
     }
     /* A small square in the priority color, the same mark as the row's edge, then the name. */
     .priority-name {
@@ -159,7 +159,7 @@ import { TasksStore } from '../../../shared/state/tasks.store';
       padding: 0 0.5rem;
       border: 1px solid var(--divider);
       border-radius: 0.375rem;
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       &.archived {
         border-style: dashed;
         color: var(--ink-muted);
@@ -172,19 +172,23 @@ import { TasksStore } from '../../../shared/state/tasks.store';
       flex-shrink: 0;
       justify-content: flex-end;
       gap: 0.375rem;
-      --archive-action-font-size: 0.75rem;
+      --archive-action-font-size: var(--text-xs);
       --archive-action-padding: 0.25rem 0.75rem;
       --archive-action-glyph: inline-block;
     }
     .action {
-      padding: 0.25rem 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-sm-height);
+      padding: 0 var(--btn-sm-padding-x);
       border: 1px solid var(--divider);
-      border-radius: 0.5rem;
+      border-radius: var(--btn-radius);
       background: var(--theme-surface);
       color: var(--ink);
       font: inherit;
-      font-size: 0.75rem;
-      font-weight: 500;
+      font-size: var(--btn-sm-font-size);
+      font-weight: var(--btn-weight);
       text-decoration: none;
       cursor: pointer;
       transition: background-color var(--duration-fast) var(--ease-out);

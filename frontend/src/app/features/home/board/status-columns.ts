@@ -94,7 +94,7 @@ import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widget
       border-radius: 0.375rem;
       background: var(--active-bg);
       color: var(--ink-muted);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 500;
       white-space: nowrap;
     }
@@ -124,7 +124,7 @@ import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widget
       display: flex;
       align-items: center;
       gap: 0.375rem;
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 500;
     }
     .dot {
@@ -143,11 +143,11 @@ import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widget
     }
     .due {
       color: var(--ink-muted);
-      font-size: 0.6875rem;
+      font-size: var(--text-xs);
     }
     .empty {
       color: var(--ink-muted);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       text-align: center;
     }
     @media (max-width: 640px) {

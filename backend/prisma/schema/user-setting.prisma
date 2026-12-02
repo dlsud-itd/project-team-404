@@ -9,6 +9,10 @@ model UserSetting {
   /// The project new tasks go to; null, or an archived or missing project, means the Inbox.
   defaultProjectId     Int?     @map("default_project_id")
   dashboardProjectSort String   @default("custom") @db.VarChar(20) @map("dashboard_project_sort")
+  /// How many tasks the List, Board (per column) and Timeline views show before "Show more".
+  listTaskLimit        Int      @default(50) @db.SmallInt @map("list_task_limit")
+  boardTaskLimit       Int      @default(20) @db.SmallInt @map("board_task_limit")
+  timelineTaskLimit    Int      @default(10) @db.SmallInt @map("timeline_task_limit")
   createdAt            DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt            DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)

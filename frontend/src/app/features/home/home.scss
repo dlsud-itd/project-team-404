@@ -75,7 +75,7 @@
   border-radius: 0.75rem;
   background: var(--theme-surface);
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
   text-decoration: none;
 
@@ -118,13 +118,18 @@
 }
 
 .retry {
-  padding: 0.45rem 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--field-border);
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-surface);
   color: var(--ink);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 }
 
@@ -137,13 +142,13 @@
 
 .greeting {
   margin: 0.125rem 0 0.25rem;
-  font-size: clamp(1.5rem, 3.5vw, 1.75rem);
+  font-size: var(--text-2xl);
   font-weight: 500;
 }
 
 .overdue-note {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -165,13 +170,13 @@
 
   dd {
     margin: 0;
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     font-weight: 500;
     line-height: 1;
   }
 
   dt {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
   }
 }

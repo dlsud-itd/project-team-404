@@ -88,11 +88,16 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
       cursor: pointer;
     }
     button {
-      padding: 0.5rem 0.875rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-height);
+      padding: 0 var(--btn-padding-x);
       border: 1px solid var(--field-border);
-      border-radius: 0.375rem;
+      border-radius: var(--btn-radius);
       font: inherit;
-      font-weight: 600;
+      font-size: var(--btn-font-size);
+      font-weight: var(--btn-weight);
       cursor: pointer;
       transition:
         background-color var(--duration-fast) var(--ease-out),
@@ -127,7 +132,7 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
       min-height: 1.125rem;
       margin: 0;
       color: var(--error);
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

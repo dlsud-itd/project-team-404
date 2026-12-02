@@ -86,7 +86,7 @@ describe('SettingsStore', () => {
     expect(store.projectLimit()).toBe(5);
     expect(store.loaded()).toBe(false);
     // Applied in the constructor, before any effect has run.
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Archivo');
   });
 
@@ -95,7 +95,7 @@ describe('SettingsStore', () => {
     const store = createStore();
 
     expect(store.settings()).toEqual(SAVED);
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('112.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Atkinson Hyperlegible');
   });
 
@@ -126,7 +126,7 @@ describe('SettingsStore', () => {
     expect(store.settings()).toEqual(SAVED);
     expect(store.taskLimit()).toBe(8);
     expect(cached()).toEqual(SAVED);
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('112.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
   });
 
   it('keeps the current settings and reports an error when loading fails', () => {
@@ -161,14 +161,14 @@ describe('SettingsStore', () => {
     store.previewAppearance({ ...DEFAULT_SETTINGS, fontSize: 'x-large', fontFamily: 'monospace' });
     TestBed.tick();
 
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('125%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.25');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
     expect(store.settings().fontSize).toBe('medium');
     expect(localStorage.getItem(SETTINGS_CACHE_KEY)).toBeNull();
 
     store.cancelPreview();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Archivo');
   });
 
@@ -180,7 +180,7 @@ describe('SettingsStore', () => {
 
     store.cancelPreview();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('87.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('0.875');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Georgia');
   });
 
@@ -192,7 +192,7 @@ describe('SettingsStore', () => {
 
     expect(store.settings()).toEqual(DEFAULT_SETTINGS);
     expect(localStorage.getItem(SETTINGS_CACHE_KEY)).toBeNull();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 });
 
@@ -230,7 +230,7 @@ describe('provideUserSettings', () => {
     const store = start();
 
     expect(store.settings()).toEqual(SAVED);
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('112.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
     http.expectNone(URL);
 
     currentUser.set(USER);
@@ -247,7 +247,7 @@ describe('provideUserSettings', () => {
 
     expect(store.settings()).toEqual(DEFAULT_SETTINGS);
     expect(localStorage.getItem(SETTINGS_CACHE_KEY)).toBeNull();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 
   it('drops cached settings when the stored token is rejected during restore', async () => {
@@ -280,7 +280,7 @@ describe('provideUserSettings', () => {
     TestBed.tick();
     expect(store.settings()).toEqual(DEFAULT_SETTINGS);
     expect(localStorage.getItem(SETTINGS_CACHE_KEY)).toBeNull();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 
   it('keeps the pre-login theme while settings without a saved theme load', () => {

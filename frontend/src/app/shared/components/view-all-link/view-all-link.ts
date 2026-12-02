@@ -26,7 +26,7 @@ import { RouterLink, type Params } from '@angular/router';
       display: inline-block;
       margin-top: 0.5rem;
       color: var(--orange);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 500;
       text-decoration: none;
       &:hover {

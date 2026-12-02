@@ -1,6 +1,6 @@
 <section class="panel" aria-labelledby="all-tasks-heading">
   <header class="heading-row">
-    <h2 id="all-tasks-heading" class="heading">All Tasks</h2>
+    <h2 id="all-tasks-heading" class="heading" tabindex="-1">All Tasks</h2>
     <app-view-switcher class="views" [view]="view()" [param]="viewParam" [views]="views" />
     <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
       + New task
@@ -90,7 +90,7 @@
       </div>
     }
     <ul class="list" [attr.aria-busy]="refreshing()">
-      @for (task of tasks(); track task.taskId) {
+      @for (task of visibleTasks(); track task.taskId) {
         <li
           class="task priority-tint"
           [class.done]="task.completedAt !== null"
@@ -158,9 +158,17 @@
         }
       }
     </ul>
+    <app-show-more
+      [shown]="listShown()"
+      [total]="tasks().length"
+      [step]="listLimit()"
+      (more)="showMoreTasks()"
+    />
   }
 </section>
 
 @if (tasksStore.creating()) {
-  <app-new-task-dialog (created)="addCreatedTask($event)" />
+  <app-new-task-dialog animate.leave="dialog-host-leave" (created)="addCreatedTask($event)" />
 }
+
+<app-back-to-top focusTarget="all-tasks-heading" />

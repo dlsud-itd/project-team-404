@@ -35,7 +35,7 @@ import { PrioritiesStore } from '../../state/priorities.store';
       padding: 0;
       list-style: none;
       color: var(--ink-muted);
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
     }
     .item {
       display: inline-flex;

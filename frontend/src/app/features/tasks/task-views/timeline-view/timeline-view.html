@@ -138,5 +138,10 @@
 }
 
 @if (editingTaskId(); as taskId) {
-  <app-new-task-dialog [taskId]="taskId" (updated)="edited()" (closed)="editingTaskId.set(null)" />
+  <app-new-task-dialog
+    animate.leave="dialog-host-leave"
+    [taskId]="taskId"
+    (updated)="edited()"
+    (closed)="editingTaskId.set(null)"
+  />
 }

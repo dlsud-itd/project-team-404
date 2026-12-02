@@ -66,13 +66,13 @@ import {
     }
     h2 {
       margin: 0 0 0.5rem;
-      font-size: 1.125rem;
+      font-size: var(--text-lg);
       overflow-wrap: anywhere;
     }
     p {
       margin: 0;
       color: var(--ink-muted);
-      font-size: 0.875rem;
+      font-size: var(--text-base);
     }
     .error {
       margin-top: 0.75rem;
@@ -89,14 +89,18 @@ import {
       margin-top: 1.5rem;
     }
     button {
-      padding: 0.5rem 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-height);
+      padding: 0 var(--btn-padding-x);
       border: 1px solid var(--field-border);
-      border-radius: 0.5rem;
+      border-radius: var(--btn-radius);
       background: var(--theme-surface);
       color: var(--theme-text);
       font: inherit;
-      font-size: 0.875rem;
-      font-weight: 600;
+      font-size: var(--btn-font-size);
+      font-weight: var(--btn-weight);
       cursor: pointer;
       &:disabled {
         cursor: progress;
