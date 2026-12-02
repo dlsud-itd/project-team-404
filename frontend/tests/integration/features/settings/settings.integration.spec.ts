@@ -502,7 +502,7 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
       req.flush(settings({ dashboardTaskLimit: 3, dashboardProjectLimit: 4, updatedAt: NOW }));
       await settle();
 
-      expect(text('.form-notice')).toBe('Dashboard limits saved.');
+      expect(text('.form-notice')).toBe('Limits saved.');
       expect(limitField('dashboard-task-limit').value).toBe('3');
       expect(limitField('dashboard-project-limit').value).toBe('4');
       expect(cached()).toEqual(

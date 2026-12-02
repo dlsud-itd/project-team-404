@@ -166,7 +166,7 @@ describe('ConfigSettings', () => {
     req.flush({ ...SAVED, dashboardTaskLimit: 12 });
     render();
 
-    expect(text('[role="status"]')).toBe('Dashboard limits saved.');
+    expect(text('[role="status"]')).toBe('Limits saved.');
     expect(TestBed.inject(SettingsStore).taskLimit()).toBe(12);
     expect(button('Save').disabled).toBe(true);
   });
