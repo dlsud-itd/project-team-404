@@ -36,7 +36,7 @@ import { ProjectsStore } from '../../state/projects.store';
     </header>
 
     @if (store.creating()) {
-      <app-new-project-dialog />
+      <app-new-project-dialog animate.leave="dialog-host-leave" />
     }
   `,
   styles: `
@@ -45,7 +45,7 @@ import { ProjectsStore } from '../../state/projects.store';
     }
     .back {
       color: var(--theme-primary);
-      font-size: 0.875rem;
+      font-size: var(--text-base);
       font-weight: 600;
       text-decoration: none;
       &:hover {
@@ -62,19 +62,22 @@ import { ProjectsStore } from '../../state/projects.store';
     }
     h1 {
       margin: 0;
-      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-size: var(--text-title);
       font-weight: 600;
     }
     .new {
-      display: inline-block;
-      padding: 0.5rem 1.125rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-height);
+      padding: 0 var(--btn-padding-x);
       border: 0;
-      border-radius: 0.5rem;
+      border-radius: var(--btn-radius);
       background: var(--theme-primary);
       color: var(--on-primary);
       font: inherit;
-      font-size: 0.875rem;
-      font-weight: 600;
+      font-size: var(--btn-font-size);
+      font-weight: var(--btn-weight);
       cursor: pointer;
       transition: filter var(--duration-fast) var(--ease-out);
       &:hover:not(:disabled) {
@@ -94,7 +97,7 @@ import { ProjectsStore } from '../../state/projects.store';
     .limit {
       margin: 0;
       color: var(--ink-muted);
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       font-variant-numeric: tabular-nums;
       &.full {
         color: var(--ink);

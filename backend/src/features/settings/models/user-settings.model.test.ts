@@ -13,6 +13,9 @@ const record: UserSettingsRecord = {
   themeSaved: false,
   defaultProjectId: null,
   dashboardProjectSort: 'custom',
+  listTaskLimit: 50,
+  boardTaskLimit: 20,
+  timelineTaskLimit: 10,
   createdAt: new Date('2026-11-29T00:00:00.000Z'),
   updatedAt: new Date('2026-11-29T00:00:00.000Z'),
 };
@@ -23,5 +26,13 @@ describe('toUserSettingsModel', () => {
     expect(
       toUserSettingsModel({ ...record, themeSaved: true }).hasSavedTheme
     ).toBe(true);
+  });
+
+  it('passes the task view limits through', () => {
+    expect(toUserSettingsModel(record)).toMatchObject({
+      listTaskLimit: 50,
+      boardTaskLimit: 20,
+      timelineTaskLimit: 10,
+    });
   });
 });

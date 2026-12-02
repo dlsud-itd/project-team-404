@@ -79,13 +79,25 @@ describe('ProjectList', () => {
     expect(el('.status')).toBeNull();
   });
 
-  it('lists all active projects in one list and hides archived projects', () => {
+  it('shows the Inbox on top, then Favorites and My projects, and hides archived projects', () => {
     loadWith([CAPSTONE, OLD, GYM, INBOX]);
 
     expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone']);
-    expect(el('#favorites-heading')).toBeNull();
-    expect(el('#projects-heading')).toBeNull();
+    expect(page.querySelector('app-project-card.inbox')).toBe(
+      page.querySelector('app-project-card'),
+    );
+    expect(text('#favorites-heading')).toBe('Favorites');
+    expect(cardNames('section[aria-labelledby="favorites-heading"]')).toEqual(['Gym']);
+    expect(text('#projects-heading')).toBe('My projects');
+    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Capstone']);
     expect(page.textContent).not.toContain('Old class');
+  });
+
+  it('leaves out the Favorites section when there are no favorites', () => {
+    loadWith([CAPSTONE, INBOX]);
+
+    expect(el('#favorites-heading')).toBeNull();
+    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Capstone']);
   });
 
   it('opens the new-project popup from the header', () => {
@@ -120,7 +132,7 @@ describe('ProjectList', () => {
     expect(cardNames()).toEqual(['Inbox', 'Capstone']);
   });
 
-  describe('filtering and sorting', () => {
+  describe('toolbar and sorting', () => {
     const BLUE: Project = { ...CAPSTONE, projectId: 13, name: 'Blue notes', color: '#2563EB' };
 
     async function goTo(url: string): Promise<void> {
@@ -129,65 +141,34 @@ describe('ProjectList', () => {
       render();
     }
 
-    const chip = (name: string) =>
-      [...page.querySelectorAll<HTMLButtonElement>('app-project-filter-bar .chip')].find((c) =>
-        c.textContent?.trim().startsWith(name),
-      )!;
+    it('offers only the Sort menu: no Favorites, Archived or Color filters', () => {
+      loadWith([CAPSTONE, GYM, INBOX]);
 
-    it('shows only favorites when the chip is pressed and puts it in the URL', async () => {
-      loadWith([CAPSTONE, OLD, GYM, INBOX]);
-
-      chip('Favorites').click();
-      await fixture.whenStable();
-      render();
-
-      expect(TestBed.inject(Router).url).toBe('/?favorites=true');
-      expect(chip('Favorites').getAttribute('aria-pressed')).toBe('true');
-      expect(cardNames()).toEqual(['Gym']);
-      expect(text('#results-heading')).toBe('Projects · 1');
+      expect(el('app-project-filter-bar')).toBeNull();
+      expect(el('app-sort-menu')).toBeTruthy();
+      expect([...page.querySelectorAll('.toolbar .chip')]).toHaveLength(0);
     });
 
-    it('never shows archived projects, even from an old ?archived link, and ignores old color links', async () => {
+    it('ignores old ?favorites, ?archived and ?color links', async () => {
       loadWith([CAPSTONE, OLD, GYM, BLUE, INBOX]);
 
-      await goTo('/?archived=true');
-      expect(cardNames()).not.toContain('Old class');
+      await goTo('/?favorites=true&archived=true&color=%232563eb');
 
-      await goTo('/?color=%232563eb');
       expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Blue notes']);
+      expect(text('#projects-heading')).toBe('My projects');
     });
 
-    it('links to archived projects on the Archive page instead of toggling them', () => {
-      loadWith([CAPSTONE, INBOX]);
-
-      const link = [
-        ...page.querySelectorAll<HTMLAnchorElement>('app-project-filter-bar a.chip'),
-      ].find((a) => a.textContent?.includes('Archived'));
-      expect(link?.getAttribute('href')).toBe('/archive?tab=projects');
-    });
-
-    it('sorts by name, keeping the Inbox on top while nothing is filtered', async () => {
-      loadWith([CAPSTONE, GYM, BLUE, INBOX]);
+    it('sorts by name within each section, with no drag handles', async () => {
+      const ZEBRA: Project = { ...GYM, projectId: 15, name: 'Zebra' };
+      loadWith([CAPSTONE, GYM, ZEBRA, BLUE, INBOX]);
 
       await goTo('/?sort=name&dir=desc');
 
-      expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Blue notes']);
-      expect(el('#favorites-heading')).toBeNull();
+      expect(cardNames()).toEqual(['Inbox', 'Zebra', 'Gym', 'Capstone', 'Blue notes']);
+      expect(cardNames('section[aria-labelledby="favorites-heading"]')).toEqual(['Zebra', 'Gym']);
+      expect(page.querySelectorAll('.hover-handle')).toHaveLength(0);
+      expect(el('.hint')).toBeNull();
       expect(text('app-sort-menu .trigger')).toContain('Name');
-    });
-
-    it('offers to clear the filters when no project matches', async () => {
-      loadWith([CAPSTONE, INBOX]);
-      await goTo('/?favorites=true');
-
-      expect(text('.empty-title')).toBe('No projects match these filters.');
-
-      el<HTMLButtonElement>('.empty button.new')!.click();
-      await fixture.whenStable();
-      render();
-
-      expect(TestBed.inject(Router).url).toBe('/');
-      expect(cardNames()).toEqual(['Inbox', 'Capstone']);
     });
   });
 
@@ -212,14 +193,14 @@ describe('ProjectList', () => {
     it('moves a project with Alt+Down and saves the whole order', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
-      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[1];
+      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[0];
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
       render();
 
       const req = http.expectOne(`${URL}/reorder`);
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual({ projectIds: [14, 10] });
-      expect(cardNames('ul.list')).toEqual(['Inbox', 'Notes', 'Capstone']);
+      expect(cardNames('ul.list')).toEqual(['Notes', 'Capstone']);
       req.flush({
         projects: [
           { projectId: 14, sortOrder: 0 },
@@ -232,14 +213,14 @@ describe('ProjectList', () => {
     it('puts the order back and says so when saving fails', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
-      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[1];
+      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[0];
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
       http
         .expectOne(`${URL}/reorder`)
         .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
       render();
 
-      expect(cardNames('ul.list')).toEqual(['Inbox', 'Capstone', 'Notes']);
+      expect(cardNames('ul.list')).toEqual(['Capstone', 'Notes']);
       expect(text('.banner-error')).toContain("Your new order wasn't saved.");
     });
   });

@@ -134,12 +134,9 @@ describe('PreferencesSettings', () => {
     expect(presets[2].getAttribute('aria-pressed')).toBe('true');
     expect(rootStyle('--theme-primary')).toBe('#8ed0a4');
 
-    const primary = el<HTMLInputElement>('#color-primary')!;
-    primary.value = '#226688';
-    primary.dispatchEvent(new Event('input'));
-    render();
-    expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#226688');
     expect(text('.unsaved')).toBe('Unsaved changes');
+    // Colors come only from presets; there are no individual color pickers.
+    expect(page.querySelector('input[type="color"]')).toBeNull();
   });
 
   it.each(THEME_PRESET_PAIRS)(
@@ -171,7 +168,7 @@ describe('PreferencesSettings', () => {
     pickSize('x-large');
     pickFamily('atkinson-hyperlegible');
 
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('125%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.25');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Atkinson Hyperlegible');
     expect(el<HTMLElement>('.preview-text')!.style.fontFamily).toContain('Atkinson Hyperlegible');
     expect(text('figcaption')).toBe('Preview · Extra large');
@@ -205,24 +202,24 @@ describe('PreferencesSettings', () => {
         .map((t) => [t.kind, t.message]),
     ).toEqual([['neutral', 'Preferences saved']]);
     expect(el('.unsaved')).toBeNull();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('87.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('0.875');
 
     // Leaving the page keeps the saved look.
     fixture.destroy();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('87.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('0.875');
   });
 
   it('reverts the page and the controls on Cancel', () => {
     open();
     pickSize('large');
     pickFamily('serif');
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('112.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
 
     button('Cancel').click();
     render();
 
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Archivo');
     expect(radio('medium').checked).toBe(true);
     expect(select().value).toBe('system');
@@ -232,11 +229,11 @@ describe('PreferencesSettings', () => {
   it('drops an unsaved preview when the user leaves the page', () => {
     open();
     pickSize('x-large');
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('125%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.25');
 
     fixture.destroy();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 
   it('keeps the preview and shows an error when saving fails', () => {
@@ -247,7 +244,7 @@ describe('PreferencesSettings', () => {
     render();
 
     expect(text('p.alert[role="alert"]')).toBe("Couldn't save your preferences. Please try again.");
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('112.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
     expect(text('.unsaved')).toBe('Unsaved changes');
   });
 
@@ -262,9 +259,9 @@ describe('PreferencesSettings', () => {
     pickSize('large');
     expect(button('Save').disabled).toBe(true);
     // The preview still works, and Cancel still reverts it.
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('112.5%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
     button('Cancel').click();
     render();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('100%');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 });

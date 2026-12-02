@@ -73,5 +73,5 @@
 </header>
 
 @if (tasksStore.creating() && tab() !== 'tasks') {
-  <app-new-task-dialog (created)="showTask($event)" />
+  <app-new-task-dialog animate.leave="dialog-host-leave" (created)="showTask($event)" />
 }

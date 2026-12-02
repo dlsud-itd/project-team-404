@@ -11,6 +11,9 @@ export async function updateSettings(
       userId,
       dashboardTaskLimit: input.dashboardTaskLimit ?? 5,
       dashboardProjectLimit: input.dashboardProjectLimit ?? 5,
+      listTaskLimit: input.listTaskLimit ?? 50,
+      boardTaskLimit: input.boardTaskLimit ?? 20,
+      timelineTaskLimit: input.timelineTaskLimit ?? 10,
       fontSize: input.fontSize ?? 'medium',
       fontFamily: input.fontFamily ?? 'system',
       theme: input.theme ?? DEFAULT_THEME_SETTINGS,
@@ -24,6 +27,15 @@ export async function updateSettings(
         : {}),
       ...(input.dashboardProjectLimit !== undefined
         ? { dashboardProjectLimit: input.dashboardProjectLimit }
+        : {}),
+      ...(input.listTaskLimit !== undefined
+        ? { listTaskLimit: input.listTaskLimit }
+        : {}),
+      ...(input.boardTaskLimit !== undefined
+        ? { boardTaskLimit: input.boardTaskLimit }
+        : {}),
+      ...(input.timelineTaskLimit !== undefined
+        ? { timelineTaskLimit: input.timelineTaskLimit }
         : {}),
       ...(input.fontSize !== undefined ? { fontSize: input.fontSize } : {}),
       ...(input.fontFamily !== undefined

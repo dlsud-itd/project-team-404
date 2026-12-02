@@ -11,6 +11,9 @@ export type UserSettings = {
   userId: string;
   dashboardTaskLimit: number;
   dashboardProjectLimit: number;
+  listTaskLimit: number;
+  boardTaskLimit: number;
+  timelineTaskLimit: number;
   fontSize: 'small' | 'medium' | 'large' | 'x-large';
   fontFamily:
     'system' | 'sans-serif' | 'serif' | 'monospace' | 'atkinson-hyperlegible';
@@ -36,6 +39,9 @@ export function toUserSettingsModel(record: UserSettingsRecord): UserSettings {
     userId: record.userId,
     dashboardTaskLimit: record.dashboardTaskLimit,
     dashboardProjectLimit: record.dashboardProjectLimit,
+    listTaskLimit: record.listTaskLimit,
+    boardTaskLimit: record.boardTaskLimit,
+    timelineTaskLimit: record.timelineTaskLimit,
     fontSize: record.fontSize as UserSettings['fontSize'],
     fontFamily: record.fontFamily as UserSettings['fontFamily'],
     theme,

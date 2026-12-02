@@ -14,6 +14,7 @@ import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { ConfirmDialog } from '../../../../archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../../../archive/services/archive-undo.service';
+import { settingsSaveError } from '../../../../settings/services/settings.service';
 import { SettingsStore } from '../../../../settings/state/settings.store';
 import { TaskService } from '../../../../tasks/task-crud/services/task.service';
 import { mapProjectError } from '../../mappers/project-error.mapper';
@@ -118,6 +119,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
 
     @if (unfinishedTaskCount(); as count) {
       <app-confirm-dialog
+        animate.leave="dialog-host-leave"
         [title]="'Archive “' + project().name + '”?'"
         [message]="archiveConfirmMessage(count)"
         confirmLabel="Archive"
@@ -168,7 +170,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       align-items: center;
       gap: 0.5rem;
       margin: 0;
-      font-size: 0.9375rem;
+      font-size: var(--text-md);
       font-weight: 600;
       overflow-wrap: anywhere;
     }
@@ -189,13 +191,13 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       border-radius: 0.5rem;
       background: var(--active-bg);
       color: var(--ink-muted);
-      font-size: 0.6875rem;
+      font-size: var(--text-xs);
       font-weight: 600;
     }
     .description {
       margin: 0.25rem 0 0;
       color: var(--ink-muted);
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       overflow-wrap: anywhere;
     }
     .actions {
@@ -271,7 +273,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       background: none;
       color: var(--ink);
       font: inherit;
-      font-size: 0.875rem;
+      font-size: var(--text-base);
       text-align: left;
       cursor: pointer;
       transition: background-color var(--duration-fast) var(--ease-out);
@@ -356,8 +358,14 @@ export class ProjectCard {
     const defaultProjectId = project.isInbox ? null : project.projectId;
     this.settings.save({ defaultProjectId }).subscribe({
       next: () => this.toast.info(`New tasks will go to “${project.name}”.`),
-      error: () =>
-        this.toast.error(`Couldn't make “${project.name}” the default. Please try again.`),
+      // The server's reason when it gives one, so a failure is never a mystery.
+      error: (error: unknown) =>
+        this.toast.error(
+          settingsSaveError(
+            error,
+            `Couldn't make “${project.name}” the default. Please try again.`,
+          ),
+        ),
     });
   }
 

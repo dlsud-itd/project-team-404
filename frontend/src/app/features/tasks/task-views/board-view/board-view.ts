@@ -20,6 +20,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, finalize, map, of, switchMap, tap } from 'rxjs';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { ArchiveUndoService } from '../../../archive/services/archive-undo.service';
+import { SettingsStore } from '../../../settings/state/settings.store';
 import { mapTaskError, notDueAvailableOn } from '../../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../task-crud/services/task.service';
 import { BoardColumn } from './components/board-column/board-column';
@@ -72,6 +73,8 @@ export class BoardView {
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  /** Cards each column shows before "Show more", from Settings → Config. */
+  protected readonly cardLimit = inject(SettingsStore).boardLimit;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly columns = BOARD_COLUMNS;

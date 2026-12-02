@@ -12,14 +12,14 @@
 
 h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 
 .summary,
 .status {
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .status {
@@ -46,7 +46,7 @@ h2 {
   align-items: center;
   gap: 0.75rem;
   color: var(--error);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 
   p {
     margin: 0;
@@ -54,13 +54,18 @@ h2 {
 }
 
 .retry {
-  padding: 0.25rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--error);
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-surface);
   color: var(--error);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:focus-visible {

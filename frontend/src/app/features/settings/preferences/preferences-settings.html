@@ -83,24 +83,6 @@
     </div>
   </div>
 
-  <fieldset class="field">
-    <legend>Color palette</legend>
-    <div class="color-grid">
-      @for (color of themeColors; track color.key) {
-        <label class="color-field" [for]="'color-' + color.key">
-          <span>{{ color.label }}</span>
-          <input
-            [id]="'color-' + color.key"
-            type="color"
-            [value]="colors()[color.key]"
-            (input)="pickColor(color.key, $any($event.target).value)"
-          />
-          <code>{{ colors()[color.key] }}</code>
-        </label>
-      }
-    </div>
-  </fieldset>
-
   <section class="theme-preview" aria-label="Theme preview">
     <div class="preview-heading">
       <span class="preview-mark" aria-hidden="true"></span>

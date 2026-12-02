@@ -1,5 +1,5 @@
 <h2>Config</h2>
-<p class="intro">Choose how much the dashboard lists before it offers “View all”.</p>
+<p class="intro">Choose how much the dashboard and the task views show at once.</p>
 
 @if (store.error() && !store.loaded()) {
   <div class="alert" role="alert">
@@ -18,52 +18,57 @@
 }
 
 <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
-  @for (field of fields; track field.key) {
-    <div class="field">
-      <label [for]="field.id">{{ field.label }}</label>
-      <div class="stepper">
-        <button
-          type="button"
-          class="step"
-          [disabled]="!canStep(field.key, -1)"
-          [attr.aria-label]="'Decrease ' + field.label.toLowerCase()"
-          [attr.aria-controls]="field.id"
-          (click)="step(field.key, -1)"
-        >
-          −
-        </button>
-        <input
-          type="number"
-          inputmode="numeric"
-          [id]="field.id"
-          [formControlName]="field.key"
-          [min]="min"
-          [max]="max"
-          step="1"
-          [attr.aria-invalid]="!!message(field.key)"
-          [attr.aria-describedby]="field.id + '-hint ' + field.id + '-error'"
-          (input)="saved.set(null)"
-        />
-        <button
-          type="button"
-          class="step"
-          [disabled]="!canStep(field.key, 1)"
-          [attr.aria-label]="'Increase ' + field.label.toLowerCase()"
-          [attr.aria-controls]="field.id"
-          (click)="step(field.key, 1)"
-        >
-          +
-        </button>
-      </div>
-      <p class="hint" [id]="field.id + '-hint'">{{ min }}–{{ max }}. {{ field.hint }}</p>
-      <p class="error" [id]="field.id + '-error'" aria-live="polite">{{ message(field.key) }}</p>
-    </div>
+  @for (group of groups; track group.title) {
+    <fieldset class="limit-group">
+      <legend>{{ group.title }}</legend>
+      <p class="note">{{ group.note }}</p>
+      @for (field of group.fields; track field.key) {
+        <div class="field">
+          <label [for]="field.id">{{ field.label }}</label>
+          <div class="stepper">
+            <button
+              type="button"
+              class="step"
+              [disabled]="!canStep(field.key, -1)"
+              [attr.aria-label]="'Decrease ' + field.label.toLowerCase()"
+              [attr.aria-controls]="field.id"
+              (click)="step(field.key, -1)"
+            >
+              −
+            </button>
+            <input
+              type="number"
+              inputmode="numeric"
+              [id]="field.id"
+              [formControlName]="field.key"
+              [min]="field.min"
+              [max]="field.max"
+              step="1"
+              [attr.aria-invalid]="!!message(field.key)"
+              [attr.aria-describedby]="field.id + '-hint ' + field.id + '-error'"
+              (input)="saved.set(null)"
+            />
+            <button
+              type="button"
+              class="step"
+              [disabled]="!canStep(field.key, 1)"
+              [attr.aria-label]="'Increase ' + field.label.toLowerCase()"
+              [attr.aria-controls]="field.id"
+              (click)="step(field.key, 1)"
+            >
+              +
+            </button>
+          </div>
+          <p class="hint" [id]="field.id + '-hint'">
+            {{ field.min }}–{{ field.max }}. {{ field.hint }}
+          </p>
+          <p class="error" [id]="field.id + '-error'" aria-live="polite">
+            {{ message(field.key) }}
+          </p>
+        </div>
+      }
+    </fieldset>
   }
-
-  <p class="note">
-    These limits apply to the widgets on the Dashboard page and the Home dashboard. When a list has
-    more, it shows “View all” with the full count, and long lists scroll inside their widget.
-  </p>
 
   <div class="actions">
     <button type="submit" class="primary" [disabled]="!canSave()">

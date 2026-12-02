@@ -142,9 +142,10 @@
 }
 
 @if (createOpen()) {
-  <div class="backdrop" (click)="createOpen.set(false)"></div>
+  <div class="backdrop" animate.leave="backdrop-leave" (click)="createOpen.set(false)"></div>
   <section
     class="dialog"
+    animate.leave="dialog-leave"
     role="dialog"
     aria-modal="true"
     aria-labelledby="new-priority-title"

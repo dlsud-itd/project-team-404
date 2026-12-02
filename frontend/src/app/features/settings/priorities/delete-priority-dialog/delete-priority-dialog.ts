@@ -106,12 +106,12 @@ import { taskCountLabel } from '../../utils/reorder.util';
     }
     .dialog .note {
       color: var(--ink-muted);
-      font-size: 0.875rem;
+      font-size: var(--text-base);
     }
     #reassign-priority-status {
       min-height: 1rem;
       margin: 0.25rem 0 0.75rem;
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

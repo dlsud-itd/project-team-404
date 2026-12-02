@@ -56,7 +56,7 @@ export function toTaskView(value: string | null): TaskView {
       padding: 0.25rem 0.75rem;
       border-radius: 0.375rem;
       color: var(--ink-muted);
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       font-weight: 500;
       line-height: 1.5rem;
       transition: color var(--duration-fast) var(--ease-out);

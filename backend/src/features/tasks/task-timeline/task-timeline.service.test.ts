@@ -100,4 +100,48 @@ describe('TaskTimelineService', () => {
       isOverdue: false,
     });
   });
+
+  it('lists a weekly repeat on its chosen weekdays, even when its next date is earlier', async () => {
+    const listTimelineTasks = vi.fn().mockResolvedValue({
+      tasks: [
+        timelineTask({
+          scheduledDate: null,
+          // A Friday before the window; repeats Mon, Wed, Fri.
+          dueDate: new Date('2026-11-13T00:00:00.000Z'),
+          recurrence: 'weekly',
+          recurrenceDays: [1, 3, 5],
+        }),
+      ],
+      timeZone: 'UTC',
+      today: '2026-11-19',
+    });
+    const service = new TaskTimelineService({ listTimelineTasks });
+
+    const result = await service.list('owner-1', query);
+
+    expect(result.projects[0]!.bars[0]).toMatchObject({
+      recurrence: 'weekly',
+      recurrenceDays: [1, 3, 5],
+      nextOccurrence: '2026-11-13',
+      isOverdue: true,
+      occurrences: ['2026-11-16', '2026-11-18', '2026-11-20'],
+    });
+  });
+
+  it('marks one-off bars as not repeating', async () => {
+    const listTimelineTasks = vi.fn().mockResolvedValue({
+      tasks: [timelineTask()],
+      timeZone: 'UTC',
+      today: '2026-11-19',
+    });
+    const service = new TaskTimelineService({ listTimelineTasks });
+
+    const result = await service.list('owner-1', query);
+
+    expect(result.projects[0]!.bars[0]).toMatchObject({
+      recurrence: 'none',
+      nextOccurrence: null,
+      occurrences: [],
+    });
+  });
 });

@@ -1,15 +1,18 @@
 @use '../../shared/styles/projects-page';
 
 .new {
-  display: inline-block;
-  padding: 0.5rem 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   background: var(--theme-primary);
   color: var(--on-primary);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:hover {
@@ -32,7 +35,7 @@
   p {
     margin: 0 0 0.5rem;
     color: var(--ink-muted);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 
   .new {
@@ -65,7 +68,7 @@
 .hint {
   margin: 1.25rem 0 0;
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 $handle: 1.5rem;
@@ -82,6 +85,17 @@ $gutter: 0.25rem;
 .item-card {
   flex: 1;
   min-width: 0;
+}
+
+/* The Inbox sits on its own above the sections, lined up with the cards below. */
+.inbox {
+  display: block;
+}
+
+/* Holds the handle's place when sorting turns dragging off, so cards don't shift. */
+.handle-space {
+  flex-shrink: 0;
+  width: $handle;
 }
 
 .handle {

@@ -21,6 +21,7 @@
   <!-- Outside the collapsible body, so + New task works while the list is hidden. -->
   @if (composing()) {
     <app-new-task-dialog
+      animate.leave="dialog-host-leave"
       (created)="store.upsertTask($event); composing.set(false)"
       (closed)="composing.set(false)"
     />
@@ -157,6 +158,7 @@
 
 @if (editingTaskId(); as taskId) {
   <app-new-task-dialog
+    animate.leave="dialog-host-leave"
     [taskId]="taskId"
     (updated)="store.upsertTask($event)"
     (closed)="editingTaskId.set(null)"

@@ -41,6 +41,7 @@
           [collapsible]="key === 'done'"
           [collapsed]="key === 'done' && doneCollapsed()"
           [busy]="saving()"
+          [limit]="cardLimit()"
           (moved)="move($event)"
           (toggled)="toggleDone()"
           (archived)="archive($event)"

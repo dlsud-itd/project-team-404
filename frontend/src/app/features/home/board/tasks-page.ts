@@ -3,8 +3,10 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -28,6 +30,9 @@ import {
 } from '../../tasks/task-organization/components/sort-menu/sort-menu';
 import { LabelService, type Label } from '../../tasks/task-organization/services/label.service';
 import { ArchiveAction } from '../../archive/components/archive-action/archive-action';
+import { BackToTop } from '../../../shared/components/back-to-top/back-to-top';
+import { ShowMore } from '../../../shared/components/show-more/show-more';
+import { SettingsStore } from '../../settings/state/settings.store';
 import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
 import { TaskQueryStore } from '../../tasks/task-organization/state/task-query.store';
 import {
@@ -70,6 +75,8 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     TimelineView,
     ViewSwitcher,
     ArchiveAction,
+    BackToTop,
+    ShowMore,
   ],
   providers: [TaskQueryStore],
   templateUrl: './tasks-page.html',
@@ -106,6 +113,24 @@ export class TasksPage {
             left.taskId - right.taskId,
         ),
   );
+  private readonly settings = inject(SettingsStore);
+  /** Rows added by "Show more"; a new filter or sort starts again from the limit. */
+  private readonly listExtra = signal(0);
+  protected readonly listLimit = this.settings.listLimit;
+  protected readonly listShown = computed(() =>
+    Math.min(this.listLimit() + this.listExtra(), this.tasks().length),
+  );
+  protected showMoreTasks(): void {
+    this.listExtra.update((extra) => extra + this.listLimit());
+  }
+  /** The rows on screen: the first few, as many as Settings → Config allows. */
+  protected readonly visibleTasks = computed(() =>
+    this.tasks().slice(0, this.listLimit() + this.listExtra()),
+  );
+  private readonly resetListShown = effect(() => {
+    this.query.query();
+    untracked(() => this.listExtra.set(0));
+  });
   protected readonly loading = signal(true);
   /** A filter change is reloading the list; the current tasks stay on screen meanwhile. */
   protected readonly refreshing = signal(false);

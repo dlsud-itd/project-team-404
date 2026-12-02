@@ -20,18 +20,38 @@ import {
   DASHBOARD_LIMIT_MAX,
   DASHBOARD_LIMIT_MIN,
   DEFAULT_SETTINGS,
+  VIEW_LIMIT_MAX,
+  VIEW_LIMIT_MIN,
 } from '../types/user-settings.types';
 
-type LimitField = 'dashboardTaskLimit' | 'dashboardProjectLimit';
+type LimitField =
+  | 'dashboardTaskLimit'
+  | 'dashboardProjectLimit'
+  | 'listTaskLimit'
+  | 'boardTaskLimit'
+  | 'timelineTaskLimit';
+
+const LIMIT_FIELDS: readonly LimitField[] = [
+  'dashboardTaskLimit',
+  'dashboardProjectLimit',
+  'listTaskLimit',
+  'boardTaskLimit',
+  'timelineTaskLimit',
+];
 
 interface LimitFieldInfo {
   key: LimitField;
   id: string;
   label: string;
   hint: string;
+  min: number;
+  max: number;
 }
 
-/** /settings/config: how many tasks and projects the dashboard lists, and the default project. */
+/**
+ * /settings/config: how many tasks and projects the dashboard lists, how many tasks the List,
+ * Board and Timeline views show before "Show more", and the default project.
+ */
 @Component({
   selector: 'app-config-settings',
   imports: [ReactiveFormsModule],
@@ -56,32 +76,75 @@ export class ConfigSettings {
     () => this.projects.defaultProject()?.projectId ?? null,
   );
 
-  protected readonly min = DASHBOARD_LIMIT_MIN;
-  protected readonly max = DASHBOARD_LIMIT_MAX;
-  protected readonly fields: readonly LimitFieldInfo[] = [
+  protected readonly dashboardFields: readonly LimitFieldInfo[] = [
     {
       key: 'dashboardTaskLimit',
       id: 'dashboard-task-limit',
       label: 'Tasks per dashboard widget',
       hint: 'Current & Upcoming, Overdue, the Current/Upcoming/Overdue columns and All Tasks.',
+      min: DASHBOARD_LIMIT_MIN,
+      max: DASHBOARD_LIMIT_MAX,
     },
     {
       key: 'dashboardProjectLimit',
       id: 'dashboard-project-limit',
       label: 'Projects in the dashboard project list',
       hint: 'The Projects list in the home sidebar.',
+      min: DASHBOARD_LIMIT_MIN,
+      max: DASHBOARD_LIMIT_MAX,
     },
   ];
-
-  private readonly limit = [
-    Validators.required,
-    Validators.min(DASHBOARD_LIMIT_MIN),
-    Validators.max(DASHBOARD_LIMIT_MAX),
-    Validators.pattern(/^-?\d+$/),
+  protected readonly viewFields: readonly LimitFieldInfo[] = [
+    {
+      key: 'listTaskLimit',
+      id: 'list-task-limit',
+      label: 'Tasks shown in the List view',
+      hint: `Default ${DEFAULT_SETTINGS.listTaskLimit}.`,
+      min: VIEW_LIMIT_MIN,
+      max: VIEW_LIMIT_MAX,
+    },
+    {
+      key: 'boardTaskLimit',
+      id: 'board-task-limit',
+      label: 'Tasks per Board column',
+      hint: `Default ${DEFAULT_SETTINGS.boardTaskLimit}.`,
+      min: VIEW_LIMIT_MIN,
+      max: VIEW_LIMIT_MAX,
+    },
+    {
+      key: 'timelineTaskLimit',
+      id: 'timeline-task-limit',
+      label: 'Tasks shown in the Timeline',
+      hint: `Default ${DEFAULT_SETTINGS.timelineTaskLimit}.`,
+      min: VIEW_LIMIT_MIN,
+      max: VIEW_LIMIT_MAX,
+    },
   ];
+  /** The form's two sections; one Save covers both. */
+  protected readonly groups = [
+    {
+      title: 'Dashboard',
+      note: 'Widgets on the Dashboard page and the Home dashboard. When a list has more, it shows “View all” with the full count.',
+      fields: this.dashboardFields,
+    },
+    {
+      title: 'Task views',
+      note: 'How many tasks the List, Board and Timeline views on the Tasks tab show before “Show more”.',
+      fields: this.viewFields,
+    },
+  ];
+  private readonly fieldInfo = new Map(
+    [...this.dashboardFields, ...this.viewFields].map((field) => [field.key, field]),
+  );
+
+  private readonly dashboardLimit = limitValidators(DASHBOARD_LIMIT_MIN, DASHBOARD_LIMIT_MAX);
+  private readonly viewLimit = limitValidators(VIEW_LIMIT_MIN, VIEW_LIMIT_MAX);
   protected readonly form = inject(FormBuilder).group({
-    dashboardTaskLimit: [this.store.taskLimit() as number | null, this.limit],
-    dashboardProjectLimit: [this.store.projectLimit() as number | null, this.limit],
+    dashboardTaskLimit: [this.store.taskLimit() as number | null, this.dashboardLimit],
+    dashboardProjectLimit: [this.store.projectLimit() as number | null, this.dashboardLimit],
+    listTaskLimit: [this.store.listLimit() as number | null, this.viewLimit],
+    boardTaskLimit: [this.store.boardLimit() as number | null, this.viewLimit],
+    timelineTaskLimit: [this.store.timelineLimit() as number | null, this.viewLimit],
   });
   private readonly value = toSignal(
     this.form.valueChanges.pipe(startWith(this.form.getRawValue())),
@@ -99,20 +162,14 @@ export class ConfigSettings {
   protected readonly changed = computed(() => {
     const value = this.value();
     const saved = this.store.settings();
-    return (
-      value.dashboardTaskLimit !== saved.dashboardTaskLimit ||
-      value.dashboardProjectLimit !== saved.dashboardProjectLimit
-    );
+    return LIMIT_FIELDS.some((key) => value[key] !== saved[key]);
   });
   protected readonly canSave = computed(
     () => this.store.loaded() && this.changed() && this.status() === 'VALID' && !this.saving(),
   );
   protected readonly atDefaults = computed(() => {
     const saved = this.store.settings();
-    return (
-      saved.dashboardTaskLimit === DEFAULT_SETTINGS.dashboardTaskLimit &&
-      saved.dashboardProjectLimit === DEFAULT_SETTINGS.dashboardProjectLimit
-    );
+    return LIMIT_FIELDS.every((key) => saved[key] === DEFAULT_SETTINGS[key]);
   });
 
   constructor() {
@@ -126,11 +183,9 @@ export class ConfigSettings {
     }
     // Fresh settings from the server fill the fields unless the user has started editing.
     effect(() => {
-      const { dashboardTaskLimit, dashboardProjectLimit } = this.store.settings();
+      const saved = this.store.settings();
       untracked(() => {
-        if (this.form.pristine) {
-          this.form.setValue({ dashboardTaskLimit, dashboardProjectLimit });
-        }
+        if (this.form.pristine) this.form.setValue(limitsOf(saved));
       });
     });
   }
@@ -146,7 +201,8 @@ export class ConfigSettings {
     if (control.hasError('required')) return 'Enter a number.';
     if (control.hasError('pattern')) return 'Use a whole number.';
     if (control.hasError('min') || control.hasError('max')) {
-      return `Choose a number from ${DASHBOARD_LIMIT_MIN} to ${DASHBOARD_LIMIT_MAX}.`;
+      const { min, max } = this.fieldInfo.get(key)!;
+      return `Choose a number from ${min} to ${max}.`;
     }
     return null;
   }
@@ -157,7 +213,8 @@ export class ConfigSettings {
     const current = Number.isFinite(control.value)
       ? Math.round(control.value!)
       : DEFAULT_SETTINGS[key];
-    const next = Math.min(DASHBOARD_LIMIT_MAX, Math.max(DASHBOARD_LIMIT_MIN, current + delta));
+    const { min, max } = this.fieldInfo.get(key)!;
+    const next = Math.min(max, Math.max(min, current + delta));
     control.setValue(next);
     control.markAsDirty();
     control.markAsTouched();
@@ -167,35 +224,29 @@ export class ConfigSettings {
   protected canStep(key: LimitField, delta: -1 | 1): boolean {
     const value = this.control(key).value;
     if (value === null || !Number.isFinite(value)) return true;
-    return delta < 0 ? value > DASHBOARD_LIMIT_MIN : value < DASHBOARD_LIMIT_MAX;
+    const { min, max } = this.fieldInfo.get(key)!;
+    return delta < 0 ? value > min : value < max;
   }
 
   protected save(): void {
     this.form.markAllAsTouched();
     if (!this.canSave()) return;
-    const { dashboardTaskLimit, dashboardProjectLimit } = this.form.getRawValue();
-    this.persist({
-      dashboardTaskLimit: dashboardTaskLimit!,
-      dashboardProjectLimit: dashboardProjectLimit!,
-    });
+    const value = this.form.getRawValue();
+    this.persist(
+      Object.fromEntries(LIMIT_FIELDS.map((key) => [key, value[key]!])) as Record<
+        LimitField,
+        number
+      >,
+    );
   }
 
   /** Saves the default limits right away. */
   protected resetToDefaults(): void {
     if (this.saving() || !this.store.loaded()) return;
-    this.persist(
-      {
-        dashboardTaskLimit: DEFAULT_SETTINGS.dashboardTaskLimit,
-        dashboardProjectLimit: DEFAULT_SETTINGS.dashboardProjectLimit,
-      },
-      'Limits reset to the defaults.',
-    );
+    this.persist(limitsOf(DEFAULT_SETTINGS), 'Limits reset to the defaults.');
   }
 
-  private persist(
-    limits: Record<LimitField, number>,
-    successMessage = 'Dashboard limits saved.',
-  ): void {
+  private persist(limits: Record<LimitField, number>, successMessage = 'Limits saved.'): void {
     this.saving.set(true);
     this.saved.set(null);
     this.saveError.set(null);
@@ -207,10 +258,7 @@ export class ConfigSettings {
       )
       .subscribe({
         next: (settings) => {
-          this.form.reset({
-            dashboardTaskLimit: settings.dashboardTaskLimit,
-            dashboardProjectLimit: settings.dashboardProjectLimit,
-          });
+          this.form.reset(limitsOf(settings));
           this.saved.set(successMessage);
           this.toast.neutral(successMessage.replace(/\.$/, ''));
         },
@@ -239,4 +287,21 @@ export class ConfigSettings {
           this.toast.error(settingsSaveError(error, "Couldn't save the default project.")),
       });
   }
+}
+
+function limitValidators(min: number, max: number) {
+  return [
+    Validators.required,
+    Validators.min(min),
+    Validators.max(max),
+    Validators.pattern(/^-?\d+$/),
+  ];
+}
+
+/** Just the limit fields of a settings object. */
+function limitsOf(settings: Record<LimitField, number>): Record<LimitField, number> {
+  return Object.fromEntries(LIMIT_FIELDS.map((key) => [key, settings[key]])) as Record<
+    LimitField,
+    number
+  >;
 }

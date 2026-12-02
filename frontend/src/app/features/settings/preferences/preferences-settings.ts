@@ -46,7 +46,6 @@ export class PreferencesSettings {
 
   protected readonly sizes = FONT_SIZES;
   protected readonly families = FONT_FAMILIES;
-  protected readonly themeColors = THEME_COLOR_OPTIONS;
   protected readonly themeModes: readonly { value: ThemeMode; label: string }[] = [
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
@@ -127,12 +126,6 @@ export class PreferencesSettings {
     if (!preset) return;
     this.themePreset.set(preset.id);
     this.colors.set(preset.colors);
-    this.applyCurrentAppearance();
-  }
-
-  protected pickColor(key: keyof ThemeColors, value: string): void {
-    if (!/^#[\da-f]{6}$/i.test(value)) return;
-    this.colors.update((colors) => ({ ...colors, [key]: value }));
     this.applyCurrentAppearance();
   }
 

@@ -43,7 +43,7 @@ import { DashboardStore } from '../dashboard.store';
     }
     h2 {
       margin: 0 0 0.75rem;
-      font-size: 0.75rem;
+      font-size: var(--text-xs);
       font-weight: 600;
     }
     .list {
@@ -65,7 +65,7 @@ import { DashboardStore } from '../dashboard.store';
       background: none;
       color: inherit;
       font: inherit;
-      font-size: 0.8125rem;
+      font-size: var(--text-sm);
       font-weight: 400;
       text-align: left;
       cursor: pointer;

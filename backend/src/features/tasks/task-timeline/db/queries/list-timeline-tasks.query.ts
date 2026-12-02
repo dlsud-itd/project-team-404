@@ -29,6 +29,11 @@ export async function listTimelineTasks(
       scheduledDate: true,
       dueDate: true,
       isDone: true,
+      recurrence: true,
+      recurrenceDays: true,
+      recurrenceInterval: true,
+      recurrenceAnchorDate: true,
+      recurrenceEndDate: true,
       project: { select: { name: true, color: true } },
       priorityLevel: { select: { name: true } },
     },
@@ -65,6 +70,20 @@ export function buildTimelineTasksWhere(
               OR: [
                 { scheduledDate: { gte: from } },
                 { dueDate: { gte: from } },
+              ],
+            },
+          ],
+        },
+        // A repeat whose next date is before the window can still land inside it.
+        {
+          isDone: false,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          OR: [{ scheduledDate: { lte: to } }, { dueDate: { lte: to } }],
+          AND: [
+            {
+              OR: [
+                { recurrenceEndDate: null },
+                { recurrenceEndDate: { gte: from } },
               ],
             },
           ],

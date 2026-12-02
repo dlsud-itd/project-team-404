@@ -24,6 +24,8 @@ import { SettingsService } from '../services/settings.service';
 import {
   DASHBOARD_LIMIT_MAX,
   DASHBOARD_LIMIT_MIN,
+  VIEW_LIMIT_MAX,
+  VIEW_LIMIT_MIN,
   DEFAULT_SETTINGS,
   FONT_FAMILIES,
   FONT_SIZES,
@@ -42,7 +44,7 @@ import {
 export const SETTINGS_CACHE_KEY = 'habittracker.settings';
 
 /** The CSS custom properties on <html> that styles.scss reads. */
-export const FONT_SIZE_PROPERTY = '--app-font-size';
+export const FONT_SIZE_PROPERTY = '--font-scale';
 export const FONT_FAMILY_PROPERTY = '--app-font-family';
 export const THEME_MODE_ATTRIBUTE = 'data-theme';
 
@@ -69,6 +71,10 @@ export class SettingsStore {
 
   readonly taskLimit = computed(() => this.current().dashboardTaskLimit);
   readonly projectLimit = computed(() => this.current().dashboardProjectLimit);
+  /** Tasks shown before "Show more" in the List view, each Board column, and the Timeline. */
+  readonly listLimit = computed(() => this.current().listTaskLimit);
+  readonly boardLimit = computed(() => this.current().boardTaskLimit);
+  readonly timelineLimit = computed(() => this.current().timelineTaskLimit);
   /** The chosen default project; ProjectsStore falls back to the Inbox when it can't be used. */
   readonly defaultProjectId = computed(() => this.current().defaultProjectId);
   readonly dashboardProjectSort = computed(() => this.current().dashboardProjectSort);
@@ -205,6 +211,13 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
     raw <= DASHBOARD_LIMIT_MAX
       ? raw
       : fallback;
+  const viewLimit = (raw: unknown, fallback: number) =>
+    typeof raw === 'number' &&
+    Number.isInteger(raw) &&
+    raw >= VIEW_LIMIT_MIN &&
+    raw <= VIEW_LIMIT_MAX
+      ? raw
+      : fallback;
   const rawTheme = value.theme as Partial<UserSettings['theme']> | undefined;
   const preset = THEME_PRESETS.find((item) => item.id === rawTheme?.preset);
   const mode = isThemeMode(rawTheme?.mode) ? rawTheme.mode : DEFAULT_SETTINGS.theme.mode;
@@ -228,6 +241,9 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
       value.dashboardProjectLimit,
       DEFAULT_SETTINGS.dashboardProjectLimit,
     ),
+    listTaskLimit: viewLimit(value.listTaskLimit, DEFAULT_SETTINGS.listTaskLimit),
+    boardTaskLimit: viewLimit(value.boardTaskLimit, DEFAULT_SETTINGS.boardTaskLimit),
+    timelineTaskLimit: viewLimit(value.timelineTaskLimit, DEFAULT_SETTINGS.timelineTaskLimit),
     fontSize: isFontSize(value.fontSize) ? value.fontSize : DEFAULT_SETTINGS.fontSize,
     fontFamily: isFontFamily(value.fontFamily) ? value.fontFamily : DEFAULT_SETTINGS.fontFamily,
     theme,

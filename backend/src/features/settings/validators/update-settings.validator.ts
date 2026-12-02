@@ -41,6 +41,10 @@ export const updateSettingsValidator = z
   .object({
     dashboardTaskLimit: z.coerce.number().int().min(1).max(50).optional(),
     dashboardProjectLimit: z.coerce.number().int().min(1).max(50).optional(),
+    /** Tasks shown before "Show more" in the List, Board (per column) and Timeline views. */
+    listTaskLimit: z.coerce.number().int().min(1).max(200).optional(),
+    boardTaskLimit: z.coerce.number().int().min(1).max(200).optional(),
+    timelineTaskLimit: z.coerce.number().int().min(1).max(200).optional(),
     fontSize: z.enum(['small', 'medium', 'large', 'x-large']).optional(),
     fontFamily: z
       .enum([

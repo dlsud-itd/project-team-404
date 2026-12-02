@@ -1,5 +1,15 @@
 import { CdkDrag, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { ShowMore } from '../../../../../../shared/components/show-more/show-more';
 import type {
   BoardCard as BoardCardModel,
   BoardColumnKey,
@@ -17,7 +27,7 @@ const DRAG_START_DELAY = { touch: 250, mouse: 0 };
  */
 @Component({
   selector: 'app-board-column',
-  imports: [CdkDropList, CdkDrag, BoardCard],
+  imports: [CdkDropList, CdkDrag, BoardCard, ShowMore],
   templateUrl: './board-column.html',
   styleUrl: './board-column.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +45,8 @@ export class BoardColumn {
   readonly collapsed = input(false);
   /** True while a move is saving; dragging and the Move menus wait for it. */
   readonly busy = input(false);
+  /** Cards shown before "Show more"; null shows them all. */
+  readonly limit = input<number | null>(null);
 
   readonly moved = output<BoardMove>();
   readonly toggled = output<void>();
@@ -47,6 +59,22 @@ export class BoardColumn {
   protected readonly listId = computed(() => `board-column-${this.key()}-list`);
   /** Done only returns the most recent tasks. */
   protected readonly truncated = computed(() => this.count() > this.cards().length);
+
+  /** Cards added by "Show more"; a new limit starts again from it. */
+  private readonly extra = signal(0);
+  private readonly resetExtra = effect(() => {
+    this.limit();
+    untracked(() => this.extra.set(0));
+  });
+  /** The cards on screen. Hidden ones are at the end, so drag positions still line up. */
+  protected readonly visibleCards = computed(() => {
+    const limit = this.limit();
+    return limit === null ? this.cards() : this.cards().slice(0, limit + this.extra());
+  });
+
+  protected showMore(): void {
+    this.extra.update((extra) => extra + (this.limit() ?? 0));
+  }
 
   protected drop(event: CdkDragDrop<BoardColumnKey, BoardColumnKey, number>): void {
     if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
