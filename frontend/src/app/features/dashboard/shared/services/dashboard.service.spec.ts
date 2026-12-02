@@ -21,6 +21,8 @@ const STUDY: Task = {
   recurrenceInterval: 1,
   recurrenceEndDate: null,
   completedAt: null,
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-01T00:00:00.000Z',
   sortOrder: 0,
   isRecurring: false,
   isArchived: false,
