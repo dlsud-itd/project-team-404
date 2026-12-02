@@ -823,12 +823,14 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       archived.flush([OLD_NOTES]);
     }
 
-    function projectChip(name: string): HTMLElement | undefined {
-      return all('app-project-filter-bar .chip').find((c) => clean(c.textContent).startsWith(name));
-    }
+    /** Project names in one section of the Projects page. */
+    const sectionNames = (heading: 'favorites-heading' | 'projects-heading') =>
+      all(`section[aria-labelledby="${heading}"] app-project-card .tasks-link`).map((a) =>
+        clean(a.textContent),
+      );
 
     // FE-SF-06
-    it('keeps the flat project list without filters', async () => {
+    it('shows the Inbox, then Favorites and My projects sections', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -836,47 +838,41 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await settle();
 
       expect(router.url).toBe('/home?tab=projects');
-      expect(el('#favorites-heading')).toBeNull();
-      expect(el('#projects-heading')).toBeNull();
+      expect(text('#favorites-heading')).toBe('Favorites');
+      expect(text('#projects-heading')).toBe('My projects');
+      expect(sectionNames('favorites-heading')).toEqual(['Capstone', 'Biology']);
+      expect(sectionNames('projects-heading')).toEqual(['Thesis', 'Zoology']);
       expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
       expect(sortText('app-projects-page')).toBe('Sort: Custom order');
     });
 
     // FE-SF-03, FE-SF-04
-    it('writes favorites and sort to the URL and filters the loaded projects', async () => {
+    it('offers only Sort, writes it to the URL and sorts within each section', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
       answerProjectLists();
       await settle();
 
-      await press(projectChip('Favorites'));
-      expect(urlParams()).toEqual({ tab: 'projects', favorites: 'true' });
-      expect(projectChip('Favorites')?.getAttribute('aria-pressed')).toBe('true');
-      expect(cardNames()).toEqual(['Capstone', 'Biology']);
+      // The Favorites, Archived and Color filters are gone; Sort is the only control.
+      expect(el('app-project-filter-bar')).toBeNull();
 
       await sortBy('Name', 'app-projects-page');
-      expect(urlParams()).toEqual({
-        tab: 'projects',
-        favorites: 'true',
-        sort: 'name',
-      });
-      expect(cardNames()).toEqual(['Biology', 'Capstone']);
+      expect(urlParams()).toEqual({ tab: 'projects', sort: 'name' });
+      expect(cardNames()).toEqual(['Inbox', 'Biology', 'Capstone', 'Thesis', 'Zoology']);
       await press(directionButton('app-projects-page')!);
       expect(urlParams()).toMatchObject({ sort: 'name', dir: 'desc' });
-      expect(cardNames()).toEqual(['Capstone', 'Biology']);
+      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Zoology', 'Thesis']);
 
-      // Archived projects never show here; the Archived chip links to the Archive page.
-      await press(projectChip('Favorites'));
+      // Archived projects never show here; they live on the Archive page.
       expect(cardNames()).not.toContain('Old notes');
-      expect(projectChip('Archived')?.getAttribute('href')).toBe('/archive?tab=projects');
 
-      // Filtering and sorting happen on the loaded lists: none of it reaches the server.
+      // Sorting happens on the loaded lists: none of it reaches the server.
       expect(http.match((r) => r.url.startsWith(PROJECTS_API))).toEqual([]);
     });
 
     // FE-SF-03
-    it('sorts by created date with missing dates last and ties in custom order', async () => {
+    it('sorts by created date with missing dates last, within each section', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -884,30 +880,25 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await settle();
 
       await sortBy('Created', 'app-projects-page');
-      // Biology and Thesis tie and keep their custom order; Zoology has no date. With no
-      // filter on, the Inbox card stays on top.
+      // Each section sorts on its own; Zoology has no date, so it comes last in My projects.
       expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
       await press(directionButton('app-projects-page')!);
-      expect(cardNames()).toEqual(['Inbox', 'Biology', 'Thesis', 'Capstone', 'Zoology']);
+      expect(cardNames()).toEqual(['Inbox', 'Biology', 'Capstone', 'Thesis', 'Zoology']);
       expect(urlParams()).toEqual({ tab: 'projects', sort: 'createdAt', dir: 'desc' });
     });
 
     // FE-SF-04
-    it('restores project filters and sort from the URL on reload', async () => {
+    it('restores the sort from the URL on reload and ignores an old favorites filter', async () => {
       await startSignedIn();
       await reload('/home?tab=projects&favorites=true&sort=name&dir=desc');
       answerProjectLists();
       await settle();
 
-      expect(projectChip('Favorites')?.getAttribute('aria-pressed')).toBe('true');
-      expect(text('app-project-filter-bar .count')).toBe('1 filter');
+      expect(el('app-project-filter-bar')).toBeNull();
       expect(sortText('app-projects-page')).toBe('Sort: Name');
       expect(directionButton('app-projects-page')?.getAttribute('aria-pressed')).toBe('true');
-      expect(cardNames()).toEqual(['Capstone', 'Biology']);
-
-      await press(el('app-project-filter-bar button.clear'));
-      expect(urlParams()).toEqual({ tab: 'projects', sort: 'name', dir: 'desc' });
-      expect(cardNames()).toEqual(['Inbox', 'Zoology', 'Thesis', 'Capstone', 'Biology']);
+      // Favorites are a section now, not a filter, so every project still shows.
+      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Zoology', 'Thesis']);
     });
   });
 

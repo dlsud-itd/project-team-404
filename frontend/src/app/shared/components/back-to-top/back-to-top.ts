@@ -100,7 +100,10 @@ export class BackToTop {
   }
 
   protected scrollToTop(): void {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // matchMedia is missing in some environments (e.g. jsdom); then just jump.
+    const reduceMotion =
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     const id = this.focusTarget();
     if (id) document.getElementById(id)?.focus({ preventScroll: true });

@@ -421,23 +421,23 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
     http.expectOne(`${PROJECTS_API}?isArchived=true`).flush([OLD]);
     await settle();
     const active = () =>
-      all('section[aria-labelledby="results-heading"] .item .tasks-link').map((n) =>
+      all('section[aria-labelledby="projects-heading"] .item .tasks-link').map((n) =>
         n.textContent?.trim(),
       );
-    expect(active()).toEqual(['Inbox', 'Gym', 'Capstone', 'Thesis']);
+    expect(active()).toEqual(['Capstone', 'Thesis']);
 
     const lists = harness.routeDebugElement!.queryAll(By.directive(CdkDropList));
-    lists[0].injector
+    lists[1].injector
       .get(CdkDropList)
-      .dropped.emit({ previousIndex: 2, currentIndex: 1 } as CdkDragDrop<unknown>);
+      .dropped.emit({ previousIndex: 1, currentIndex: 0 } as CdkDragDrop<unknown>);
     await settle();
 
-    expect(active()).toEqual(['Inbox', 'Capstone', 'Gym', 'Thesis']);
+    expect(active()).toEqual(['Thesis', 'Capstone']);
     const req = http.expectOne(`${PROJECTS_API}/reorder`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.headers.get('Authorization')).toBe(`Bearer ${TOKEN}`);
-    // The active projects are reordered in one flat list; never the Inbox.
-    expect(req.request.body).toEqual({ projectIds: [10, 12, 11] });
+    // Favorites, then my projects, then archived; never the Inbox.
+    expect(req.request.body).toEqual({ projectIds: [12, 11, 10, 13] });
     req.flush({
       projects: [
         { projectId: 12, sortOrder: 0 },
@@ -448,6 +448,6 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
       message: 'Project order updated successfully',
     });
     await settle();
-    expect(active()).toEqual(['Inbox', 'Gym', 'Thesis', 'Capstone']);
+    expect(active()).toEqual(['Thesis', 'Capstone']);
   });
 });

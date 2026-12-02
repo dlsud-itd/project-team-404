@@ -90,8 +90,8 @@ function settings(overrides: Partial<ApiSettings> = {}): ApiSettings {
 }
 
 const css = (family: string) => FONT_FAMILIES.find((option) => option.value === family)!.css;
-const DEFAULT_LOOK = { size: '100%', family: css('system') };
-const LARGE_SERIF = { size: '112.5%', family: css('serif') };
+const DEFAULT_LOOK = { size: '1', family: css('system') };
+const LARGE_SERIF = { size: '1.125', family: css('serif') };
 
 /** A task as toTaskModel sends it. */
 function apiTask(id: number, title: string, overrides: Partial<ApiTask> = {}): ApiTask {
@@ -407,7 +407,7 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
       pickSize('large');
       await settle();
       expect(text('#font-preview-caption')).toBe('Preview · Large');
-      expect(look().size).toBe('112.5%');
+      expect(look().size).toBe('1.125');
 
       pickFamily('serif');
       await settle();
@@ -441,7 +441,7 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
       pickSize('small');
       pickFamily('monospace');
       await settle();
-      expect(look()).toEqual({ size: '87.5%', family: css('monospace') });
+      expect(look()).toEqual({ size: '0.875', family: css('monospace') });
 
       await press(button('Cancel'));
       expect(look()).toEqual(LARGE_SERIF);
@@ -491,7 +491,14 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
       await press(saveButton());
 
       const req = expectSettingsPatch();
-      expect(req.request.body).toEqual({ dashboardTaskLimit: 3, dashboardProjectLimit: 4 });
+      expect(req.request.body).toEqual({
+        dashboardTaskLimit: 3,
+        dashboardProjectLimit: 4,
+        // The task view limits are saved too; these are their defaults.
+        listTaskLimit: 50,
+        boardTaskLimit: 20,
+        timelineTaskLimit: 10,
+      });
       req.flush(settings({ dashboardTaskLimit: 3, dashboardProjectLimit: 4, updatedAt: NOW }));
       await settle();
 
@@ -563,7 +570,14 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
 
       await press(button('Reset to defaults'));
       const req = expectSettingsPatch();
-      expect(req.request.body).toEqual({ dashboardTaskLimit: 5, dashboardProjectLimit: 5 });
+      expect(req.request.body).toEqual({
+        dashboardTaskLimit: 5,
+        dashboardProjectLimit: 5,
+        // The task view limits are saved too; these are their defaults.
+        listTaskLimit: 50,
+        boardTaskLimit: 20,
+        timelineTaskLimit: 10,
+      });
       req.flush(settings({ updatedAt: NOW }));
       await settle();
 
