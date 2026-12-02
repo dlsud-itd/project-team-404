@@ -22,7 +22,9 @@
             <span class="title">{{ task.title }}</span>
           }
           @if (showDates()) {
-            <span class="due">{{ dueLabel(task) }}</span>
+            @if (dueLabel(task); as date) {
+              <span class="due"><app-task-date-label [date]="date" [today]="today()" /></span>
+            }
           }
         </li>
       }

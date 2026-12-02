@@ -13,6 +13,8 @@ model UserSetting {
   listTaskLimit        Int      @default(50) @db.SmallInt @map("list_task_limit")
   boardTaskLimit       Int      @default(20) @db.SmallInt @map("board_task_limit")
   timelineTaskLimit    Int      @default(10) @db.SmallInt @map("timeline_task_limit")
+  vacationMode         Boolean  @default(false) @map("vacation_mode")
+  daysOff              Int[]    @default([]) @map("days_off")
   createdAt            DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt            DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)

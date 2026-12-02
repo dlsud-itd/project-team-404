@@ -7,21 +7,16 @@
 /* The title link stretches over the whole card, so clicking anywhere opens the task. */
 .card {
   position: relative;
-  padding: 0.75rem 0.75rem 0.8125rem 0.9375rem;
+  padding: 0.75rem 0.75rem 0.8125rem;
   border-radius: 0.5rem;
   background-color: var(--theme-surface);
-  // The left accent (priority) and a hairline elevation, instead of a full outline.
-  box-shadow:
-    inset 3px 0 0 var(--priority-accent, var(--priority-none-accent)),
-    var(--elevation-1);
+  box-shadow: var(--elevation-1);
   transition:
     box-shadow var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out);
 
   &:hover {
-    box-shadow:
-      inset 3px 0 0 var(--priority-accent, var(--priority-none-accent)),
-      var(--elevation-2);
+    box-shadow: var(--elevation-2);
   }
 
   &:has(.open:focus-visible) {

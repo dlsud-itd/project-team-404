@@ -11,8 +11,6 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators, type FormControl } from '@angular/forms';
 import { finalize, startWith } from 'rxjs';
-import { ProjectService } from '../../projects/project-crud/services/project.service';
-import { ProjectsStore } from '../../projects/shared/state/projects.store';
 import { ToastService } from '../../../shared/services/toast.service';
 import { settingsSaveError } from '../services/settings.service';
 import { SettingsStore } from '../state/settings.store';
@@ -22,18 +20,13 @@ import {
   DEFAULT_SETTINGS,
   VIEW_LIMIT_MAX,
   VIEW_LIMIT_MIN,
+  type SettingsChanges,
 } from '../types/user-settings.types';
 
-type LimitField =
-  | 'dashboardTaskLimit'
-  | 'dashboardProjectLimit'
-  | 'listTaskLimit'
-  | 'boardTaskLimit'
-  | 'timelineTaskLimit';
+type LimitField = 'dashboardTaskLimit' | 'listTaskLimit' | 'boardTaskLimit' | 'timelineTaskLimit';
 
 const LIMIT_FIELDS: readonly LimitField[] = [
   'dashboardTaskLimit',
-  'dashboardProjectLimit',
   'listTaskLimit',
   'boardTaskLimit',
   'timelineTaskLimit',
@@ -49,8 +42,7 @@ interface LimitFieldInfo {
 }
 
 /**
- * /settings/config: how many tasks and projects the dashboard lists, how many tasks the List,
- * Board and Timeline views show before "Show more", and the default project.
+ * /settings/config: dashboard task limits, task view limits, Vacation Mode and days off.
  */
 @Component({
   selector: 'app-config-settings',
@@ -62,19 +54,7 @@ interface LimitFieldInfo {
 export class ConfigSettings {
   protected readonly store = inject(SettingsStore);
   private readonly destroyRef = inject(DestroyRef);
-  protected readonly projects = inject(ProjectsStore);
-  private readonly projectService = inject(ProjectService);
   private readonly toast = inject(ToastService);
-
-  /** Saving the default project; it saves on its own, as soon as one is picked. */
-  protected readonly savingDefault = signal(false);
-  /**
-   * The project new tasks go to. When the chosen one is archived or gone this shows the Inbox,
-   * which is where new tasks go then.
-   */
-  protected readonly defaultProjectId = computed(
-    () => this.projects.defaultProject()?.projectId ?? null,
-  );
 
   protected readonly dashboardFields: readonly LimitFieldInfo[] = [
     {
@@ -82,14 +62,6 @@ export class ConfigSettings {
       id: 'dashboard-task-limit',
       label: 'Tasks per dashboard widget',
       hint: 'Current & Upcoming, Overdue, the Current/Upcoming/Overdue columns and All Tasks.',
-      min: DASHBOARD_LIMIT_MIN,
-      max: DASHBOARD_LIMIT_MAX,
-    },
-    {
-      key: 'dashboardProjectLimit',
-      id: 'dashboard-project-limit',
-      label: 'Projects in the dashboard project list',
-      hint: 'The Projects list in the home sidebar.',
       min: DASHBOARD_LIMIT_MIN,
       max: DASHBOARD_LIMIT_MAX,
     },
@@ -141,7 +113,6 @@ export class ConfigSettings {
   private readonly viewLimit = limitValidators(VIEW_LIMIT_MIN, VIEW_LIMIT_MAX);
   protected readonly form = inject(FormBuilder).group({
     dashboardTaskLimit: [this.store.taskLimit() as number | null, this.dashboardLimit],
-    dashboardProjectLimit: [this.store.projectLimit() as number | null, this.dashboardLimit],
     listTaskLimit: [this.store.listLimit() as number | null, this.viewLimit],
     boardTaskLimit: [this.store.boardLimit() as number | null, this.viewLimit],
     timelineTaskLimit: [this.store.timelineLimit() as number | null, this.viewLimit],
@@ -157,35 +128,52 @@ export class ConfigSettings {
   protected readonly saving = signal(false);
   protected readonly saved = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
+  protected readonly vacationMode = signal(this.store.settings().vacationMode);
+  protected readonly daysOff = signal([...this.store.settings().daysOff]);
+  protected readonly weekDays = [
+    { value: 1, label: 'Mon' },
+    { value: 2, label: 'Tue' },
+    { value: 3, label: 'Wed' },
+    { value: 4, label: 'Thu' },
+    { value: 5, label: 'Fri' },
+    { value: 6, label: 'Sat' },
+    { value: 7, label: 'Sun' },
+  ] as const;
 
   /** Whether the fields differ from what is saved. */
   protected readonly changed = computed(() => {
     const value = this.value();
     const saved = this.store.settings();
-    return LIMIT_FIELDS.some((key) => value[key] !== saved[key]);
+    return (
+      LIMIT_FIELDS.some((key) => value[key] !== saved[key]) ||
+      this.vacationMode() !== saved.vacationMode ||
+      this.daysOff().join(',') !== saved.daysOff.join(',')
+    );
   });
   protected readonly canSave = computed(
     () => this.store.loaded() && this.changed() && this.status() === 'VALID' && !this.saving(),
   );
   protected readonly atDefaults = computed(() => {
     const saved = this.store.settings();
-    return LIMIT_FIELDS.every((key) => saved[key] === DEFAULT_SETTINGS[key]);
+    return (
+      LIMIT_FIELDS.every((key) => saved[key] === DEFAULT_SETTINGS[key]) &&
+      saved.dashboardProjectLimit === DEFAULT_SETTINGS.dashboardProjectLimit &&
+      !saved.vacationMode &&
+      saved.daysOff.length === 0
+    );
   });
 
   constructor() {
     this.store.load();
-    // The default-project picker lists the user's projects.
-    if (!this.projects.loaded() && !this.projects.loading()) {
-      this.projectService
-        .refresh()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({ error: () => {} });
-    }
     // Fresh settings from the server fill the fields unless the user has started editing.
     effect(() => {
       const saved = this.store.settings();
       untracked(() => {
         if (this.form.pristine) this.form.setValue(limitsOf(saved));
+        if (this.form.pristine) {
+          this.vacationMode.set(saved.vacationMode);
+          this.daysOff.set([...saved.daysOff]);
+        }
       });
     });
   }
@@ -232,26 +220,51 @@ export class ConfigSettings {
     this.form.markAllAsTouched();
     if (!this.canSave()) return;
     const value = this.form.getRawValue();
-    this.persist(
-      Object.fromEntries(LIMIT_FIELDS.map((key) => [key, value[key]!])) as Record<
+    this.persist({
+      ...(Object.fromEntries(LIMIT_FIELDS.map((key) => [key, value[key]!])) as Record<
         LimitField,
         number
-      >,
-    );
+      >),
+      vacationMode: this.vacationMode(),
+      daysOff: this.daysOff(),
+    });
   }
 
   /** Saves the default limits right away. */
   protected resetToDefaults(): void {
     if (this.saving() || !this.store.loaded()) return;
-    this.persist(limitsOf(DEFAULT_SETTINGS), 'Limits reset to the defaults.');
+    this.persist(
+      {
+        ...limitsOf(DEFAULT_SETTINGS),
+        dashboardProjectLimit: DEFAULT_SETTINGS.dashboardProjectLimit,
+        vacationMode: DEFAULT_SETTINGS.vacationMode,
+        daysOff: DEFAULT_SETTINGS.daysOff,
+      },
+      'Productivity settings reset to the defaults.',
+    );
   }
 
-  private persist(limits: Record<LimitField, number>, successMessage = 'Limits saved.'): void {
+  protected setVacationMode(enabled: boolean): void {
+    this.vacationMode.set(enabled);
+    this.form.markAsDirty();
+    this.saved.set(null);
+  }
+
+  protected toggleDayOff(day: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.daysOff.update((days) =>
+      checked ? [...days, day].sort((a, b) => a - b) : days.filter((value) => value !== day),
+    );
+    this.form.markAsDirty();
+    this.saved.set(null);
+  }
+
+  private persist(changes: SettingsChanges, successMessage = 'Productivity settings saved.'): void {
     this.saving.set(true);
     this.saved.set(null);
     this.saveError.set(null);
     this.store
-      .save(limits)
+      .save(changes)
       .pipe(
         finalize(() => this.saving.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -259,32 +272,15 @@ export class ConfigSettings {
       .subscribe({
         next: (settings) => {
           this.form.reset(limitsOf(settings));
+          this.vacationMode.set(settings.vacationMode);
+          this.daysOff.set([...settings.daysOff]);
           this.saved.set(successMessage);
           this.toast.neutral(successMessage.replace(/\.$/, ''));
         },
         error: (error: unknown) =>
           this.saveError.set(
-            settingsSaveError(error, "Couldn't save your limits. Please try again."),
+            settingsSaveError(error, "Couldn't save your productivity settings. Please try again."),
           ),
-      });
-  }
-
-  /** Saves the picked project as the default; the Inbox clears the setting. */
-  protected setDefaultProject(event: Event): void {
-    const projectId = Number((event.target as HTMLSelectElement).value);
-    const project = this.projects.byId(projectId);
-    if (!project || this.savingDefault()) return;
-    this.savingDefault.set(true);
-    this.store
-      .save({ defaultProjectId: project.isInbox ? null : project.projectId })
-      .pipe(
-        finalize(() => this.savingDefault.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => this.toast.info(`New tasks will go to “${project.name}”.`),
-        error: (error: unknown) =>
-          this.toast.error(settingsSaveError(error, "Couldn't save the default project.")),
       });
   }
 }

@@ -7,6 +7,7 @@ import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
 import type { Task } from '../../../features/tasks/shared/types/task.types';
 import { SearchBox } from '../../../features/search/components/search-box/search-box';
 import { NewTaskDialog } from '../../../features/tasks/task-crud/components/new-task-dialog/new-task-dialog';
+import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
 
 export type HomeTab = 'dashboard' | 'tasks' | 'projects';
 
@@ -25,7 +26,7 @@ export function asTab(value: string | null | undefined): HomeTab {
 /** The bar above every signed-in page: tabs and the account menu. */
 @Component({
   selector: 'app-top-bar',
-  imports: [RouterLink, NewTaskDialog, SearchBox],
+  imports: [RouterLink, NewTaskDialog, SearchBox, ThemeSwitcher],
   templateUrl: './top-bar.html',
   styleUrl: './top-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

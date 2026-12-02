@@ -1,7 +1,7 @@
 <h2>Priorities</h2>
 <p class="intro">
-  Your priority levels, in the order tasks are sorted by. New tasks get the default level unless you
-  pick another.
+  Your priority levels, in the order tasks are sorted by. Set a custom order by dragging levels or
+  using Alt+Up and Alt+Down.
 </p>
 
 <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
@@ -19,25 +19,50 @@
   <p class="status" role="status">Loading priorities…</p>
 } @else {
   @if (store.editable()) {
-    <button type="button" class="action primary-action" (click)="createOpen.set(true)">
-      + New priority
-    </button>
+    <div class="toolbar">
+      <app-sort-menu
+        label="Sort priorities"
+        [options]="sortOptions"
+        [value]="sortBy()"
+        [direction]="sortDirection()"
+        (changed)="setSort($event)"
+      />
+      <button type="button" class="action primary-action" (click)="createOpen.set(true)">
+        + New priority
+      </button>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <app-sort-menu
+        label="Sort priorities"
+        [options]="sortOptions"
+        [value]="sortBy()"
+        [direction]="sortDirection()"
+        (changed)="setSort($event)"
+      />
+    </div>
   }
 
   <ul
     class="list"
     aria-label="Priority levels"
     cdkDropList
-    [cdkDropListData]="store.levels()"
-    [cdkDropListDisabled]="!store.editable()"
+    cdkDropListLockAxis="y"
+    [cdkDropListData]="sortedLevels()"
+    [cdkDropListDisabled]="!store.editable() || !customOrder()"
     (cdkDropListDropped)="drop($event)"
   >
-    @for (level of store.levels(); track level.id; let first = $first, last = $last) {
+    @for (level of sortedLevels(); track level.id; let i = $index) {
       <li
         class="row"
         cdkDrag
-        [cdkDragDisabled]="editingId() !== null"
+        [cdkDragDisabled]="editingId() !== null || !store.editable() || !customOrder()"
         [attr.data-priority-id]="level.id"
+        [attr.aria-keyshortcuts]="
+          customOrder() && store.editable() ? 'Alt+ArrowUp Alt+ArrowDown' : null
+        "
+        (keydown.alt.arrowup)="moveByKey($event, level, i, i - 1)"
+        (keydown.alt.arrowdown)="moveByKey($event, level, i, i + 1)"
         animate.enter="row-enter"
         animate.leave="row-leave"
       >
@@ -57,16 +82,20 @@
           />
         } @else {
           @if (store.editable()) {
-            <button
-              type="button"
-              class="handle"
-              cdkDragHandle
-              tabindex="-1"
-              aria-hidden="true"
-              title="Drag to reorder"
-            >
-              ⠿
-            </button>
+            @if (customOrder()) {
+              <button
+                type="button"
+                class="handle"
+                cdkDragHandle
+                [id]="'priority-' + level.id + '-handle'"
+                [attr.aria-label]="'Reorder ' + level.name"
+                title="Drag to reorder; use Alt+Up or Alt+Down"
+              >
+                ⠿
+              </button>
+            } @else {
+              <span class="handle-space" aria-hidden="true"></span>
+            }
           }
           <span class="swatch" [style.background-color]="store.toneOf(level.id).accent"></span>
           <span class="name">{{ level.name }}</span>
@@ -78,26 +107,6 @@
           }
           @if (store.editable()) {
             <div class="actions">
-              <button
-                type="button"
-                class="icon"
-                [id]="'priority-' + level.id + '-up'"
-                [disabled]="first"
-                [attr.aria-label]="'Move ' + level.name + ' up'"
-                (click)="move(level, -1)"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="icon"
-                [id]="'priority-' + level.id + '-down'"
-                [disabled]="last"
-                [attr.aria-label]="'Move ' + level.name + ' down'"
-                (click)="move(level, 1)"
-              >
-                ↓
-              </button>
               <button
                 type="button"
                 class="action"

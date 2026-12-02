@@ -62,7 +62,7 @@
   }
 }
 
-/* The round checkbox: an outline when open, filled with the project colour and ticked when done. */
+/* The round checkbox uses the task's priority color. */
 .check {
   display: grid;
   flex: none;
@@ -70,7 +70,7 @@
   width: 0.875rem;
   height: 0.875rem;
   padding: 0;
-  border: 1.5px solid var(--bar-color);
+  border: 1.5px solid var(--priority-accent, var(--priority-none-accent));
   border-radius: 50%;
   background: var(--theme-surface);
   cursor: pointer;
@@ -87,12 +87,13 @@
   }
 
   &:hover svg {
-    stroke: var(--bar-color);
+    stroke: var(--priority-accent, var(--priority-none-accent));
     opacity: 1;
   }
 
   &[aria-checked='true'] {
-    background: var(--bar-color);
+    border-color: var(--priority-accent, var(--priority-none-accent));
+    background: var(--priority-accent, var(--priority-none-accent));
 
     svg {
       stroke: #fff;

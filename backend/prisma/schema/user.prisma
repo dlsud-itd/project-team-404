@@ -13,6 +13,7 @@ model User {
   priorityLevels PriorityLevel[]
   taskStatuses   TaskStatus[]
   userSetting    UserSetting?
+  vacationPeriods UserVacationPeriod[]
   sessions       Session[]
   resetTokens    PasswordResetToken[]
   completionEvents TaskCompletionEvent[]

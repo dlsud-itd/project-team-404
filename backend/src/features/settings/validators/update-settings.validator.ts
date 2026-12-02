@@ -59,6 +59,12 @@ export const updateSettingsValidator = z
     /** Null goes back to the Inbox. */
     defaultProjectId: z.number().int().positive().nullable().optional(),
     dashboardProjectSort: z.enum(DASHBOARD_PROJECT_SORTS).optional(),
+    vacationMode: z.boolean().optional(),
+    daysOff: z
+      .array(z.number().int().min(1).max(7))
+      .max(7)
+      .refine((days) => new Set(days).size === days.length)
+      .optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {

@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SessionService } from '../../../../auth/session/session.service';
 import { PrioritiesStore } from '../../../../settings/state/priorities.store';
 import type { Task } from '../../../shared/types/task.types';
-import { formatDate } from '../../../task-scheduling/utils/date-format.util';
+import { TaskDateLabel } from '../../../shared/components/task-date-label/task-date-label';
+import { instantToDate, userTimeZone } from '../../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../../task-scheduling/utils/recurrence-label.util';
 import { StreakBadge } from '../../../task-streaks/components/streak-badge/streak-badge';
 import { ArchiveAction } from '../../../../archive/components/archive-action/archive-action';
@@ -11,14 +13,12 @@ import { TasksStore } from '../../../shared/state/tasks.store';
 
 @Component({
   selector: 'app-task-item',
-  imports: [RouterLink, StreakBadge, ArchiveAction],
+  imports: [RouterLink, StreakBadge, ArchiveAction, TaskDateLabel],
   template: `
-    <!-- Priority shows as a tint, a left accent and its name in the meta line. -->
     <article
-      class="item priority-tint"
+      class="item"
       [class.done]="done()"
       [attr.data-priority]="task().priorityId"
-      [style.--priority-bg]="tone().bg"
       [style.--priority-accent]="tone().accent"
       [attr.title]="'Priority: ' + tone().name"
     >
@@ -33,11 +33,16 @@ import { TasksStore } from '../../../shared/state/tasks.store';
 
         <p class="meta">
           <span class="priority-name" aria-hidden="true">{{ tone().name }}</span>
-          @if (scheduled(); as scheduled) {
-            <span class="scheduled">Starts {{ scheduled }}</span>
+          @if (task().scheduledDate; as scheduled) {
+            <span class="scheduled"
+              >Starts <app-task-date-label [date]="scheduled" [today]="today()"
+            /></span>
           }
-          @if (due(); as due) {
-            <span class="due">Ends {{ due }}</span>
+          @if (task().dueDate; as due) {
+            <span class="due"
+              >Ends
+              <app-task-date-label [class.overdue]="isOverdue()" [date]="due" [today]="today()" />
+            </span>
           }
           @if (repeats(); as repeats) {
             <span class="badge">{{ repeats }}</span>
@@ -123,7 +128,7 @@ import { TasksStore } from '../../../shared/state/tasks.store';
       color: var(--ink-muted);
       font-size: var(--text-xs);
     }
-    /* A small square in the priority color, the same mark as the row's edge, then the name. */
+    /* A small square in the priority color, then its name. */
     .priority-name {
       display: inline-flex;
       align-items: center;
@@ -206,6 +211,7 @@ import { TasksStore } from '../../../shared/state/tasks.store';
 export class TaskItem {
   readonly task = input.required<Task>();
 
+  private readonly session = inject(SessionService);
   private readonly tasksStore = inject(TasksStore);
   /** Archiving hides the task from the list at once; a failure or Undo brings it back. */
   protected readonly archiveHooks = (taskId: number): ArchiveHooks => ({
@@ -214,8 +220,15 @@ export class TaskItem {
   });
 
   protected readonly done = computed(() => this.task().completedAt !== null);
+  protected readonly today = computed(() =>
+    instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
+  );
+  protected readonly isOverdue = computed(() => {
+    const task = this.task();
+    return !task.completedAt && task.dueDate !== null && task.dueDate < this.today();
+  });
   private readonly priorities = inject(PrioritiesStore);
-  /** The tint, left accent and name of the task's priority. */
+  /** The color and name of the task's priority marker. */
   protected readonly tone = computed(() => this.priorities.toneOf(this.task().priorityId));
   protected readonly repeats = computed(() => {
     const { recurrence, recurrenceDays, recurrenceEndDate, recurrenceInterval } = this.task();
@@ -226,13 +239,5 @@ export class TaskItem {
       undefined,
       recurrenceInterval ?? 1,
     );
-  });
-  protected readonly due = computed(() => {
-    const { dueDate } = this.task();
-    return dueDate ? formatDate(dueDate) : null;
-  });
-  protected readonly scheduled = computed(() => {
-    const { scheduledDate } = this.task();
-    return scheduledDate ? formatDate(scheduledDate) : null;
   });
 }

@@ -147,9 +147,18 @@ describe('AllTasks', () => {
     expect(titles().at(-1)).toBe('Gym session');
     const first = el('.task')!;
     expect(first.querySelector('.project')?.textContent?.trim()).toBe('School');
-    expect(first.querySelector('.priority')).toBeNull();
+    expect(first.querySelector('.priority')?.textContent?.trim()).toBe('High');
+    expect(first.querySelector<HTMLElement>('.priority-dot')?.style.background).toBe(
+      'rgb(216, 74, 74)',
+    );
     expect(first.getAttribute('title')).toBe('Priority: High');
-    expect(first.classList).toContain('priority-tint');
+    expect(first.classList).not.toContain('priority-tint');
+    expect(first.style.getPropertyValue('--priority-bg')).toBe('');
+    expect(
+      first
+        .querySelector<HTMLInputElement>('.task-checkbox')
+        ?.style.getPropertyValue('--priority-accent'),
+    ).toBe('#D84A4A');
     expect(first.querySelector('.due')?.classList).toContain('overdue');
   });
 

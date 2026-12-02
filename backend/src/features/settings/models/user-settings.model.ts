@@ -22,6 +22,8 @@ export type UserSettings = {
   /** The project new tasks go to; null means the Inbox. */
   defaultProjectId: number | null;
   dashboardProjectSort: DashboardProjectSort;
+  vacationMode: boolean;
+  daysOff: number[];
   createdAt: Date;
   updatedAt: Date;
 };
@@ -52,6 +54,8 @@ export function toUserSettingsModel(record: UserSettingsRecord): UserSettings {
     ).includes(record.dashboardProjectSort)
       ? (record.dashboardProjectSort as DashboardProjectSort)
       : 'custom',
+    vacationMode: record.vacationMode,
+    daysOff: record.daysOff,
     createdAt: new Date(record.createdAt),
     updatedAt: new Date(record.updatedAt),
   };

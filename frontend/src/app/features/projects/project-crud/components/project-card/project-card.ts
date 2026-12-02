@@ -40,7 +40,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
     CreatedUpdatedTimestamps,
   ],
   template: `
-    <article class="card" [class.inbox]="project().isInbox">
+    <article class="card" [class.inbox]="project().isInbox" [class.default-entry]="defaultEntry()">
       <span class="dot" [style.background]="project().color ?? null" aria-hidden="true"></span>
 
       <div class="body">
@@ -48,9 +48,6 @@ import { projectPermissions } from '../../utils/project-permissions.util';
           <a class="tasks-link" [routerLink]="['/projects', project().projectId, 'tasks']">{{
             project().name
           }}</a>
-          @if (isDefault()) {
-            <span class="badge" title="New tasks go here">Default</span>
-          }
         </h3>
         @if (project().description; as description) {
           <p class="description">{{ description }}</p>
@@ -165,6 +162,10 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       box-shadow: inset 0 0 0 1px var(--divider);
       background: transparent;
     }
+    .default-entry {
+      background: var(--theme-surface);
+      box-shadow: var(--elevation-1);
+    }
     /* A project's color only ever shows as this dot. */
     .dot {
       flex-shrink: 0;
@@ -199,14 +200,6 @@ import { projectPermissions } from '../../utils/project-permissions.util';
         outline: 2px solid var(--theme-primary);
         outline-offset: 2px;
       }
-    }
-    .badge {
-      padding: 0.0625rem 0.5rem;
-      border-radius: 0.5rem;
-      background: var(--active-bg);
-      color: var(--ink-muted);
-      font-size: var(--text-xs);
-      font-weight: 600;
     }
     .description {
       margin: 0.25rem 0 0;
@@ -324,6 +317,7 @@ import { projectPermissions } from '../../utils/project-permissions.util';
 })
 export class ProjectCard {
   readonly project = input.required<Project>();
+  readonly defaultEntry = input(false);
 
   private readonly store = inject(ProjectsStore);
   private readonly settings = inject(SettingsStore);

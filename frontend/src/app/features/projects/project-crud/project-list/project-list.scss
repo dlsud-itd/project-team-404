@@ -87,7 +87,7 @@ $gutter: 0.25rem;
   min-width: 0;
 }
 
-/* The Inbox sits on its own above the sections, lined up with the cards below. */
+/* Inbox is in My projects but stays outside the reorderable rows. */
 .inbox {
   display: block;
 }

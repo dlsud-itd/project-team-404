@@ -111,6 +111,18 @@ describe('SettingsStore', () => {
     expect(createStore().settings()).toEqual({ ...DEFAULT_SETTINGS, fontFamily: 'serif' });
   });
 
+  it('sanitizes cached days off and vacation mode', () => {
+    localStorage.setItem(
+      SETTINGS_CACHE_KEY,
+      JSON.stringify({ ...DEFAULT_SETTINGS, vacationMode: 'true', daysOff: [7, 7, 0, '1'] }),
+    );
+
+    expect(createStore().settings()).toMatchObject({
+      vacationMode: false,
+      daysOff: [7],
+    });
+  });
+
   it('loads the settings, applies them and caches them', () => {
     const store = createStore();
     store.load();

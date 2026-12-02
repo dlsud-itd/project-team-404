@@ -4,6 +4,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   Injector,
@@ -18,14 +19,25 @@ import { ArchiveUndoService } from '../../archive/services/archive-undo.service'
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { PrioritiesStore } from '../state/priorities.store';
 import { NO_COLOR, type NameAndColor, type PriorityLevel } from '../types/settings.types';
-import { moveFocusTarget, moveItem, taskCountLabel } from '../utils/reorder.util';
+import {
+  SortMenu,
+  type SortChange,
+  type SortOption,
+} from '../../tasks/task-organization/components/sort-menu/sort-menu';
+import type { SortDirection } from '../../tasks/task-organization/types/task-query.types';
+import { moveItem, taskCountLabel } from '../utils/reorder.util';
+
+const SORT_OPTIONS: readonly SortOption[] = [
+  { value: 'sortOrder', label: 'Custom' },
+  { value: 'name', label: 'Name' },
+];
 /**
  * /settings/priorities: the user's priority levels, their order, colors and default. Levels are
  * archived here; they are deleted for good from the Archive page.
  */
 @Component({
   selector: 'app-priority-settings',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, RouterLink],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, RouterLink, SortMenu],
   templateUrl: './priority-settings.html',
   styleUrl: '../components/settings-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +61,20 @@ export class PrioritySettings {
   protected readonly announcement = signal('');
   protected readonly countLabel = taskCountLabel;
   protected readonly noColor = NO_COLOR;
+  protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly sortBy = signal('sortOrder');
+  protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly customOrder = computed(() => this.sortBy() === 'sortOrder');
+  protected readonly sortedLevels = computed(() => {
+    const levels = [...this.store.levels()];
+    if (this.customOrder()) return levels;
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    return levels.sort(
+      (left, right) =>
+        direction * left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        left.sortOrder - right.sortOrder,
+    );
+  });
 
   constructor() {
     // Fresh task counts each time the page opens.
@@ -134,19 +160,28 @@ export class PrioritySettings {
       });
   }
 
+  protected setSort(change: SortChange): void {
+    this.sortBy.set(
+      SORT_OPTIONS.some((option) => option.value === change.value) ? change.value : 'sortOrder',
+    );
+    this.sortDirection.set(change.direction);
+  }
+
   protected drop(event: CdkDragDrop<PriorityLevel[]>): void {
+    if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return;
     this.reorder(event.previousIndex, event.currentIndex);
   }
 
-  protected move(level: PriorityLevel, delta: -1 | 1): void {
-    const from = this.store.levels().findIndex((item) => item.id === level.id);
-    if (!this.reorder(from, from + delta)) return;
-    const target = moveFocusTarget(from + delta, this.store.levels().length, delta);
-    this.focusAfterRender(`priority-${level.id}-${target}`);
+  protected moveByKey(event: Event, level: PriorityLevel, from: number, to: number): void {
+    if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return;
+    if (!(event.target instanceof HTMLElement) || !event.target.closest('.handle')) return;
+    event.preventDefault();
+    if (this.reorder(from, to)) this.focusAfterRender(`priority-${level.id}-handle`);
   }
 
   /** The store shows the new order at once and rolls it back, with a toast, if saving fails. */
   private reorder(from: number, to: number): boolean {
+    if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return false;
     const next = moveItem(this.store.levels(), from, to);
     if (!next) return false;
     this.store.reorder(next.map((level) => level.id));

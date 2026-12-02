@@ -27,6 +27,7 @@
   --theme-warning: #8a5a00;
   --theme-error: #c4332d;
   --theme-info: #6941c6;
+  --task-date-weekday: #7c3aed;
   /* Text on accent-filled controls; SettingsStore recomputes it for the chosen theme. */
   --on-primary: #fff;
   --orange: var(--theme-primary);
@@ -150,6 +151,7 @@ body {
   --theme-warning: #e0a544;
   --theme-error: #f07a72;
   --theme-info: #a48afb;
+  --task-date-weekday: #a78bfa;
 }
 
 :root[data-theme='light'] {
@@ -208,6 +210,51 @@ textarea:focus-visible {
   outline: 2px solid var(--theme-primary);
   outline-offset: 1px;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent);
+}
+
+input.task-checkbox[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--priority-accent, var(--priority-none-accent));
+  border-radius: 50%;
+  background-color: var(--theme-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+
+  &:checked {
+    border-color: var(--priority-accent, var(--priority-none-accent));
+    background-color: var(--priority-accent, var(--priority-none-accent));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 80%;
+  }
+
+  &:hover:not(:disabled) {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--priority-accent, var(--priority-none-accent)) 22%, transparent);
+  }
+
+  &:focus-visible {
+    border-color: var(--priority-accent, var(--priority-none-accent)) !important;
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  @media (pointer: coarse) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
 }
 
 .visually-hidden {

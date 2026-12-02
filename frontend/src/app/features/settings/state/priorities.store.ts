@@ -99,6 +99,11 @@ export class PrioritiesStore {
     return this.byId(id)?.color ?? NO_COLOR;
   }
 
+  /** Uses the configured priority color for completion controls, with a named-level fallback. */
+  checkboxColorOf(id: number): string {
+    return this.byId(id)?.color ?? this.toneOf(id).accent;
+  }
+
   /** How a task on this level is colored: a tint and a left accent, plus the level's name. */
   toneOf(id: number): PriorityTone {
     return priorityTone(this.byId(id));

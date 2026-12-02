@@ -1,6 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import type { ThemeMode } from '../../../features/settings/types/user-settings.types';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { finalize } from 'rxjs';
+import { SessionService } from '../../../features/auth/session/session.service';
+import { SettingsStore } from '../../../features/settings/state/settings.store';
+import {
+  THEME_PRESETS,
+  type ThemeMode,
+} from '../../../features/settings/types/user-settings.types';
+import { ToastService } from '../../services/toast.service';
 import {
   applyThemeSettings,
   publicThemeForMode,
@@ -18,6 +25,7 @@ export { PUBLIC_THEME_STORAGE_KEY } from '../../utils/theme.util';
       type="button"
       class="theme-switcher"
       (click)="toggle()"
+      [disabled]="saving()"
       [attr.aria-label]="mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
       [attr.title]="mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
     >
@@ -58,6 +66,11 @@ export { PUBLIC_THEME_STORAGE_KEY } from '../../utils/theme.util';
       background: var(--hover-bg);
     }
 
+    .theme-switcher:disabled {
+      cursor: wait;
+      opacity: 0.7;
+    }
+
     .theme-switcher:focus-visible {
       outline: 2px solid var(--theme-primary);
       outline-offset: 2px;
@@ -77,39 +90,71 @@ export { PUBLIC_THEME_STORAGE_KEY } from '../../utils/theme.util';
 })
 export class ThemeSwitcher {
   private readonly document = inject(DOCUMENT);
+  private readonly session = inject(SessionService);
+  private readonly settings = inject(SettingsStore);
+  private readonly toast = inject(ToastService);
   private readonly media =
     typeof window === 'undefined' || typeof window.matchMedia !== 'function'
       ? null
       : window.matchMedia('(prefers-color-scheme: dark)');
-
   protected readonly mode = signal<ThemeMode>(this.initialMode());
+  protected readonly saving = signal(false);
 
   constructor() {
-    this.apply(this.mode());
-
+    effect(() => {
+      if (!this.session.currentUser()) {
+        this.applyPublicMode(this.mode());
+      } else if (!this.saving()) {
+        this.mode.set(this.settings.settings().theme.mode);
+      }
+    });
     this.media?.addEventListener('change', (event) => {
-      if (this.hasManualChoice()) return;
+      if (this.session.currentUser() || savedPublicThemeMode() !== null) return;
       this.mode.set(event.matches ? 'dark' : 'light');
-      this.apply(this.mode());
+      this.applyPublicMode(this.mode());
     });
   }
 
   protected toggle(): void {
+    if (this.saving()) return;
     const next: ThemeMode = this.mode() === 'dark' ? 'light' : 'dark';
+    if (!this.session.currentUser()) {
+      this.mode.set(next);
+      this.applyPublicMode(next);
+      savePublicThemeMode(next);
+      return;
+    }
+
+    const preset = THEME_PRESETS.find(
+      (item) => item.id === (next === 'dark' ? 'midnight' : 'terracotta'),
+    );
+    if (!preset) throw new Error(`Missing default ${next} theme preset`);
     this.mode.set(next);
-    this.apply(next);
-    savePublicThemeMode(next);
+    this.saving.set(true);
+    this.settings.previewAppearance({
+      ...this.settings.appearance(),
+      theme: { mode: next, preset: preset.id, colors: preset.colors },
+    });
+    this.settings
+      .save({ theme: { mode: next, preset: preset.id, colors: preset.colors } })
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        error: () => {
+          this.settings.cancelPreview();
+          this.mode.set(this.settings.settings().theme.mode);
+          this.toast.error("Couldn't save the theme. Please try again.");
+        },
+      });
   }
 
   private initialMode(): ThemeMode {
-    return publicThemeMode(this.document) ?? (this.media?.matches ? 'dark' : 'light');
+    if (this.session.currentUser()) return this.settings.settings().theme.mode;
+    const savedMode = publicThemeMode(this.document);
+    if (savedMode) return savedMode;
+    return this.media?.matches ? 'dark' : 'light';
   }
 
-  private hasManualChoice(): boolean {
-    return savedPublicThemeMode() !== null;
-  }
-
-  private apply(mode: ThemeMode): void {
+  private applyPublicMode(mode: ThemeMode): void {
     applyThemeSettings(this.document, publicThemeForMode(mode));
   }
 }

@@ -83,9 +83,11 @@ describe('BoardCard', () => {
       ),
     );
 
-    // Priority is the card's tint and left accent; the tooltip and hidden text name it.
+    // The card stays neutral while the tooltip and hidden text name its priority.
     expect(el('.priority')).toBeNull();
-    expect(el('.card')!.classList).toContain('priority-tint');
+    expect(el('.card')!.classList).not.toContain('priority-tint');
+    expect(el('.card')!.style.getPropertyValue('--priority-bg')).toBe('');
+    expect(el('.card')!.style.getPropertyValue('--priority-accent')).toBe('');
     expect(el('.card')!.getAttribute('title')).toBe('Priority: High');
     expect(text('.title .visually-hidden')).toBe(', High priority');
     expect(text('.due')).toMatch(/^Due /);

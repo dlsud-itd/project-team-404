@@ -152,9 +152,14 @@ describe('TableView', () => {
       'To do',
     ]);
     expect(rows()[0].querySelector('app-created-updated-timestamps')).toBeNull();
+    expect(rows()[0].querySelector('.col-priority .priority')?.textContent?.trim()).toBe('High');
+    expect(
+      rows()[0].querySelector<HTMLElement>('.col-priority .priority-dot')?.style.background,
+    ).toBe('rgb(216, 74, 74)');
     expect(
       [...rows()[0].querySelectorAll('.col-labels li')].map((li) => li.textContent?.trim()),
     ).toEqual(['School', 'Writing']);
+    expect(checkbox('Write chapter 1').style.getPropertyValue('--priority-accent')).toBe('#D84A4A');
     expect(cells(rows()[1]).at(-1)).toBe('Overdue');
     expect(rows()[1].querySelector('.col-due')!.classList).toContain('overdue');
     expect(cells(rows()[2]).at(-1)).toBe('Done');
@@ -178,24 +183,27 @@ describe('TableView', () => {
       expect(header('End date').getAttribute('aria-sort')).toBe('ascending');
       expect(header('Title').getAttribute('aria-sort')).toBe('none');
       expect(header('Labels').hasAttribute('aria-sort')).toBe(false);
+      expect(header('Priority').getAttribute('aria-sort')).toBe('none');
 
       header('End date').querySelector('button')!.click();
       header('Title').querySelector('button')!.click();
+      header('Priority').querySelector('button')!.click();
 
       expect(emitted).toEqual([
         { orderBy: 'dueDate', orderDirection: 'desc' },
         { orderBy: 'title', orderDirection: 'asc' },
+        { orderBy: 'priority', orderDirection: 'asc' },
       ]);
     });
 
     it('goes back to the default order from a descending column', () => {
       const emitted: TableSort[] = [];
       fixture.componentInstance.sortChange.subscribe((sort) => emitted.push(sort));
-      render([CHAPTER], { orderBy: 'priority', orderDirection: 'desc' });
+      render([CHAPTER], { orderBy: 'dueDate', orderDirection: 'desc' });
 
-      expect(header('Priority').getAttribute('aria-sort')).toBe('descending');
-      const button = header('Priority').querySelector('button')!;
-      expect(button.getAttribute('aria-label')).toBe('Sort by Priority: back to default order');
+      expect(header('End date').getAttribute('aria-sort')).toBe('descending');
+      const button = header('End date').querySelector('button')!;
+      expect(button.getAttribute('aria-label')).toBe('Sort by End date: back to default order');
 
       button.click();
 

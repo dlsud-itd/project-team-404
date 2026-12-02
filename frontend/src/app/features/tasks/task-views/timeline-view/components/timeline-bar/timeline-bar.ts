@@ -1,5 +1,6 @@
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { PrioritiesStore } from '../../../../../settings/state/priorities.store';
 import type { ApiTimelineBar, TimelineWindow } from '../../types/task-timeline.types';
 import { barGeometry, spanLabel } from '../../utils/timeline-scale.util';
 
@@ -33,8 +34,16 @@ export class TimelineBar {
   readonly toggleDone = output<void>();
   readonly archive = output<void>();
 
+  private readonly priorities = inject(PrioritiesStore);
+
   protected readonly geometry = computed(() => barGeometry(this.bar(), this.window()));
   protected readonly dates = computed(() => spanLabel(this.bar().start, this.bar().end));
+  protected readonly priorityAccent = computed(() => {
+    const level = this.priorities
+      .allLevels()
+      .find((item) => item.name.toLowerCase() === this.bar().priority.toLowerCase());
+    return level ? this.priorities.checkboxColorOf(level.id) : null;
+  });
   protected readonly state = computed(() => {
     const bar = this.bar();
     if (bar.isDone) return 'Completed';

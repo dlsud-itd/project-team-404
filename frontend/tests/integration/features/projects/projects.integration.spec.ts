@@ -110,8 +110,9 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     harness.detectChanges();
   }
 
-  function cardNames(): string[] {
-    return all('app-project-card .name').map((n) => n.firstChild?.textContent?.trim() ?? '');
+  function cardNames(scope = ''): string[] {
+    const selector = scope ? `${scope} app-project-card .name` : 'app-project-card .name';
+    return all(selector).map((n) => n.firstChild?.textContent?.trim() ?? '');
   }
 
   function card(name: string): HTMLElement {
@@ -237,13 +238,15 @@ describe('Projects integration (Project CRUD screens + API)', () => {
   // Case 1: list page and its states.
   describe('Project list', () => {
     // FE-LST-01, FE-LST-11
-    it('loads GET /api/projects with the token and shows a card per project, Inbox first', async () => {
+    it('loads GET /api/projects with the token and shows Inbox in Default project', async () => {
       await startSignedIn();
       await openList([THESIS, CAPSTONE, INBOX]);
 
       expect(router.url).toBe('/home?tab=projects');
       expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Thesis']);
-      expect(text('app-project-card.inbox .badge')).toBe('Default');
+      expect(cardNames('section[aria-labelledby="default-project-heading"]')).toEqual(['Inbox']);
+      expect(el('section[aria-labelledby="default-project-heading"] article.inbox')).toBeTruthy();
+      expect(el('#default-project-note')).toBeNull();
       expect(card('Capstone').querySelector('.description')?.textContent?.trim()).toBe(
         'Final project',
       );
@@ -251,6 +254,23 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       expect(card('Capstone').querySelector<HTMLElement>('.dot')?.style.background).toBe(
         'rgb(37, 99, 235)',
       );
+    });
+
+    it('moves a project into the Default project section when selected from its menu', async () => {
+      await startSignedIn();
+      await openList();
+
+      await pickFromMenu('Capstone', 'Set as default project');
+      const req = http.expectOne(`${environment.apiBaseUrl}/api/settings`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ defaultProjectId: CAPSTONE.id });
+      req.flush({ defaultProjectId: CAPSTONE.id });
+      await settle();
+
+      expect(cardNames('section[aria-labelledby="default-project-heading"]')).toEqual(['Capstone']);
+      expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox', 'Thesis']);
+      expect(el('section[aria-labelledby="default-project-heading"] .default-entry')).toBeTruthy();
+      expect(card('Capstone').querySelector('.badge')).toBeNull();
     });
 
     // FE-LST-06
@@ -728,7 +748,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await startSignedIn();
       await openPage([OLD, THESIS, CAPSTONE, GYM, INBOX]);
 
-      expect(text('app-project-card.inbox .tasks-link')).toBe('Inbox');
+      expect(card('Inbox').querySelector('.tasks-link')?.textContent?.trim()).toBe('Inbox');
       expect(favorites()).toEqual(['Gym']);
       expect(active()).toEqual(['Capstone', 'Thesis']);
       expect(page().textContent).not.toContain('Old class');

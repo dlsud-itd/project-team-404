@@ -4,11 +4,8 @@ import { RouterLink } from '@angular/router';
 import { SessionService } from '../../../../../auth/session/session.service';
 import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../../../settings/state/priorities.store';
-import {
-  formatDate,
-  instantToDate,
-  userTimeZone,
-} from '../../../../task-scheduling/utils/date-format.util';
+import { TaskDateLabel } from '../../../../shared/components/task-date-label/task-date-label';
+import { instantToDate, userTimeZone } from '../../../../task-scheduling/utils/date-format.util';
 import { StreakBadge } from '../../../../task-streaks/components/streak-badge/streak-badge';
 import type {
   BoardCard as BoardCardModel,
@@ -26,7 +23,7 @@ const MAX_LABELS = 3;
  */
 @Component({
   selector: 'app-board-card',
-  imports: [RouterLink, CdkMenuTrigger, CdkMenu, CdkMenuItem, StreakBadge],
+  imports: [RouterLink, CdkMenuTrigger, CdkMenu, CdkMenuItem, StreakBadge, TaskDateLabel],
   templateUrl: './board-card.html',
   styleUrl: './board-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,7 +74,7 @@ export class BoardCard {
     const projectId = this.projectId();
     return projectId === null ? null : (this.projects.byId(projectId) ?? null);
   });
-  /** Priority shows as the card's tint and left accent; null when details didn't load. */
+  /** Priority details for the card's tooltip and accessible label; null when unavailable. */
   protected readonly tone = computed(() => {
     const task = this.task();
     return task ? this.priorities.toneOf(task.priorityId) : null;
@@ -90,9 +87,11 @@ export class BoardCard {
     () => `${this.allowMove() ? 'Move' : 'Actions for'} ${this.card().title}`,
   );
   protected readonly due = computed(() => {
-    const dueDate = this.task()?.dueDate;
-    return dueDate ? formatDate(dueDate) : null;
+    return this.task()?.dueDate ?? null;
   });
+  protected readonly today = computed(() =>
+    instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
+  );
   /** An open task due before today, in the user's timezone. */
   protected readonly overdue = computed(() => {
     const dueDate = this.task()?.dueDate;

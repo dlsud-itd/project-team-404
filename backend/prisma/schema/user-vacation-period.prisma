@@ -1,0 +1,11 @@
+model UserVacationPeriod {
+  id        Int       @id @default(autoincrement()) @map("period_id")
+  userId    String    @db.Uuid @map("user_id")
+  startedOn DateTime  @db.Date @map("started_on")
+  endedOn   DateTime? @db.Date @map("ended_on")
+  createdAt DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedOn], map: "tbl_user_vacation_period_user_start_idx")
+  @@map("tbl_user_vacation_period")
+}

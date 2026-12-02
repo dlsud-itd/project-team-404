@@ -11,7 +11,7 @@ export interface SettingsTab {
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { path: 'profile', label: 'Profile' },
   { path: 'preferences', label: 'Preferences' },
-  { path: 'config', label: 'Config' },
+  { path: 'config', label: 'Productivity' },
   { path: 'labels', label: 'Labels' },
   { path: 'priorities', label: 'Priorities' },
   { path: 'statuses', label: 'Statuses' },

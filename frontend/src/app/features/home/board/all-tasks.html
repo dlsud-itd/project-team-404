@@ -33,8 +33,8 @@
     @if (visibleTasks().length > 0) {
       <div class="list-header" aria-hidden="true">
         <span class="col-title">Task Title</span>
-        <span class="col-priority">Priority</span>
         <span class="col-project">Project</span>
+        <span class="col-priority">Priority</span>
         <span class="col-due">Due Date</span>
         <span class="col-actions"></span>
       </div>
@@ -43,10 +43,8 @@
     <ul class="list" tabindex="0" aria-label="Tasks">
       @for (task of visibleTasks(); track task.id) {
         <li
-          class="task priority-tint"
+          class="task"
           [class.done]="task.done"
-          [style.--priority-bg]="priorities.toneOf(task.priorityId).bg"
-          [style.--priority-accent]="priorities.toneOf(task.priorityId).accent"
           [attr.title]="'Priority: ' + priorities.toneOf(task.priorityId).name"
           animate.enter="row-enter"
           animate.leave="row-leave"
@@ -56,6 +54,8 @@
             <label class="check" [attr.title]="notDueLabel(task)">
               <input
                 type="checkbox"
+                class="task-checkbox"
+                [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
                 [checked]="task.done"
                 [disabled]="isBusy(task) || notDueLabel(task) !== null"
                 [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.id : null"
@@ -81,10 +81,6 @@
               />
             }
           </div>
-          <!-- Seen as text too, so the priority never depends on color alone. -->
-          <span class="priority-name" aria-hidden="true">{{
-            priorities.toneOf(task.priorityId).name
-          }}</span>
           @if (store.projectById(task.projectId); as project) {
             <span class="project">
               <span class="swatch" [style.background]="project.color"></span>
@@ -93,8 +89,24 @@
           } @else {
             <span class="project-placeholder" aria-hidden="true"></span>
           }
+          <span class="priority">
+            <span
+              class="priority-dot"
+              [style.background]="priorities.checkboxColorOf(task.priorityId)"
+              aria-hidden="true"
+            ></span>
+            {{ priorities.nameOf(task.priorityId) }}
+          </span>
           <span class="due" [class.overdue]="store.statusOf(task) === 'overdue'">
-            {{ shortDate(task.due) }}
+            @if (task.due) {
+              <app-task-date-label
+                [class.overdue]="store.statusOf(task) === 'overdue'"
+                [date]="task.due"
+                [today]="store.today()"
+              />
+            } @else {
+              No due date
+            }
           </span>
           <div class="task-actions">
             <button

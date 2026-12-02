@@ -41,7 +41,7 @@ describe('SettingsLayout', () => {
     expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
       'Profile',
       'Preferences',
-      'Config',
+      'Productivity',
       'Labels',
       'Priorities',
       'Statuses',

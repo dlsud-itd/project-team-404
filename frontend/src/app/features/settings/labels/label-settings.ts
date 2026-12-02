@@ -19,10 +19,21 @@ import { ArchiveUndoService } from '../../archive/services/archive-undo.service'
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { LabelsService } from '../services/labels.service';
 import type { LabelSetting, NameAndColor } from '../types/settings.types';
-import { moveFocusTarget, moveItem, taskCountLabel } from '../utils/reorder.util';
+import {
+  SortMenu,
+  type SortChange,
+  type SortOption,
+} from '../../tasks/task-organization/components/sort-menu/sort-menu';
+import type { SortDirection } from '../../tasks/task-organization/types/task-query.types';
+import { moveItem, taskCountLabel } from '../utils/reorder.util';
 
 export const LABEL_REORDER_FAILED_MESSAGE =
   "Couldn't save the new label order. It has been put back.";
+
+const SORT_OPTIONS: readonly SortOption[] = [
+  { value: 'sortOrder', label: 'Custom' },
+  { value: 'name', label: 'Name' },
+];
 
 /**
  * /settings/labels: the user's labels, in their order. Labels are archived here, with Undo;
@@ -30,7 +41,7 @@ export const LABEL_REORDER_FAILED_MESSAGE =
  */
 @Component({
   selector: 'app-label-settings',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, RouterLink],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, RouterLink, SortMenu],
   templateUrl: './label-settings.html',
   styleUrl: '../components/settings-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +71,21 @@ export class LabelSettings {
 
   /** Read out by screen readers after a move. */
   protected readonly announcement = signal('');
+  protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly sortBy = signal('sortOrder');
+  protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly customOrder = computed(() => this.sortBy() === 'sortOrder');
+  protected readonly sortedLabels = computed(() => {
+    const labels = [...this.labels()];
+    if (this.customOrder()) return labels.sort((left, right) => left.sortOrder - right.sortOrder);
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    return labels.sort(
+      (left, right) =>
+        direction * left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        left.sortOrder - right.sortOrder,
+    );
+  });
+  protected readonly reordering = signal(false);
 
   private readonly allNames = computed(() =>
     [...this.labels(), ...this.archived()].map((label) => ({ id: label.id, name: label.name })),
@@ -160,28 +186,40 @@ export class LabelSettings {
   }
 
   protected drop(event: CdkDragDrop<LabelSetting[]>): void {
+    if (!this.customOrder() || this.reordering() || this.editingId() !== null) return;
     this.reorder(event.previousIndex, event.currentIndex);
   }
 
-  protected move(label: LabelSetting, delta: -1 | 1): void {
-    const from = this.labels().findIndex((item) => item.id === label.id);
-    if (!this.reorder(from, from + delta)) return;
-    this.focusAfterRender(
-      `label-${label.id}-${moveFocusTarget(from + delta, this.labels().length, delta)}`,
+  protected setSort(change: SortChange): void {
+    this.sortBy.set(
+      SORT_OPTIONS.some((option) => option.value === change.value) ? change.value : 'sortOrder',
     );
+    this.sortDirection.set(change.direction);
+  }
+
+  protected moveByKey(event: Event, label: LabelSetting, from: number, to: number): void {
+    if (!this.customOrder() || this.reordering() || this.editingId() !== null) return;
+    if (!(event.target instanceof HTMLElement) || !event.target.closest('.handle')) return;
+    event.preventDefault();
+    if (this.reorder(from, to)) this.focusAfterRender(`label-${label.id}-handle`);
   }
 
   /** Moves a label, saves the order, and puts it back with a toast if saving fails. */
   private reorder(from: number, to: number): boolean {
+    if (!this.customOrder() || this.reordering() || this.editingId() !== null) return false;
     const previous = this.labels();
     const next = moveItem(previous, from, to);
     if (!next) return false;
     this.labels.set(next.map((label, index) => ({ ...label, sortOrder: index })));
     const moved = next[to];
+    this.reordering.set(true);
     this.announcement.set(`${moved.name} moved to position ${to + 1} of ${next.length}.`);
     this.api
       .reorder(next.map((label) => label.id))
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.reordering.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         error: () => {
           this.labels.set(previous);

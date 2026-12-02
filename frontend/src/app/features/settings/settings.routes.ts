@@ -24,7 +24,7 @@ export const SETTINGS_ROUTES: Routes = [
       },
       {
         path: 'config',
-        title: 'Config · HabitFlow',
+        title: 'Productivity · HabitFlow',
         loadComponent: () => import('./config/config-settings').then((m) => m.ConfigSettings),
       },
       {

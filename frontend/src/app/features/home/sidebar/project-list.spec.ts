@@ -15,6 +15,7 @@ import { ProjectList } from './project-list';
 import { sortDashboardProjects } from './sort-dashboard-projects.util';
 
 const SETTINGS_URL = `${environment.apiBaseUrl}/api/settings`;
+const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 
 /** School, Work and Personal starred, with creation and access times to sort by. */
 const STARRED: Project[] = DASHBOARD_PROJECTS.map((project) => {
@@ -39,7 +40,20 @@ describe('ProjectList (sidebar)', () => {
     )!;
   const names = () => [...page.querySelectorAll('.project .name')].map((node) => node.textContent);
   const render = () => fixture.detectChanges();
-  const sortSelect = () => page.querySelector<HTMLSelectElement>('.sort select')!;
+  const sortTrigger = () => page.querySelector<HTMLButtonElement>('.sort .trigger')!;
+  const sortDirection = () => page.querySelector<HTMLButtonElement>('.sort .direction')!;
+  const sortItems = () => [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+  ];
+
+  function chooseSort(label: string): void {
+    sortTrigger().click();
+    fixture.detectChanges();
+    sortItems()
+      .find((item) => item.textContent?.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  }
 
   function open(list: Project[] = STARRED): void {
     store = TestBed.inject(DashboardStore);
@@ -70,12 +84,13 @@ describe('ProjectList (sidebar)', () => {
     clearSettingsCache();
   });
 
-  it('lists only favorite projects, in custom order, with open-task counts', () => {
+  it('lists only favorite projects, in custom order, with open-task counts and no all-projects row', () => {
     open([...STARRED.slice(0, 3), { ...STARRED[3], isFavorite: false }]);
 
-    expect(row('All Projects').querySelector('.count')?.textContent).toBe('8');
+    expect(page.textContent).not.toContain('All Projects');
     expect(names()).toEqual(['School', 'Work']);
     expect(row('School').querySelector('.count')?.textContent).toBe('3');
+    expect(page.querySelectorAll('.project .hover-handle')).toHaveLength(2);
   });
 
   it('invites the user to star a project when none is a favorite', () => {
@@ -94,46 +109,87 @@ describe('ProjectList (sidebar)', () => {
     render();
     expect(store.filter()).toEqual({ projectId: 2 });
     expect(row('Work').getAttribute('aria-pressed')).toBe('true');
-    expect(row('All Projects').getAttribute('aria-pressed')).toBe('false');
 
     row('Work').click();
     render();
     expect(store.filter()).toEqual({});
-    expect(row('All Projects').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('starts on the saved sort and saves a new one', () => {
+  it('starts on the saved sort and saves the opposite direction with the arrow toggle', () => {
     seedSettings({ dashboardProjectSort: 'name-asc' });
     open();
-    expect(sortSelect().value).toBe('name-asc');
+    expect(sortTrigger().textContent).toContain('Name');
+    expect(sortDirection().getAttribute('aria-pressed')).toBe('false');
     expect(names()).toEqual(['Personal', 'School', 'Work']);
 
-    sortSelect().value = 'recent';
-    sortSelect().dispatchEvent(new Event('change'));
+    sortDirection().click();
     render();
     // Shown at once, before the server answers.
     expect(names()).toEqual(['Work', 'School', 'Personal']);
 
     const req = http.expectOne(SETTINGS_URL);
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ dashboardProjectSort: 'recent' });
-    req.flush({ ...DEFAULT_SETTINGS, dashboardProjectSort: 'recent' });
+    expect(req.request.body).toEqual({ dashboardProjectSort: 'name-desc' });
+    req.flush({ ...DEFAULT_SETTINGS, dashboardProjectSort: 'name-desc' });
     render();
-    expect(TestBed.inject(SettingsStore).dashboardProjectSort()).toBe('recent');
+    expect(TestBed.inject(SettingsStore).dashboardProjectSort()).toBe('name-desc');
     expect(names()).toEqual(['Work', 'School', 'Personal']);
   });
 
   it('goes back to the previous sort with a toast when saving fails', () => {
+    seedSettings({ dashboardProjectSort: 'name-asc' });
     open();
-    sortSelect().value = 'name-desc';
-    sortSelect().dispatchEvent(new Event('change'));
+    sortDirection().click();
     http.expectOne(SETTINGS_URL).flush(null, { status: 500, statusText: 'Server Error' });
     render();
 
-    expect(names()).toEqual(['School', 'Work', 'Personal']);
+    expect(names()).toEqual(['Personal', 'School', 'Work']);
     expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
       expect.objectContaining({ kind: 'error' }),
     );
+  });
+
+  it('offers sort fields with a direction toggle and saves the selected sort', () => {
+    open();
+    chooseSort('Recently accessed');
+    expect(names()).toEqual(['School', 'Work', 'Personal']);
+    expect(sortDirection().getAttribute('aria-pressed')).toBe('false');
+
+    const ascending = http.expectOne(SETTINGS_URL);
+    expect(ascending.request.body).toEqual({ dashboardProjectSort: 'recent-asc' });
+    ascending.flush({ ...DEFAULT_SETTINGS, dashboardProjectSort: 'recent-asc' });
+
+    sortDirection().click();
+    render();
+    expect(names()).toEqual(['Work', 'School', 'Personal']);
+    expect(sortDirection().getAttribute('aria-pressed')).toBe('true');
+
+    const descending = http.expectOne(SETTINGS_URL);
+    expect(descending.request.body).toEqual({ dashboardProjectSort: 'recent' });
+    descending.flush({ ...DEFAULT_SETTINGS, dashboardProjectSort: 'recent' });
+    render();
+  });
+
+  it('allows custom-order favorites to move with Alt+Down and saves project order', () => {
+    open();
+    const first = page.querySelector<HTMLElement>('.project')!;
+    first.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    render();
+
+    const req = http.expectOne(`${PROJECTS_URL}/reorder`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ projectIds: [2, 1, 3] });
+    expect(names()).toEqual(['Work', 'School', 'Personal']);
+    req.flush({
+      projects: [
+        { projectId: 2, sortOrder: 0 },
+        { projectId: 1, sortOrder: 1 },
+        { projectId: 3, sortOrder: 2 },
+      ],
+      message: 'ok',
+    });
   });
 
   it('does not offer project changes in the dashboard filter', () => {
@@ -153,7 +209,7 @@ describe('ProjectList (sidebar) with a dashboard project limit', () => {
     seedSettings({ dashboardProjectLimit: 2 });
     TestBed.configureTestingModule({
       imports: [ProjectList],
-      providers: [DashboardStore, provideRouter([])],
+      providers: [DashboardStore, provideRouter([]), provideHttpClient()],
     });
     TestBed.inject(DashboardStore).setData(STARRED, DASHBOARD_TASKS);
     TestBed.inject(ProjectsStore).setProjects(STARRED);
@@ -170,8 +226,7 @@ describe('ProjectList (sidebar) with a dashboard project limit', () => {
     expect(viewAll.textContent?.trim()).toBe('View all (3)');
     expect(viewAll.getAttribute('href')).toBe('/home?tab=projects');
     expect(viewAll.getAttribute('aria-label')).toBe('View all 3 favorite projects');
-    // All Projects still counts every open task.
-    expect(page.querySelector('button.row.all .count')?.textContent).toBe('8');
+    expect(page.textContent).not.toContain('All Projects');
   });
 
   it('keeps the list scrollable within the card', () => {
@@ -211,6 +266,14 @@ describe('sortDashboardProjects', () => {
     expect(ids(sortDashboardProjects([personal, school, work], 'recent'))).toEqual([
       'Work',
       'School',
+      'Personal',
+    ]);
+  });
+
+  it('orders recently accessed projects oldest first while keeping unopened projects last', () => {
+    expect(ids(sortDashboardProjects([personal, school, work], 'recent-asc'))).toEqual([
+      'School',
+      'Work',
       'Personal',
     ]);
   });

@@ -70,19 +70,32 @@ describe('StatusColumns', () => {
     expect(column('current')).toEqual(['Read chapter 4', 'Team stand-up notes']);
     expect(column('overdue')).toEqual(['Submit lab report', 'Reply to client email']);
     expect(column('upcoming')).toHaveLength(4);
-    expect(page.querySelector('section[aria-labelledby="col-current"] .due')?.textContent).toBe(
-      'Oct 30',
-    );
+    expect(
+      page.querySelector('section[aria-labelledby="col-current"] .due')?.textContent?.trim(),
+    ).toBe('Today');
   });
 
-  it('shows "Nothing here" for an empty column', () => {
-    store.filter.set({ priorityId: 1 });
+  it('keeps status columns independent of dashboard project and date filters', () => {
+    store.filter.set({ projectId: 1, priorityId: 1, due: '2026-10-28' });
     fixture.detectChanges();
 
-    expect(column('current')).toEqual([]);
-    expect(
-      page.querySelector('section[aria-labelledby="col-current"] .empty')?.textContent?.trim(),
-    ).toBe('Nothing here');
+    expect(column('current')).toEqual(['Read chapter 4', 'Team stand-up notes']);
+    expect(column('upcoming')).toHaveLength(4);
+    expect(column('overdue')).toHaveLength(2);
+  });
+
+  it('shows red text-only overdue dates and removes project dots from overdue rows', () => {
+    const task = (status: string) =>
+      page.querySelector<HTMLElement>(`section[aria-labelledby="col-${status}"] .task`)!;
+    const due = (status: string) => task(status).querySelector<HTMLElement>('.due')!;
+
+    expect(task('upcoming').style.background).toBe('');
+    expect(due('upcoming').classList).not.toContain('overdue');
+    expect(due('current').classList).not.toContain('overdue');
+    expect(due('overdue').classList).toContain('overdue');
+    expect(window.getComputedStyle(due('overdue')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(task('current').querySelector('.dot')).not.toBeNull();
+    expect(task('overdue').querySelector('.dot')).toBeNull();
   });
 });
 

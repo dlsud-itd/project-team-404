@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CollapseToggle } from '../../../shared/components/collapse-toggle/collapse-toggle';
 import { ViewAllLink } from '../../../shared/components/view-all-link/view-all-link';
 import { SettingsStore } from '../../settings/state/settings.store';
+import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import { DashboardStore, type Task, type TaskStatus } from '../dashboard.store';
 import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widgets.store';
 
 @Component({
   selector: 'app-status-columns',
-  imports: [ViewAllLink, CollapseToggle],
+  imports: [ViewAllLink, CollapseToggle, TaskDateLabel],
   template: `
     @for (column of columns; track column.status) {
       <section
@@ -29,13 +30,24 @@ import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widget
         <div [id]="'col-body-' + column.status" [hidden]="widgets.isCollapsed(column.status)">
           <ul class="list" tabindex="0" [attr.aria-label]="column.label + ' tasks'">
             @for (task of visible(column.status); track task.id) {
-              <li class="task">
-                <span
-                  class="dot"
-                  [style.background]="store.projectById(task.projectId)?.color ?? null"
-                ></span>
+              <li class="task" [class]="'task task--' + store.statusOf(task)">
+                @if (column.status !== 'overdue') {
+                  <span
+                    class="dot"
+                    [style.background]="store.projectById(task.projectId)?.color ?? null"
+                  ></span>
+                }
                 <span class="title">{{ task.title }}</span>
-                <span class="due">{{ shortDate(task.due) }}</span>
+                <span class="due" [class.overdue]="store.statusOf(task) === 'overdue'">
+                  @if (task.due) {
+                    <app-task-date-label
+                      [class.overdue]="store.statusOf(task) === 'overdue'"
+                      [date]="task.due"
+                    />
+                  } @else {
+                    No due date
+                  }
+                </span>
               </li>
             } @empty {
               <li class="empty">Nothing here</li>
@@ -124,6 +136,8 @@ import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widget
       display: flex;
       align-items: center;
       gap: 0.375rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: 0.375rem;
       font-size: var(--text-xs);
       font-weight: 500;
     }
@@ -142,8 +156,15 @@ import { type DashboardWidget, DashboardWidgetsStore } from '../dashboard-widget
       white-space: nowrap;
     }
     .due {
+      background: none;
       color: var(--ink-muted);
       font-size: var(--text-xs);
+      white-space: nowrap;
+      &.overdue {
+        background: none;
+        color: var(--theme-error);
+        font-weight: 600;
+      }
     }
     .empty {
       color: var(--ink-muted);
@@ -172,10 +193,5 @@ export class StatusColumns {
   /** A column's tasks, capped at the user's "tasks per dashboard widget" setting. */
   protected visible(status: TaskStatus): Task[] {
     return this.store.byStatus()[status].slice(0, this.settings.taskLimit());
-  }
-
-  protected shortDate(key: string | null): string {
-    if (!key) return 'No due date';
-    return new Date(`${key}T00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
 }

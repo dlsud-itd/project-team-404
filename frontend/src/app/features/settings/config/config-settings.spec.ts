@@ -8,18 +8,6 @@ import { DEFAULT_SETTINGS, type UserSettings } from '../types/user-settings.type
 import { ConfigSettings } from './config-settings';
 
 const URL = `${environment.apiBaseUrl}/api/settings`;
-const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
-const INBOX = {
-  id: 1,
-  name: 'Inbox',
-  description: null,
-  color: null,
-  isInbox: true,
-  isFavorite: false,
-  isArchived: false,
-  sortOrder: 0,
-};
-const THESIS = { ...INBOX, id: 7, name: 'Thesis', isInbox: false, sortOrder: 1 };
 const SAVED: UserSettings = {
   ...DEFAULT_SETTINGS,
   dashboardTaskLimit: 8,
@@ -38,7 +26,6 @@ describe('ConfigSettings', () => {
       (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
     )!;
   const tasks = () => el<HTMLInputElement>('#dashboard-task-limit')!;
-  const projects = () => el<HTMLInputElement>('#dashboard-project-limit')!;
 
   function render(): void {
     fixture.detectChanges();
@@ -58,9 +45,6 @@ describe('ConfigSettings', () => {
     page = fixture.nativeElement;
     render();
     http.expectOne(URL).flush(settings);
-    // The default-project picker lists the user's projects.
-    http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush([INBOX, THESIS]);
-    http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
     render();
   }
 
@@ -78,42 +62,77 @@ describe('ConfigSettings', () => {
     clearSettingsCache();
   });
 
-  it('shows both limits as labelled number fields filled with the saved values', () => {
+  it('shows task limits without project-limit or default-project controls', () => {
     open();
 
+    expect(text('h2')).toBe('Productivity');
     expect(text('label[for="dashboard-task-limit"]')).toBe('Tasks per dashboard widget');
-    expect(text('label[for="dashboard-project-limit"]')).toBe(
-      'Projects in the dashboard project list',
-    );
     expect(tasks().type).toBe('number');
     expect(tasks().min).toBe('1');
     expect(tasks().max).toBe('50');
     expect(tasks().value).toBe('8');
-    expect(projects().value).toBe('3');
+    expect(el('#dashboard-project-limit')).toBeNull();
+    expect(el('#default-project')).toBeNull();
     expect(tasks().getAttribute('aria-describedby')).toBe(
       'dashboard-task-limit-hint dashboard-task-limit-error',
     );
     expect(text('#dashboard-task-limit-hint')).toContain('1–50');
   });
 
+  it('lets the user configure Vacation Mode and weekly days off', () => {
+    open();
+    const vacation = el<HTMLButtonElement>('#vacation-mode')!;
+    const sunday = [...page.querySelectorAll<HTMLInputElement>('.days input')][6]!;
+
+    expect(text('#vacation-mode-heading')).toBe('Vacation mode');
+    expect(
+      [...page.querySelectorAll('.productivity-section h3')].map((heading) =>
+        heading.textContent?.trim(),
+      ),
+    ).toEqual(['Days off', 'Vacation mode']);
+    expect(page.querySelectorAll('.productivity-section')).toHaveLength(2);
+    expect(vacation.getAttribute('role')).toBe('switch');
+    expect(vacation.getAttribute('aria-checked')).toBe('false');
+    expect(
+      [...page.querySelectorAll('.days label')].map((label) => label.textContent?.trim()),
+    ).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    vacation.click();
+    render();
+    expect(vacation.getAttribute('aria-checked')).toBe('true');
+    sunday.click();
+    render();
+    button('Save').click();
+
+    const req = http.expectOne(URL);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toMatchObject({
+      vacationMode: true,
+      daysOff: [7],
+    });
+    req.flush({ ...SAVED, vacationMode: true, daysOff: [7] });
+    render();
+
+    expect(TestBed.inject(SettingsStore).settings().vacationMode).toBe(true);
+    expect(TestBed.inject(SettingsStore).settings().daysOff).toEqual([7]);
+  });
+
   it('explains where the limits apply', () => {
     open();
     expect(text('.note')).toContain('Dashboard page and the Home dashboard');
-    expect(text('#dashboard-project-limit-hint')).toContain('Projects list in the home sidebar');
   });
 
   it('steps a value with the − and + buttons, staying within 1–50', () => {
-    open({ ...SAVED, dashboardTaskLimit: 2, dashboardProjectLimit: 49 });
+    open({ ...SAVED, dashboardTaskLimit: 2 });
 
     button('Decrease tasks per dashboard widget').click();
     render();
     expect(tasks().value).toBe('1');
     expect(button('Decrease tasks per dashboard widget').disabled).toBe(true);
 
-    button('Increase projects in the dashboard project list').click();
+    button('Increase tasks per dashboard widget').click();
     render();
-    expect(projects().value).toBe('50');
-    expect(button('Increase projects in the dashboard project list').disabled).toBe(true);
+    expect(tasks().value).toBe('2');
+    expect(button('Increase tasks per dashboard widget').disabled).toBe(false);
   });
 
   it('shows validation messages and blocks Save for out-of-range or missing values', () => {
@@ -142,7 +161,7 @@ describe('ConfigSettings', () => {
   it('keeps Save off until a value changes', () => {
     open();
     expect(button('Save').disabled).toBe(true);
-    type(projects(), '3');
+    type(tasks(), '8');
     expect(button('Save').disabled).toBe(true);
   });
 
@@ -156,18 +175,20 @@ describe('ConfigSettings', () => {
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
       dashboardTaskLimit: 12,
-      dashboardProjectLimit: 3,
       // The task view limits are saved too; these are their defaults.
       listTaskLimit: 50,
       boardTaskLimit: 20,
       timelineTaskLimit: 10,
+      vacationMode: false,
+      daysOff: [],
     });
     expect(button('Saving…').disabled).toBe(true);
     req.flush({ ...SAVED, dashboardTaskLimit: 12 });
     render();
 
-    expect(text('[role="status"]')).toBe('Limits saved.');
+    expect(text('[role="status"]')).toBe('Productivity settings saved.');
     expect(TestBed.inject(SettingsStore).taskLimit()).toBe(12);
+    expect(TestBed.inject(SettingsStore).settings().dashboardProjectLimit).toBe(3);
     expect(button('Save').disabled).toBe(true);
   });
 
@@ -178,12 +199,14 @@ describe('ConfigSettings', () => {
     http.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
     render();
 
-    expect(text('[role="alert"]')).toBe("Couldn't save your limits. Please try again.");
+    expect(text('[role="alert"]')).toBe(
+      "Couldn't save your productivity settings. Please try again.",
+    );
     expect(tasks().value).toBe('12');
     expect(TestBed.inject(SettingsStore).taskLimit()).toBe(8);
   });
 
-  it('resets both limits to the defaults', () => {
+  it('resets Productivity limits and preferences to the defaults', () => {
     open();
     button('Reset to defaults').click();
 
@@ -196,13 +219,14 @@ describe('ConfigSettings', () => {
       listTaskLimit: 50,
       boardTaskLimit: 20,
       timelineTaskLimit: 10,
+      vacationMode: false,
+      daysOff: [],
     });
     req.flush(DEFAULT_SETTINGS);
     render();
 
     expect(tasks().value).toBe('5');
-    expect(projects().value).toBe('5');
-    expect(text('[role="status"]')).toBe('Limits reset to the defaults.');
+    expect(text('[role="status"]')).toBe('Productivity settings reset to the defaults.');
     expect(button('Reset to defaults').disabled).toBe(true);
   });
 
@@ -211,7 +235,6 @@ describe('ConfigSettings', () => {
     page = fixture.nativeElement;
     render();
     http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
-    for (const req of http.match((r) => r.url.startsWith(PROJECTS_URL))) req.flush([]);
     render();
 
     expect(text('[role="alert"]')).toContain("Couldn't load your settings.");
@@ -224,42 +247,5 @@ describe('ConfigSettings', () => {
     render();
     expect(el('[role="alert"]')).toBeNull();
     expect(button('Save').disabled).toBe(false);
-  });
-
-  describe('default project', () => {
-    const picker = () => el<HTMLSelectElement>('#default-project')!;
-
-    it('starts on the Inbox when no default is chosen', () => {
-      open();
-      expect(picker().selectedOptions[0].textContent?.trim()).toBe('Inbox');
-    });
-
-    it('falls back to the Inbox when the chosen project is gone', () => {
-      open({ ...SAVED, defaultProjectId: 99 });
-      expect(picker().selectedOptions[0].textContent?.trim()).toBe('Inbox');
-    });
-
-    it('saves a new default as soon as one is picked', () => {
-      open();
-      picker().value = '7';
-      picker().dispatchEvent(new Event('change'));
-      const req = http.expectOne(URL);
-      expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual({ defaultProjectId: 7 });
-      req.flush({ ...SAVED, defaultProjectId: 7 });
-      render();
-
-      expect(TestBed.inject(SettingsStore).defaultProjectId()).toBe(7);
-      expect(picker().selectedOptions[0].textContent?.trim()).toBe('Thesis');
-    });
-
-    it('clears the setting when the Inbox is picked', () => {
-      open({ ...SAVED, defaultProjectId: 7 });
-      picker().value = '1';
-      picker().dispatchEvent(new Event('change'));
-      const req = http.expectOne(URL);
-      expect(req.request.body).toEqual({ defaultProjectId: null });
-      req.flush({ ...SAVED, defaultProjectId: null });
-    });
   });
 });
