@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { DashboardStore, toDateKey, type Task } from '../dashboard.store';
+import { DashboardStore, toDateKey } from '../dashboard.store';
 
 const WEEKDAYS = [
   { short: 'Mo', long: 'Monday' },
@@ -21,9 +21,6 @@ const WEEKDAYS = [
   { short: 'Su', long: 'Sunday' },
 ];
 
-/** The dot under a day: the most urgent state among its tasks. */
-export type DayMark = 'overdue' | 'open' | 'done';
-
 interface Cell {
   /** Local date, YYYY-MM-DD. */
   key: string;
@@ -32,11 +29,12 @@ interface Cell {
   inMonth: boolean;
   today: boolean;
   selected: boolean;
-  mark: DayMark | null;
   /** Read out by screen readers, e.g. "Friday, October 30, 2 tasks". */
   label: string;
   /** Shown on hover, e.g. "2 tasks". */
   hint: string | null;
+  hasTasks: boolean;
+  overdue: boolean;
 }
 
 /** "2026-10-30" → a local Date (new Date('2026-10-30') would be read as UTC). */
@@ -117,8 +115,12 @@ export function taskCount(count: number): string {
                       (keydown)="onKey($event, cell.key)"
                     >
                       {{ cell.day }}
-                      @if (cell.mark) {
-                        <span class="mark" [attr.data-mark]="cell.mark" aria-hidden="true"></span>
+                      @if (cell.hasTasks) {
+                        <span
+                          class="mark"
+                          [class.mark--overdue]="cell.overdue"
+                          aria-hidden="true"
+                        ></span>
                       }
                     </button>
                   </span>
@@ -241,6 +243,19 @@ export function taskCount(count: number): string {
         background: var(--hover-bg);
       }
     }
+    .mark {
+      position: absolute;
+      bottom: 0.125rem;
+      left: 50%;
+      width: 0.25rem;
+      height: 0.25rem;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: var(--theme-secondary);
+      &.mark--overdue {
+        background: var(--theme-error);
+      }
+    }
     .outside {
       color: var(--theme-muted);
     }
@@ -258,25 +273,6 @@ export function taskCount(count: number): string {
     }
     .selected:not(.today) {
       background: var(--active-bg);
-    }
-    .mark {
-      position: absolute;
-      bottom: 0.125rem;
-      left: 50%;
-      width: 0.3125rem;
-      height: 0.3125rem;
-      border-radius: 50%;
-      background: var(--theme-primary);
-      transform: translateX(-50%);
-      &[data-mark='overdue'] {
-        background: var(--error);
-      }
-      &[data-mark='done'] {
-        background: var(--theme-success);
-      }
-    }
-    .today .mark {
-      background: var(--theme-surface);
     }
     .summary {
       margin-top: 0.625rem;
@@ -387,9 +383,10 @@ export class MiniCalendar {
         inMonth: date.getMonth() === first.getMonth(),
         today: key === today,
         selected: key === selected,
-        mark: this.markOf(tasks),
         label: tasks.length ? `${longDate}, ${taskCount(tasks.length)}` : longDate,
         hint: tasks.length ? taskCount(tasks.length) : null,
+        hasTasks: tasks.length > 0,
+        overdue: tasks.some((task) => !task.done && this.store.statusOf(task) === 'overdue'),
       };
     });
     return Array.from({ length: 6 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
@@ -471,13 +468,6 @@ export class MiniCalendar {
       () => this.host.nativeElement.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus(),
       { injector: this.injector },
     );
-  }
-
-  private markOf(tasks: Task[]): DayMark | null {
-    if (!tasks.length) return null;
-    const open = tasks.filter((t) => !t.done);
-    if (open.some((t) => this.store.statusOf(t) === 'overdue')) return 'overdue';
-    return open.length ? 'open' : 'done';
   }
 
   private showMonthOf(key: string): void {

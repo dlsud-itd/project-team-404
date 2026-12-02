@@ -58,6 +58,18 @@ describe('LabelSettings', () => {
     render();
   }
 
+  async function sortBy(label: string): Promise<void> {
+    el<HTMLButtonElement>('app-sort-menu .trigger')!.click();
+    render();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+      (option) => option.textContent?.trim() === label,
+    );
+    expect(item, `sort option ${label}`).toBeTruthy();
+    item!.click();
+    await fixture.whenStable();
+    render();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LabelSettings],
@@ -195,12 +207,12 @@ describe('LabelSettings', () => {
     expect(all('ul[aria-label="Labels"] .count')[1].textContent).toBe('1 task');
   });
 
-  it('reorders with Move up and Move down, saving the whole order', () => {
+  it('reorders with Alt+Down and Alt+Up on its handle, saving the whole order', () => {
     flushLists();
-    expect(byLabel('Move Planning up').disabled).toBe(true);
-    expect(byLabel('Move Reading down').disabled).toBe(true);
-
-    byLabel('Move Planning down').click();
+    const planning = el<HTMLButtonElement>('li[data-label-id="4"] .handle')!;
+    planning.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
     render();
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
     expect(text('[aria-live="polite"].visually-hidden')).toBe('Planning moved to position 2 of 3.');
@@ -212,25 +224,48 @@ describe('LabelSettings', () => {
     render();
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
 
-    byLabel('Move Reading up').click();
+    const reading = el<HTMLButtonElement>('li[data-label-id="2"] .handle')!;
+    reading.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
     render();
     expect(activeNames()).toEqual(['Errands', 'Reading', 'Planning']);
     http.expectOne(`${URL}/reorder`).flush({ labelIds: [9, 2, 4] });
   });
 
-  it('keeps focus on the move button, or its partner at the end of the list', async () => {
+  it('keeps focus on the drag handle after a keyboard reorder', async () => {
     flushLists();
-    byLabel('Move Errands up').focus();
-    byLabel('Move Errands up').click();
+    const handle = el<HTMLButtonElement>('li[data-label-id="9"] .handle')!;
+    handle.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
     render();
     await fixture.whenStable();
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Errands down');
+    expect(document.activeElement?.id).toBe('label-9-handle');
     http.expectOne(`${URL}/reorder`).flush({ labelIds: [9, 4, 2] });
+  });
+
+  it('sorts by name in either direction and only allows reordering in Custom order', async () => {
+    flushLists();
+    await sortBy('Name');
+
+    expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
+    expect(el('li[data-label-id="4"] .handle')).toBeNull();
+    expect(http.match(`${URL}/reorder`)).toHaveLength(0);
+
+    el<HTMLButtonElement>('app-sort-menu .direction')!.click();
+    render();
+    expect(activeNames()).toEqual(['Reading', 'Planning', 'Errands']);
+
+    await sortBy('Custom');
+    expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
   });
 
   it('puts the order back with an error toast when saving it fails', () => {
     flushLists();
-    byLabel('Move Planning down').click();
+    el<HTMLButtonElement>('li[data-label-id="4"] .handle')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
     render();
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
 

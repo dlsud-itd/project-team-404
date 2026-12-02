@@ -27,7 +27,7 @@ import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/ta
 import { environment } from '../../../../src/environments/environment';
 
 /**
- * Settings > Config and Settings > Preferences frontend integration tests, with the limited
+ * Settings > Productivity and Settings > Preferences frontend integration tests, with the limited
  * dashboard widgets (Sprint 5: FE-SET rows).
  *
  * The app runs through its real app shell, /login, /settings/config, /settings/preferences,
@@ -68,9 +68,16 @@ type ApiSettings = {
   userId: string;
   dashboardTaskLimit: number;
   dashboardProjectLimit: number;
+  listTaskLimit: number;
+  boardTaskLimit: number;
+  timelineTaskLimit: number;
   fontSize: string;
   fontFamily: string;
   theme: typeof DEFAULT_SETTINGS.theme;
+  vacationMode: boolean;
+  daysOff: number[];
+  defaultProjectId: number | null;
+  dashboardProjectSort: typeof DEFAULT_SETTINGS.dashboardProjectSort;
   createdAt: string;
   updatedAt: string;
 };
@@ -81,9 +88,16 @@ function settings(overrides: Partial<ApiSettings> = {}): ApiSettings {
     userId: USER.id,
     dashboardTaskLimit: 5,
     dashboardProjectLimit: 5,
+    listTaskLimit: DEFAULT_SETTINGS.listTaskLimit,
+    boardTaskLimit: DEFAULT_SETTINGS.boardTaskLimit,
+    timelineTaskLimit: DEFAULT_SETTINGS.timelineTaskLimit,
     fontSize: 'medium',
     fontFamily: 'system',
     theme: DEFAULT_SETTINGS.theme,
+    vacationMode: false,
+    daysOff: [],
+    defaultProjectId: null,
+    dashboardProjectSort: DEFAULT_SETTINGS.dashboardProjectSort,
     ...STAMPS,
     ...overrides,
   };
@@ -152,7 +166,7 @@ const PROJECTS = [
 
 const status = (code: number, statusText = 'Error') => ({ status: code, statusText });
 
-describe('Settings integration (Config, Preferences and limited dashboard widgets + API)', () => {
+describe('Settings integration (Productivity, Preferences and limited dashboard widgets + API)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let router: Router;
@@ -267,14 +281,10 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
     await harness.navigateByUrl(`/settings/${path}`);
     await settle();
     expectSettingsGet().flush(saved);
-    // Config lists the projects for its default-project picker.
-    http
-      .match((r) => r.url === PROJECTS_API && r.method === 'GET')
-      .forEach((r) => r.flush(r.request.params.get('isArchived') === 'true' ? [] : PROJECTS));
     await settle();
   }
 
-  function limitField(id: 'dashboard-task-limit' | 'dashboard-project-limit'): HTMLInputElement {
+  function limitField(id: 'dashboard-task-limit'): HTMLInputElement {
     return el<HTMLInputElement>(`#${id}`);
   }
 
@@ -456,7 +466,7 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
   // Case 3
   describe('Config', () => {
     // FE-SET-03
-    it('shows an error for 0 and 51 and blocks Save', async () => {
+    it('shows validation errors for an invalid task limit and blocks Save', async () => {
       await startSignedIn();
       await openSettings('config');
       expect(limitField('dashboard-task-limit').value).toBe('5');
@@ -467,11 +477,9 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
       expect(limitField('dashboard-task-limit').getAttribute('aria-invalid')).toBe('true');
       expect(saveButton().disabled).toBe(true);
 
-      type('#dashboard-task-limit', '3');
-      type('#dashboard-project-limit', '51');
+      type('#dashboard-task-limit', '51');
       await settle();
-      expect(text('#dashboard-task-limit-error')).toBe('');
-      expect(text('#dashboard-project-limit-error')).toBe('Choose a number from 1 to 50.');
+      expect(text('#dashboard-task-limit-error')).toBe('Choose a number from 1 to 50.');
       expect(saveButton().disabled).toBe(true);
 
       el<HTMLFormElement>('app-config-settings form').dispatchEvent(new Event('submit'));
@@ -480,12 +488,11 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
     });
 
     // FE-SET-02, FE-SET-04
-    it('saves 3 tasks and 4 projects with PATCH /settings', async () => {
+    it('saves 3 tasks with PATCH /settings', async () => {
       await startSignedIn();
       await openSettings('config');
 
       type('#dashboard-task-limit', '3');
-      type('#dashboard-project-limit', '4');
       await settle();
       expect(saveButton().disabled).toBe(false);
       await press(saveButton());
@@ -493,20 +500,20 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
       const req = expectSettingsPatch();
       expect(req.request.body).toEqual({
         dashboardTaskLimit: 3,
-        dashboardProjectLimit: 4,
         // The task view limits are saved too; these are their defaults.
         listTaskLimit: 50,
         boardTaskLimit: 20,
         timelineTaskLimit: 10,
+        vacationMode: false,
+        daysOff: [],
       });
-      req.flush(settings({ dashboardTaskLimit: 3, dashboardProjectLimit: 4, updatedAt: NOW }));
+      req.flush(settings({ dashboardTaskLimit: 3, updatedAt: NOW }));
       await settle();
 
-      expect(text('.form-notice')).toBe('Limits saved.');
+      expect(text('.form-notice')).toBe('Productivity settings saved.');
       expect(limitField('dashboard-task-limit').value).toBe('3');
-      expect(limitField('dashboard-project-limit').value).toBe('4');
       expect(cached()).toEqual(
-        expect.objectContaining({ dashboardTaskLimit: 3, dashboardProjectLimit: 4 }),
+        expect.objectContaining({ dashboardTaskLimit: 3, dashboardProjectLimit: 5 }),
       );
     });
   });
@@ -577,13 +584,14 @@ describe('Settings integration (Config, Preferences and limited dashboard widget
         listTaskLimit: 50,
         boardTaskLimit: 20,
         timelineTaskLimit: 10,
+        vacationMode: false,
+        daysOff: [],
       });
       req.flush(settings({ updatedAt: NOW }));
       await settle();
 
-      expect(text('.form-notice')).toBe('Limits reset to the defaults.');
+      expect(text('.form-notice')).toBe('Productivity settings reset to the defaults.');
       expect(limitField('dashboard-task-limit').value).toBe('5');
-      expect(limitField('dashboard-project-limit').value).toBe('5');
       expect(button('Reset to defaults')?.disabled).toBe(true);
     });
   });

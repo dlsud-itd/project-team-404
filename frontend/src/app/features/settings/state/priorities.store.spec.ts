@@ -60,8 +60,12 @@ describe('PrioritiesStore', () => {
     expect(store.legacyName(1)).toBeUndefined();
     expect(store.nameOf(13)).toBe('High');
     expect(store.colorOf(11)).toBe('#6E9F79');
+    expect(store.checkboxColorOf(11)).toBe('#6E9F79');
+    expect(store.toneOf(11).accent).toBe('var(--priority-low-accent)');
     // A level without a color, or one that no longer exists, gets the neutral swatch.
     expect(store.colorOf(13)).toBe('#A8A29E');
+    expect(store.checkboxColorOf(13)).toBe('var(--priority-high-accent)');
+    expect(store.checkboxColorOf(99)).toBe('var(--priority-none-accent)');
     expect(store.nameOf(99)).toBe('No priority');
   });
 

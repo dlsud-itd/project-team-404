@@ -106,11 +106,18 @@ describe('TasksPage', () => {
     expect(element('li.task .title')?.textContent).toContain(TASK.title);
     expect(element('li.task .project')?.textContent).toContain('Design');
     expect(element<HTMLElement>('li.task .swatch')?.style.background).toBe('rgb(37, 99, 235)');
-    // Priority is the row's tint and left accent, named by its tooltip, not a tag.
-    expect(element('li.task .priority')).toBeNull();
+    expect(element('li.task .priority')?.textContent?.trim()).toBe('High');
+    expect(element<HTMLElement>('li.task .priority-dot')?.style.background).toBe(
+      'rgb(216, 74, 74)',
+    );
     expect(element('li.task')?.getAttribute('title')).toBe('Priority: High');
-    expect(element('li.task')?.classList).toContain('priority-tint');
     expect(element('li.task app-created-updated-timestamps')).toBeNull();
+    expect(element('li.task')?.classList).not.toContain('priority-tint');
+    const task = element<HTMLElement>('li.task')!;
+    expect(task.style.getPropertyValue('--priority-bg')).toBe('');
+    expect(
+      element<HTMLInputElement>('.task-checkbox')?.style.getPropertyValue('--priority-accent'),
+    ).toBe('#D84A4A');
     expect(element('app-priority-legend')).toBeTruthy();
   });
 

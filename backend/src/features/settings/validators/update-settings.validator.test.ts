@@ -41,8 +41,40 @@ describe('updateSettingsValidator default project and dashboard sort', () => {
     ).toBe(false);
   });
 
+  describe('updateSettingsValidator streak pauses', () => {
+    it('accepts Vacation Mode and unique ISO weekdays for days off', () => {
+      expect(
+        updateSettingsValidator.safeParse({
+          vacationMode: true,
+          daysOff: [6, 7],
+        }).success
+      ).toBe(true);
+    });
+
+    it('rejects invalid and duplicate days off', () => {
+      expect(updateSettingsValidator.safeParse({ daysOff: [0] }).success).toBe(
+        false
+      );
+      expect(
+        updateSettingsValidator.safeParse({ daysOff: [1, 1] }).success
+      ).toBe(false);
+    });
+
+    it('accepts an empty days-off list to clear the preference', () => {
+      expect(updateSettingsValidator.safeParse({ daysOff: [] }).success).toBe(
+        true
+      );
+    });
+  });
+
   it('accepts only the known dashboard sorts', () => {
-    for (const sort of ['custom', 'name-asc', 'recent', 'created-asc']) {
+    for (const sort of [
+      'custom',
+      'name-asc',
+      'recent',
+      'recent-asc',
+      'created-asc',
+    ]) {
       expect(
         updateSettingsValidator.safeParse({ dashboardProjectSort: sort })
           .success

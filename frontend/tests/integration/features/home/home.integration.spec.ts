@@ -164,17 +164,21 @@ describe('Home integration (live dashboard APIs)', () => {
     expect(text('app-all-tasks a.view-all')).toBe('View all (9)');
   });
 
-  it('filters backend tasks by project and priority', async () => {
+  it('keeps status columns date-based while project and priority filters narrow All Tasks', async () => {
     await openHome();
     await click(projectRow('School'));
 
-    expect(column('overdue')).toEqual(['Submit lab report']);
+    expect(column('overdue')).toEqual(['Submit lab report', 'Reply to client email']);
+    expect(column('current')).toEqual(['Read chapter 4', 'Team stand-up notes']);
+    expect(column('upcoming')).toHaveLength(4);
     // Priority sort: Task 6 (Study for quiz, p1) comes before Task 3 (Read chapter 4, p2).
     expect(allTasks()).toEqual(['Submit lab report', 'Study for quiz', 'Read chapter 4']);
 
     await click(projectRow('School'));
     await click(priorityRow('High'));
-    expect(column('overdue')).toEqual(['Submit lab report']);
+    expect(column('overdue')).toEqual(['Submit lab report', 'Reply to client email']);
+    expect(column('current')).toEqual(['Read chapter 4', 'Team stand-up notes']);
+    expect(column('upcoming')).toHaveLength(4);
     expect(allTasks()).toEqual(['Submit lab report', 'Study for quiz', 'Prepare sprint demo']);
   });
 
@@ -182,6 +186,9 @@ describe('Home integration (live dashboard APIs)', () => {
     await openHome();
     await click(el<HTMLButtonElement>('app-mini-calendar [data-date="2026-10-30"]'));
 
+    expect(column('overdue')).toEqual(['Submit lab report', 'Reply to client email']);
+    expect(column('current')).toEqual(['Read chapter 4', 'Team stand-up notes']);
+    expect(column('upcoming')).toHaveLength(4);
     expect(allTasks()).toEqual(['Read chapter 4', 'Team stand-up notes', 'Gym session']);
     expect(text('.summary')).toContain('2 tasks to do, 1 done');
   });

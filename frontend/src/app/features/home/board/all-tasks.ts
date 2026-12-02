@@ -29,6 +29,7 @@ import { CollapseToggle } from '../../../shared/components/collapse-toggle/colla
 import { mapTaskError } from '../../tasks/task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { StreakBadge } from '../../tasks/task-streaks/components/streak-badge/streak-badge';
+import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import { ArchiveAction } from '../../archive/components/archive-action/archive-action';
 import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
 import {
@@ -55,6 +56,7 @@ const TASK_MENU_POSITIONS: ConnectedPosition[] = [
     PriorityLegend,
     ViewAllLink,
     StreakBadge,
+    TaskDateLabel,
     ArchiveAction,
     CollapseToggle,
   ],

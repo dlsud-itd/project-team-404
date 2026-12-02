@@ -5,7 +5,7 @@ import { createLabelOrganizationRouter } from './label-organization/label-organi
 
 export function createLabelsRouter(sessionService: SessionService): Router {
   const router = Router();
-  router.use(createLabelCrudRouter(sessionService));
   router.use(createLabelOrganizationRouter(sessionService));
+  router.use(createLabelCrudRouter(sessionService));
   return router;
 }

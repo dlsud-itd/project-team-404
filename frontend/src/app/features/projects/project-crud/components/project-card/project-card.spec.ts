@@ -130,12 +130,12 @@ describe('ProjectCard', () => {
     expect(menuItem('Archive')).toBeUndefined();
   });
 
-  it('shows the Inbox as the default until another project is chosen', () => {
+  it('does not render a Default badge on the Inbox or a project', () => {
     render(INBOX);
-    expect(page.textContent).toContain('Default');
+    expect(el('.badge')).toBeNull();
 
     render(CAPSTONE);
-    expect(page.textContent).not.toContain('Default');
+    expect(el('.badge')).toBeNull();
   });
 
   it('saves the project as the default for new tasks', () => {
@@ -150,7 +150,7 @@ describe('ProjectCard', () => {
     fixture.detectChanges();
 
     expect(store.defaultProject()?.projectId).toBe(10);
-    expect(page.textContent).toContain('Default');
+    expect(el('.badge')).toBeNull();
   });
 
   it('stars the project, which pins it to the dashboard', () => {

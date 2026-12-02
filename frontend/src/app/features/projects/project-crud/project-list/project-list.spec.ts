@@ -3,11 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
+import { SettingsStore } from '../../../settings/state/settings.store';
+import { clearSettingsCache } from '../../../settings/testing/settings-cache';
+import { DEFAULT_SETTINGS } from '../../../settings/types/user-settings.types';
 import type { Project } from '../../shared/types/project.types';
 import { ProjectList } from './project-list';
 import { apiProject } from '../../testing/helpers/api-project';
 
 const URL = `${environment.apiBaseUrl}/api/projects`;
+const SETTINGS_URL = `${environment.apiBaseUrl}/api/settings`;
 const base: Project = {
   projectId: 1,
   name: 'Inbox',
@@ -58,7 +62,14 @@ describe('ProjectList', () => {
     render();
   }
 
+  function setDefaultProject(projectId: number): void {
+    TestBed.inject(SettingsStore).save({ defaultProjectId: projectId }).subscribe();
+    http.expectOne(SETTINGS_URL).flush({ ...DEFAULT_SETTINGS, defaultProjectId: projectId });
+    render();
+  }
+
   beforeEach(async () => {
+    clearSettingsCache();
     await TestBed.configureTestingModule({
       imports: [ProjectList],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -69,28 +80,60 @@ describe('ProjectList', () => {
     render();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    clearSettingsCache();
+  });
 
   it('shows a loading state until the list arrives', () => {
     expect(text('[role="status"]')).toBe('Loading projects…');
 
     loadWith([INBOX]);
 
-    expect(el('.status')).toBeNull();
+    expect(el('[role="status"]')).toBeNull();
   });
 
-  it('shows the Inbox on top, then Favorites and My projects, and hides archived projects', () => {
+  it('shows the fallback Inbox as the Default project, then Favorites and My projects', () => {
     loadWith([CAPSTONE, OLD, GYM, INBOX]);
 
     expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone']);
-    expect(page.querySelector('app-project-card.inbox')).toBe(
-      page.querySelector('app-project-card'),
-    );
+    expect(page.querySelector('app-project-card.inbox')).toBeNull();
+    expect(
+      page.querySelector('section[aria-labelledby="default-project-heading"] article.inbox'),
+    ).not.toBeNull();
+    expect(
+      page.querySelector(
+        'section[aria-labelledby="default-project-heading"] article.default-entry',
+      ),
+    ).not.toBeNull();
+    expect(text('#default-project-heading')).toBe('Default project');
+    expect(el('#default-project-note')).toBeNull();
     expect(text('#favorites-heading')).toBe('Favorites');
     expect(cardNames('section[aria-labelledby="favorites-heading"]')).toEqual(['Gym']);
     expect(text('#projects-heading')).toBe('My projects');
     expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Capstone']);
     expect(page.textContent).not.toContain('Old class');
+  });
+
+  it('puts Inbox in My projects when another project is selected as default', () => {
+    loadWith([CAPSTONE, OLD, GYM, INBOX]);
+    setDefaultProject(CAPSTONE.projectId);
+
+    expect(cardNames('section[aria-labelledby="default-project-heading"]')).toEqual(['Capstone']);
+    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox']);
+    expect(
+      page.querySelector('section[aria-labelledby="default-project-heading"] .default-entry'),
+    ).not.toBeNull();
+    expect(page.querySelector('.badge')).toBeNull();
+    expect(
+      page.querySelector('section[aria-labelledby="projects-heading"] app-project-card.inbox'),
+    ).not.toBeNull();
+    expect(page.querySelectorAll('app-project-card.inbox')).toHaveLength(1);
+    expect(
+      page.querySelector(
+        'section[aria-labelledby="default-project-heading"] app-project-card.inbox',
+      ),
+    ).toBeNull();
   });
 
   it('leaves out the Favorites section when there are no favorites', () => {

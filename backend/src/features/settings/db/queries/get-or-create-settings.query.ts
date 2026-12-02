@@ -12,6 +12,8 @@ export async function getOrCreateSettings(userId: string) {
       fontFamily: 'system',
       theme: DEFAULT_THEME_SETTINGS,
       themeSaved: false,
+      vacationMode: false,
+      daysOff: [],
     },
     update: {},
   });

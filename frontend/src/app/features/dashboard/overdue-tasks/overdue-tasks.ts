@@ -15,7 +15,8 @@ import { SettingsStore } from '../../settings/state/settings.store';
 import { ProjectService } from '../../projects/project-crud/services/project.service';
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
 import type { Task } from '../../tasks/shared/types/task.types';
-import { formatDate, userTimeZone } from '../../tasks/task-scheduling/utils/date-format.util';
+import { instantToDate, userTimeZone } from '../../tasks/task-scheduling/utils/date-format.util';
+import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import {
   DASHBOARD_NOW,
   DashboardService,
@@ -31,7 +32,7 @@ const FALLBACK_DOT_COLOR = '#bbb';
 /** Open tasks whose end date has passed, oldest first, on the dashboard. */
 @Component({
   selector: 'app-overdue-tasks',
-  imports: [RouterLink, OverdueBadge, ViewAllLink],
+  imports: [RouterLink, OverdueBadge, ViewAllLink, TaskDateLabel],
   templateUrl: './overdue-tasks.html',
   styleUrl: './overdue-tasks.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +58,9 @@ export class OverdueTasks implements OnInit {
   protected readonly loadedAt = signal(new Date(0));
 
   protected readonly timeZone = computed(() => userTimeZone(this.session.currentUser()?.timezone));
+  protected readonly today = computed(() =>
+    instantToDate(this.loadedAt().toISOString(), this.timeZone()),
+  );
   protected readonly countLabel = computed(() => {
     const count = this.total();
     return `${count} overdue ${count === 1 ? 'task' : 'tasks'}`;
@@ -89,11 +93,6 @@ export class OverdueTasks implements OnInit {
 
   protected dotColor(task: Task): string {
     return this.projects.byId(task.projectId)?.color ?? FALLBACK_DOT_COLOR;
-  }
-
-  protected endDateLabel(task: Task): string {
-    if (!task.dueDate) return '';
-    return formatDate(task.dueDate, this.loadedAt());
   }
 
   /** Tasks whose project was deleted have no page to edit them on. */

@@ -10,7 +10,7 @@ describe('DashboardStore', () => {
   const titles = (tasks: { title: string }[]) => tasks.map((item) => item.title);
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers();
     vi.setSystemTime(NOW);
     TestBed.configureTestingModule({ providers: [DashboardStore] });
     store = TestBed.inject(DashboardStore);
@@ -27,6 +27,15 @@ describe('DashboardStore', () => {
   it('formats dates as local YYYY-MM-DD keys', () => {
     expect(toDateKey(new Date(2026, 0, 5))).toBe('2026-01-05');
     expect(store.today()).toBe('2026-10-30');
+  });
+
+  it('updates task statuses when the current date changes while the dashboard is open', () => {
+    store.setData(DASHBOARD_PROJECTS, DASHBOARD_TASKS);
+    vi.setSystemTime(new Date(2026, 9, 31, 0, 1, 0));
+    vi.advanceTimersByTime(60_000);
+
+    expect(store.today()).toBe('2026-10-31');
+    expect(titles(store.byStatus().overdue)).toContain('Read chapter 4');
   });
 
   it('derives counts and statuses from loaded API models', () => {

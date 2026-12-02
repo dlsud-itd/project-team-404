@@ -15,14 +15,11 @@ import { SessionService } from '../../../auth/session/session.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import type { Task } from '../../shared/types/task.types';
+import { TaskDateLabel } from '../../shared/components/task-date-label/task-date-label';
 import { availableOnLabel, occurrenceAvailableOn } from '../../shared/utils/occurrence-due.util';
 import { mapTaskError } from '../../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../task-crud/services/task.service';
-import {
-  formatDate,
-  instantToDate,
-  userTimeZone,
-} from '../../task-scheduling/utils/date-format.util';
+import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../task-scheduling/utils/recurrence-label.util';
 import { StreakBadge } from '../../task-streaks/components/streak-badge/streak-badge';
 import type { TableColumn, TableSort } from '../types/task-view.types';
@@ -39,9 +36,8 @@ interface TableRow {
   done: boolean;
   project: string;
   priority: string;
-  priorityColor: string | null;
-  scheduled: string | null;
-  due: string | null;
+  priorityColor: string;
+  checkboxColor: string;
   recurrence: string | null;
   status: 'Done' | 'Overdue' | 'To do';
   /** "Available on Nov 22" while a repeat can't be completed yet. */
@@ -58,7 +54,7 @@ const INTERACTIVE = 'a, button, input, label, select, textarea, [tabindex]';
  */
 @Component({
   selector: 'app-table-view',
-  imports: [RouterLink, StreakBadge],
+  imports: [RouterLink, StreakBadge, TaskDateLabel],
   templateUrl: './table-view.html',
   styleUrl: './table-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,9 +75,11 @@ export class TableView {
   protected readonly busy = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<string | null>(null);
 
+  protected readonly today = computed(() =>
+    instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
+  );
   protected readonly rows = computed<TableRow[]>(() => {
-    const timeZone = userTimeZone(this.session.currentUser()?.timezone);
-    const today = instantToDate(new Date().toISOString(), timeZone);
+    const today = this.today();
     return this.tasks().map((task) => {
       const done = task.completedAt !== null;
       const availableOn = occurrenceAvailableOn(
@@ -93,9 +91,8 @@ export class TableView {
         done,
         project: this.projects.byId(task.projectId)?.name ?? 'Inbox',
         priority: this.priorities.nameOf(task.priorityId),
-        priorityColor: this.priorities.toneOf(task.priorityId).accent,
-        scheduled: task.scheduledDate ? formatDate(task.scheduledDate) : null,
-        due: task.dueDate ? formatDate(task.dueDate) : null,
+        priorityColor: this.priorities.checkboxColorOf(task.priorityId),
+        checkboxColor: this.priorities.checkboxColorOf(task.priorityId),
         recurrence: recurrenceSummary(
           task.recurrence,
           task.recurrenceDays,

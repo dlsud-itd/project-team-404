@@ -28,7 +28,7 @@
 
 .table {
   width: 100%;
-  min-width: 68rem;
+  min-width: 66rem;
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-sm);
@@ -59,10 +59,7 @@ tbody tr:last-child > * {
   border-bottom: 0;
 }
 
-/*
- * The title stays in view while the other columns scroll past it. Its left edge carries the
- * task's priority color, the same accent priority gets everywhere else in the app.
- */
+/* The title stays in view while the other columns scroll past it. */
 .col-title {
   position: sticky;
   left: 0;
@@ -75,9 +72,7 @@ tbody tr:last-child > * {
 }
 
 tbody .col-title {
-  box-shadow:
-    inset 3px 0 0 var(--priority-color, var(--priority-none-accent)),
-    1px 0 0 var(--divider);
+  box-shadow: 1px 0 0 var(--divider);
 }
 
 thead .col-title {
@@ -160,20 +155,11 @@ tbody th {
 /* Centered on the 24px first line of the title. */
 .check {
   flex: none;
-  width: 1rem;
-  height: 1rem;
   margin: 0.25rem 0 0;
-  accent-color: var(--theme-primary);
   cursor: pointer;
 
   &:disabled {
     cursor: not-allowed;
-  }
-
-  @media (pointer: coarse) {
-    width: 1.25rem;
-    height: 1.25rem;
-    margin-top: 0.125rem;
   }
 }
 
@@ -206,7 +192,7 @@ tbody th {
   line-height: 1rem;
 }
 
-/* Priority, labels and status share one shape: a small color dot before plain text. */
+/* Labels and status use a small color dot before plain text. */
 .dot {
   flex: none;
   width: 0.5rem;
@@ -215,15 +201,23 @@ tbody th {
   background: currentColor;
 }
 
-.priority,
 .status {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.priority .dot {
-  background: var(--priority-color, var(--priority-none-accent));
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.priority-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
 }
 
 .labels {

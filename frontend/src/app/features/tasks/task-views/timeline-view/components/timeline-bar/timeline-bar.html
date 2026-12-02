@@ -15,6 +15,7 @@
     type="button"
     class="check"
     role="checkbox"
+    [style.--priority-accent]="priorityAccent()"
     [attr.aria-checked]="bar().isDone"
     [attr.aria-label]="checkLabel()"
     [attr.aria-busy]="busy() || null"

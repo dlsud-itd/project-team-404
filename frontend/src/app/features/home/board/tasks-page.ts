@@ -46,6 +46,7 @@ import {
   occurrenceAvailableOn,
 } from '../../tasks/shared/utils/occurrence-due.util';
 import { StreakBadge } from '../../tasks/task-streaks/components/streak-badge/streak-badge';
+import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import { BoardView } from '../../tasks/task-views/board-view/board-view';
 import { toBoardFilter } from '../../tasks/task-views/board-view/services/task-board.service';
 import type { BoardFilter } from '../../tasks/task-views/board-view/types/task-board.types';
@@ -71,6 +72,7 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     TaskFilterBar,
     SortMenu,
     StreakBadge,
+    TaskDateLabel,
     BoardView,
     TimelineView,
     ViewSwitcher,
@@ -160,6 +162,9 @@ export class TasksPage {
   });
   /** The board's or timeline's filters; a new object reloads it. */
   protected readonly boardFilter = signal<BoardFilter>({});
+  protected readonly today = computed(() =>
+    instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
+  );
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -337,21 +342,8 @@ export class TasksPage {
     };
   };
 
-  protected formatDueDate(dueDate: string | null): string {
-    if (!dueDate) return 'No due date';
-    const [year, month, day] = dueDate.split('-').map(Number);
-    return new Date(year, month - 1, day).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      ...(year === new Date().getFullYear() ? {} : { year: 'numeric' }),
-    });
-  }
-
   protected isOverdue(task: Task): boolean {
-    if (task.completedAt || !task.dueDate) return false;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    return task.dueDate < today;
+    return !task.completedAt && task.dueDate !== null && task.dueDate < this.today();
   }
 
   private setBusy(taskId: number, busy: boolean): void {

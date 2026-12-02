@@ -16,6 +16,8 @@ const record: UserSettingsRecord = {
   listTaskLimit: 50,
   boardTaskLimit: 20,
   timelineTaskLimit: 10,
+  vacationMode: false,
+  daysOff: [],
   createdAt: new Date('2026-11-29T00:00:00.000Z'),
   updatedAt: new Date('2026-11-29T00:00:00.000Z'),
 };

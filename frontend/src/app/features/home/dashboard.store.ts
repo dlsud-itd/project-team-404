@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import type { Project as ApiProject } from '../projects/shared/types/project.types';
 import type { Task as ApiTask } from '../tasks/shared/types/task.types';
 import type { TaskRecurrence } from '../tasks/task-scheduling/types/task-scheduling.types';
@@ -73,6 +73,7 @@ function fromApiTask(task: ApiTask): Task {
 
 @Injectable()
 export class DashboardStore {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly projectList = signal<Project[]>([]);
   private readonly taskList = signal<Task[]>([]);
 
@@ -97,7 +98,7 @@ export class DashboardStore {
       done: [],
       unscheduled: [],
     };
-    for (const task of this.filteredTasks()) groups[this.statusOf(task)].push(task);
+    for (const task of this.taskList()) groups[this.statusOf(task)].push(task);
     return groups;
   });
 
@@ -141,6 +142,14 @@ export class DashboardStore {
     }
     return counts;
   });
+
+  constructor() {
+    const timer = setInterval(() => {
+      const current = toDateKey(new Date());
+      if (this.today() !== current) this.today.set(current);
+    }, 60_000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
 
   /** Open tasks per priority level id. */
   readonly priorityCounts = computed(() => {

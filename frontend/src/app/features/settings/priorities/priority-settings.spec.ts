@@ -49,6 +49,18 @@ describe('PrioritySettings', () => {
     render();
   }
 
+  async function sortBy(label: string): Promise<void> {
+    el<HTMLButtonElement>('app-sort-menu .trigger')!.click();
+    render();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+      (option) => option.textContent?.trim() === label,
+    );
+    expect(item, `sort option ${label}`).toBeTruthy();
+    item!.click();
+    await fixture.whenStable();
+    render();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PrioritySettings],
@@ -162,11 +174,11 @@ describe('PrioritySettings', () => {
     expect(byLabel('Set Medium as default')).toBeTruthy();
   });
 
-  it('reorders with the keyboard buttons and keeps the new order everywhere', () => {
+  it('reorders with Alt+Up on its handle and keeps the new order everywhere', () => {
     open();
-    expect(byLabel('Move Low up').disabled).toBe(true);
-
-    byLabel('Move High up').click();
+    el<HTMLButtonElement>('li[data-priority-id="13"] .handle')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
     render();
     expect(names()).toEqual(['Low', 'High', 'Medium']);
     expect(
@@ -181,9 +193,27 @@ describe('PrioritySettings', () => {
     req.flush({ priorityIds: [11, 13, 12] });
   });
 
+  it('sorts by name in either direction and disables custom ordering until selected', async () => {
+    open();
+    await sortBy('Name');
+
+    expect(names()).toEqual(['High', 'Low', 'Medium']);
+    expect(el('li[data-priority-id="11"] .handle')).toBeNull();
+    http.expectNone(`${URL}/reorder`);
+
+    el<HTMLButtonElement>('app-sort-menu .direction')!.click();
+    render();
+    expect(names()).toEqual(['Medium', 'Low', 'High']);
+
+    await sortBy('Custom');
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+  });
+
   it('rolls the order back with an error toast when saving it fails', () => {
     open();
-    byLabel('Move Low down').click();
+    el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
     render();
     expect(names()).toEqual(['Medium', 'Low', 'High']);
 
@@ -259,7 +289,9 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
     expect(page.textContent).toContain('Archive');
 
-    byLabel('Move Low down').click();
+    el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
     render();
     const req = http.expectOne(`${URL}/reorder`);
     expect(req.request.body).toEqual({ priorityIds: [12, 11, 13, 14] });

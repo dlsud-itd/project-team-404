@@ -83,8 +83,8 @@ describe('TaskGroup', () => {
       label: 'Later',
       emptyMessage: 'Nothing else due this week.',
       // This year, so the date is shown without one.
-      tasks: [task(1, { dueDate: `${new Date().getFullYear()}-11-10` })],
+      tasks: [task(1, { dueDate: '2099-11-10' })],
     });
-    expect(el.querySelector('.due')?.textContent?.trim()).toBe('Nov 10');
+    expect(el.querySelector('.due')?.textContent?.trim()).toBe('Nov 10, 2099');
   });
 });

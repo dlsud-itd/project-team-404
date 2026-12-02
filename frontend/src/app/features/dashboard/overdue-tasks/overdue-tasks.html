@@ -27,7 +27,11 @@
               <span class="title" [title]="task.title">{{ task.title }}</span>
             }
             <span class="when">
-              <span class="due">{{ endDateLabel(task) }}</span>
+              @if (task.dueDate; as endDate) {
+                <span class="due">
+                  <app-task-date-label class="overdue" [date]="endDate" [today]="today()" />
+                </span>
+              }
               @if (task.dueDate; as endDate) {
                 <app-overdue-badge [endDate]="endDate" [now]="loadedAt()" [timeZone]="timeZone()" />
               }

@@ -19,6 +19,7 @@ export const DASHBOARD_PROJECT_SORTS = [
   'name-asc',
   'name-desc',
   'recent',
+  'recent-asc',
   'created-desc',
   'created-asc',
 ] as const;
@@ -73,4 +74,6 @@ export type UpdateSettingsInput = Partial<{
   theme: ThemeSettings;
   defaultProjectId: number | null;
   dashboardProjectSort: DashboardProjectSort;
+  vacationMode: boolean;
+  daysOff: number[];
 }>;

@@ -1,11 +1,15 @@
 import { prisma } from '../../../../shared/db/prisma.client';
 import { DEFAULT_THEME_SETTINGS, type UpdateSettingsInput } from '../../types';
+import {
+  addDays,
+  localDateString,
+} from '../../../tasks/task-streaks/streak.util';
 
 export async function updateSettings(
   userId: string,
   input: UpdateSettingsInput
 ) {
-  return prisma.userSetting.upsert({
+  const upsertInput = {
     where: { userId },
     create: {
       userId,
@@ -20,6 +24,8 @@ export async function updateSettings(
       themeSaved: input.theme !== undefined,
       defaultProjectId: input.defaultProjectId ?? null,
       dashboardProjectSort: input.dashboardProjectSort ?? 'custom',
+      vacationMode: input.vacationMode ?? false,
+      daysOff: input.daysOff ?? [],
     },
     update: {
       ...(input.dashboardTaskLimit !== undefined
@@ -50,6 +56,53 @@ export async function updateSettings(
       ...(input.dashboardProjectSort !== undefined
         ? { dashboardProjectSort: input.dashboardProjectSort }
         : {}),
+      ...(input.vacationMode !== undefined
+        ? { vacationMode: input.vacationMode }
+        : {}),
+      ...(input.daysOff !== undefined ? { daysOff: input.daysOff } : {}),
     },
+  };
+
+  if (input.vacationMode === undefined) {
+    return prisma.userSetting.upsert(upsertInput);
+  }
+
+  return prisma.$transaction(async (transaction) => {
+    const previous = await transaction.userSetting.findUnique({
+      where: { userId },
+      select: { vacationMode: true },
+    });
+    const settings = await transaction.userSetting.upsert(upsertInput);
+    if ((previous?.vacationMode ?? false) === input.vacationMode)
+      return settings;
+
+    const owner = await transaction.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    const today = localDateString(owner?.timezone ?? 'UTC');
+    if (input.vacationMode) {
+      await transaction.userVacationPeriod.create({
+        data: { userId, startedOn: dateValue(today) },
+      });
+    } else {
+      const active = await transaction.userVacationPeriod.findFirst({
+        where: { userId, endedOn: null },
+        orderBy: { startedOn: 'desc' },
+      });
+      if (active) {
+        const start = active.startedOn.toISOString().slice(0, 10);
+        const endedOn = today <= start ? addDays(start, 1) : today;
+        await transaction.userVacationPeriod.update({
+          where: { id: active.id },
+          data: { endedOn: dateValue(endedOn) },
+        });
+      }
+    }
+    return settings;
   });
+}
+
+function dateValue(date: string): Date {
+  return new Date(`${date}T00:00:00.000Z`);
 }

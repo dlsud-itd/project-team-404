@@ -30,9 +30,16 @@
   @if (firstLoad()) {
     <p class="status" role="status">Loading projects…</p>
   } @else if (store.loaded()) {
-    @if (sections().inbox; as inbox) {
-      <app-project-card class="inbox" [project]="inbox" />
-    }
+    <section class="group" aria-labelledby="default-project-heading">
+      <h2 id="default-project-heading">Default project</h2>
+      @if (defaultProject(); as project) {
+        <app-project-card [project]="project" [defaultEntry]="true" />
+      } @else {
+        <p id="default-project-note" class="status">
+          New tasks go to your Inbox until you choose a default project.
+        </p>
+      }
+    </section>
 
     @if (customOrder()) {
       <p class="hint">
@@ -53,14 +60,21 @@
 
     <section class="group" aria-labelledby="projects-heading">
       <h2 id="projects-heading">My projects</h2>
+      @if (showInboxInMyProjects()) {
+        @if (sections().inbox; as inbox) {
+          <app-project-card class="inbox" [project]="inbox" />
+        }
+      }
       @if (sections().active.length) {
         <ng-container
           [ngTemplateOutlet]="reorderable"
           [ngTemplateOutletContext]="{ $implicit: sections().active, group: 'active' }"
         />
-      } @else if (!sections().favorites.length) {
+      } @else if (!showInboxInMyProjects() && !defaultProject() && !sections().favorites.length) {
         <ng-container [ngTemplateOutlet]="onlyInbox" />
-      } @else {
+      } @else if (!showInboxInMyProjects() && defaultProject()) {
+        <p class="status">No other projects to show.</p>
+      } @else if (!showInboxInMyProjects()) {
         <p class="status">Every project is a favorite.</p>
       }
     </section>

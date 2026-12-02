@@ -58,6 +58,7 @@ describe('TimelineBar', () => {
     expect(check().getAttribute('role')).toBe('checkbox');
     expect(check().getAttribute('aria-checked')).toBe('false');
     expect(check().getAttribute('aria-label')).toBe('Mark Draft recap done');
+    expect(check().style.getPropertyValue('--priority-accent')).toBe('#D59B38');
     expect(
       check().compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

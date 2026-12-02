@@ -4,7 +4,7 @@ import type { DashboardProjectSort } from '../../settings/types/user-settings.ty
 const byCustomOrder = (a: Project, b: Project) =>
   a.sortOrder - b.sortOrder || a.projectId - b.projectId;
 
-const time = (iso: string | null | undefined) => (iso ? Date.parse(iso) || 0 : 0);
+const time = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Number.NaN);
 
 /**
  * The dashboard's favorite projects in the chosen order. "Custom" is the drag order from the
@@ -27,18 +27,27 @@ export function sortDashboardProjects(
           b.name.localeCompare(a.name, undefined, { sensitivity: 'base' }) || byCustomOrder(a, b),
       );
     case 'recent':
-      return list.sort(
-        (a, b) => time(b.lastAccessedAt) - time(a.lastAccessedAt) || byCustomOrder(a, b),
-      );
+      return list.sort((a, b) => byRecentAccess(a, b, 'desc'));
+    case 'recent-asc':
+      return list.sort((a, b) => byRecentAccess(a, b, 'asc'));
     case 'created-desc':
       return list.sort(
-        (a, b) => time(b.createdAt) - time(a.createdAt) || b.projectId - a.projectId,
+        (a, b) => (time(b.createdAt) || 0) - (time(a.createdAt) || 0) || b.projectId - a.projectId,
       );
     case 'created-asc':
       return list.sort(
-        (a, b) => time(a.createdAt) - time(b.createdAt) || a.projectId - b.projectId,
+        (a, b) => (time(a.createdAt) || 0) - (time(b.createdAt) || 0) || a.projectId - b.projectId,
       );
     default:
       return list.sort(byCustomOrder);
   }
+}
+
+function byRecentAccess(a: Project, b: Project, direction: 'asc' | 'desc'): number {
+  const aTime = time(a.lastAccessedAt);
+  const bTime = time(b.lastAccessedAt);
+  if (Number.isNaN(aTime) !== Number.isNaN(bTime)) return Number.isNaN(aTime) ? 1 : -1;
+  return Number.isNaN(aTime)
+    ? byCustomOrder(a, b)
+    : (direction === 'desc' ? -1 : 1) * (aTime - bTime) || byCustomOrder(a, b);
 }

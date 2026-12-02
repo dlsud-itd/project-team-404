@@ -249,6 +249,17 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
     theme,
     hasSavedTheme:
       value.hasSavedTheme === true || (value.hasSavedTheme !== false && isNonDefaultTheme(theme)),
+    vacationMode: value.vacationMode === true,
+    daysOff: Array.isArray(value.daysOff)
+      ? [
+          ...new Set(
+            value.daysOff.filter(
+              (day): day is number =>
+                typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 7,
+            ),
+          ),
+        ].sort((a, b) => a - b)
+      : [],
     defaultProjectId:
       typeof value.defaultProjectId === 'number' &&
       Number.isInteger(value.defaultProjectId) &&

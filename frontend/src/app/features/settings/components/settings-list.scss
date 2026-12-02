@@ -27,6 +27,19 @@ h3 {
   border-radius: 0.5rem;
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  .primary-action {
+    margin-bottom: 0;
+  }
+}
+
 .list {
   margin: 0;
   padding: 0;
@@ -72,10 +85,20 @@ h3 {
   color: var(--ink-muted);
   font-size: var(--text-lg);
   cursor: grab;
+  touch-action: none;
+
+  &:hover {
+    background: var(--hover-bg);
+  }
 
   &:active {
     cursor: grabbing;
   }
+}
+
+.handle-space {
+  flex: none;
+  width: 1.5rem;
 }
 
 .swatch {

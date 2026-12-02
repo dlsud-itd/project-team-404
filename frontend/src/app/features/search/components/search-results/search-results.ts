@@ -1,5 +1,6 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { TaskDateLabel } from '../../../tasks/shared/components/task-date-label/task-date-label';
 import type {
   SearchProjectResult,
   SearchResult,
@@ -20,7 +21,7 @@ export function resultId(prefix: string, result: SearchResult): string {
  */
 @Component({
   selector: 'app-search-results',
-  imports: [DatePipe, NgTemplateOutlet],
+  imports: [NgTemplateOutlet, TaskDateLabel],
   templateUrl: './search-results.html',
   styleUrl: './search-results.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

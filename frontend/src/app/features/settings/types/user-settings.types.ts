@@ -10,19 +10,27 @@ export type ThemePresetId =
 
 /** How the dashboard orders favorite projects. */
 export type DashboardProjectSort =
-  'custom' | 'name-asc' | 'name-desc' | 'recent' | 'created-desc' | 'created-asc';
+  'custom' | 'name-asc' | 'name-desc' | 'recent' | 'recent-asc' | 'created-desc' | 'created-asc';
 
-export const DASHBOARD_PROJECT_SORTS: readonly { value: DashboardProjectSort; label: string }[] = [
-  { value: 'custom', label: 'Custom order' },
-  { value: 'name-asc', label: 'Name (A–Z)' },
-  { value: 'name-desc', label: 'Name (Z–A)' },
-  { value: 'recent', label: 'Recently accessed' },
-  { value: 'created-desc', label: 'Newest first' },
-  { value: 'created-asc', label: 'Oldest first' },
+export const DASHBOARD_PROJECT_SORTS: readonly DashboardProjectSort[] = [
+  'custom',
+  'name-asc',
+  'name-desc',
+  'recent',
+  'recent-asc',
+  'created-desc',
+  'created-asc',
 ];
 
+export const DASHBOARD_PROJECT_SORT_FIELDS = [
+  { value: 'custom', label: 'Custom order' },
+  { value: 'name', label: 'Name' },
+  { value: 'recent', label: 'Recently accessed' },
+  { value: 'createdAt', label: 'Created' },
+] as const;
+
 export function isDashboardProjectSort(value: unknown): value is DashboardProjectSort {
-  return DASHBOARD_PROJECT_SORTS.some((sort) => sort.value === value);
+  return typeof value === 'string' && DASHBOARD_PROJECT_SORTS.some((sort) => sort === value);
 }
 
 export interface ThemeColors {
@@ -62,6 +70,10 @@ export interface UserSettings {
   theme: ThemeSettings;
   /** Whether the user has explicitly saved a theme in Preferences. */
   hasSavedTheme: boolean;
+  /** Whether recurring-task streak calculations are paused for a vacation. */
+  vacationMode: boolean;
+  /** ISO weekdays (Monday = 1, Sunday = 7) that do not count toward streaks. */
+  daysOff: number[];
   /**
    * The project new tasks go to. Null, or a project that is archived or gone, means the Inbox.
    */
@@ -105,6 +117,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
     },
   },
   hasSavedTheme: false,
+  vacationMode: false,
+  daysOff: [],
   defaultProjectId: null,
   dashboardProjectSort: 'custom',
   updatedAt: null,

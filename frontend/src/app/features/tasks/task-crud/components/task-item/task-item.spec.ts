@@ -14,7 +14,7 @@ const STUDY: Task = {
   title: 'Study ILT Module 4',
   description: 'Read all lessons',
   scheduledDate: null,
-  dueDate: '2026-10-02',
+  dueDate: '2099-10-02',
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -69,7 +69,7 @@ describe('TaskItem', () => {
   it('shows the end date', () => {
     render(STUDY);
 
-    expect(text('.due')).toBe(`Ends ${formatDate('2026-10-02')}`);
+    expect(text('.due')).toBe(`Ends ${formatDate('2099-10-02')}`);
   });
 
   it('keeps creation and update timestamps out of the task list', () => {
@@ -79,9 +79,9 @@ describe('TaskItem', () => {
   });
 
   it('shows a start date even when the task has no end date', () => {
-    render({ ...BARE, scheduledDate: '2026-10-03' });
+    render({ ...BARE, scheduledDate: '2099-10-03' });
 
-    expect(text('.scheduled')).toBe(`Starts ${formatDate('2026-10-03')}`);
+    expect(text('.scheduled')).toBe(`Starts ${formatDate('2099-10-03')}`);
   });
 
   it('leaves out the parts a task does not have', () => {
@@ -124,13 +124,14 @@ describe('TaskItem', () => {
     expect(page.textContent).not.toContain('Delete');
   });
 
-  it('shows priority as a tint and left accent with a tooltip, not as a tag', () => {
+  it('shows priority as a small marker with a tooltip, not as a task tint or tag', () => {
     render(STUDY);
 
     const item = el<HTMLElement>('.item')!;
-    expect(item.classList).toContain('priority-tint');
+    expect(item.classList).not.toContain('priority-tint');
     expect(item.getAttribute('title')).toMatch(/^Priority: /);
     expect(item.style.getPropertyValue('--priority-accent')).not.toBe('');
+    expect(item.style.getPropertyValue('--priority-bg')).toBe('');
     expect(el('.priority')).toBeNull();
   });
 });

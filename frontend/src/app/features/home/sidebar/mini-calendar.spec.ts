@@ -16,7 +16,6 @@ describe('MiniCalendar', () => {
     );
   const day = (key: string) => el<HTMLButtonElement>(`[data-date="${key}"]`)!;
   const text = (selector: string) => el(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const mark = (key: string) => day(key).querySelector('.mark')?.getAttribute('data-mark') ?? null;
 
   function shift(label: string): void {
     page.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
@@ -88,14 +87,15 @@ describe('MiniCalendar', () => {
     expect(el('.today-button')).toBeNull();
   });
 
-  it('puts a dot under days with tasks, coloured by the most urgent one', () => {
-    store.setTaskCompletion(9, new Date(2026, 9, 30, 10).toISOString());
-    fixture.detectChanges();
+  it('marks task dates with theme-secondary dots and overdue dates with the error color', () => {
+    const overdue = day('2026-10-28').querySelector('.mark');
+    const upcoming = day('2026-11-01').querySelector('.mark');
 
-    expect(mark('2026-10-28')).toBe('overdue');
-    expect(mark('2026-10-30')).toBe('open');
-    expect(mark('2026-11-05')).toBe('done');
-    expect(mark('2026-10-31')).toBeNull();
+    expect(overdue).not.toBeNull();
+    expect(overdue?.classList).toContain('mark--overdue');
+    expect(upcoming).not.toBeNull();
+    expect(upcoming?.classList).not.toContain('mark--overdue');
+    expect(day('2026-10-30').title).toBe('3 tasks');
   });
 
   it('says how many tasks a day has', () => {

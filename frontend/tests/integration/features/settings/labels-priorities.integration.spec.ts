@@ -33,8 +33,7 @@ import { ToastService } from '../../../../src/app/shared/services/toast.service'
  * Only the network is faked. Bodies follow the backend: toLabelModel
  * (backend/src/features/labels/shared/models/label.model.ts), toPriorityModel
  * (backend/src/features/priorities/priority-crud/models/priority.model.ts), toTaskModel and the
- * controllers' status codes and error bodies. PUT /api/labels/reorder has no backend route yet, so
- * its body follows the Sprint 5 API specification.
+ * controllers' status codes and error bodies, including PUT /api/labels/reorder.
  */
 
 const API = `${environment.apiBaseUrl}/api`;
@@ -203,6 +202,19 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     await settle();
   }
 
+  async function moveByKeyboard(name: string, direction: 'up' | 'down'): Promise<void> {
+    const handle = byLabel(`Reorder ${name}`);
+    expect(handle, `${name} reorder handle`).toBeTruthy();
+    handle.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+        altKey: true,
+        bubbles: true,
+      }),
+    );
+    await settle();
+  }
+
   async function submit(formHost: string): Promise<void> {
     el<HTMLFormElement>(`${formHost} form`).dispatchEvent(new Event('submit'));
     await settle();
@@ -344,7 +356,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       expect(tabs.map((tab) => clean(tab.textContent))).toEqual([
         'Profile',
         'Preferences',
-        'Config',
+        'Productivity',
         'Labels',
         'Priorities',
         'Statuses',
@@ -486,7 +498,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Planning',
       ]);
 
-      await press(byLabel('Move Planning up'));
+      await moveByKeyboard('Planning', 'up');
       const moved = expectAuthorized(http.expectOne(`${LABELS_API}/reorder`), 'PUT');
       expect(moved.request.body).toEqual({ labelIds: [22, 21, 23] });
       moved.flush({ labelIds: [22, 21, 23] });
@@ -506,7 +518,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openLabels();
 
-      await press(byLabel('Move Ideas up'));
+      await moveByKeyboard('Ideas', 'up');
       expect(rows('Labels').map((row) => row.split(' (')[0])).toEqual([
         'Planning',
         'Ideas',
@@ -566,7 +578,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await settle();
       expect(rows('Priority levels')[0]).toBe('Critical (2 tasks)');
 
-      await press(byLabel('Move Someday up'));
+      await moveByKeyboard('Someday', 'up');
       const reorder = expectAuthorized(http.expectOne(`${PRIORITIES_API}/reorder`), 'PUT');
       expect(reorder.request.body).toEqual({ priorityIds: [11, 13, 12, 14] });
       // The backend answers with the reordered levels.
