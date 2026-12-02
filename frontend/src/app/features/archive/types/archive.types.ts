@@ -1,8 +1,10 @@
+import type { StatusCategory } from '../../settings/types/settings.types';
+
 /** What can be archived. */
-export type ArchiveKind = 'task' | 'project' | 'label' | 'priority';
+export type ArchiveKind = 'task' | 'project' | 'label' | 'priority' | 'status';
 
 /** The tabs of the Archive page; also the `type` filter of GET /api/archive. */
-export type ArchiveTab = 'all' | 'tasks' | 'projects' | 'labels' | 'priorities';
+export type ArchiveTab = 'all' | 'tasks' | 'projects' | 'labels' | 'priorities' | 'statuses';
 
 export const ARCHIVE_TABS: readonly ArchiveTab[] = [
   'all',
@@ -10,6 +12,7 @@ export const ARCHIVE_TABS: readonly ArchiveTab[] = [
   'projects',
   'labels',
   'priorities',
+  'statuses',
 ];
 
 /** One row of the Archive page. */
@@ -26,6 +29,8 @@ export interface ArchiveItem {
   color?: string | null;
   /** Labels and priorities: how many tasks still use it. */
   taskCount?: number | null;
+  /** Statuses: workflow category. */
+  category?: StatusCategory;
 }
 
 export interface ArchiveCounts {
@@ -34,6 +39,7 @@ export interface ArchiveCounts {
   projects: number;
   labels: number;
   priorities: number;
+  statuses: number;
 }
 
 /** One page of GET /api/archive, flattened into a single list. */
@@ -83,6 +89,14 @@ export interface ApiArchivedPriority {
   archivedAt: string | null;
 }
 
+export interface ApiArchivedStatus {
+  id: number;
+  name: string;
+  color: string | null;
+  category: StatusCategory;
+  archivedAt: string | null;
+}
+
 interface ApiArchiveGroup<T> {
   items: T[];
   total: number;
@@ -95,5 +109,7 @@ export interface ApiArchiveResponse {
   labels: ApiArchiveGroup<ApiArchivedLabel>;
   /** Missing from servers older than priority archiving. */
   priorities?: ApiArchiveGroup<ApiArchivedPriority>;
+  /** Missing from servers older than status archiving. */
+  statuses?: ApiArchiveGroup<ApiArchivedStatus>;
   nextCursor: string | null;
 }

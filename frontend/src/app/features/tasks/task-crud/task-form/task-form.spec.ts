@@ -20,6 +20,7 @@ const URL = `${environment.apiBaseUrl}/api/tasks`;
 const LIST_QUERY = 'status=all&pageSize=100';
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
+const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses`;
 
 /** Projects as the API sends them: `id` instead of `projectId`. */
 const asApi = ({ projectId, ...rest }: Project): ApiProject => ({ id: projectId, ...rest });
@@ -39,6 +40,8 @@ const PROJECTS = [project(1, 'Inbox', true), project(10, 'Capstone'), project(11
 const STUDY: Task = {
   taskId: 1,
   projectId: 10,
+  createdAt: '2026-10-02T18:00:00.000Z',
+  updatedAt: '2026-10-02T19:45:00.000Z',
   priorityId: 2,
   title: 'Study ILT Module 4',
   description: 'Read all lessons',
@@ -243,6 +246,56 @@ describe('TaskForm', () => {
       expect(selected('task-project')).toBe('Capstone');
       expect(el<HTMLSelectElement>('#task-project').options).toHaveLength(3);
       expect(saveButton().textContent).toContain('Add task');
+    });
+
+    it('groups configured task statuses by workflow category', () => {
+      const select = el<HTMLSelectElement>('#task-status');
+      select.dispatchEvent(new Event('focus'));
+      harness.detectChanges();
+
+      http.expectOne(`${STATUSES_URL}?isArchived=false`).flush([
+        {
+          id: 1,
+          name: 'Not started',
+          color: null,
+          category: 'todo',
+          isDefault: true,
+          sortOrder: 0,
+          taskCount: 0,
+          isArchived: false,
+          archivedAt: null,
+        },
+        {
+          id: 2,
+          name: 'Doing',
+          color: null,
+          category: 'in_progress',
+          isDefault: true,
+          sortOrder: 1,
+          taskCount: 0,
+          isArchived: false,
+          archivedAt: null,
+        },
+        {
+          id: 3,
+          name: 'Done',
+          color: null,
+          category: 'complete',
+          isDefault: true,
+          sortOrder: 2,
+          taskCount: 0,
+          isArchived: false,
+          archivedAt: null,
+        },
+      ]);
+      harness.detectChanges();
+
+      expect([...select.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
+        'Todo',
+        'In progress',
+        'Complete',
+      ]);
+      expect([...select.options].map((option) => option.textContent?.trim())).toContain('Doing');
     });
 
     it('requires a title and makes no request when submitted empty', () => {
@@ -649,6 +702,11 @@ describe('TaskForm', () => {
       await open();
 
       expect(text('h1')).toBe('Edit task');
+      expect(
+        [...page().querySelectorAll('app-created-updated-timestamps time')].map((time) =>
+          time.getAttribute('datetime'),
+        ),
+      ).toEqual([STUDY.createdAt, STUDY.updatedAt]);
       expect(value('task-title')).toBe('Study ILT Module 4');
       expect(el<HTMLTextAreaElement>('#task-description').value).toBe('Read all lessons');
       expect(selected('task-priority')).toBe('Medium');

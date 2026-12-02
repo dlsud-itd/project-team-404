@@ -40,6 +40,7 @@ const PROJECTS_API = `${API}/projects`;
 const LABELS_API = `${API}/labels`;
 const PRIORITIES_API = `${API}/priorities`;
 const SETTINGS_API = `${API}/settings`;
+const STATUSES_API = `${API}/statuses`;
 const TOKEN = 'session-token';
 /** TASK_QUERY_DEBOUNCE_MS's default. */
 const DEBOUNCE_MS = 250;
@@ -101,6 +102,42 @@ function label(id: number, name: string, color: string, sortOrder: number) {
 const PLANNING = label(21, 'Planning', '#2563EB', 0);
 const FOLLOW_UP = label(22, 'Follow-up', '#D97706', 1);
 const LABELS = [PLANNING, FOLLOW_UP];
+
+const STATUSES = [
+  {
+    id: 51,
+    name: 'Not started',
+    color: null,
+    category: 'todo',
+    isDefault: true,
+    sortOrder: 0,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+  {
+    id: 52,
+    name: 'Doing',
+    color: null,
+    category: 'in_progress',
+    isDefault: true,
+    sortOrder: 1,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+  {
+    id: 53,
+    name: 'Done',
+    color: null,
+    category: 'complete',
+    isDefault: true,
+    sortOrder: 2,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+];
 
 /** A project as toProjectModel sends it. */
 function project(
@@ -343,6 +380,12 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   async function openChip(name: string): Promise<void> {
     const button = chip(name);
     if (button?.getAttribute('aria-expanded') !== 'true') await press(button);
+    if (name === 'Status') {
+      http
+        .match((r) => r.method === 'GET' && r.url === STATUSES_API)
+        .forEach((req) => req.flush(STATUSES));
+      await settle();
+    }
   }
 
   /** Clicks the checkbox or radio labelled `option` in the open panel `panelId`. */
@@ -536,7 +579,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         await openChip('Due');
         await pick('task-filter-due', 'Overdue');
         await openChip('Status');
-        await pick('task-filter-status', 'Active');
+        await pick('task-filter-status', 'Not started');
         await sortBy('Due Date');
         await press(directionButton()!);
       });
@@ -544,7 +587,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       const sent = paramsOf(before);
       expect(sent).toEqual({
         ...BASE_PARAMS,
-        status: 'active',
+        statusIds: '51',
         priorities: 'high,low',
         labelIds: '21,22',
         labelMatch: 'all',
@@ -560,6 +603,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(paramsOf(after)).toEqual(sent);
       after.flush([REPORT]);
       await settle();
+      await openChip('Status');
 
       expect(router.url).toBe(url);
       expect(chipTexts()).toEqual([
@@ -567,7 +611,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         'Labels (all): Planning, Follow-up',
         'Due: Overdue',
         'Repeat',
-        'Status: Active',
+        'Status: Not started',
       ]);
       expect(text('app-task-filter-bar .count')).toBe('4 filters');
       expect(sortText()).toBe('Sort: Due Date');
@@ -763,10 +807,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
       await changeFilters(async () => {
         await openChip('Status');
-        await pick('task-filter-status', 'Completed');
+        await pick('task-filter-status', 'Done');
       });
       const req = expectTaskList();
-      expect(paramsOf(req)).toEqual({ ...BASE_PARAMS, status: 'completed' });
+      expect(paramsOf(req)).toEqual({ ...BASE_PARAMS, statusIds: '53' });
       req.flush([]);
       await settle();
 
@@ -938,7 +982,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       // The next change dismisses the notice.
       await changeFilters(async () => {
         await openChip('Status');
-        await pick('task-filter-status', 'Active');
+        await pick('task-filter-status', 'Not started');
       });
       expectTaskList().flush(ALL_TASKS);
       await settle();
@@ -949,7 +993,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     it('on a 400 from a reloaded URL removes only the refused filter', async () => {
       await startSignedIn();
       const rejected = await openTasks(
-        `/projects/${CAPSTONE.id}/tasks?priorities=urgent&status=active&orderBy=title`,
+        `/projects/${CAPSTONE.id}/tasks?priorities=urgent&statusIds=51&orderBy=title`,
       );
 
       await changeFilters(async () => {
@@ -960,13 +1004,13 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       const retried = expectTaskList();
       expect(paramsOf(retried)).toEqual({
         ...BASE_PARAMS,
-        status: 'active',
+        statusIds: '51',
         orderBy: 'title',
         orderDirection: 'asc',
       });
       retried.flush([NOTES]);
       await settle();
-      expect(urlParams()).toEqual({ status: 'active', orderBy: 'title' });
+      expect(urlParams()).toEqual({ statusIds: '51', orderBy: 'title' });
       expect(titles()).toEqual(['Read notes']);
     });
 
@@ -977,7 +1021,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
       await changeFilters(async () => {
         await openChip('Status');
-        await pick('task-filter-status', 'Active');
+        await pick('task-filter-status', 'Not started');
       });
       expectTaskList().flush(SERVER_ERROR, status(500, 'Internal Server Error'));
       await settle();
@@ -985,12 +1029,12 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(text('.load-error p')).toBe(
         "Couldn't load your tasks. Something went wrong. Please try again.",
       );
-      expect(urlParams()).toEqual({ status: 'active' });
+      expect(urlParams()).toEqual({ statusIds: '51' });
       expect(titles()).toEqual(['Write report', 'Make slides', 'Read notes']);
 
       await press(all('.load-error button').find((b) => clean(b.textContent) === 'Try again'));
       const retry = expectTaskList();
-      expect(paramsOf(retry)).toEqual({ ...BASE_PARAMS, status: 'active' });
+      expect(paramsOf(retry)).toEqual({ ...BASE_PARAMS, statusIds: '51' });
       retry.flush([REPORT, SLIDES]);
       await settle();
 

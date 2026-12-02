@@ -7,7 +7,7 @@
 
 /* Each column's accent follows the dashboard's status pills. */
 .column {
-  --accent: var(--theme-primary);
+  --accent: var(--group-accent, var(--theme-primary));
 
   display: flex;
   flex-direction: column;
@@ -15,6 +15,22 @@
   padding: 0.75rem;
   border-radius: 0.875rem;
   background: color-mix(in srgb, var(--ink) 3%, var(--theme-surface));
+  transition:
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+
+  &.status-dragging {
+    opacity: 0.55;
+    box-shadow: 0 10px 24px rgb(29 23 20 / 0.16);
+    transform: scale(0.98) rotate(1deg);
+  }
+
+  &.status-drop-target {
+    outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: 3px;
+    transform: translateY(-2px);
+  }
 
   &[data-column='inProgress'] {
     --accent: var(--theme-primary);
@@ -33,6 +49,10 @@
   min-height: 2rem;
   margin: 0 0 0.625rem;
   padding: 0 0.125rem;
+
+  &.reorderable {
+    cursor: grab;
+  }
 }
 
 .name {
@@ -166,6 +186,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .column {
+    transition: none;
+
+    &.status-dragging,
+    &.status-drop-target {
+      transform: none;
+    }
+  }
+
   .toggle svg,
   .slot.cdk-drag-animating,
   .list.cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {

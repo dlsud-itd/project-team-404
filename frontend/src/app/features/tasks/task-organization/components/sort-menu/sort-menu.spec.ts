@@ -86,6 +86,7 @@ describe('SortMenu', () => {
     render('title', 'asc');
     const toggle = el<HTMLButtonElement>('.direction')!;
     expect(toggle.getAttribute('aria-label')).toBe('Descending order');
+    expect(toggle.title).toBe('Ascending');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
 
     toggle.click();
@@ -93,5 +94,12 @@ describe('SortMenu', () => {
 
     render('title', 'desc');
     expect(el('.direction')!.getAttribute('aria-pressed')).toBe('true');
+    expect(el('.direction')!.getAttribute('aria-label')).toBe('Ascending order');
+    expect(el<HTMLButtonElement>('.direction')!.title).toBe('Descending');
+    el<HTMLButtonElement>('.direction')!.click();
+    expect(changes).toEqual([
+      { value: 'title', direction: 'desc' },
+      { value: 'title', direction: 'asc' },
+    ]);
   });
 });

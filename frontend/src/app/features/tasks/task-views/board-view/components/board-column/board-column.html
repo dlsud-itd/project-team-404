@@ -1,7 +1,26 @@
-<section class="column" [attr.data-column]="key()" [attr.aria-labelledby]="headingId()">
-  <header class="head">
+<section
+  class="column"
+  [attr.data-column]="key()"
+  [class.status-dragging]="statusDragging()"
+  [class.status-drop-target]="statusDropTarget()"
+  [style.--group-accent]="accent()"
+  [attr.aria-labelledby]="headingId()"
+  (dragover)="allowStatusDrop($event)"
+  (dragleave)="leaveStatusDrop($event)"
+  (drop)="dropStatus($event)"
+>
+  <header
+    class="head"
+    [attr.draggable]="reorderable() && statusId() !== null && !busy()"
+    [class.reorderable]="reorderable() && statusId() !== null && !busy()"
+    [attr.title]="reorderable() ? 'Drag to reorder this status column' : null"
+    (dragstart)="startStatusDrag($event)"
+    (dragend)="endStatusDrag($event)"
+  >
     <h2 class="name" [id]="headingId()">
-      <span class="dot" aria-hidden="true"></span>
+      @if (showAccent()) {
+        <span class="dot" aria-hidden="true"></span>
+      }
       {{ name() }}
       <span class="count">{{ count() }}</span>
     </h2>
@@ -28,7 +47,7 @@
     [attr.aria-labelledby]="headingId()"
     cdkDropList
     [cdkDropListData]="key()"
-    [cdkDropListDisabled]="busy()"
+    [cdkDropListDisabled]="busy() || !moveEnabled()"
     (cdkDropListDropped)="drop($event)"
   >
     @if (collapsed()) {
@@ -42,17 +61,21 @@
           cdkDrag
           [cdkDragData]="card.taskId"
           [cdkDragStartDelay]="dragDelay"
+          [cdkDragDisabled]="busy() || !moveEnabled()"
           [attr.data-task-id]="card.taskId"
         >
           <app-board-card
             [card]="card"
             [projectId]="projectId()"
             [showProject]="showProject()"
-            [column]="key()"
-            [canMoveUp]="!first"
-            [canMoveDown]="i < cards().length - 1"
+            [statusTargets]="statusTargets()"
+            [column]="cardColumn()"
+            [allowMove]="moveEnabled()"
+            [canMoveUp]="moveEnabled() && !first"
+            [canMoveDown]="moveEnabled() && i < cards().length - 1"
             [disabled]="busy()"
             (moveTo)="moveTo(card, $event)"
+            (moveToStatus)="moveToStatus(card, $event)"
             (moveBy)="moveBy(card, i, $event)"
             (archive)="archived.emit(card)"
           />

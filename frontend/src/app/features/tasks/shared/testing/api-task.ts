@@ -6,6 +6,8 @@ export function asApiTask(task: Task): ApiTask {
   return {
     id: task.taskId,
     projectId: task.projectId,
+    ...(task.statusId === undefined ? {} : { statusId: task.statusId }),
+    ...(task.status ? { status: task.status } : {}),
     title: task.title,
     description: task.description,
     priority: PRIORITY_NAMES[task.priorityId],
@@ -17,8 +19,8 @@ export function asApiTask(task: Task): ApiTask {
     recurrenceEndDate: task.recurrenceEndDate,
     isDone: task.completedAt !== null,
     doneAt: task.completedAt,
-    createdAt: '2026-09-01T00:00:00.000Z',
-    updatedAt: '2026-09-01T00:00:00.000Z',
+    createdAt: task.createdAt ?? '2026-09-01T00:00:00.000Z',
+    updatedAt: task.updatedAt ?? '2026-09-01T00:00:00.000Z',
     labels: task.labels.map(({ labelId, name, color }) => ({ id: labelId, name, color })),
   };
 }

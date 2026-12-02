@@ -41,12 +41,17 @@ import { taskTitleValidator } from '../validators/task-title.validator';
 import { LabelService, type Label } from '../../task-organization/services/label.service';
 import { ArchiveAction } from '../../../archive/components/archive-action/archive-action';
 import { ConfirmDialog } from '../../../archive/components/confirm-dialog/confirm-dialog';
+import { CreatedUpdatedTimestamps } from '../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import {
   type ArchiveHooks,
   ArchiveUndoService,
 } from '../../../archive/services/archive-undo.service';
 import { StatusesService } from '../../../settings/services/statuses.service';
-import type { StatusSetting } from '../../../settings/types/settings.types';
+import {
+  STATUS_CATEGORIES,
+  type StatusCategory,
+  type StatusSetting,
+} from '../../../settings/types/settings.types';
 
 export type TaskFormMode = 'create' | 'edit';
 
@@ -67,6 +72,7 @@ function dateKey(date: Date): string {
     StreakDetail,
     ArchiveAction,
     ConfirmDialog,
+    CreatedUpdatedTimestamps,
   ],
   templateUrl: './task-form.html',
   styleUrl: './task-form.scss',
@@ -168,6 +174,7 @@ export class TaskForm implements OnInit {
   protected readonly serverErrors = signal<Partial<Record<TaskField, string>>>({});
   protected readonly labels = signal<Label[]>([]);
   protected readonly labelsError = signal<string | null>(null);
+  protected readonly statusCategories = STATUS_CATEGORIES;
   protected readonly statuses = signal<StatusSetting[]>([]);
   protected readonly statusesError = signal<string | null>(null);
   protected readonly statusesLoading = signal(false);
@@ -282,6 +289,10 @@ export class TaskForm implements OnInit {
         },
         error: () => this.statusesError.set('Could not load statuses. Please try again.'),
       });
+  }
+
+  protected statusesForCategory(category: StatusCategory): StatusSetting[] {
+    return this.statuses().filter((status) => status.category === category);
   }
 
   private loadLabels(): void {

@@ -14,6 +14,8 @@ function timelineTask(
   return {
     id: 1,
     title: 'Planning',
+    createdAt: new Date('2026-11-01T10:00:00.000Z'),
+    updatedAt: new Date('2026-11-02T11:00:00.000Z'),
     projectId: 7,
     scheduledDate: new Date('2026-11-15T00:00:00.000Z'),
     dueDate: new Date('2026-11-24T00:00:00.000Z'),
@@ -64,6 +66,8 @@ describe('TaskTimelineService', () => {
     expect(result.projects[0]!.bars).toEqual([
       expect.objectContaining({
         id: 1,
+        createdAt: '2026-11-01T10:00:00.000Z',
+        updatedAt: '2026-11-02T11:00:00.000Z',
         start: '2026-11-15',
         end: '2026-11-24',
         isOverdue: false,

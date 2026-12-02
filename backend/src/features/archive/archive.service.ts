@@ -3,6 +3,7 @@ import { toProjectModel } from '../projects/shared/models/project.model';
 import { toTaskModel } from '../tasks/shared/models/task.model';
 import { listArchivedLabels } from './db/queries/list-archived-labels.query';
 import { listArchivedPriorities } from './db/queries/list-archived-priorities.query';
+import { listArchivedStatuses } from './db/queries/list-archived-statuses.query';
 import {
   toPriorityModel,
   type PriorityRecord,
@@ -14,6 +15,7 @@ import type {
   ArchivePage,
   ArchiveQuery,
   ArchiveResponse,
+  ArchivedStatus,
 } from './types/archive.types';
 import type { LabelListRecord } from '../labels/shared/models/label.model';
 import type { ProjectRecord } from '../projects/shared/models/project.model';
@@ -44,12 +46,18 @@ export type ArchiveDependencies = {
     limit: number,
     cursor?: ArchiveCursor
   ): Promise<ArchivePage<PriorityRecord>>;
+  listArchivedStatuses(
+    userId: string,
+    limit: number,
+    cursor?: ArchiveCursor
+  ): Promise<ArchivePage<ArchivedStatus>>;
 };
 
 const emptyTasks: ArchivePage<TaskRecord> = { items: [], total: 0 };
 const emptyProjects: ArchivePage<ProjectRecord> = { items: [], total: 0 };
 const emptyLabels: ArchivePage<LabelListRecord> = { items: [], total: 0 };
 const emptyPriorities: ArchivePage<PriorityRecord> = { items: [], total: 0 };
+const emptyStatuses: ArchivePage<ArchivedStatus> = { items: [], total: 0 };
 
 export class ArchiveService {
   constructor(
@@ -58,13 +66,15 @@ export class ArchiveService {
       listArchivedProjects,
       listArchivedLabels,
       listArchivedPriorities,
+      listArchivedStatuses,
     }
   ) {}
 
   async list(userId: string, query: ArchiveQuery): Promise<ArchiveResponse> {
-    const includes = (type: 'tasks' | 'projects' | 'labels' | 'priorities') =>
-      query.type === 'all' || query.type === type;
-    const [tasks, projects, labels, priorities] = await Promise.all([
+    const includes = (
+      type: 'tasks' | 'projects' | 'labels' | 'priorities' | 'statuses'
+    ) => query.type === 'all' || query.type === type;
+    const [tasks, projects, labels, priorities, statuses] = await Promise.all([
       includes('tasks')
         ? this.dependencies.listArchivedTasks(userId, query.limit, query.cursor)
         : Promise.resolve(emptyTasks),
@@ -89,6 +99,13 @@ export class ArchiveService {
             query.cursor
           )
         : Promise.resolve(emptyPriorities),
+      includes('statuses')
+        ? this.dependencies.listArchivedStatuses(
+            userId,
+            query.limit,
+            query.cursor
+          )
+        : Promise.resolve(emptyStatuses),
     ]);
 
     const entries = [
@@ -112,6 +129,12 @@ export class ArchiveService {
       })),
       ...priorities.items.map((record) => ({
         type: 'priorities' as const,
+        id: record.id,
+        archivedAt: requireArchivedAt(record.archivedAt),
+        record,
+      })),
+      ...statuses.items.map((record) => ({
+        type: 'statuses' as const,
         id: record.id,
         archivedAt: requireArchivedAt(record.archivedAt),
         record,
@@ -155,6 +178,12 @@ export class ArchiveService {
           .filter((entry) => entry.type === 'priorities')
           .map((entry) => toPriorityModel(entry.record)),
         total: priorities.total,
+      },
+      statuses: {
+        items: page
+          .filter((entry) => entry.type === 'statuses')
+          .map(({ record }) => record),
+        total: statuses.total,
       },
       nextCursor,
     };

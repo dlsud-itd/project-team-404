@@ -10,7 +10,7 @@
     <button
       type="button"
       class="direction"
-      aria-label="Descending order"
+      [attr.aria-label]="direction() === 'desc' ? 'Ascending order' : 'Descending order'"
       [attr.aria-pressed]="direction() === 'desc'"
       [title]="direction() === 'desc' ? 'Descending' : 'Ascending'"
       (click)="flip()"

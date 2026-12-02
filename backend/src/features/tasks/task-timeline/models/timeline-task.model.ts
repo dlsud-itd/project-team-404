@@ -12,6 +12,8 @@ export type TimelineTaskRecord = TaskSpanSource &
   OccurrenceSource & {
     id: number;
     title: string;
+    createdAt: Date;
+    updatedAt: Date;
     projectId: number | null;
     isDone: boolean;
     project: { name: string; color: string | null } | null;
@@ -21,6 +23,8 @@ export type TimelineTaskRecord = TaskSpanSource &
 export type TimelineTask = {
   id: number;
   title: string;
+  createdAt: string;
+  updatedAt: string;
   projectId: number | null;
   projectName: string | null;
   projectColor: string | null;
@@ -60,6 +64,8 @@ export function toTimelineTaskModel(
   return {
     id: task.id,
     title: task.title,
+    createdAt: task.createdAt.toISOString(),
+    updatedAt: task.updatedAt.toISOString(),
     projectId: task.projectId,
     projectName: task.project?.name ?? null,
     projectColor: task.project?.color ?? null,

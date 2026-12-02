@@ -21,6 +21,18 @@ describe('createTask', () => {
       create: vi.fn(),
       createMany: vi.fn(),
     },
+    taskStatus: {
+      findFirst: vi.fn(
+        ({ where }: { where: { id?: number; category?: string } }) =>
+          Promise.resolve(
+            where.id !== undefined
+              ? { id: where.id, category: 'in_progress' }
+              : where.category === 'complete'
+                ? { id: 13, category: 'complete' }
+                : { id: 11, category: 'todo' }
+          )
+      ),
+    },
     user: { findUnique: vi.fn().mockResolvedValue({ timezone: 'UTC' }) },
   };
 
@@ -54,7 +66,29 @@ describe('createTask', () => {
     });
     expect(transaction.task.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ position: 5, boardStatus: 'todo' }),
+        data: expect.objectContaining({
+          position: 5,
+          statusId: 11,
+          boardStatus: 'todo',
+        }),
+      })
+    );
+  });
+
+  it('creates a task in the selected configured status', async () => {
+    await createTask('user-1', {
+      title: 'Waiting task',
+      projectId: 7,
+      statusId: 12,
+    });
+
+    expect(transaction.task.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          statusId: 12,
+          boardStatus: 'in_progress',
+          isDone: false,
+        }),
       })
     );
   });
@@ -70,6 +104,7 @@ describe('createTask', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           isDone: true,
+          statusId: 13,
           boardStatus: 'done',
         }),
       })

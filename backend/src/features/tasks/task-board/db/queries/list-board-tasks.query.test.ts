@@ -13,6 +13,18 @@ describe('listBoardTasks', () => {
       groupBy: vi.fn(),
       findMany: vi.fn(),
     },
+    taskStatus: {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 11,
+          name: 'Not started',
+          color: null,
+          category: 'todo',
+          isDefault: true,
+          sortOrder: 0,
+        },
+      ]),
+    },
   };
 
   beforeEach(() => {
@@ -67,6 +79,16 @@ describe('listBoardTasks', () => {
     });
 
     expect(result.counts).toEqual({ todo: 2, inProgress: 1, done: 54 });
+    expect(result.statuses).toEqual([
+      {
+        id: 11,
+        name: 'Not started',
+        color: null,
+        category: 'todo',
+        isDefault: true,
+        sortOrder: 0,
+      },
+    ]);
     expect(result.columns.done).toHaveLength(1);
     expect(transaction.task.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({ by: ['boardStatus'] })

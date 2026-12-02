@@ -57,6 +57,12 @@
         (keydown.escape)="dialog || cancel()"
         novalidate
       >
+        @if (mode === 'edit' && task(); as task) {
+          <app-created-updated-timestamps
+            [createdAt]="task.createdAt ?? null"
+            [updatedAt]="task.updatedAt ?? null"
+          />
+        }
         <div class="field">
           <div class="label-row">
             <label for="task-title">Title</label>
@@ -143,9 +149,13 @@
             (focus)="loadStatuses()"
             (change)="clearServerError('statusId')"
           >
-            <option [ngValue]="null">No status</option>
-            @for (status of statuses(); track status.id) {
-              <option [ngValue]="status.id">{{ status.name }}</option>
+            <option [ngValue]="null">Use default status</option>
+            @for (category of statusCategories; track category.value) {
+              <optgroup [label]="category.label">
+                @for (status of statusesForCategory(category.value); track status.id) {
+                  <option [ngValue]="status.id">{{ status.name }}</option>
+                }
+              </optgroup>
             }
           </select>
           @if (statusesError(); as message) {

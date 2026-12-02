@@ -16,8 +16,8 @@
       type="button"
       class="move"
       [id]="menuButtonId()"
-      [attr.aria-label]="'Move ' + card().title"
-      title="Move"
+      [attr.aria-label]="menuLabel()"
+      [title]="allowMove() ? 'Move' : 'Actions'"
       [cdkMenuTriggerFor]="menu"
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -78,38 +78,54 @@
 </article>
 
 <ng-template #menu>
-  <div class="menu" cdkMenu [attr.aria-label]="'Move ' + card().title">
-    @for (target of columns; track target) {
-      <button
-        type="button"
-        class="item"
-        cdkMenuItem
-        [cdkMenuItemDisabled]="disabled() || target === column()"
-        (cdkMenuItemTriggered)="moveTo.emit(target)"
-      >
-        Move to {{ columnNames[target] }}
-      </button>
+  <div class="menu" cdkMenu [attr.aria-label]="menuLabel()">
+    @if (allowMove()) {
+      @if (statusTargets(); as statusTargets) {
+        @for (target of statusTargets; track target.id) {
+          <button
+            type="button"
+            class="item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="disabled() || target.id === task()?.statusId"
+            (cdkMenuItemTriggered)="moveToStatus.emit(target.id)"
+          >
+            Move to {{ target.name }}
+          </button>
+        }
+      } @else {
+        @for (target of columns; track target) {
+          <button
+            type="button"
+            class="item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="disabled() || target === column()"
+            (cdkMenuItemTriggered)="moveTo.emit(target)"
+          >
+            Move to {{ columnNames[target] }}
+          </button>
+        }
+        <div class="separator" role="separator"></div>
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="disabled() || !canMoveUp()"
+          (cdkMenuItemTriggered)="moveBy.emit(-1)"
+        >
+          Move up
+        </button>
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="disabled() || !canMoveDown()"
+          (cdkMenuItemTriggered)="moveBy.emit(1)"
+        >
+          Move down
+        </button>
+        <div class="separator" role="separator"></div>
+      }
     }
-    <div class="separator" role="separator"></div>
-    <button
-      type="button"
-      class="item"
-      cdkMenuItem
-      [cdkMenuItemDisabled]="disabled() || !canMoveUp()"
-      (cdkMenuItemTriggered)="moveBy.emit(-1)"
-    >
-      Move up
-    </button>
-    <button
-      type="button"
-      class="item"
-      cdkMenuItem
-      [cdkMenuItemDisabled]="disabled() || !canMoveDown()"
-      (cdkMenuItemTriggered)="moveBy.emit(1)"
-    >
-      Move down
-    </button>
-    <div class="separator" role="separator"></div>
     <button
       type="button"
       class="item"

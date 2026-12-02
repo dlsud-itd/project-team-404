@@ -18,6 +18,8 @@ export interface TaskQuery {
   labelIds: number[];
   /** Whether a task needs any or all of labelIds. */
   labelMatch: LabelMatch;
+  /** Configured task status IDs; an empty selection means all statuses. */
+  statusIds: number[];
   due: DuePreset | null;
   /** YYYY-MM-DD bounds, only used when due is 'custom'. Either may be missing. */
   dueFrom: string | null;
@@ -34,6 +36,7 @@ export const DEFAULT_TASK_QUERY: Readonly<TaskQuery> = {
   priorities: [],
   labelIds: [],
   labelMatch: 'any',
+  statusIds: [],
   due: null,
   dueFrom: null,
   dueTo: null,

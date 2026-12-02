@@ -10,7 +10,11 @@ import {
   userTimeZone,
 } from '../../../../task-scheduling/utils/date-format.util';
 import { StreakBadge } from '../../../../task-streaks/components/streak-badge/streak-badge';
-import type { BoardCard as BoardCardModel, BoardColumnKey } from '../../types/task-board.types';
+import type {
+  BoardCard as BoardCardModel,
+  BoardColumnKey,
+  BoardStatus,
+} from '../../types/task-board.types';
 import { BOARD_COLUMNS, BOARD_COLUMN_NAMES } from '../../utils/board-move.util';
 
 /** How many labels a card shows before "+2". */
@@ -34,6 +38,9 @@ export class BoardCard {
   /** Shows the card's project (a dot and its name), for the all-projects board. */
   readonly showProject = input(false);
   readonly column = input.required<BoardColumnKey>();
+  readonly statusTargets = input<readonly BoardStatus[] | null>(null);
+  /** Non-status groups keep task actions but do not offer workflow moves. */
+  readonly allowMove = input(true);
   readonly canMoveUp = input(false);
   readonly canMoveDown = input(false);
   /**
@@ -43,6 +50,7 @@ export class BoardCard {
   readonly disabled = input(false);
 
   readonly moveTo = output<BoardColumnKey>();
+  readonly moveToStatus = output<number>();
   readonly moveBy = output<-1 | 1>();
   /** The menu's "Archive"; the board takes the card off and shows the Undo toast. */
   readonly archive = output<void>();
@@ -57,10 +65,17 @@ export class BoardCard {
   protected readonly task = computed(() => this.card().task);
   protected readonly menuButtonId = computed(() => `board-card-${this.card().taskId}-move`);
   /** The project the card's task belongs to, which its link goes through. */
-  protected readonly taskProjectId = computed(() => this.task()?.projectId ?? this.projectId());
+  protected readonly taskProjectId = computed(() => {
+    const projectId = this.task()?.projectId;
+    if (projectId === 0) return this.projects.inbox()?.projectId ?? this.projectId();
+    return projectId ?? this.projectId();
+  });
   protected readonly project = computed(() => {
     const id = this.task()?.projectId;
-    return id ? (this.projects.byId(id) ?? null) : null;
+    if (id === 0) return this.projects.inbox();
+    if (id !== undefined) return this.projects.byId(id) ?? null;
+    const projectId = this.projectId();
+    return projectId === null ? null : (this.projects.byId(projectId) ?? null);
   });
   /** Priority shows as the card's tint and left accent; null when details didn't load. */
   protected readonly tone = computed(() => {
@@ -70,6 +85,9 @@ export class BoardCard {
   protected readonly labels = computed(() => this.task()?.labels.slice(0, MAX_LABELS) ?? []);
   protected readonly hiddenLabels = computed(() =>
     Math.max(0, (this.task()?.labels.length ?? 0) - MAX_LABELS),
+  );
+  protected readonly menuLabel = computed(
+    () => `${this.allowMove() ? 'Move' : 'Actions for'} ${this.card().title}`,
   );
   protected readonly due = computed(() => {
     const dueDate = this.task()?.dueDate;

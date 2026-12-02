@@ -18,7 +18,12 @@ export type TaskRecord = Omit<
   recurrenceInterval?: number;
   recurrenceAnchorDate?: Date | null;
   statusId?: number | null;
-  status?: { id: number; name: string; color: string | null } | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category: 'todo' | 'in_progress' | 'complete';
+  } | null;
 };
 export type Task = Omit<
   TaskRecord,
@@ -48,7 +53,12 @@ export type Task = Omit<
   recurrenceEndDate: string | null;
   doneAt: string | null;
   labels: Label[];
-  status: { id: number; name: string; color: string | null } | null;
+  status: {
+    id: number;
+    name: string;
+    color: string | null;
+    category: 'todo' | 'in_progress' | 'complete';
+  } | null;
 };
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type TaskRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
@@ -110,6 +120,7 @@ export function toTaskModel(task: TaskRecord): Task {
           id: task.status.id,
           name: task.status.name,
           color: task.status.color?.trim() || null,
+          category: task.status.category,
         }
       : null,
   };

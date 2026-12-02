@@ -193,7 +193,7 @@
         #statusChip
         type="button"
         class="chip"
-        [class.active]="query().status !== 'all'"
+        [class.active]="query().statusIds.length > 0 || query().status !== 'all'"
         [attr.aria-expanded]="open() === 'status'"
         aria-controls="task-filter-status"
         (click)="toggle('status')"
@@ -204,20 +204,43 @@
         </svg>
       </button>
       @if (open() === 'status') {
-        <fieldset id="task-filter-status" class="panel">
-          <legend class="sr-only">Status</legend>
-          @for (option of statusOptions; track option.value) {
-            <label class="option">
-              <input
-                type="radio"
-                name="task-filter-status"
-                [checked]="query().status === option.value"
-                (change)="setStatus(option.value)"
-              />
-              {{ option.label }}
-            </label>
+        <div id="task-filter-status" class="panel status-panel">
+          @if (statusesError()) {
+            <p class="hint" role="alert">Could not load statuses.</p>
+            <button type="button" class="retry-status" (click)="loadStatuses()">Try again</button>
+          } @else if (statusesLoading()) {
+            <p class="hint" role="status">Loading statuses…</p>
+          } @else if (statuses().length === 0) {
+            <p class="hint">No active statuses are available.</p>
+          } @else {
+            @for (category of statusCategories; track category.value) {
+              @if (statusesFor(category.value).length > 0) {
+                <fieldset class="status-group">
+                  <legend>{{ category.label }}</legend>
+                  @for (status of statusesFor(category.value); track status.id) {
+                    <label class="option">
+                      <input
+                        type="checkbox"
+                        [checked]="isStatusSelected(status.id)"
+                        [disabled]="!canSelectStatus(status.id)"
+                        (change)="toggleStatus(status.id)"
+                      />
+                      {{ status.name }}
+                    </label>
+                  }
+                </fieldset>
+              }
+            }
+            @if (query().statusIds.length >= statusSelectionLimit) {
+              <p class="hint">You can select up to {{ statusSelectionLimit }} statuses.</p>
+            }
+            @if (query().statusIds.length > 0 || query().status !== 'all') {
+              <button type="button" class="clear-status" (click)="clearStatusSelection()">
+                Clear selection
+              </button>
+            }
           }
-        </fieldset>
+        </div>
       }
     </div>
 

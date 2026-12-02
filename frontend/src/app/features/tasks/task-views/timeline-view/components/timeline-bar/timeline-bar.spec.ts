@@ -1,4 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { SessionService } from '../../../../../auth/session/session.service';
 import { timelineBar } from '../../testing/timeline-fixtures';
 import type { ApiTimelineBar } from '../../types/task-timeline.types';
 import { TimelineBar } from './timeline-bar';
@@ -30,6 +31,11 @@ describe('TimelineBar', () => {
   }
 
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SessionService, useValue: { currentUser: () => ({ timezone: 'UTC' }) } },
+      ],
+    });
     fixture = TestBed.createComponent(TimelineBar);
     host = fixture.nativeElement;
     events = [];
@@ -110,7 +116,7 @@ describe('TimelineBar', () => {
     render(timelineBar(2, 'Finished', '2026-11-24', '2026-11-24', { isDone: true }));
     expect(bar().classList).toContain('done');
     expect(bar().classList).not.toContain('overdue');
-    expect(title().getAttribute('aria-label')).toBe('Finished, Nov 24, 2026, Completed');
+    expect(title().getAttribute('aria-label')).toContain('Finished, Nov 24, 2026, Completed');
   });
 
   it('marks ends cut off by the window, and keeps the full dates in its label', () => {

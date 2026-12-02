@@ -33,10 +33,20 @@ export interface LabelSetting {
 }
 
 /** A configurable status assigned to tasks. */
+export type StatusCategory = 'todo' | 'in_progress' | 'complete';
+
+export const STATUS_CATEGORIES: readonly { value: StatusCategory; label: string }[] = [
+  { value: 'todo', label: 'Todo' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'complete', label: 'Complete' },
+];
+
 export interface StatusSetting {
   id: number;
   name: string;
   color: string | null;
+  category: StatusCategory;
+  isDefault: boolean;
   taskCount: number | null;
   sortOrder: number;
   isArchived: boolean;

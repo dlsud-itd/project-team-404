@@ -4,6 +4,7 @@ import {
   fullColumnOrder,
   moveAnnouncement,
   moveCard,
+  reorderStatusIds,
   toApiStatus,
   toBoardState,
 } from './board-move.util';
@@ -24,6 +25,20 @@ describe('board-move.util', () => {
     });
   });
 
+  describe('reorderStatusIds', () => {
+    it('moves a status before the drop target and leaves the input order untouched', () => {
+      const current = [101, 102, 103, 104];
+
+      expect(reorderStatusIds(current, 104, 102)).toEqual([101, 104, 102, 103]);
+      expect(current).toEqual([101, 102, 103, 104]);
+    });
+
+    it('returns null when the moved status or drop target is not in the order', () => {
+      expect(reorderStatusIds([101, 102], 101, 101)).toBeNull();
+      expect(reorderStatusIds([101, 102], 104, 102)).toBeNull();
+    });
+  });
+
   describe('toBoardState', () => {
     it('keeps the board order and attaches each task’s details', () => {
       const state = toBoardState(apiBoard({ todo: [B, A], done: [C] }, { done: 70 }), [A, C]);
@@ -33,6 +48,25 @@ describe('board-move.util', () => {
       expect(state.columns.todo[1].task).toEqual(A);
       expect(state.columns.done[0]).toEqual({ taskId: 3, title: 'Review', isDone: true, task: C });
       expect(state.counts).toEqual({ todo: 2, inProgress: 0, done: 70 });
+      expect(ids(state.allCards ?? [])).toEqual([2, 1, 3]);
+    });
+
+    it('includes completed tasks beyond the board display cap for alternate groupings', () => {
+      const olderDone = boardTask(4, 'Older done', {
+        completedAt: '2026-01-01T10:00:00.000Z',
+      });
+      const state = toBoardState(apiBoard({ todo: [A], done: [C] }, { done: 70 }), [
+        A,
+        C,
+        olderDone,
+      ]);
+
+      expect(ids(state.columns.done)).toEqual([3]);
+      expect(state.allCards?.find((item) => item.taskId === 4)).toMatchObject({
+        taskId: 4,
+        isDone: true,
+        task: olderDone,
+      });
     });
   });
 
@@ -61,6 +95,12 @@ describe('board-move.util', () => {
       expect(ids(next.columns.todo)).toEqual([1, 3]);
       expect(next.columns.done).toEqual([{ ...card(B), isDone: true }]);
       expect(next.counts).toEqual({ todo: 2, inProgress: 1, done: 1 });
+    });
+
+    it('updates completed state in the all-cards collection too', () => {
+      const withAllCards = { ...state, allCards: [card(A), card(B), card(C), card(D)] };
+      const next = moveCard(withAllCards, 2, 'done', 0)!;
+      expect(next.allCards?.find((item) => item.taskId === 2)?.isDone).toBe(true);
     });
 
     it('inserts at the drop index in the target column', () => {

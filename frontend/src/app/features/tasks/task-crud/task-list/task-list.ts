@@ -16,6 +16,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 import { SessionService } from '../../../auth/session/session.service';
+import { CreatedUpdatedTimestamps } from '../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import { mapProjectError } from '../../../projects/project-crud/mappers/project-error.mapper';
 import { ProjectService } from '../../../projects/project-crud/services/project.service';
 import { ProjectOrganizationService } from '../../../projects/project-organization/services/project-organization.service';
@@ -58,6 +59,7 @@ import { ViewSwitcher } from '../../task-views/view-switcher/view-switcher';
   selector: 'app-task-list',
   imports: [
     RouterLink,
+    CreatedUpdatedTimestamps,
     TaskFilterBar,
     SortMenu,
     BoardView,

@@ -7,18 +7,30 @@ import { ToastService } from '../../../../shared/services/toast.service';
 import { asApiTask } from '../../shared/testing/api-task';
 import type { Task, TaskCompletion } from '../../shared/types/task.types';
 import { TaskService } from '../../task-crud/services/task.service';
-import { BOARD_CONFLICT_MESSAGE, BoardView } from './board-view';
+import { BoardView } from './board-view';
 import { apiBoard, boardTask } from './testing/board-fixtures';
 import type { BoardColumnKey, BoardFilter } from './types/task-board.types';
 
 const BOARD_URL = `${environment.apiBaseUrl}/api/tasks/board`;
-const REORDER_URL = `${BOARD_URL}/reorder`;
+const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses/reorder`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
+const DEFAULT_STATUS_ID: Record<BoardColumnKey, number> = {
+  todo: 101,
+  inProgress: 102,
+  done: 103,
+};
 
 const OUTLINE = boardTask(1, 'Outline');
 const DRAFT = boardTask(2, 'Draft');
 const REVIEW = boardTask(3, 'Review');
 const DAILY = boardTask(4, 'Daily reading', { recurrence: 'daily', isRecurring: true });
+const MULTI_LABEL = boardTask(5, 'Plan', {
+  labels: [
+    { labelId: 7, name: 'Study', color: '#2563EB' },
+    { labelId: 8, name: 'Work', color: null },
+  ],
+});
+const NO_LABEL = boardTask(6, 'Break');
 
 describe('BoardView', () => {
   let fixture: ComponentFixture<BoardView>;
@@ -28,23 +40,61 @@ describe('BoardView', () => {
 
   const el = <T extends HTMLElement>(selector: string) => host.querySelector(selector) as T | null;
   const text = (selector: string) => el(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const column = (key: BoardColumnKey) =>
-    host.querySelector<HTMLElement>(`app-board-column .column[data-column="${key}"]`)!;
+  const column = (key: BoardColumnKey) => group(`status-${DEFAULT_STATUS_ID[key]}`);
+  const group = (id: string) =>
+    host.querySelector<HTMLElement>(`app-board-column .column[data-column="${id}"]`)!;
   const titles = (key: BoardColumnKey) =>
     [...column(key).querySelectorAll('.open')].map((n) => n.textContent?.trim());
+  const groupedTitles = (id: string) =>
+    [...group(id).querySelectorAll('.open')].map((n) => n.textContent?.trim());
   const isBoardGet = (url: string) => url === BOARD_URL;
 
-  function render(filter: BoardFilter = {}, filtersActive = false): void {
-    fixture.componentRef.setInput('projectId', 10);
+  function render(
+    filter: BoardFilter = {},
+    filtersActive = false,
+    projectId: number | null = 10,
+  ): void {
+    fixture.componentRef.setInput('projectId', projectId);
     fixture.componentRef.setInput('filter', filter);
     fixture.componentRef.setInput('filtersActive', filtersActive);
     fixture.detectChanges();
   }
 
   /** Answers the board and details requests of one load. */
-  function flushLoad(columns: Partial<Record<BoardColumnKey, Task[]>>, details?: Task[]): void {
-    const all = details ?? Object.values(columns).flat();
-    http.expectOne((r) => isBoardGet(r.url)).flush(apiBoard(columns));
+  function flushLoad(
+    columns: Partial<Record<BoardColumnKey, Task[]>>,
+    details?: Task[],
+    statuses?: ReturnType<typeof apiBoard>['statuses'],
+  ): void {
+    const withStatus = (task: Task, column?: BoardColumnKey): Task => ({
+      ...task,
+      statusId:
+        task.statusId ??
+        (column
+          ? DEFAULT_STATUS_ID[column]
+          : task.completedAt
+            ? DEFAULT_STATUS_ID.done
+            : DEFAULT_STATUS_ID.todo),
+    });
+    const normalized = {
+      todo: (columns.todo ?? []).map((task) => withStatus(task, 'todo')),
+      inProgress: (columns.inProgress ?? []).map((task) => withStatus(task, 'inProgress')),
+      done: (columns.done ?? []).map((task) => withStatus(task, 'done')),
+    };
+    const statusByTask = new Map(
+      Object.entries(normalized).flatMap(([, tasks]) =>
+        tasks.map((task) => [task.taskId, task.statusId] as const),
+      ),
+    );
+    const all =
+      details?.map((task) => ({
+        ...task,
+        statusId:
+          task.statusId ??
+          statusByTask.get(task.taskId) ??
+          (task.completedAt ? DEFAULT_STATUS_ID.done : DEFAULT_STATUS_ID.todo),
+      })) ?? Object.values(normalized).flat();
+    http.expectOne((r) => isBoardGet(r.url)).flush(apiBoard(normalized, {}, statuses));
     http.expectOne((r) => r.url === TASKS_URL).flush(all.map(asApiTask));
     fixture.detectChanges();
   }
@@ -57,6 +107,13 @@ describe('BoardView', () => {
       (i) => i.textContent?.trim() === label,
     );
     item!.click();
+    fixture.detectChanges();
+  }
+
+  function chooseGroup(groupBy: string): void {
+    const select = el<HTMLSelectElement>('#board-group-by')!;
+    select.value = groupBy;
+    select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
 
@@ -80,6 +137,14 @@ describe('BoardView', () => {
   it('shows a placeholder, then the three columns with counts', () => {
     render();
     expect(el('.skeleton')?.getAttribute('aria-label')).toBe('Loading board');
+    expect(el<HTMLSelectElement>('#board-group-by')!.selectedOptions[0].textContent?.trim()).toBe(
+      'Status',
+    );
+    expect(
+      [...el<HTMLSelectElement>('#board-group-by')!.options].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['Status', 'Priority', 'Labels']);
 
     flushLoad({ todo: [OUTLINE, DRAFT], done: [REVIEW] });
 
@@ -87,7 +152,7 @@ describe('BoardView', () => {
     expect(titles('todo')).toEqual(['Outline', 'Draft']);
     expect(titles('inProgress')).toEqual([]);
     expect(titles('done')).toEqual(['Review']);
-    expect(text('.column[data-column="todo"] .count')).toBe('2');
+    expect(text('.column[data-column="status-101"] .count')).toBe('2');
   });
 
   it('sends the filters with both requests', () => {
@@ -98,6 +163,18 @@ describe('BoardView', () => {
       .flush([asApiTask(DAILY)]);
     fixture.detectChanges();
     expect(text('.filter-note')).toContain('Filters are on');
+  });
+
+  it('sends selected configured statuses to the board and its task details request', () => {
+    render({ statusIds: [101, 102] }, true);
+
+    const boardRequest = http.expectOne((request) => request.url === BOARD_URL);
+    expect(boardRequest.request.params.get('statusIds')).toBe('101,102');
+    boardRequest.flush(apiBoard({ todo: [OUTLINE] }));
+
+    const detailsRequest = http.expectOne((request) => request.url === TASKS_URL);
+    expect(detailsRequest.request.params.get('statusIds')).toBe('101,102');
+    detailsRequest.flush([asApiTask(OUTLINE)]);
   });
 
   it('reloads when given a new filter', () => {
@@ -152,137 +229,227 @@ describe('BoardView', () => {
     expect(clears.length).toBe(1);
   });
 
-  it('moves a card at once and saves the target column', () => {
+  it('moves a task into the selected configured status', () => {
     render();
     flushLoad({ todo: [OUTLINE, DRAFT], inProgress: [REVIEW] });
 
-    moveWithMenu(2, 'Move to In Progress');
+    moveWithMenu(2, 'Move to In progress');
+
+    const req = http.expectOne(`${TASKS_URL}/2`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ statusId: 102 });
+    req.flush({
+      id: 2,
+      isDone: false,
+      doneAt: null,
+      position: 1,
+      updatedAt: '2026-11-20T12:00:00.000Z',
+      statusId: 102,
+      status: { id: 102, name: 'In progress', color: null, category: 'in_progress' },
+    });
+    fixture.detectChanges();
+    flushLoad({ todo: [OUTLINE], inProgress: [DRAFT, REVIEW] });
 
     expect(titles('todo')).toEqual(['Outline']);
     expect(titles('inProgress')).toEqual(['Draft', 'Review']);
-    expect(text('.visually-hidden')).toBe('“Draft” moved to In Progress, position 1 of 2.');
-    const req = http.expectOne(REORDER_URL);
-    expect(req.request.body).toEqual({ projectId: 10, boardStatus: 'in_progress', tasks: [2, 3] });
-    req.flush(req.request.body);
-    fixture.detectChanges();
+    expect(text('.visually-hidden')).toBe('“Draft” moved to In progress.');
     expect(toasts.toasts()).toEqual([]);
   });
 
-  it('keeps focus on a card moved with its menu', async () => {
+  it('creates a separate column for each configured status', () => {
+    const customStatus = {
+      id: 104,
+      name: 'Waiting',
+      color: '#54A6A1',
+      category: 'in_progress' as const,
+      isDefault: false,
+      sortOrder: 3,
+    };
+    const waiting = boardTask(8, 'Blocked on review', { statusId: customStatus.id });
     render();
-    flushLoad({ todo: [OUTLINE, DRAFT] });
-
-    moveWithMenu(2, 'Move up');
-    await fixture.whenStable();
-
-    expect(document.activeElement?.id).toBe('board-card-2-move');
-    http.expectOne(REORDER_URL).flush({});
-  });
-
-  it('waits for one move to save before allowing the next', () => {
-    render();
-    flushLoad({ todo: [OUTLINE, DRAFT] });
-
-    moveWithMenu(1, 'Move to Done');
-
-    // A second move while the first saves is not sent.
-    moveWithMenu(2, 'Move to Done');
-    expect(titles('todo')).toEqual(['Draft']);
-    http.expectOne(REORDER_URL).flush({});
-    fixture.detectChanges();
-    http.match((r) => isBoardGet(r.url)).forEach((r) => r.flush(apiBoard({})));
-    http.match((r) => r.url === TASKS_URL).forEach((r) => r.flush([]));
-  });
-
-  it('puts the card back with a toast when saving fails', () => {
-    render();
-    flushLoad({ todo: [OUTLINE, DRAFT] });
-
-    moveWithMenu(1, 'Move to In Progress');
-    http.expectOne(REORDER_URL).flush('down', { status: 500, statusText: 'Server Error' });
-    fixture.detectChanges();
-
-    expect(titles('todo')).toEqual(['Outline', 'Draft']);
-    expect(titles('inProgress')).toEqual([]);
-    expect(toasts.toasts().map((t) => [t.kind, t.message])).toEqual([
-      ['error', "Couldn't move “Outline”. It has been put back."],
+    flushLoad({ todo: [OUTLINE], inProgress: [waiting] }, undefined, [
+      ...apiBoard({}).statuses,
+      customStatus,
     ]);
+
+    expect(groupedTitles('status-101')).toEqual(['Outline']);
+    expect(groupedTitles('status-102')).toEqual([]);
+    expect(groupedTitles('status-104')).toEqual(['Blocked on review']);
+    expect(text('.column[data-column="status-104"] .name')).toContain('Waiting');
+    expect(group('status-104').querySelector('.dot')).toBeNull();
   });
 
-  it('reloads the board when it changed elsewhere', () => {
+  it('keeps status position independent from the selected default and persists drag order', () => {
+    const statuses = [
+      { ...apiBoard({}).statuses[0], isDefault: false },
+      apiBoard({}).statuses[1],
+      apiBoard({}).statuses[2],
+      {
+        id: 104,
+        name: 'Ready',
+        color: null,
+        category: 'todo' as const,
+        isDefault: true,
+        sortOrder: 3,
+      },
+    ];
     render();
-    flushLoad({ todo: [OUTLINE, DRAFT] });
+    flushLoad({ todo: [OUTLINE] }, undefined, statuses);
 
-    moveWithMenu(1, 'Move down');
-    http
-      .expectOne(REORDER_URL)
-      .flush({ code: 'task-reorder-conflict' }, { status: 409, statusText: 'Conflict' });
+    const orderedColumns = () =>
+      [...host.querySelectorAll<HTMLElement>('app-board-column .column')].map((item) =>
+        item.getAttribute('data-column'),
+      );
+    expect(orderedColumns()).toEqual(['status-101', 'status-102', 'status-103', 'status-104']);
+
+    const sourceHeader = group('status-104').querySelector('.head')!;
+    sourceHeader.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+    group('status-102').dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
-    expect(toasts.toasts().map((t) => [t.kind, t.message])).toEqual([
-      ['info', BOARD_CONFLICT_MESSAGE],
-    ]);
-    flushLoad({ todo: [DRAFT], inProgress: [OUTLINE] });
-    expect(titles('inProgress')).toEqual(['Outline']);
+    expect(orderedColumns()).toEqual(['status-101', 'status-104', 'status-102', 'status-103']);
+    const request = http.expectOne(STATUSES_URL);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ statusIds: [101, 104, 102, 103] });
+    request.flush(null);
   });
 
-  it('saves the whole column when filters hide part of it', () => {
-    const hidden = boardTask(8, 'Hidden');
-    render({ recurring: false }, true);
-    flushLoad({ todo: [OUTLINE], inProgress: [DRAFT, REVIEW] });
-
-    moveWithMenu(1, 'Move to In Progress');
-
-    // The unfiltered board: a hidden task sits between Draft and Review.
-    http
-      .expectOne(`${BOARD_URL}?projectId=10`)
-      .flush(apiBoard({ todo: [OUTLINE], inProgress: [DRAFT, hidden, REVIEW] }));
-    const req = http.expectOne(REORDER_URL);
-    // Outline went to the top of what the user saw, so it goes before Draft.
-    expect(req.request.body.tasks).toEqual([1, 2, 8, 3]);
-    req.flush(req.request.body);
-  });
-
-  it('tells the app about completions and shows a repeating task’s next occurrence', () => {
+  it('announces completion and reloads recurring tasks into their next occurrence', () => {
     const completions: TaskCompletion[] = [];
-    TestBed.inject(TaskService).completions.subscribe((c) => completions.push(c));
+    TestBed.inject(TaskService).completions.subscribe((completion) => completions.push(completion));
     render();
     flushLoad({ todo: [DAILY] });
-    // The streak badge asks for the streak; it is not what this test is about.
     http.match((r) => r.url.endsWith('/streak')).forEach((r) => r.flush({}));
-
     moveWithMenu(4, 'Move to Done');
-    http.expectOne(REORDER_URL).flush({});
+    http.expectOne(`${TASKS_URL}/4`).flush({
+      id: 4,
+      isDone: true,
+      doneAt: '2026-11-20T12:00:00.000Z',
+      position: 1,
+      updatedAt: '2026-11-20T12:00:00.000Z',
+      statusId: 103,
+      status: { id: 103, name: 'Done', color: null, category: 'complete' },
+    });
     fixture.detectChanges();
+    expect(completions).toEqual([{ taskId: 4, completedAt: '2026-11-20T12:00:00.000Z' }]);
 
-    expect(completions).toEqual([{ taskId: 4, completedAt: expect.any(String) }]);
-    const next = boardTask(5, 'Daily reading', { recurrence: 'daily', isRecurring: true });
+    const next = boardTask(5, 'Daily reading', {
+      recurrence: 'daily',
+      isRecurring: true,
+      statusId: 101,
+    });
     flushLoad({ todo: [next], done: [DAILY] });
     http.match((r) => r.url.endsWith('/streak')).forEach((r) => r.flush({}));
+
     expect(titles('todo')).toEqual(['Daily reading']);
     expect(titles('done')).toEqual(['Daily reading']);
   });
 
-  it('reports reopening a done task without reloading', () => {
+  it('announces reopening a completed task in its default status', () => {
     const completions: TaskCompletion[] = [];
-    TestBed.inject(TaskService).completions.subscribe((c) => completions.push(c));
+    TestBed.inject(TaskService).completions.subscribe((completion) => completions.push(completion));
     render();
     flushLoad({ done: [REVIEW] });
-
-    moveWithMenu(3, 'Move to To Do');
-    http.expectOne(REORDER_URL).flush({});
-
+    moveWithMenu(3, 'Move to Not started');
+    http.expectOne(`${TASKS_URL}/3`).flush({
+      id: 3,
+      isDone: false,
+      doneAt: null,
+      position: 1,
+      updatedAt: '2026-11-20T12:00:00.000Z',
+      statusId: 101,
+      status: { id: 101, name: 'Not started', color: null, category: 'todo' },
+    });
+    fixture.detectChanges();
     expect(completions).toEqual([{ taskId: 3, completedAt: null }]);
+    flushLoad({ todo: [REVIEW] });
+    expect(titles('todo')).toEqual(['Review']);
   });
 
-  it('collapses the Done column', () => {
-    render();
-    flushLoad({ done: [REVIEW] });
+  it('groups by priority and project without losing tasks', () => {
+    const designTask = boardTask(7, 'Design mockup', { projectId: 12, priorityId: 2 });
+    render({}, false, null);
+    expect(
+      [...el<HTMLSelectElement>('#board-group-by')!.options].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toContain('Project');
+    flushLoad({ todo: [OUTLINE, designTask] });
 
-    el<HTMLButtonElement>('.toggle')!.click();
+    chooseGroup('priority');
+    expect(groupedTitles('priority-3')).toEqual(['Outline']);
+    expect(groupedTitles('priority-2')).toEqual(['Design mockup']);
+
+    chooseGroup('project');
+    expect(groupedTitles('project-10')).toEqual(['Outline']);
+    expect(groupedTitles('project-12')).toEqual(['Design mockup']);
+
+    chooseGroup('status');
+    expect(titles('todo')).toEqual(['Outline', 'Design mockup']);
+  });
+
+  it('resets Project grouping when switching from all projects to one project', () => {
+    render({}, false, null);
+    flushLoad({ todo: [OUTLINE] });
+    chooseGroup('project');
+    expect(el<HTMLSelectElement>('#board-group-by')!.value).toBe('project');
+
+    fixture.componentRef.setInput('projectId', 10);
     fixture.detectChanges();
 
-    expect(titles('done')).toEqual([]);
-    expect(el('.toggle')!.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      [...el<HTMLSelectElement>('#board-group-by')!.options].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).not.toContain('Project');
+    expect(el<HTMLSelectElement>('#board-group-by')!.value).toBe('status');
+
+    http
+      .expectOne((request) => request.url.startsWith(BOARD_URL))
+      .flush(apiBoard({ todo: [OUTLINE] }));
+    http.expectOne((request) => request.url.startsWith(TASKS_URL)).flush([asApiTask(OUTLINE)]);
+    fixture.detectChanges();
+    expect(el('.board')?.getAttribute('data-group-by')).toBe('status');
+  });
+
+  it('duplicates multi-label tasks and keeps unlabelled tasks in No label without move actions', () => {
+    render();
+    flushLoad({ todo: [MULTI_LABEL, NO_LABEL] });
+
+    chooseGroup('label');
+
+    expect(groupedTitles('label-7')).toEqual(['Plan']);
+    expect(groupedTitles('label-8')).toEqual(['Plan']);
+    expect(groupedTitles('label-none')).toEqual(['Break']);
+    expect(group('label-7').querySelector('.list')?.classList).toContain('cdk-drop-list-disabled');
+
+    host.querySelector<HTMLButtonElement>('#board-card-5-move')!.click();
+    fixture.detectChanges();
+    expect(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((item) =>
+        item.textContent?.trim(),
+      ),
+    ).toEqual(['Archive']);
+  });
+
+  it('can archive completed tasks beyond the status board display cap', () => {
+    const olderDone = boardTask(9, 'Older completed task', {
+      completedAt: '2026-01-01T10:00:00.000Z',
+    });
+    render();
+    flushLoad({ done: [REVIEW] }, [REVIEW, olderDone]);
+    chooseGroup('priority');
+
+    expect(groupedTitles('priority-3')).toContain('Older completed task');
+    host.querySelector<HTMLButtonElement>('#board-card-9-move')!.click();
+    fixture.detectChanges();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent?.trim() === 'Archive')!
+      .click();
+    fixture.detectChanges();
+
+    http.expectOne(`${TASKS_URL}/9/archive`).flush({});
+    fixture.detectChanges();
+    expect(groupedTitles('priority-3')).toEqual(['Review']);
   });
 });

@@ -29,6 +29,7 @@ describe('taskQueryFromParams', () => {
       fromUrl({
         priorities: 'High,urgent',
         labelIds: '4,9',
+        statusIds: '12,14',
         labelMatch: 'all',
         due: 'custom',
         dueFrom: '2026-11-10',
@@ -41,6 +42,7 @@ describe('taskQueryFromParams', () => {
     ).toEqual({
       priorities: ['high', 'urgent'],
       labelIds: [4, 9],
+      statusIds: [12, 14],
       labelMatch: 'all',
       due: 'custom',
       dueFrom: '2026-11-10',
@@ -62,6 +64,7 @@ describe('taskQueryFromParams', () => {
     expect(
       fromUrl({
         labelIds: '4,abc,-1,0,4',
+        statusIds: '5,bad,0',
         due: 'someday',
         dueFrom: '2026-02-30',
         recurring: 'maybe',
@@ -70,7 +73,7 @@ describe('taskQueryFromParams', () => {
         orderDirection: 'desc',
         labelMatch: 'every',
       }),
-    ).toEqual(query({ labelIds: [4] }));
+    ).toEqual(query({ labelIds: [4], statusIds: [5] }));
   });
 
   it('treats a bare date range as a custom range', () => {
@@ -102,6 +105,7 @@ describe('taskQueryToParams', () => {
     const original = query({
       priorities: ['high', 'low'],
       labelIds: [4, 9],
+      statusIds: [11, 12],
       labelMatch: 'all',
       due: 'custom',
       dueFrom: '2026-11-10',
@@ -119,6 +123,7 @@ describe('taskQueryToParams', () => {
     expect(nonNull).toEqual({
       priorities: 'high,low',
       labelIds: '4,9',
+      statusIds: '11,12',
       labelMatch: 'all',
       due: 'custom',
       dueFrom: '2026-11-10',
@@ -173,6 +178,7 @@ describe('activeFilterCount', () => {
         query({
           priorities: ['high', 'low'],
           labelIds: [1, 2],
+          statusIds: [7],
           due: 'none',
           recurring: false,
           status: 'active',
@@ -226,6 +232,7 @@ describe('toTaskListFilter', () => {
         query({
           priorities: ['high'],
           labelIds: [4, 9],
+          statusIds: [3, 5],
           labelMatch: 'all',
           recurring: true,
           status: 'active',
@@ -237,6 +244,7 @@ describe('toTaskListFilter', () => {
     ).toEqual({
       priorities: ['high'],
       labelIds: [4, 9],
+      statusIds: [3, 5],
       labelMatch: 'all',
       recurring: true,
       status: 'active',

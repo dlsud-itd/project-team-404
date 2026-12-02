@@ -56,6 +56,8 @@ export interface TaskListFilter {
   labelIds?: number[];
   /** Whether a task needs any (the default) or all of labelIds. */
   labelMatch?: LabelMatch;
+  /** Configured status IDs; a task matches any of them. */
+  statusIds?: number[];
   /** Inclusive YYYY-MM-DD bounds on the due date. */
   dueFrom?: string;
   dueTo?: string;
@@ -71,7 +73,7 @@ export interface TaskListFilter {
 }
 
 /**
- * Adds the Sprint 5 filters (priorities, labels, due date, repeat) to a request's params.
+ * Adds the task-list filters (priorities, labels, statuses, due date and repeat) to request params.
  * Shared by the task list and the board, which accept the same filters.
  */
 export function appendTaskFilters(params: HttpParams, filter: TaskListFilter): HttpParams {
@@ -86,6 +88,7 @@ export function appendTaskFilters(params: HttpParams, filter: TaskListFilter): H
   if (labelIds.length === 1) params = params.set('labelId', labelIds[0]);
   else if (labelIds.length) params = params.set('labelIds', labelIds.join(','));
   if (filter.labelMatch) params = params.set('labelMatch', filter.labelMatch);
+  if (filter.statusIds?.length) params = params.set('statusIds', filter.statusIds.join(','));
   if (filter.dueFrom) params = params.set('dueFrom', filter.dueFrom);
   if (filter.dueTo) params = params.set('dueTo', filter.dueTo);
   if (filter.hasDueDate !== undefined) params = params.set('hasDueDate', filter.hasDueDate);
@@ -193,8 +196,13 @@ export class TaskService {
         toUpdateTaskBody(changes, this.legacyPriority),
       )
       .pipe(
-        tap(() => {
-          this.store.patch(taskId, changes);
+        tap((response) => {
+          this.store.patch(taskId, {
+            ...changes,
+            ...(response.statusId === undefined ? {} : { statusId: response.statusId }),
+            ...(response.status === undefined ? {} : { status: response.status }),
+            updatedAt: response.updatedAt,
+          });
           if (changes.completedAt !== undefined) {
             const completion = { taskId, completedAt: changes.completedAt };
             this.completed.next(completion);

@@ -47,9 +47,10 @@ export function taskSortField(value: string): TaskSortField | null {
 
 const DUE_PRESETS: readonly DuePreset[] = ['today', 'next7', 'overdue', 'none', 'custom'];
 const STATUSES: readonly TaskStatusFilter[] = ['all', 'active', 'completed'];
-/** The API's limits on how many priorities and labels one request may name. */
+/** The API's limits on how many priorities, labels, and statuses one request may name. */
 const MAX_PRIORITIES = 20;
 const MAX_LABELS = 50;
+const MAX_STATUSES = 50;
 const MAX_PRIORITY_NAME = 50;
 
 /**
@@ -67,6 +68,11 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
       .map(Number)
       .filter((id) => Number.isInteger(id) && id > 0),
   ).slice(0, MAX_LABELS);
+  const statusIds = unique(
+    split(params.get('statusIds'))
+      .map(Number)
+      .filter((id) => Number.isSafeInteger(id) && id > 0),
+  ).slice(0, MAX_STATUSES);
 
   const dueFrom = isoDate(params.get('dueFrom'));
   const dueTo = isoDate(params.get('dueTo'));
@@ -80,6 +86,7 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
     priorities,
     labelIds,
     labelMatch: params.get('labelMatch') === 'all' ? 'all' : 'any',
+    statusIds,
     // Overdue tasks are never completed, so the server refuses that pair; the status wins.
     due: due === 'overdue' && status === 'completed' ? null : due,
     dueFrom: due === 'custom' ? dueFrom : null,
@@ -101,6 +108,7 @@ export function taskQueryToParams(query: TaskQuery): Params {
   return {
     priorities: query.priorities.length ? query.priorities.join(',') : null,
     labelIds: query.labelIds.length ? query.labelIds.join(',') : null,
+    statusIds: query.statusIds.length ? query.statusIds.join(',') : null,
     labelMatch: query.labelIds.length > 1 && query.labelMatch === 'all' ? 'all' : null,
     due: query.due,
     dueFrom: custom ? query.dueFrom : null,
@@ -117,6 +125,7 @@ export function taskQueryToParams(query: TaskQuery): Params {
 /** Applies a change, keeping the query one the server accepts. The newest choice wins. */
 export function updateTaskQuery(query: TaskQuery, changes: Partial<TaskQuery>): TaskQuery {
   const next = { ...query, ...changes };
+  if (changes.statusIds !== undefined) next.status = 'all';
   if (next.due === 'overdue' && next.status === 'completed') {
     if (changes.status === 'completed') next.due = null;
     else next.status = 'all';
@@ -134,9 +143,9 @@ export function activeFilterCount(query: TaskQuery): number {
   return [
     query.priorities.length > 0,
     query.labelIds.length > 0,
+    query.statusIds.length > 0 || query.status !== 'all',
     query.due !== null && (query.due !== 'custom' || !!query.dueFrom || !!query.dueTo),
     query.recurring !== null,
-    query.status !== 'all',
   ].filter(Boolean).length;
 }
 
@@ -160,6 +169,7 @@ export function toTaskListFilter(
     filter.labelIds = query.labelIds;
     if (query.labelIds.length > 1 && query.labelMatch === 'all') filter.labelMatch = 'all';
   }
+  if (query.statusIds.length) filter.statusIds = query.statusIds;
   switch (query.due) {
     case 'today':
       filter.dueFrom = today;
@@ -200,6 +210,7 @@ const PARAM_PARTS: Readonly<Record<string, QueryPart>> = {
   priorityIds: 'priorities',
   labelId: 'labels',
   labelIds: 'labels',
+  statusIds: 'status',
   labelMatch: 'labels',
   dueFrom: 'due',
   dueTo: 'due',
@@ -217,7 +228,7 @@ const PART_RESETS: Readonly<Record<QueryPart, Partial<TaskQuery>>> = {
   labels: { labelIds: [], labelMatch: 'any' },
   due: { due: null, dueFrom: null, dueTo: null },
   recurring: { recurring: null },
-  status: { status: 'all' },
+  status: { status: 'all', statusIds: [] },
   sort: { orderBy: null, orderDirection: 'asc' },
 };
 

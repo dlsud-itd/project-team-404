@@ -25,6 +25,8 @@ describe('toTask', () => {
     expect(toTask(API_TASK)).toEqual({
       taskId: 1,
       projectId: 10,
+      createdAt: '2026-09-01T00:00:00.000Z',
+      updatedAt: '2026-09-02T00:00:00.000Z',
       priorityId: 2,
       title: 'Study ILT Module 4',
       description: 'Read all lessons',

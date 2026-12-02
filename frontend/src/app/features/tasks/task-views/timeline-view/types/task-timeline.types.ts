@@ -13,6 +13,8 @@ export interface ApiTimelineBar {
   end: string;
   isDone: boolean;
   isOverdue: boolean;
+  createdAt?: string;
+  updatedAt?: string;
   /** The priority level's name in lower case, e.g. "high". */
   priority: string;
 }

@@ -18,6 +18,8 @@ export function timelineBar(
     end,
     isDone: false,
     isOverdue: false,
+    createdAt: '2026-11-01T10:00:00.000Z',
+    updatedAt: '2026-11-02T11:00:00.000Z',
     priority: 'medium',
     ...overrides,
   };

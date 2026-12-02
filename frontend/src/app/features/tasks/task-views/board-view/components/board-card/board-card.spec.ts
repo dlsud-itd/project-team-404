@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
 import { boardTask, card } from '../../testing/board-fixtures';
 import type { BoardCard as BoardCardModel, BoardColumnKey } from '../../types/task-board.types';
 import { BoardCard } from './board-card';
@@ -45,6 +46,26 @@ describe('BoardCard', () => {
     expect(link.getAttribute('href')).toBe('/projects/10/tasks/7/edit');
   });
 
+  it('links Inbox tasks through the Inbox project on the all-projects board', () => {
+    TestBed.inject(ProjectsStore).setProjects([
+      {
+        projectId: 1,
+        name: 'Inbox',
+        description: null,
+        color: null,
+        isInbox: true,
+        isFavorite: false,
+        isArchived: false,
+        sortOrder: 0,
+      },
+    ]);
+    fixture.componentRef.setInput('showProject', true);
+    render(card(boardTask(7, 'Inbox task', { projectId: 0 })));
+
+    expect(el<HTMLAnchorElement>('.open')!.getAttribute('href')).toBe('/projects/1/tasks/7/edit');
+    expect(text('.project')).toBe('Inbox');
+  });
+
   it('shows priority, due date and labels', () => {
     render(
       card(
@@ -75,6 +96,7 @@ describe('BoardCard', () => {
       'Thesis',
       '+2',
     ]);
+    expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
   it('marks an open task past its due date as overdue, but not a done one', () => {
@@ -112,6 +134,16 @@ describe('BoardCard', () => {
       ['Move down', true],
       ['Archive', false],
     ]);
+  });
+
+  it('keeps archive available while hiding workflow moves in alternate groups', () => {
+    fixture.componentRef.setInput('allowMove', false);
+    render(card(boardTask(7, 'Write')));
+
+    expect(menuButton().getAttribute('aria-label')).toBe('Actions for Write');
+    openMenu();
+
+    expect(items().map((item) => item.textContent?.trim())).toEqual(['Archive']);
   });
 
   it('asks to archive the card from its menu', () => {

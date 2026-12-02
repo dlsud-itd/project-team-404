@@ -37,36 +37,6 @@
   margin-right: auto;
 }
 
-// The board shows every project (the default) or one; this picks it.
-.board-project {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.875rem;
-  font-size: var(--text-base);
-  font-weight: 600;
-
-  select {
-    min-height: 2.5rem;
-    min-width: 12rem;
-    max-width: 100%;
-    padding: 0 2rem 0 0.75rem;
-    border: 1px solid var(--field-border);
-    border-radius: 0.5rem;
-    background: var(--theme-surface);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: 2px solid var(--theme-primary);
-      outline-offset: 2px;
-    }
-  }
-}
-
 .new,
 .retry {
   display: inline-flex;
@@ -152,6 +122,17 @@ button:disabled {
   min-width: 0;
   align-items: center;
   gap: 0.5rem;
+}
+
+.task-main {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.task-main app-task-timestamps {
+  margin-left: 1.65rem;
 }
 
 .streak {

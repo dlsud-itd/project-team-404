@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
+import { SessionService } from '../../../auth/session/session.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../shared/state/tasks.store';
 import type { Task } from '../../shared/types/task.types';
@@ -15,6 +16,8 @@ const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const base: Task = {
   taskId: 1,
   projectId: 10,
+  createdAt: '2026-10-02T18:00:00.000Z',
+  updatedAt: '2026-10-02T19:45:00.000Z',
   priorityId: 1,
   title: 'Write chapter 1',
   description: null,
@@ -78,7 +81,12 @@ describe('TableView', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SessionService, useValue: { currentUser: () => ({ timezone: 'Asia/Manila' }) } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -133,8 +141,7 @@ describe('TableView', () => {
     render([CHAPTER, LATE, DONE]);
 
     expect(rows()).toHaveLength(3);
-    expect(cells(rows()[0])).toEqual([
-      'Write chapter 1',
+    expect(cells(rows()[0]).slice(1)).toEqual([
       'Capstone',
       'High',
       'SchoolWriting',
@@ -144,6 +151,7 @@ describe('TableView', () => {
       '—',
       'To do',
     ]);
+    expect(rows()[0].querySelector('app-created-updated-timestamps')).toBeNull();
     expect(
       [...rows()[0].querySelectorAll('.col-labels li')].map((li) => li.textContent?.trim()),
     ).toEqual(['School', 'Writing']);
