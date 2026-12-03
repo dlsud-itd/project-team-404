@@ -85,19 +85,17 @@ import {
     .position {
       display: flex;
       align-items: center;
-      gap: 0.25rem;
-      margin: 0 0.25rem;
+      margin: 0 0.375rem;
       color: var(--ink);
       font-size: var(--text-sm);
       font-variant-numeric: tabular-nums;
     }
-    /* The page number: looks like text, and shows it can be clicked on hover. */
+    /* The page number: sized to its digits, so "1 / 5" reads evenly; a box shows on hover. */
     .current,
     .page-input {
       box-sizing: border-box;
-      width: 2.25rem;
       height: 1.75rem;
-      padding: 0;
+      padding: 0 0.3rem;
       border: 1px solid transparent;
       border-radius: 0.375rem;
       background: none;
@@ -107,6 +105,7 @@ import {
       text-align: center;
     }
     .current {
+      min-width: 1.5rem;
       cursor: text;
       &:hover {
         border-color: var(--divider);
@@ -118,6 +117,8 @@ import {
       }
     }
     .page-input {
+      width: 2.75rem;
+      margin-right: 0.25rem;
       border-color: var(--theme-primary);
       background: var(--theme-surface);
       outline: none;
