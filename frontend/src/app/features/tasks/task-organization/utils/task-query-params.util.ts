@@ -102,8 +102,10 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
   const status = oneOf(params.get('status'), STATUSES) ?? 'all';
   const recurring = params.get('recurring');
   const orderBy = oneOf(params.get('orderBy'), TASK_SORT_FIELDS);
+  const projectId = positiveId(params.get('project'));
 
   return {
+    projectId,
     priorities,
     labelIds,
     labelMatch: params.get('labelMatch') === 'all' ? 'all' : 'any',
@@ -128,6 +130,7 @@ export function taskQueryToParams(query: TaskQuery): Params {
   const custom = query.due === 'custom';
   const hasStartDate = custom || DATE_RANGE_PRESETS.includes(query.due as DuePreset);
   return {
+    project: query.projectId,
     priorities: query.priorities.length ? query.priorities.join(',') : null,
     labelIds: query.labelIds.length ? query.labelIds.join(',') : null,
     statusIds: query.statusIds.length ? query.statusIds.join(',') : null,
@@ -165,6 +168,7 @@ export function updateTaskQuery(query: TaskQuery, changes: Partial<TaskQuery>): 
 /** How many filter groups are narrowing the list. Sorting is not a filter. */
 export function activeFilterCount(query: TaskQuery): number {
   return [
+    query.projectId !== null,
     query.priorities.length > 0,
     query.labelIds.length > 0,
     query.statusIds.length > 0 || query.status !== 'all',
@@ -375,6 +379,11 @@ function split(value: string | null): string[] {
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
+}
+
+function positiveId(value: string | null): number | null {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | null {

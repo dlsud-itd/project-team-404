@@ -24,6 +24,8 @@ export type TaskSortField =
 
 /** What the task list is filtered and sorted by. It lives in the URL; see task-query-params.util. */
 export interface TaskQuery {
+  /** A project ID, or null to include every project. */
+  projectId: number | null;
   /** Priority level names in lower case; a task matches any of them. */
   priorities: string[];
   labelIds: number[];
@@ -44,6 +46,7 @@ export interface TaskQuery {
 }
 
 export const DEFAULT_TASK_QUERY: Readonly<TaskQuery> = {
+  projectId: null,
   priorities: [],
   labelIds: [],
   labelMatch: 'any',

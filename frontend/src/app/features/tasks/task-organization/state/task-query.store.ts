@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, convertToParamMap } from '@angular/router';
-import { Observable, Subject, debounceTime, filter, identity, tap } from 'rxjs';
+import { Observable, Subject, debounce, filter, of, tap, timer } from 'rxjs';
 import { DEFAULT_TASK_QUERY, type TaskQuery } from '../types/task-query.types';
 import {
   activeFilterCount,
@@ -38,11 +38,15 @@ export class TaskQueryStore {
   private lastEmitted = this.state();
 
   /**
-   * Emits once the query has settled after changes, so quick clicks cost one request. Each
-   * emission differs from the previous one.
+   * Coalesces quick filter changes; project changes emit immediately because they change the
+   * list scope. Each emission differs from the previous one.
    */
   readonly changes$: Observable<TaskQuery> = this.changed.pipe(
-    this.debounceMs > 0 ? debounceTime(this.debounceMs) : identity,
+    debounce((query) =>
+      query.projectId !== this.lastEmitted.projectId || this.debounceMs <= 0
+        ? of(query)
+        : timer(this.debounceMs),
+    ),
     filter((query) => !sameTaskQuery(query, this.lastEmitted)),
     tap((query) => (this.lastEmitted = query)),
   );

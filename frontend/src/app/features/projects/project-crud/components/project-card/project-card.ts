@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { CreatedUpdatedTimestamps } from '../../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
@@ -39,28 +39,36 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
     ConfirmDialog,
     CreatedUpdatedTimestamps,
     ProjectIcon,
+    RouterLink,
   ],
   template: `
     <article class="card" [class.inbox]="project().isInbox">
-      <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
+      <a
+        class="project-link"
+        [routerLink]="['/home']"
+        [queryParams]="{ tab: 'tasks', project: project().projectId }"
+        [attr.aria-label]="'View tasks in ' + project().name"
+      >
+        <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
 
-      <div class="body">
-        <h3 class="name">
-          <span class="name-text" [title]="project().name">{{ project().name }}</span>
-          @if (isDefault()) {
-            <span class="tag" title="New tasks go here">Default</span>
+        <div class="body">
+          <h3 class="name">
+            <span class="name-text" [title]="project().name">{{ project().name }}</span>
+            @if (isDefault()) {
+              <span class="tag" title="New tasks go here">Default</span>
+            }
+          </h3>
+          @if (project().description; as description) {
+            <p class="description" [title]="description">{{ description }}</p>
           }
-        </h3>
-        @if (project().description; as description) {
-          <p class="description" [title]="description">{{ description }}</p>
-        }
-        @if (!project().isInbox) {
-          <app-created-updated-timestamps
-            class="updated"
-            [updatedAt]="project().updatedAt ?? project().createdAt ?? null"
-          />
-        }
-      </div>
+          @if (!project().isInbox) {
+            <app-created-updated-timestamps
+              class="updated"
+              [updatedAt]="project().updatedAt ?? project().createdAt ?? null"
+            />
+          }
+        </div>
+      </a>
 
       <div class="actions">
         @if (!project().isInbox) {
@@ -160,6 +168,22 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       transition: background-color var(--duration-fast) var(--ease-out);
       &:hover {
         background: color-mix(in srgb, var(--theme-surface), var(--theme-text) 3%);
+      }
+    }
+    .project-link {
+      display: flex;
+      flex: 1;
+      gap: 0.75rem;
+      min-width: 0;
+      color: inherit;
+      text-decoration: none;
+      &:hover .name-text {
+        color: var(--theme-primary);
+      }
+      &:focus-visible {
+        border-radius: 0.25rem;
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 2px;
       }
     }
     .inbox {

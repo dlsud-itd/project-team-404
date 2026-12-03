@@ -113,8 +113,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
               <a
                 [routerLink]="item.path"
                 [queryParams]="item.query"
-                [class.active]="activeSection() === item.id"
-                [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+                [class.active]="mainItemIsActive(item.id)"
+                [attr.aria-current]="mainItemIsActive(item.id) ? 'page' : null"
                 [attr.aria-keyshortcuts]="
                   sortMode('main') === 'custom' ? 'Alt+ArrowUp Alt+ArrowDown' : null
                 "
@@ -202,8 +202,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
               >
                 <a
                   [routerLink]="item.path"
-                  [class.active]="activeSection() === item.id"
-                  [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+                  [class.active]="mainItemIsActive(item.id)"
+                  [attr.aria-current]="mainItemIsActive(item.id) ? 'page' : null"
                   [attr.aria-keyshortcuts]="
                     sortMode('filters') === 'custom' ? 'Alt+ArrowUp Alt+ArrowDown' : null
                   "
@@ -934,6 +934,15 @@ export class NavigationSidebar {
     const id = Number(this.router.parseUrl(this.url()).queryParams['project']);
     return Number.isInteger(id) && id > 0 ? id : null;
   });
+
+  protected mainItemIsActive(id: string): boolean {
+    if (this.activeSection() !== id) return false;
+    if (id !== 'tasks') return true;
+    const projectId = this.openProjectId();
+    return (
+      projectId === null || !this.favorites().some((project) => project.projectId === projectId)
+    );
+  }
 
   protected readonly filterActive = computed(() =>
     this.filterNavigationItems.some((item) => item.id === this.activeSection()),

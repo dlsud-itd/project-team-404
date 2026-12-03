@@ -43,6 +43,7 @@
       [query]="query.query()"
       [levels]="priorities.levels()"
       [labels]="labels()"
+      [projects]="section() === 'tasks' ? projectsStore.active() : []"
       (changed)="query.set($event)"
       (cleared)="query.clear()"
     />

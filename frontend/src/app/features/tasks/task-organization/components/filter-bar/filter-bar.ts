@@ -24,6 +24,7 @@ import { STATUS_CATEGORIES } from '../../../../settings/types/settings.types';
 import { StatusesService } from '../../../../settings/services/statuses.service';
 import { OptionsDialog } from '../../../../../shared/components/options-dialog/options-dialog';
 import { OptionsDialogService } from '../../../../../shared/components/options-dialog/options-dialog.service';
+import type { Project } from '../../../../projects/shared/types/project.types';
 import { DatePicker } from '../../../task-scheduling/components/date-picker/date-picker';
 import type { Label } from '../../services/label.service';
 import { DEFAULT_TASK_QUERY, type DuePreset, type TaskQuery } from '../../types/task-query.types';
@@ -32,6 +33,7 @@ import { activeFilterCount, hasInvalidRange } from '../../utils/task-query-param
 /** The query fields this dialog edits; sort is left alone. */
 type FilterFields = Pick<
   TaskQuery,
+  | 'projectId'
   | 'priorities'
   | 'labelIds'
   | 'labelMatch'
@@ -44,9 +46,30 @@ type FilterFields = Pick<
 >;
 
 function filterFields(query: TaskQuery): FilterFields {
-  const { priorities, labelIds, labelMatch, statusIds, due, dueFrom, dueTo, recurring, status } =
-    query;
-  return { priorities, labelIds, labelMatch, statusIds, due, dueFrom, dueTo, recurring, status };
+  const {
+    projectId,
+    priorities,
+    labelIds,
+    labelMatch,
+    statusIds,
+    due,
+    dueFrom,
+    dueTo,
+    recurring,
+    status,
+  } = query;
+  return {
+    projectId,
+    priorities,
+    labelIds,
+    labelMatch,
+    statusIds,
+    due,
+    dueFrom,
+    dueTo,
+    recurring,
+    status,
+  };
 }
 
 export const DUE_OPTIONS: readonly { value: DuePreset | null; label: string }[] = [
@@ -84,6 +107,7 @@ export class TaskFilterBar {
   readonly query = input.required<TaskQuery>();
   readonly levels = input<readonly PriorityLevel[]>([]);
   readonly labels = input<readonly Label[]>([]);
+  readonly projects = input<readonly Project[]>([]);
   readonly changed = output<Partial<TaskQuery>>();
   readonly cleared = output<void>();
 
@@ -283,6 +307,10 @@ export class TaskFilterBar {
       due === 'next-month' ||
       due === 'this-year'
     );
+  }
+
+  protected setProject(projectId: number | null): void {
+    this.edit({ projectId });
   }
 
   protected isStatusSelected(statusId: number): boolean {
