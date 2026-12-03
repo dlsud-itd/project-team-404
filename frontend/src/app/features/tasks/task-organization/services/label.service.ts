@@ -42,6 +42,13 @@ export class LabelService {
     return this.http.delete<void>(`${this.baseUrl}/${labelId}`);
   }
 
+  /** The labels on one task. */
+  taskLabels(taskId: number): Observable<TaskLabel[]> {
+    return this.http
+      .get<ApiLabel[]>(`${this.tasksUrl}/${taskId}/labels`)
+      .pipe(map((labels) => labels.map(toTaskLabel)));
+  }
+
   syncTaskLabels(
     taskId: number,
     currentLabelIds: number[],

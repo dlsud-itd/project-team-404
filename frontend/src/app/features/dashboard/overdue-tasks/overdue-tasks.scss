@@ -2,29 +2,28 @@
   display: block;
 }
 
-// Same card as the Overdue column on the home board (features/home/board/status-columns.ts).
 .card {
-  position: relative;
-  min-height: 11.75rem;
-  padding: 1.75rem 0.75rem 0.75rem;
-  border: 1px solid var(--orange-light);
-  border-radius: 0.75rem;
-  background: var(--theme-surface);
+  display: block;
 }
 
-.pill {
-  position: absolute;
-  top: -0.375rem;
-  left: 50%;
-  transform: translateX(-50%);
+// Matches the Today and Upcoming widgets (current-upcoming-tasks.scss).
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+h2 {
   margin: 0;
-  padding: 0.125rem 0.625rem;
-  border-radius: 0.375rem;
-  background: var(--ink);
-  color: #fff;
-  font-size: var(--text-xs);
+  font-size: var(--text-xl);
   font-weight: 600;
-  white-space: nowrap;
+}
+
+.summary {
+  color: var(--ink-muted);
+  font-size: var(--text-base);
 }
 
 .visually-hidden {
@@ -107,8 +106,7 @@ a.title {
 .status {
   margin: 0;
   color: var(--ink-muted);
-  font-size: var(--text-xs);
-  text-align: center;
+  font-size: var(--text-base);
 }
 
 .error {

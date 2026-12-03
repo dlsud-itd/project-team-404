@@ -90,6 +90,7 @@
           [limit]="cardLimit()"
           (moved)="move($event)"
           (archived)="archive($event)"
+          (changed)="reload(true)"
           (statusDragStarted)="startStatusReorder($event)"
           (statusDragEnded)="endStatusReorder()"
           (statusDropped)="dropStatus($event)"

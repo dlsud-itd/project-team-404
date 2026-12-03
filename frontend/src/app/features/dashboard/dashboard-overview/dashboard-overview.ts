@@ -63,7 +63,8 @@ import { OverdueTasks } from '../overdue-tasks/overdue-tasks';
     }
     .widgets {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      /* Today, Upcoming and Overdue side by side. */
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       align-items: start;
       gap: 1rem;
     }
@@ -75,8 +76,11 @@ import { OverdueTasks } from '../overdue-tasks/overdue-tasks';
       background: var(--theme-surface);
       box-shadow: var(--elevation-1);
     }
-    .overdue {
-      grid-column: 1 / -1;
+    /* Three columns get cramped on tablets: two, with Overdue below. */
+    @media (max-width: 1100px) {
+      .widgets {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     @media (max-width: 760px) {
       .page {
@@ -84,9 +88,6 @@ import { OverdueTasks } from '../overdue-tasks/overdue-tasks';
       }
       .widgets {
         grid-template-columns: minmax(0, 1fr);
-      }
-      .overdue {
-        grid-column: auto;
       }
     }
   `,

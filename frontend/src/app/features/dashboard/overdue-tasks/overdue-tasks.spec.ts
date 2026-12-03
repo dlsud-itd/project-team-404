@@ -110,7 +110,8 @@ describe('OverdueTasks', () => {
     respond([task(1, '2026-10-31'), task(2, '2026-11-05')]);
 
     expect(rows().map((row) => text(row.querySelector('.title')))).toEqual(['Task 1', 'Task 2']);
-    expect(rows().map((row) => text(row.querySelector('.due')))).toEqual(['Oct 31', 'Thursday']);
+    // Overdue dates show the date itself, never a weekday name.
+    expect(rows().map((row) => text(row.querySelector('.due')))).toEqual(['Oct 31', 'Nov 5']);
     expect(rows()[1].querySelector('app-task-date-label')?.classList.contains('overdue')).toBe(
       true,
     );
@@ -135,7 +136,7 @@ describe('OverdueTasks', () => {
     respond([]);
 
     expect(rows()).toHaveLength(0);
-    expect(text(el().querySelector('.empty'))).toBe('Nothing here');
+    expect(text(el().querySelector('.empty'))).toBe('Nothing overdue.');
   });
 
   it('links tasks to their edit page, unless their project is gone', () => {
@@ -209,7 +210,7 @@ describe('OverdueTasks', () => {
   });
 
   it('shows at most the saved number of tasks, oldest first, with View all for the rest', () => {
-    seedSettings({ dashboardTaskLimit: 2 });
+    seedSettings({ overdueTaskLimit: 2 });
     create();
     respond([task(1, '2026-11-01'), task(2, '2026-11-02'), task(3, '2026-11-03')]);
     respondProjects();
@@ -223,7 +224,7 @@ describe('OverdueTasks', () => {
   });
 
   it('counts the tasks a Sprint 5 server left out of its capped list', () => {
-    seedSettings({ dashboardTaskLimit: 1 });
+    seedSettings({ overdueTaskLimit: 1 });
     create();
     http.expectOne(URL).flush({ tasks: [asApiTask(task(1, '2026-11-01'))], total: 4 });
     fixture.detectChanges();

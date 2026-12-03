@@ -46,7 +46,10 @@
           [attr.title]="'Priority: ' + priorities.toneOf(task.priorityId).name"
           animate.enter="row-enter"
           animate.leave="row-leave"
-          (contextmenu)="showContextMenu($event, task.id)"
+          appTaskPress
+          [taskPressDisabled]="isBusy(task)"
+          (taskMenu)="openTaskMenu(task, $event)"
+          (taskHold)="startTask(task)"
         >
           <div class="task-main">
             <label class="check" [attr.title]="notDueLabel(task)">
@@ -108,48 +111,21 @@
           </span>
           <div class="task-actions">
             <button
+              #more
               type="button"
-              class="task-actions-trigger"
+              class="task-more task-actions-trigger"
+              aria-haspopup="menu"
               [disabled]="isBusy(task)"
               [attr.aria-label]="'Actions for ' + task.title"
-              aria-haspopup="menu"
-              [attr.aria-expanded]="openTaskMenuId() === task.id"
-              cdkOverlayOrigin
-              #taskActionsOrigin="cdkOverlayOrigin"
-              (click)="toggleTaskMenu(task.id, $event)"
+              title="Actions"
+              (click)="openTaskMenu(task, more)"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="5" cy="12" r="1" />
-                <circle cx="12" cy="12" r="1" />
-                <circle cx="19" cy="12" r="1" />
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="3.5" cy="8" r="1.25" />
+                <circle cx="8" cy="8" r="1.25" />
+                <circle cx="12.5" cy="8" r="1.25" />
               </svg>
             </button>
-            <ng-template
-              cdkConnectedOverlay
-              [cdkConnectedOverlayOrigin]="taskActionsOrigin"
-              [cdkConnectedOverlayOpen]="openTaskMenuId() === task.id"
-              [cdkConnectedOverlayPositions]="taskMenuPositions"
-              [cdkConnectedOverlayPush]="true"
-              [cdkConnectedOverlayViewportMargin]="8"
-            >
-              <div class="task-menu" role="menu" [attr.aria-label]="'Actions for ' + task.title">
-                <button
-                  type="button"
-                  class="task-menu-item"
-                  role="menuitem"
-                  (click)="editTask(task, $event)"
-                >
-                  Edit
-                </button>
-                <app-archive-action
-                  kind="task"
-                  variant="menuitem"
-                  [itemId]="task.id"
-                  [name]="task.title"
-                  [hooks]="archiveHooks"
-                />
-              </div>
-            </ng-template>
           </div>
         </li>
       } @empty {
@@ -165,12 +141,3 @@
     />
   </div>
 </section>
-
-@if (editingTaskId(); as taskId) {
-  <app-new-task-dialog
-    animate.leave="dialog-host-leave"
-    [taskId]="taskId"
-    (updated)="store.upsertTask($event)"
-    (closed)="editingTaskId.set(null)"
-  />
-}

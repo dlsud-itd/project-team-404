@@ -1,0 +1,293 @@
+<div class="menu" [class.sheet]="sheet()">
+  @if (sheet()) {
+    <span class="grabber" aria-hidden="true"></span>
+  }
+
+  @switch (panel()) {
+    @case ('root') {
+      <p class="heading" [id]="'task-actions-title-' + target().taskId">{{ target().title }}</p>
+      <div
+        class="list"
+        role="menu"
+        [attr.aria-labelledby]="'task-actions-title-' + target().taskId"
+      >
+        <button type="button" class="item" role="menuitem" (click)="edit()">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M11 2.5l2.5 2.5L6 12.5 3 13l.5-3z" />
+          </svg>
+          <span class="label">Edit</span>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
+          data-panel="status"
+          (click)="go('status')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" class="fill" />
+          </svg>
+          <span class="label">Change status</span>
+          @if (currentStatus(); as status) {
+            <span class="hint">{{ status.name }}</span>
+          }
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
+          data-panel="priority"
+          (click)="go('priority')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.5 14V2.5M3.5 3h8l-1.75 3 1.75 3h-8" />
+          </svg>
+          <span class="label">Priority</span>
+          @if (currentPriority(); as level) {
+            <span class="hint">{{ level.name }}</span>
+          }
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
+          data-panel="labels"
+          (click)="go('labels')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 2.5h5.25l6 6-5.25 5.25-6-6z" />
+            <circle cx="5.5" cy="5.5" r="0.9" class="fill" />
+          </svg>
+          <span class="label">Labels</span>
+          @if (labelCount()) {
+            <span class="hint">{{ labelCount() }}</span>
+          }
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
+          data-panel="move"
+          (click)="go('move')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 4.5h4l1.5 1.5H14v6.5H2z" />
+            <path d="M7 9.25h4M9.5 7.75l1.5 1.5-1.5 1.5" />
+          </svg>
+          <span class="label">Move to</span>
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
+          data-panel="reschedule"
+          (click)="go('reschedule')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+            <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" />
+          </svg>
+          <span class="label">Reschedule</span>
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <div class="separator" role="separator"></div>
+        <button type="button" class="item" role="menuitem" (click)="archive()">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="3" rx="0.75" />
+            <path d="M3 6v6.5h10V6M6.5 8.75h3" />
+          </svg>
+          <span class="label">Archive</span>
+        </button>
+      </div>
+    }
+
+    @case ('status') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Change status' }" />
+      <div class="list" role="menu" aria-label="Change status">
+        @for (group of statusGroups(); track group.value) {
+          <p class="group" aria-hidden="true">{{ group.label }}</p>
+          @for (status of group.statuses; track status.id) {
+            <button
+              type="button"
+              class="item"
+              role="menuitemradio"
+              [attr.aria-checked]="status.id === target().statusId"
+              (click)="setStatus(status.id)"
+            >
+              <span
+                class="swatch"
+                [style.background]="status.color ?? null"
+                aria-hidden="true"
+              ></span>
+              <span class="label">{{ status.name }}</span>
+              @if (status.isDefault) {
+                <span class="hint">Default</span>
+              }
+              @if (status.id === target().statusId) {
+                <svg class="check" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                </svg>
+              }
+            </button>
+          }
+        } @empty {
+          <p class="empty">{{ statusesLoaded() ? 'No statuses yet.' : 'Loading statuses…' }}</p>
+        }
+      </div>
+    }
+
+    @case ('priority') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Priority' }" />
+      <div class="list" role="menu" aria-label="Priority">
+        @for (level of priorityLevels(); track level.id) {
+          <button
+            type="button"
+            class="item"
+            role="menuitemradio"
+            [attr.aria-checked]="level.id === target().priorityId"
+            (click)="setPriority(level.id)"
+          >
+            <span class="swatch" [style.background]="level.color ?? null" aria-hidden="true"></span>
+            <span class="label">{{ level.name }}</span>
+            @if (level.id === target().priorityId) {
+              <svg class="check" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+            }
+          </button>
+        }
+      </div>
+    }
+
+    @case ('labels') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Labels' }" />
+      <div class="list" role="menu" aria-label="Labels" [attr.aria-busy]="labelsSaving() || null">
+        @if (labelsError()) {
+          <p class="empty">Couldn't load labels.</p>
+        } @else if (allLabels(); as labels) {
+          @for (label of labels; track label.labelId) {
+            <button
+              type="button"
+              class="item"
+              role="menuitemcheckbox"
+              [attr.aria-checked]="selectedLabelIds().has(label.labelId)"
+              [attr.aria-disabled]="labelsSaving() || null"
+              (click)="toggleLabel(label.labelId)"
+            >
+              <span class="box" aria-hidden="true">
+                @if (selectedLabelIds().has(label.labelId)) {
+                  <svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                }
+              </span>
+              <span
+                class="swatch"
+                [style.background]="label.color ?? null"
+                aria-hidden="true"
+              ></span>
+              <span class="label">{{ label.name }}</span>
+            </button>
+          } @empty {
+            <p class="empty">No labels yet. Add them in Settings.</p>
+          }
+        } @else {
+          <p class="empty">Loading labels…</p>
+        }
+      </div>
+    }
+
+    @case ('move') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Move to' }" />
+      @if (showProjectSearch()) {
+        <input
+          class="search"
+          type="search"
+          placeholder="Find a project"
+          aria-label="Find a project"
+          [value]="projectQuery()"
+          (input)="projectQuery.set($any($event.target).value)"
+        />
+      }
+      <div class="list" role="menu" aria-label="Move to project">
+        @for (project of projects(); track project.projectId) {
+          <button type="button" class="item" role="menuitem" (click)="moveTo(project)">
+            <span
+              class="swatch"
+              [style.background]="project.color ?? null"
+              aria-hidden="true"
+            ></span>
+            <span class="label">{{ projectName(project) }}</span>
+          </button>
+        } @empty {
+          <p class="empty">
+            @if (projectsLoading()) {
+              Loading projects…
+            } @else if (projectQuery()) {
+              No projects match “{{ projectQuery() }}”.
+            } @else {
+              No other projects.
+            }
+          </p>
+        }
+      </div>
+    }
+
+    @case ('reschedule') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Reschedule' }" />
+      <div class="list" role="menu" aria-label="Reschedule">
+        <button type="button" class="item" role="menuitem" (click)="reschedule('today')">
+          <span class="label">Today</span>
+          <span class="hint">{{ days().today }}</span>
+        </button>
+        <button type="button" class="item" role="menuitem" (click)="reschedule('tomorrow')">
+          <span class="label">Tomorrow</span>
+          <span class="hint">{{ days().tomorrow }}</span>
+        </button>
+        @if (target().isRecurring) {
+          <button
+            type="button"
+            class="item"
+            role="menuitem"
+            [disabled]="postpone().state === 'ended'"
+            (click)="reschedule('postpone')"
+          >
+            <span class="label">Postpone</span>
+            <span class="hint">{{ postponeHint() }}</span>
+          </button>
+        }
+        <button type="button" class="item" role="menuitem" (click)="reschedule('next-week')">
+          <span class="label">Next week</span>
+          <span class="hint">{{ days().nextWeek }}</span>
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<ng-template #back let-title>
+  <div class="panel-head">
+    <button type="button" class="back" aria-label="Back" (click)="go('root')">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" /></svg>
+    </button>
+    <p class="heading">{{ title }}</p>
+  </div>
+</ng-template>

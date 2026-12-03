@@ -49,6 +49,7 @@ const SORT_OPTIONS: readonly SortOption[] = DASHBOARD_PROJECT_SORT_FIELDS;
           <app-sort-menu
             class="sort"
             label="Sort favorite projects"
+            [compact]="true"
             [options]="sortOptions"
             [value]="sortField()"
             [direction]="sortDirection()"

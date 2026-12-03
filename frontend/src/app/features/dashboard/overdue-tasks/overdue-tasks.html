@@ -1,10 +1,18 @@
 <section class="card" aria-labelledby="overdue-heading">
-  <h2 id="overdue-heading" class="pill">
-    Overdue
+  <!-- The same header as the Today and Upcoming widgets: title left, count right. -->
+  <header class="header">
+    <h2 id="overdue-heading">
+      Overdue
+      @if (loadState() === 'ready') {
+        <span class="visually-hidden">, {{ countLabel() }}</span>
+      }
+    </h2>
     @if (loadState() === 'ready') {
-      <span class="visually-hidden">, {{ countLabel() }}</span>
+      <span class="summary" aria-hidden="true"
+        >{{ total() }} {{ total() === 1 ? 'task' : 'tasks' }}</span
+      >
     }
-  </h2>
+  </header>
 
   @switch (loadState()) {
     @case ('loading') {
@@ -27,18 +35,16 @@
               <span class="title" [title]="task.title">{{ task.title }}</span>
             }
             <span class="when">
-              @if (task.dueDate; as endDate) {
+              @if (dueOf(task); as endDate) {
                 <span class="due">
                   <app-task-date-label class="overdue" [date]="endDate" [today]="today()" />
                 </span>
-              }
-              @if (task.dueDate; as endDate) {
                 <app-overdue-badge [endDate]="endDate" [now]="loadedAt()" [timeZone]="timeZone()" />
               }
             </span>
           </li>
         } @empty {
-          <li class="empty">Nothing here</li>
+          <li class="empty">Nothing overdue.</li>
         }
       </ul>
       <app-view-all-link

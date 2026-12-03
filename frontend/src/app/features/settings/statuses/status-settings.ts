@@ -14,6 +14,7 @@ import { finalize, forkJoin } from 'rxjs';
 import { ToastService } from '../../../shared/services/toast.service';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { StatusesService } from '../services/statuses.service';
+import { StatusesStore } from '../state/statuses.store';
 import {
   STATUS_CATEGORIES,
   type NameAndColor,
@@ -52,6 +53,9 @@ export class StatusSettings {
 
   constructor() {
     this.load();
+    // Quick task actions cache the statuses; refetch them after any edits made here.
+    const statusesStore = inject(StatusesStore);
+    this.destroyRef.onDestroy(() => statusesStore.invalidate());
   }
 
   protected load(): void {

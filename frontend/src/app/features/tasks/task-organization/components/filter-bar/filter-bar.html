@@ -1,278 +1,170 @@
-<div class="bar" role="group" aria-label="Filter tasks">
-  <div class="chips">
-    <div
-      #priorityWrap
-      class="chip-wrap"
-      [class.open]="open() === 'priority'"
-      (focusout)="onFocusOut($event, priorityWrap)"
-      (keydown.escape)="closeAndFocus(priorityChip)"
-    >
-      <button
-        #priorityChip
-        type="button"
-        class="chip"
-        [class.active]="query().priorities.length > 0"
-        [attr.aria-expanded]="open() === 'priority'"
-        aria-controls="task-filter-priority"
-        (click)="toggle('priority')"
-      >
-        <span class="chip-text">{{ priorityText() }}</span>
-        <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
+<button
+  type="button"
+  class="icon-trigger"
+  aria-haspopup="dialog"
+  [class.active]="count() > 0"
+  [attr.aria-label]="buttonLabel()"
+  [title]="buttonLabel()"
+  (click)="open()"
+>
+  <svg viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M3 4.5h14l-5.5 6.5v4.5l-3 1.5v-6z" />
+  </svg>
+  @if (count() > 0) {
+    <span class="icon-trigger-badge" aria-hidden="true">{{ count() }}</span>
+  }
+</button>
+<p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+<ng-template #dialog>
+  <app-options-dialog
+    title="Filter tasks"
+    [canSave]="!invalidRange()"
+    (saved)="save()"
+    (cancelled)="close()"
+  >
+    @if (draftCount() > 0) {
+      <button type="button" class="options-link" dialogStart (click)="clearDraft()">
+        Clear all
       </button>
-      @if (open() === 'priority') {
-        <fieldset id="task-filter-priority" class="panel">
-          <legend class="sr-only">Priority</legend>
-          @for (level of levels(); track level.id) {
-            <label class="option">
-              <input
-                type="checkbox"
-                [checked]="isPriority(level)"
-                (change)="togglePriority(level)"
-              />
-              <span class="swatch" [style.background]="level.color ?? 'transparent'"></span>
-              {{ level.name }}
-            </label>
-          }
-        </fieldset>
+    }
+
+    <fieldset id="task-filter-priority" class="options-section">
+      <legend>Priority</legend>
+      @for (level of levels(); track level.id) {
+        <label class="options-choice">
+          <input type="checkbox" [checked]="isPriority(level)" (change)="togglePriority(level)" />
+          <span class="options-swatch" [style.background]="level.color ?? 'transparent'"></span>
+          {{ level.name }}
+        </label>
       }
-    </div>
+    </fieldset>
+
+    <fieldset id="task-filter-labels" class="options-section">
+      <legend>Labels</legend>
+      @for (label of labels(); track label.labelId) {
+        <label class="options-choice">
+          <input
+            type="checkbox"
+            [checked]="draft().labelIds.includes(label.labelId)"
+            (change)="toggleLabel(label.labelId)"
+          />
+          {{ label.name }}
+        </label>
+      } @empty {
+        <p class="options-hint">You have no labels yet.</p>
+      }
+      @if (draft().labelIds.length > 1) {
+        <div class="match" role="radiogroup" aria-label="Show tasks with">
+          <label class="options-choice">
+            <input
+              type="radio"
+              name="task-filter-label-match"
+              [checked]="draft().labelMatch === 'any'"
+              (change)="setLabelMatch('any')"
+            />
+            Any of these labels
+          </label>
+          <label class="options-choice">
+            <input
+              type="radio"
+              name="task-filter-label-match"
+              [checked]="draft().labelMatch === 'all'"
+              (change)="setLabelMatch('all')"
+            />
+            All of these labels
+          </label>
+        </div>
+      }
+    </fieldset>
+
+    <fieldset id="task-filter-due" class="options-section">
+      <legend>Due date</legend>
+      @for (option of dueOptions; track option.label) {
+        <label class="options-choice">
+          <input
+            type="radio"
+            name="task-filter-due"
+            [checked]="draft().due === option.value"
+            (change)="setDue(option.value)"
+          />
+          {{ option.label }}
+        </label>
+      }
+      @if (draft().due === 'custom') {
+        <div class="range">
+          <app-date-picker
+            #dueFrom
+            fieldId="task-filter-due-from"
+            label="From"
+            [value]="draft().dueFrom ?? ''"
+            [max]="invalidRange() ? null : draft().dueTo"
+            [error]="invalidRange() ? '“From” must be on or before “To”.' : null"
+            (changed)="setRange('dueFrom', $event)"
+          />
+          <app-date-picker
+            fieldId="task-filter-due-to"
+            label="To"
+            [value]="draft().dueTo ?? ''"
+            [min]="invalidRange() ? null : draft().dueFrom"
+            (changed)="setRange('dueTo', $event)"
+          />
+        </div>
+      }
+    </fieldset>
+
+    <fieldset id="task-filter-repeat" class="options-section">
+      <legend>Repeat</legend>
+      @for (option of repeatOptions; track option.label) {
+        <label class="options-choice">
+          <input
+            type="radio"
+            name="task-filter-repeat"
+            [checked]="draft().recurring === option.value"
+            (change)="setRecurring(option.value)"
+          />
+          {{ option.label }}
+        </label>
+      }
+    </fieldset>
 
     <div
-      #labelsWrap
-      class="chip-wrap"
-      [class.open]="open() === 'labels'"
-      (focusout)="onFocusOut($event, labelsWrap)"
-      (keydown.escape)="closeAndFocus(labelsChip)"
+      id="task-filter-status"
+      class="options-section"
+      role="group"
+      aria-labelledby="task-filter-status-title"
     >
-      <button
-        #labelsChip
-        type="button"
-        class="chip"
-        [class.active]="query().labelIds.length > 0"
-        [attr.aria-expanded]="open() === 'labels'"
-        aria-controls="task-filter-labels"
-        (click)="toggle('labels')"
-      >
-        <span class="chip-text">{{ labelsText() }}</span>
-        <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
-      </button>
-      @if (open() === 'labels') {
-        <div id="task-filter-labels" class="panel">
-          <fieldset class="group">
-            <legend class="sr-only">Labels</legend>
-            @for (label of labels(); track label.labelId) {
-              <label class="option">
-                <input
-                  type="checkbox"
-                  [checked]="query().labelIds.includes(label.labelId)"
-                  (change)="toggleLabel(label.labelId)"
-                />
-                {{ label.name }}
-              </label>
-            } @empty {
-              <p class="hint">You have no labels yet.</p>
-            }
-          </fieldset>
-          @if (query().labelIds.length > 1) {
-            <fieldset class="group match">
-              <legend>Show tasks with</legend>
-              <label class="option">
-                <input
-                  type="radio"
-                  name="task-filter-label-match"
-                  [checked]="query().labelMatch === 'any'"
-                  (change)="setLabelMatch('any')"
-                />
-                Any of these labels
-              </label>
-              <label class="option">
-                <input
-                  type="radio"
-                  name="task-filter-label-match"
-                  [checked]="query().labelMatch === 'all'"
-                  (change)="setLabelMatch('all')"
-                />
-                All of these labels
-              </label>
+      <p id="task-filter-status-title" class="options-section-title">Status</p>
+      @if (statusesError()) {
+        <p class="options-hint" role="alert">Could not load statuses.</p>
+        <button type="button" class="options-link" (click)="loadStatuses()">Try again</button>
+      } @else if (statusesLoading() && !statusesLoaded()) {
+        <p class="options-hint" role="status">Loading statuses…</p>
+      } @else if (statuses().length === 0) {
+        <p class="options-hint">No active statuses are available.</p>
+      } @else {
+        @for (category of statusCategories; track category.value) {
+          @if (statusesFor(category.value).length > 0) {
+            <fieldset class="status-group">
+              <legend>{{ category.label }}</legend>
+              @for (status of statusesFor(category.value); track status.id) {
+                <label class="options-choice">
+                  <input
+                    type="checkbox"
+                    [checked]="isStatusSelected(status.id)"
+                    [disabled]="!canSelectStatus(status.id)"
+                    (change)="toggleStatus(status.id)"
+                  />
+                  {{ status.name }}
+                </label>
+              }
             </fieldset>
           }
-        </div>
+        }
+        @if (draft().statusIds.length >= statusSelectionLimit) {
+          <p class="options-hint">You can select up to {{ statusSelectionLimit }} statuses.</p>
+        }
       }
     </div>
-
-    <div
-      #dueWrap
-      class="chip-wrap"
-      [class.open]="open() === 'due'"
-      (focusout)="onFocusOut($event, dueWrap)"
-      (keydown.escape)="closeAndFocus(dueChip)"
-    >
-      <button
-        #dueChip
-        type="button"
-        class="chip"
-        [class.active]="query().due !== null"
-        [attr.aria-expanded]="open() === 'due'"
-        aria-controls="task-filter-due"
-        (click)="toggle('due')"
-      >
-        <span class="chip-text">{{ dueText() }}</span>
-        <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
-      </button>
-      @if (open() === 'due') {
-        <fieldset id="task-filter-due" class="panel">
-          <legend class="sr-only">Due date</legend>
-          @for (option of dueOptions; track option.label) {
-            <label class="option">
-              <input
-                type="radio"
-                name="task-filter-due"
-                [checked]="query().due === option.value"
-                (change)="setDue(option.value)"
-              />
-              {{ option.label }}
-            </label>
-          }
-        </fieldset>
-      }
-    </div>
-
-    <div
-      #repeatWrap
-      class="chip-wrap"
-      [class.open]="open() === 'repeat'"
-      (focusout)="onFocusOut($event, repeatWrap)"
-      (keydown.escape)="closeAndFocus(repeatChip)"
-    >
-      <button
-        #repeatChip
-        type="button"
-        class="chip"
-        [class.active]="query().recurring !== null"
-        [attr.aria-expanded]="open() === 'repeat'"
-        aria-controls="task-filter-repeat"
-        (click)="toggle('repeat')"
-      >
-        <span class="chip-text">{{ repeatText() }}</span>
-        <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
-      </button>
-      @if (open() === 'repeat') {
-        <fieldset id="task-filter-repeat" class="panel">
-          <legend class="sr-only">Repeat</legend>
-          @for (option of repeatOptions; track option.label) {
-            <label class="option">
-              <input
-                type="radio"
-                name="task-filter-repeat"
-                [checked]="query().recurring === option.value"
-                (change)="setRecurring(option.value)"
-              />
-              {{ option.label }}
-            </label>
-          }
-        </fieldset>
-      }
-    </div>
-
-    <div
-      #statusWrap
-      class="chip-wrap"
-      [class.open]="open() === 'status'"
-      (focusout)="onFocusOut($event, statusWrap)"
-      (keydown.escape)="closeAndFocus(statusChip)"
-    >
-      <button
-        #statusChip
-        type="button"
-        class="chip"
-        [class.active]="query().statusIds.length > 0 || query().status !== 'all'"
-        [attr.aria-expanded]="open() === 'status'"
-        aria-controls="task-filter-status"
-        (click)="toggle('status')"
-      >
-        <span class="chip-text">{{ statusText() }}</span>
-        <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" />
-        </svg>
-      </button>
-      @if (open() === 'status') {
-        <div id="task-filter-status" class="panel status-panel">
-          @if (statusesError()) {
-            <p class="hint" role="alert">Could not load statuses.</p>
-            <button type="button" class="retry-status" (click)="loadStatuses()">Try again</button>
-          } @else if (statusesLoading()) {
-            <p class="hint" role="status">Loading statuses…</p>
-          } @else if (statuses().length === 0) {
-            <p class="hint">No active statuses are available.</p>
-          } @else {
-            @for (category of statusCategories; track category.value) {
-              @if (statusesFor(category.value).length > 0) {
-                <fieldset class="status-group">
-                  <legend>{{ category.label }}</legend>
-                  @for (status of statusesFor(category.value); track status.id) {
-                    <label class="option">
-                      <input
-                        type="checkbox"
-                        [checked]="isStatusSelected(status.id)"
-                        [disabled]="!canSelectStatus(status.id)"
-                        (change)="toggleStatus(status.id)"
-                      />
-                      {{ status.name }}
-                    </label>
-                  }
-                </fieldset>
-              }
-            }
-            @if (query().statusIds.length >= statusSelectionLimit) {
-              <p class="hint">You can select up to {{ statusSelectionLimit }} statuses.</p>
-            }
-            @if (query().statusIds.length > 0 || query().status !== 'all') {
-              <button type="button" class="clear-status" (click)="clearStatusSelection()">
-                Clear selection
-              </button>
-            }
-          }
-        </div>
-      }
-    </div>
-
-    @if (count() > 0) {
-      <div class="summary">
-        <span class="count">{{ count() }} {{ count() === 1 ? 'filter' : 'filters' }}</span>
-        <button type="button" class="clear" (click)="clear()">Clear all</button>
-      </div>
-    }
-  </div>
-
-  @if (query().due === 'custom') {
-    <fieldset class="range">
-      <legend class="sr-only">Custom due date range</legend>
-      <app-date-picker
-        #dueFrom
-        fieldId="task-filter-due-from"
-        label="From"
-        [value]="query().dueFrom ?? ''"
-        [max]="invalidRange() ? null : query().dueTo"
-        [error]="invalidRange() ? '“From” must be on or before “To”.' : null"
-        (changed)="setRange('dueFrom', $event)"
-      />
-      <app-date-picker
-        fieldId="task-filter-due-to"
-        label="To"
-        [value]="query().dueTo ?? ''"
-        [min]="invalidRange() ? null : query().dueFrom"
-        (changed)="setRange('dueTo', $event)"
-      />
-    </fieldset>
-  }
-
-  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
-</div>
+  </app-options-dialog>
+</ng-template>

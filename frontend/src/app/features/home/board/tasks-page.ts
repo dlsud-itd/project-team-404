@@ -28,7 +28,11 @@ import {
   type SortChange,
 } from '../../tasks/task-organization/components/sort-menu/sort-menu';
 import { LabelService, type Label } from '../../tasks/task-organization/services/label.service';
-import { ArchiveAction } from '../../archive/components/archive-action/archive-action';
+import { TaskPressDirective } from '../../tasks/shared/directives/task-press.directive';
+import { taskDueDate } from '../../tasks/shared/utils/task-due-date.util';
+import { TaskActionsService } from '../../tasks/task-actions/task-actions.service';
+import type { TaskMenuOrigin } from '../../tasks/task-actions/task-actions.types';
+import { taskActionTarget } from '../../tasks/task-actions/utils/task-action-target.util';
 import { BackToTop } from '../../../shared/components/back-to-top/back-to-top';
 import { ShowMore } from '../../../shared/components/show-more/show-more';
 import { SettingsStore } from '../../settings/state/settings.store';
@@ -78,7 +82,7 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     TableView,
     TimelineView,
     ViewSwitcher,
-    ArchiveAction,
+    TaskPressDirective,
     BackToTop,
     ShowMore,
   ],
@@ -93,6 +97,7 @@ export class TasksPage {
 
   private readonly projects = inject(ProjectService);
   private readonly tasksApi = inject(TaskService);
+  private readonly taskActions = inject(TaskActionsService);
   protected readonly tasksStore = inject(TasksStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
@@ -121,7 +126,7 @@ export class TasksPage {
           (left, right) =>
             (left.prioritySortOrder ?? left.priorityId) -
               (right.prioritySortOrder ?? right.priorityId) ||
-            (left.dueDate ?? '9999-12-31').localeCompare(right.dueDate ?? '9999-12-31') ||
+            (taskDueDate(left) ?? '9999-12-31').localeCompare(taskDueDate(right) ?? '9999-12-31') ||
             left.taskId - right.taskId,
         );
   });
@@ -464,6 +469,23 @@ export class TasksPage {
     );
   }
 
+  /** The task actions menu; the list reloads after a change so filters and order still apply. */
+  protected openTaskMenu(task: Task, origin: TaskMenuOrigin): void {
+    if (this.isBusy(task)) return;
+    this.taskActions.openMenu(taskActionTarget(task), origin, {
+      archive: this.archiveHooks(task.taskId),
+      changed: () => this.reloadView(),
+    });
+  }
+
+  /** Holding a row moves the task to the default In progress status. */
+  protected startTask(task: Task): void {
+    if (this.isBusy(task) || task.status?.category === 'in_progress') return;
+    this.taskActions.setDefaultStatus(taskActionTarget(task), 'in_progress', {
+      changed: () => this.reloadView(),
+    });
+  }
+
   /** Archive takes the row out at once and puts it back on failure or Undo. */
   protected readonly archiveHooks = (taskId: number): ArchiveHooks => {
     const task = this.taskList().find((item) => item.taskId === taskId);
@@ -479,7 +501,13 @@ export class TasksPage {
   };
 
   protected isOverdue(task: Task): boolean {
-    return !task.completedAt && task.dueDate !== null && task.dueDate < this.today();
+    const due = taskDueDate(task);
+    return !task.completedAt && due !== null && due < this.today();
+  }
+
+  /** The due date shown in the list; a repeating task is due on its occurrence day. */
+  protected dueOf(task: Task): string | null {
+    return taskDueDate(task);
   }
 
   private setBusy(taskId: number, busy: boolean): void {

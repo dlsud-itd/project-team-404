@@ -15,19 +15,27 @@ import { ToastService } from '../../../shared/services/toast.service';
 import { settingsSaveError } from '../services/settings.service';
 import { SettingsStore } from '../state/settings.store';
 import {
-  DASHBOARD_LIMIT_MAX,
-  DASHBOARD_LIMIT_MIN,
   DEFAULT_SETTINGS,
-  VIEW_LIMIT_MAX,
-  VIEW_LIMIT_MIN,
+  TASK_LIMIT_MIN,
   type SettingsChanges,
+  type UserSettings,
 } from '../types/user-settings.types';
 
-type LimitField = 'dashboardTaskLimit' | 'listTaskLimit' | 'boardTaskLimit' | 'timelineTaskLimit';
+type LimitField =
+  | 'todayTaskLimit'
+  | 'upcomingTaskLimit'
+  | 'overdueTaskLimit'
+  | 'listTaskLimit'
+  | 'tableTaskLimit'
+  | 'boardTaskLimit'
+  | 'timelineTaskLimit';
 
 const LIMIT_FIELDS: readonly LimitField[] = [
-  'dashboardTaskLimit',
+  'todayTaskLimit',
+  'upcomingTaskLimit',
+  'overdueTaskLimit',
   'listTaskLimit',
+  'tableTaskLimit',
   'boardTaskLimit',
   'timelineTaskLimit',
 ];
@@ -38,11 +46,10 @@ interface LimitFieldInfo {
   label: string;
   hint: string;
   min: number;
-  max: number;
 }
 
 /**
- * /settings/config: dashboard task limits, task view limits, Vacation Mode and days off.
+ * /settings/config: dashboard and task view limits, Vacation Mode and days off.
  */
 @Component({
   selector: 'app-config-settings',
@@ -58,12 +65,25 @@ export class ConfigSettings {
 
   protected readonly dashboardFields: readonly LimitFieldInfo[] = [
     {
-      key: 'dashboardTaskLimit',
-      id: 'dashboard-task-limit',
-      label: 'Tasks per dashboard widget',
-      hint: 'Current & Upcoming, Overdue, the Current/Upcoming/Overdue columns and All Tasks.',
-      min: DASHBOARD_LIMIT_MIN,
-      max: DASHBOARD_LIMIT_MAX,
+      key: 'todayTaskLimit',
+      id: 'today-task-limit',
+      label: 'Tasks shown in Today',
+      hint: 'Today dashboard widget and Current column.',
+      min: TASK_LIMIT_MIN,
+    },
+    {
+      key: 'upcomingTaskLimit',
+      id: 'upcoming-task-limit',
+      label: 'Tasks shown in Upcoming',
+      hint: 'Upcoming dashboard widget and Upcoming column.',
+      min: TASK_LIMIT_MIN,
+    },
+    {
+      key: 'overdueTaskLimit',
+      id: 'overdue-task-limit',
+      label: 'Tasks shown in Overdue',
+      hint: 'Overdue dashboard widget and Overdue column.',
+      min: TASK_LIMIT_MIN,
     },
   ];
   protected readonly viewFields: readonly LimitFieldInfo[] = [
@@ -71,37 +91,41 @@ export class ConfigSettings {
       key: 'listTaskLimit',
       id: 'list-task-limit',
       label: 'Tasks shown in the List view',
-      hint: `Default ${DEFAULT_SETTINGS.listTaskLimit}.`,
-      min: VIEW_LIMIT_MIN,
-      max: VIEW_LIMIT_MAX,
+      hint: 'List view and completed task history.',
+      min: TASK_LIMIT_MIN,
+    },
+    {
+      key: 'tableTaskLimit',
+      id: 'table-task-limit',
+      label: 'Tasks shown in the Table view',
+      hint: 'Table view.',
+      min: TASK_LIMIT_MIN,
     },
     {
       key: 'boardTaskLimit',
       id: 'board-task-limit',
       label: 'Tasks per Board column',
-      hint: `Default ${DEFAULT_SETTINGS.boardTaskLimit}.`,
-      min: VIEW_LIMIT_MIN,
-      max: VIEW_LIMIT_MAX,
+      hint: 'Each Board column.',
+      min: TASK_LIMIT_MIN,
     },
     {
       key: 'timelineTaskLimit',
       id: 'timeline-task-limit',
       label: 'Tasks shown in the Timeline',
-      hint: `Default ${DEFAULT_SETTINGS.timelineTaskLimit}.`,
-      min: VIEW_LIMIT_MIN,
-      max: VIEW_LIMIT_MAX,
+      hint: 'Timeline view.',
+      min: TASK_LIMIT_MIN,
     },
   ];
   /** The form's two sections; one Save covers both. */
   protected readonly groups = [
     {
       title: 'Dashboard',
-      note: 'Widgets on the Dashboard page and the Home dashboard. When a list has more, it shows “View all” with the full count.',
+      note: 'Choose how many tasks each Dashboard widget and matching Home dashboard column shows.',
       fields: this.dashboardFields,
     },
     {
       title: 'Task views',
-      note: 'How many tasks the List, Board and Timeline views on the Tasks tab show before “Show more”.',
+      note: 'How many tasks the List, Table, Board and Timeline views show before “Show more”.',
       fields: this.viewFields,
     },
   ];
@@ -109,13 +133,15 @@ export class ConfigSettings {
     [...this.dashboardFields, ...this.viewFields].map((field) => [field.key, field]),
   );
 
-  private readonly dashboardLimit = limitValidators(DASHBOARD_LIMIT_MIN, DASHBOARD_LIMIT_MAX);
-  private readonly viewLimit = limitValidators(VIEW_LIMIT_MIN, VIEW_LIMIT_MAX);
+  private readonly taskLimit = limitValidators(TASK_LIMIT_MIN);
   protected readonly form = inject(FormBuilder).group({
-    dashboardTaskLimit: [this.store.taskLimit() as number | null, this.dashboardLimit],
-    listTaskLimit: [this.store.listLimit() as number | null, this.viewLimit],
-    boardTaskLimit: [this.store.boardLimit() as number | null, this.viewLimit],
-    timelineTaskLimit: [this.store.timelineLimit() as number | null, this.viewLimit],
+    todayTaskLimit: [this.store.todayLimit() as number | null, this.taskLimit],
+    upcomingTaskLimit: [this.store.upcomingLimit() as number | null, this.taskLimit],
+    overdueTaskLimit: [this.store.overdueLimit() as number | null, this.taskLimit],
+    listTaskLimit: [this.store.listLimit() as number | null, this.taskLimit],
+    tableTaskLimit: [this.store.tableLimit() as number | null, this.taskLimit],
+    boardTaskLimit: [this.store.boardLimit() as number | null, this.taskLimit],
+    timelineTaskLimit: [this.store.timelineLimit() as number | null, this.taskLimit],
   });
   private readonly value = toSignal(
     this.form.valueChanges.pipe(startWith(this.form.getRawValue())),
@@ -188,21 +214,19 @@ export class ConfigSettings {
     if (control.valid || (control.pristine && control.untouched)) return null;
     if (control.hasError('required')) return 'Enter a number.';
     if (control.hasError('pattern')) return 'Use a whole number.';
-    if (control.hasError('min') || control.hasError('max')) {
-      const { min, max } = this.fieldInfo.get(key)!;
-      return `Choose a number from ${min} to ${max}.`;
-    }
+    if (control.hasError('min'))
+      return `Choose a number of at least ${this.fieldInfo.get(key)!.min}.`;
     return null;
   }
 
-  /** The −/+ buttons: move by one, kept within the allowed range. */
+  /** The −/+ buttons: decrease no lower than one, with no configured upper limit. */
   protected step(key: LimitField, delta: -1 | 1): void {
     const control = this.control(key);
     const current = Number.isFinite(control.value)
       ? Math.round(control.value!)
       : DEFAULT_SETTINGS[key];
-    const { min, max } = this.fieldInfo.get(key)!;
-    const next = Math.min(max, Math.max(min, current + delta));
+    const { min } = this.fieldInfo.get(key)!;
+    const next = Math.max(min, current + delta);
     control.setValue(next);
     control.markAsDirty();
     control.markAsTouched();
@@ -212,8 +236,8 @@ export class ConfigSettings {
   protected canStep(key: LimitField, delta: -1 | 1): boolean {
     const value = this.control(key).value;
     if (value === null || !Number.isFinite(value)) return true;
-    const { min, max } = this.fieldInfo.get(key)!;
-    return delta < 0 ? value > min : value < max;
+    const { min } = this.fieldInfo.get(key)!;
+    return delta < 0 ? value > min : true;
   }
 
   protected save(): void {
@@ -236,6 +260,7 @@ export class ConfigSettings {
     this.persist(
       {
         ...limitsOf(DEFAULT_SETTINGS),
+        dashboardTaskLimit: DEFAULT_SETTINGS.dashboardTaskLimit,
         dashboardProjectLimit: DEFAULT_SETTINGS.dashboardProjectLimit,
         vacationMode: DEFAULT_SETTINGS.vacationMode,
         daysOff: DEFAULT_SETTINGS.daysOff,
@@ -285,17 +310,12 @@ export class ConfigSettings {
   }
 }
 
-function limitValidators(min: number, max: number) {
-  return [
-    Validators.required,
-    Validators.min(min),
-    Validators.max(max),
-    Validators.pattern(/^-?\d+$/),
-  ];
+function limitValidators(min: number) {
+  return [Validators.required, Validators.min(min), Validators.pattern(/^-?\d+$/)];
 }
 
 /** Just the limit fields of a settings object. */
-function limitsOf(settings: Record<LimitField, number>): Record<LimitField, number> {
+function limitsOf(settings: Pick<UserSettings, LimitField>): Record<LimitField, number> {
   return Object.fromEntries(LIMIT_FIELDS.map((key) => [key, settings[key]])) as Record<
     LimitField,
     number

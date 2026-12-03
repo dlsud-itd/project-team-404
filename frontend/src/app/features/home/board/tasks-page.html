@@ -5,7 +5,6 @@
       <p class="description">{{ description() }}</p>
     </div>
     @if (section() !== 'completed') {
-      <app-view-switcher class="views" [view]="view()" [param]="viewParam" [views]="views" />
       <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
         + New task
       </button>
@@ -18,7 +17,11 @@
     </p>
   }
 
-  <section class="toolbar" aria-label="Filter and sort tasks">
+  <!-- View, filter and sort: icons that each open a dialog. -->
+  <section class="toolbar" aria-label="View, filter and sort tasks">
+    @if (section() !== 'completed') {
+      <app-view-switcher [view]="view()" [param]="viewParam" [views]="views" />
+    }
     <app-task-filter-bar
       [query]="query.query()"
       [levels]="priorities.levels()"
@@ -126,7 +129,7 @@
               {{ priorities.nameOf(task.priorityId) }}
             </span>
             <span class="due" [class.overdue]="isOverdue(task)">
-              @if (task.dueDate; as date) {
+              @if (dueOf(task); as date) {
                 <app-task-date-label [date]="date" [today]="today()" />
               } @else {
                 No due date
@@ -181,6 +184,9 @@
       @for (task of visibleTasks(); track task.taskId) {
         <li
           class="task"
+          appTaskPress
+          (taskMenu)="openTaskMenu(task, $event)"
+          (taskHold)="startTask(task)"
           [class.done]="task.completedAt !== null"
           [attr.title]="'Priority: ' + tone(task.priorityId).name"
           animate.enter="row-enter"
@@ -229,7 +235,7 @@
             {{ priorities.nameOf(task.priorityId) }}
           </span>
           <span class="due" [class.overdue]="isOverdue(task)">
-            @if (task.dueDate; as date) {
+            @if (dueOf(task); as date) {
               <app-task-date-label
                 [class.overdue]="isOverdue(task)"
                 [date]="date"
@@ -240,14 +246,22 @@
             }
           </span>
           <div class="row-actions">
-            <app-archive-action
-              kind="task"
-              variant="icon"
-              [itemId]="task.taskId"
-              [name]="task.title"
+            <button
+              #more
+              type="button"
+              class="task-more"
+              aria-haspopup="menu"
+              [attr.aria-label]="'Actions for ' + task.title"
+              title="Actions"
               [disabled]="isBusy(task)"
-              [hooks]="archiveHooks"
-            />
+              (click)="openTaskMenu(task, more)"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="3.5" cy="8" r="1.25" />
+                <circle cx="8" cy="8" r="1.25" />
+                <circle cx="12.5" cy="8" r="1.25" />
+              </svg>
+            </button>
           </div>
         </li>
       } @empty {

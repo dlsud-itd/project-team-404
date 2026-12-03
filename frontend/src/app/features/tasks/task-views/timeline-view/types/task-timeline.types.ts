@@ -17,6 +17,10 @@ export interface ApiTimelineBar {
   updatedAt?: string;
   /** The priority level's name in lower case, e.g. "high". */
   priority: string;
+  /** The task's configured status; older servers leave it out. */
+  statusId?: number | null;
+  /** 'none' for one-off tasks; older servers leave it out. */
+  recurrence?: 'none' | 'daily' | 'weekly' | 'monthly';
 }
 
 /** One project's bars. */

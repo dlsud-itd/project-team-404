@@ -55,12 +55,18 @@ export interface ThemeSettings {
 
 /** The user's settings, as GET/PATCH /api/settings send them. */
 export interface UserSettings {
-  /** How many tasks each dashboard widget lists before "View all". */
+  /** Legacy single dashboard limit; the widgets use the three limits below. */
   dashboardTaskLimit: number;
+  /** How many tasks the Today, Upcoming and Overdue dashboard widgets list before "View all". */
+  todayTaskLimit: number;
+  upcomingTaskLimit: number;
+  overdueTaskLimit: number;
   /** How many projects the dashboard project list shows before "View all". */
   dashboardProjectLimit: number;
   /** How many tasks the List view shows before "Show more". */
   listTaskLimit: number;
+  /** How many tasks the Table view shows before "Show more". */
+  tableTaskLimit: number;
   /** How many tasks each Board column shows before "Show more". */
   boardTaskLimit: number;
   /** How many tasks the Timeline shows before "Show more". */
@@ -92,8 +98,12 @@ export type Appearance = Pick<UserSettings, 'fontSize' | 'fontFamily' | 'theme'>
 /** The server's defaults, also used before the user's settings have loaded. */
 export const DEFAULT_SETTINGS: UserSettings = {
   dashboardTaskLimit: 5,
+  todayTaskLimit: 20,
+  upcomingTaskLimit: 20,
+  overdueTaskLimit: 20,
   dashboardProjectLimit: 5,
   listTaskLimit: 50,
+  tableTaskLimit: 50,
   boardTaskLimit: 20,
   timelineTaskLimit: 10,
   fontSize: 'medium',
@@ -302,13 +312,12 @@ export function isThemePresetId(value: unknown): value is ThemePresetId {
   return THEME_PRESETS.some((preset) => preset.id === value);
 }
 
-/** Bounds for both dashboard limits. */
-export const DASHBOARD_LIMIT_MIN = 1;
-export const DASHBOARD_LIMIT_MAX = 50;
+/** Bounds for the number of dashboard projects shown before "View all". */
+export const DASHBOARD_PROJECT_LIMIT_MIN = 1;
+export const DASHBOARD_PROJECT_LIMIT_MAX = 50;
 
-/** Bounds for the List, Board and Timeline "tasks shown" limits. */
-export const VIEW_LIMIT_MIN = 1;
-export const VIEW_LIMIT_MAX = 200;
+/** Task limits (dashboard widgets and task views) need at least one task; there is no cap. */
+export const TASK_LIMIT_MIN = 1;
 
 /** Each size's label and the root font size it sets; every rem in the app scales with it. */
 export const FONT_SIZES: readonly { value: FontSize; label: string; css: string }[] = [

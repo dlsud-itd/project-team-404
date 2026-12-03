@@ -281,8 +281,8 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
         item.querySelector('.title')?.textContent?.includes(title),
       )!;
     const press = async (title: string, key: 'ArrowUp' | 'ArrowDown') => {
-      // From the row's Edit link, as a keyboard user would be.
-      const edit = row(title).querySelector<HTMLElement>('a.edit')!;
+      // From the row's title link, as a keyboard user would be.
+      const edit = row(title).querySelector<HTMLElement>('a.open')!;
       edit.focus();
       const event = new KeyboardEvent('keydown', {
         key,
@@ -312,7 +312,7 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
     const top = await press('Review', 'ArrowUp');
     expect(top.defaultPrevented).toBe(false);
     row('Draft')
-      .querySelector<HTMLElement>('a.edit')!
+      .querySelector<HTMLElement>('a.open')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     await settle();
     http.expectNone(REORDER_API);

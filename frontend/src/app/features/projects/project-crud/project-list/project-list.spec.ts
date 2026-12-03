@@ -212,7 +212,7 @@ describe('ProjectList', () => {
       expect(cardNames('section[aria-labelledby="favorites-heading"]')).toEqual(['Zebra', 'Gym']);
       expect(page.querySelectorAll('.hover-handle')).toHaveLength(0);
       expect(el('.hint')).toBeNull();
-      expect(text('app-sort-menu .trigger')).toContain('Name');
+      expect(el('app-sort-menu .icon-trigger')?.getAttribute('aria-label')).toContain('Name');
     });
   });
 

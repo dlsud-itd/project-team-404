@@ -40,7 +40,14 @@
     </thead>
     <tbody>
       @for (row of rows(); track row.task.taskId) {
-        <tr class="row" [class.done]="row.done" (click)="openRow($event, row.task)">
+        <tr
+          class="row"
+          appTaskPress
+          [class.done]="row.done"
+          (click)="openRow($event, row.task)"
+          (taskMenu)="openMenu(row.task, $event)"
+          (taskHold)="start(row.task)"
+        >
           <th scope="row" class="col-title">
             <span class="title-cell">
               <input
@@ -67,6 +74,21 @@
                   <span class="not-due" [id]="'table-not-due-' + row.task.taskId">{{ label }}</span>
                 }
               </span>
+              <button
+                #more
+                type="button"
+                class="task-more"
+                aria-haspopup="menu"
+                [attr.aria-label]="'Actions for ' + row.task.title"
+                title="Actions"
+                (click)="openMenu(row.task, more)"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="3.5" cy="8" r="1.25" />
+                  <circle cx="8" cy="8" r="1.25" />
+                  <circle cx="12.5" cy="8" r="1.25" />
+                </svg>
+              </button>
             </span>
           </th>
           <td class="col-project">{{ row.project }}</td>
@@ -99,7 +121,7 @@
             }
           </td>
           <td class="col-due" [class.overdue]="row.status === 'Overdue'">
-            @if (row.task.dueDate; as date) {
+            @if (row.due; as date) {
               <app-task-date-label
                 [class.overdue]="row.status === 'Overdue'"
                 [date]="date"
@@ -130,3 +152,5 @@
     </tbody>
   </table>
 </div>
+
+<app-show-more [shown]="shown()" [total]="tasks().length" [step]="rowLimit()" (more)="showMore()" />

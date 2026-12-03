@@ -36,10 +36,10 @@
       <p class="banner-error" role="alert">{{ message }}</p>
     }
 
-    <app-view-switcher class="views" [view]="view()" />
-
-    <!-- One filter bar for every view; the URL holds the filters, so they survive a switch. -->
-    <section class="toolbar" aria-label="Filter and sort tasks">
+    <!-- View, filter and sort: icons that each open a dialog. The URL holds the filters, so they
+         survive a switch of view. -->
+    <section class="toolbar" aria-label="View, filter and sort tasks">
+      <app-view-switcher [view]="view()" />
       <app-task-filter-bar
         [query]="query.query()"
         [levels]="priorities.levels()"

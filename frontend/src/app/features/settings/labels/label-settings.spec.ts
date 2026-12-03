@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { ToastService } from '../../../shared/services/toast.service';
 import { LABEL_REORDER_FAILED_MESSAGE, LabelSettings } from './label-settings';
+import { optionsInput, saveOptionsDialog } from '../../../shared/testing/options-dialog';
 
 const URL = `${environment.apiBaseUrl}/api/labels`;
 
@@ -58,14 +59,16 @@ describe('LabelSettings', () => {
     render();
   }
 
-  async function sortBy(label: string): Promise<void> {
-    el<HTMLButtonElement>('app-sort-menu .trigger')!.click();
+  /** Opens the sort dialog, picks a field (and a direction) and saves. */
+  async function sortBy(label: string, direction?: 'Ascending' | 'Descending'): Promise<void> {
+    el<HTMLButtonElement>('app-sort-menu .icon-trigger')!.click();
     render();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
-      (option) => option.textContent?.trim() === label,
-    );
-    expect(item, `sort option ${label}`).toBeTruthy();
-    item!.click();
+    const input = optionsInput(label);
+    expect(input, `sort option ${label}`).toBeTruthy();
+    input!.click();
+    render();
+    if (direction) optionsInput(direction)!.click();
+    saveOptionsDialog();
     await fixture.whenStable();
     render();
   }
@@ -253,8 +256,7 @@ describe('LabelSettings', () => {
     expect(el('li[data-label-id="4"] .handle')).toBeNull();
     expect(http.match(`${URL}/reorder`)).toHaveLength(0);
 
-    el<HTMLButtonElement>('app-sort-menu .direction')!.click();
-    render();
+    await sortBy('Name', 'Descending');
     expect(activeNames()).toEqual(['Reading', 'Planning', 'Errands']);
 
     await sortBy('Custom');

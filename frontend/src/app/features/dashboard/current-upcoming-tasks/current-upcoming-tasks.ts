@@ -72,10 +72,22 @@ export class CurrentUpcomingTasks implements OnInit {
         return groups;
     }
   });
-  /** The groups capped at the user's "tasks per dashboard widget" setting. */
-  protected readonly groups = computed(() =>
-    limitGroups(this.selectedGroups(), this.settings.taskLimit()),
-  );
+  /** Today's and Upcoming's groups are capped independently, even when shown together. */
+  protected readonly groups = computed(() => {
+    const groups = this.selectedGroups();
+    if (this.mode() === 'today') return limitGroups(groups, this.settings.todayLimit());
+    if (this.mode() === 'upcoming') return limitGroups(groups, this.settings.upcomingLimit());
+    return [
+      ...limitGroups(
+        groups.filter((group) => group.key === 'today'),
+        this.settings.todayLimit(),
+      ),
+      ...limitGroups(
+        groups.filter((group) => group.key !== 'today'),
+        this.settings.upcomingLimit(),
+      ),
+    ];
+  });
   protected readonly shown = computed(() => countTasks(this.groups()));
   /** All tasks in the window: the server's total, less any it sent that fall outside the groups. */
   protected readonly total = computed(() => {

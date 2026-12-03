@@ -16,6 +16,10 @@ import { provideUserSettings } from '../../../../src/app/features/settings/state
 import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/task.types';
 import { taskViewStorageKey } from '../../../../src/app/features/tasks/task-views/task-views.store';
 import { environment } from '../../../../src/environments/environment';
+import {
+  currentView as viewShown,
+  switchView,
+} from '../../../../src/app/shared/testing/options-dialog';
 
 /**
  * List & Table Views frontend integration tests (Sprint 6: FE-LTV-01 to FE-LTV-05).
@@ -184,9 +188,12 @@ describe('Task views integration (List & Table views + API)', () => {
     all(`app-table-view tbody tr .col-${key}`).map((cell) => clean(cell.textContent));
   const header = (key: string) => el(`app-table-view thead th.col-${key}`);
   const headerButton = (key: string) => el<HTMLButtonElement>(`app-table-view th.col-${key} .sort`);
-  const viewLink = (label: string) =>
-    all('app-view-switcher a').find((a) => clean(a.textContent) === label) as HTMLAnchorElement;
-  const currentView = () => clean(el('app-view-switcher a[aria-current="page"]')?.textContent);
+  const currentView = () => viewShown(page());
+  /** Picks a view in the view dialog and saves. */
+  async function pickView(label: string): Promise<void> {
+    switchView(label, page(), () => harness.detectChanges());
+    await settle();
+  }
 
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
@@ -376,7 +383,7 @@ describe('Task views integration (List & Table views + API)', () => {
       await startSignedIn();
       await openWith();
 
-      await press(viewLink('Table'));
+      await pickView('Table');
 
       expect(urlParams()).toEqual({ view: 'table' });
       expect(currentView()).toBe('Table');
@@ -388,7 +395,7 @@ describe('Task views integration (List & Table views + API)', () => {
         (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
       );
 
-      await press(viewLink('List'));
+      await pickView('List');
       expect(urlParams()).toEqual({ view: 'list' });
       expect(listTitles()).toEqual(TITLES);
       http.expectNone(
@@ -425,7 +432,7 @@ describe('Task views integration (List & Table views + API)', () => {
     it('opens the table again when the page is reloaded with ?view=table', async () => {
       await startSignedIn();
       await openWith();
-      await press(viewLink('Table'));
+      await pickView('Table');
 
       const req = await reloadTasks(`/projects/${CAPSTONE.id}/tasks?view=table`);
       expect(paramsOf(req)).toEqual(BASE_PARAMS);
@@ -499,7 +506,7 @@ describe('Task views integration (List & Table views + API)', () => {
       expect(currentView()).toBe('List');
       expect(listTitles()).toEqual(TITLES);
 
-      await press(viewLink('Table'));
+      await pickView('Table');
       expect(currentView()).toBe('Table');
       expect(tableTitles()).toEqual(TITLES);
     });
@@ -518,23 +525,24 @@ describe('Task views integration (List & Table views + API)', () => {
       req.flush([SLIDES, REPORT]);
       await settle();
       expect(listTitles()).toEqual(['Make slides', 'Write report']);
-      const chips = () =>
-        all('app-task-filter-bar .chip .chip-text').map((c) => clean(c.textContent));
-      expect(chips()).toContain('Priority: High, Low');
+      const filterCount = () => text('app-task-filter-bar .icon-trigger-badge');
+      expect(filterCount()).toBe('1');
 
-      await press(viewLink('Table'));
+      await pickView('Table');
 
       // The URL keeps the filter and sort; the table shows the same filtered rows.
       expect(urlParams()).toEqual({ priorities: 'high,low', orderBy: 'dueDate', view: 'table' });
       expect(tableTitles()).toEqual(['Make slides', 'Write report']);
-      expect(chips()).toContain('Priority: High, Low');
-      expect(text('app-task-list app-sort-menu .trigger')).toContain('Due Date');
+      expect(filterCount()).toBe('1');
+      expect(el('app-task-list app-sort-menu .icon-trigger')?.getAttribute('aria-label')).toContain(
+        'Due Date',
+      );
       expect(header('due').getAttribute('aria-sort')).toBe('ascending');
 
-      await press(viewLink('List'));
+      await pickView('List');
       expect(urlParams()).toEqual({ priorities: 'high,low', orderBy: 'dueDate', view: 'list' });
       expect(listTitles()).toEqual(['Make slides', 'Write report']);
-      expect(chips()).toContain('Priority: High, Low');
+      expect(filterCount()).toBe('1');
       http.expectNone(
         (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
       );
@@ -597,9 +605,9 @@ describe('Task views integration (List & Table views + API)', () => {
         expect(header(key).getAttribute('aria-sort')).toBe('descending');
         expect(urlParams()).toEqual({ view: 'table', orderBy, orderDirection: 'desc' });
         // The sort menu shows the same sort.
-        expect(text('app-task-list app-sort-menu .trigger')).toContain(
-          { title: 'Title', priority: 'Priority', dueDate: 'Due Date' }[orderBy]!,
-        );
+        expect(
+          el('app-task-list app-sort-menu .icon-trigger')?.getAttribute('aria-label'),
+        ).toContain({ title: 'Title', priority: 'Priority', dueDate: 'Due Date' }[orderBy]!);
       }
 
       // Only one header is sorted at a time.

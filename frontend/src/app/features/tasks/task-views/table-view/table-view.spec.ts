@@ -8,6 +8,7 @@ import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../shared/state/tasks.store';
 import type { Task } from '../../shared/types/task.types';
 import { formatDate } from '../../task-scheduling/utils/date-format.util';
+import { clearSettingsCache, seedSettings } from '../../../settings/testing/settings-cache';
 import type { TableSort } from '../types/task-view.types';
 import { TableView } from './table-view';
 
@@ -85,6 +86,8 @@ describe('TableView', () => {
   }
 
   beforeEach(() => {
+    clearSettingsCache();
+    seedSettings({ tableTaskLimit: 50 });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -113,6 +116,7 @@ describe('TableView', () => {
   afterEach(() => {
     fixture.destroy();
     http.verify();
+    clearSettingsCache();
   });
 
   it('has the columns in order, with sort buttons only where the API can sort', () => {
@@ -169,6 +173,23 @@ describe('TableView', () => {
     expect(rows()[1].querySelector('.col-due')!.classList).toContain('overdue');
     expect(cells(rows()[2]).at(-1)).toBe('Done');
     expect(rows()[2].classList).toContain('done');
+  });
+
+  it('shows table rows in batches using the Table view setting', () => {
+    const tasks = Array.from({ length: 55 }, (_, index) => ({
+      ...base,
+      taskId: index + 1,
+      title: `Task ${index + 1}`,
+    }));
+    render(tasks);
+
+    expect(rows()).toHaveLength(50);
+    const more = host().querySelector<HTMLButtonElement>('app-show-more button')!;
+    expect(more.textContent).toContain('Show 5 more');
+    more.click();
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(55);
   });
 
   it('describes a repeat and shows its streak', () => {

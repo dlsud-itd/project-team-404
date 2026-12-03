@@ -3,6 +3,19 @@ import { TaskArchivedError } from '../shared/errors/task-archived.error';
 import type { TaskRecord } from '../shared/models/task.model';
 import { toTaskModel } from '../shared/models/task.model';
 import type { TaskScheduleUpdateInput } from './task-scheduling.types';
+import type { RescheduleRequest } from './utils/reschedule-dates.util';
+
+/** A repeating task can't be postponed: it isn't repeating, or its series has ended. */
+export class TaskCannotBePostponedError extends Error {
+  constructor(readonly reason: 'not-recurring' | 'series-ended') {
+    super(
+      reason === 'not-recurring'
+        ? 'Only repeating tasks can be postponed'
+        : 'This task has no later occurrence'
+    );
+    this.name = 'TaskCannotBePostponedError';
+  }
+}
 
 export type TaskSchedulingDependencies = {
   updateTaskSchedule: (
@@ -10,6 +23,19 @@ export type TaskSchedulingDependencies = {
     userId: string,
     input: TaskScheduleUpdateInput
   ) => Promise<TaskRecord | null>;
+  rescheduleTask: (
+    taskId: number,
+    userId: string,
+    request: RescheduleRequest
+  ) => Promise<
+    { task: TaskRecord } | { error: 'not-recurring' | 'series-ended' } | null
+  >;
+  previewPostponeDate: (
+    taskId: number,
+    userId: string
+  ) => Promise<
+    { date: string } | { error: 'not-recurring' | 'series-ended' } | null
+  >;
 };
 
 export class TaskSchedulingService {
@@ -77,6 +103,40 @@ export class TaskSchedulingService {
       throw new TaskNotFoundError();
     }
     return toTaskModel(updated);
+  }
+
+  /** Moves the task (or this occurrence) to a day, or postpones it to its next occurrence. */
+  async reschedule(
+    task: TaskRecord,
+    userId: string,
+    request: RescheduleRequest
+  ) {
+    this.assertTaskActive(task);
+    const result = await this.dependencies.rescheduleTask(
+      task.id,
+      userId,
+      request
+    );
+    if (!result) {
+      throw new TaskNotFoundError();
+    }
+    if ('error' in result) {
+      throw new TaskCannotBePostponedError(result.error);
+    }
+    return toTaskModel(result.task);
+  }
+
+  /** The day Postpone would move a repeating task to, without moving it. */
+  async postponeDate(task: TaskRecord, userId: string) {
+    this.assertTaskActive(task);
+    const result = await this.dependencies.previewPostponeDate(task.id, userId);
+    if (!result) {
+      throw new TaskNotFoundError();
+    }
+    if ('error' in result) {
+      throw new TaskCannotBePostponedError(result.error);
+    }
+    return { date: result.date };
   }
 
   private assertTaskActive(task: TaskRecord) {

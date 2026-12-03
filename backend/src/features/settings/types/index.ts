@@ -65,7 +65,11 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
 export type UpdateSettingsInput = Partial<{
   dashboardTaskLimit: number;
   dashboardProjectLimit: number;
+  todayTaskLimit: number;
+  upcomingTaskLimit: number;
+  overdueTaskLimit: number;
   listTaskLimit: number;
+  tableTaskLimit: number;
   boardTaskLimit: number;
   timelineTaskLimit: number;
   fontSize: 'small' | 'medium' | 'large' | 'x-large';

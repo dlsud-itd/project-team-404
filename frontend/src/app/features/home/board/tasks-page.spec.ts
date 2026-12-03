@@ -13,6 +13,15 @@ import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import type { Task } from '../../tasks/shared/types/task.types';
 import { TASK_QUERY_DEBOUNCE_MS } from '../../tasks/task-organization/state/task-query.store';
 import { TasksPage } from './tasks-page';
+import { taskMenuItem } from '../../tasks/shared/testing/task-actions-menu';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  currentView,
+  offeredViews,
+  optionsInput,
+  saveButton,
+} from '../../../shared/testing/options-dialog';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -166,7 +175,9 @@ describe('TasksPage', () => {
   it('archives a task instead of deleting it', () => {
     load();
     expect(element('.delete')).toBeNull();
-    element<HTMLButtonElement>(`button[aria-label="Archive task ${TASK.title}"]`)!.click();
+    element<HTMLButtonElement>(`button[aria-label="Actions for ${TASK.title}"]`)!.click();
+    fixture.detectChanges();
+    taskMenuItem('Archive')!.click();
     fixture.detectChanges();
 
     const request = http.expectOne(`${TASKS_URL}/${TASK.taskId}/archive`);
@@ -202,20 +213,29 @@ describe('TasksPage filters and sort', () => {
     fixture.detectChanges();
   }
 
-  /** Opens a filter chip and clicks one of its options. */
-  async function pick(chipName: string, option: string): Promise<void> {
-    const chip = [...page().querySelectorAll<HTMLButtonElement>('app-task-filter-bar .chip')].find(
-      (c) => c.textContent?.trim().startsWith(chipName),
-    )!;
-    chip.click();
+  const SECTIONS: Record<string, string> = {
+    Priority: '#task-filter-priority',
+    Labels: '#task-filter-labels',
+    Repeat: '#task-filter-repeat',
+    Status: '#task-filter-status',
+  };
+
+  /** Opens the filter dialog, answering the statuses it loads the first time. */
+  function openFilters(): void {
+    page().querySelector<HTMLButtonElement>('app-task-filter-bar .icon-trigger')!.click();
     fixture.detectChanges();
-    if (chipName === 'Status') http.expectOne(STATUSES_URL).flush(STATUSES);
+    http.match(STATUSES_URL).forEach((request) => request.flush(STATUSES));
     fixture.detectChanges();
-    const input = [...page().querySelectorAll('.panel .option')]
-      .find((o) => o.textContent?.trim() === option)
-      ?.querySelector('input');
+  }
+
+  /** Picks one option in the filter dialog's `section` and saves. */
+  async function pick(section: string, option: string): Promise<void> {
+    openFilters();
+    const input = optionsInput(option, SECTIONS[section]);
     expect(input, `option ${option}`).toBeTruthy();
     input!.click();
+    fixture.detectChanges();
+    saveButton()!.click();
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -246,17 +266,16 @@ describe('TasksPage filters and sort', () => {
     fixture.detectChanges();
 
     expect(router.url).toBe('/?tab=tasks&priorities=high&statusIds=51');
-    expect(el('app-task-filter-bar .count')?.textContent?.trim()).toBe('2 filters');
+    expect(el('app-task-filter-bar .icon-trigger-badge')?.textContent?.trim()).toBe('2');
   });
 
   it('restores filters from the URL on the first load', async () => {
     await open('/?tab=tasks&labelIds=7&recurring=false', listUrl('labelId=7&recurring=false'));
 
-    const chips = [...page().querySelectorAll('app-task-filter-bar .chip')].map((c) =>
-      c.textContent?.trim().replace(/\s+/g, ' '),
-    );
-    expect(chips).toContain('Labels: Study');
-    expect(chips).toContain('One-time');
+    openFilters();
+    expect(checkedChoices(SECTIONS['Labels'])).toEqual(['Study']);
+    expect(checkedChoices(SECTIONS['Repeat'])).toEqual(['One-time']);
+    cancelOptionsDialog();
   });
 
   it('keeps the server order when a sort is picked', async () => {
@@ -268,7 +287,7 @@ describe('TasksPage filters and sort', () => {
     );
 
     expect(titles()).toEqual(['Later task', 'Review actual project work']);
-    expect(el('app-sort-menu .trigger')?.textContent).toContain('Due Date');
+    expect(el('app-sort-menu .icon-trigger')?.getAttribute('aria-label')).toContain('Due Date');
   });
 
   it('offers to clear the filters when nothing matches them', async () => {
@@ -327,7 +346,6 @@ describe('TasksPage board view', () => {
   const page = () => fixture.nativeElement as HTMLElement;
   const el = <T extends HTMLElement>(selector: string) =>
     page().querySelector(selector) as T | null;
-  const views = () => [...page().querySelectorAll<HTMLAnchorElement>('app-view-switcher .view')];
 
   /** Opens the tab at this URL and answers the page's own first requests. */
   async function open(url: string): Promise<void> {
@@ -408,15 +426,13 @@ describe('TasksPage board view', () => {
   it('offers List, Table, Board and Timeline views and keeps the tab', async () => {
     await open('/?tab=tasks');
 
-    expect(views().map((v) => [v.textContent?.trim(), v.getAttribute('aria-current')])).toEqual([
-      ['List', 'page'],
-      ['Table', null],
-      ['Board', null],
-      ['Timeline', null],
+    expect(currentView(page())).toBe('List');
+    expect(offeredViews(page(), () => fixture.detectChanges())).toEqual([
+      'List',
+      'Table',
+      'Board',
+      'Timeline',
     ]);
-    expect(views()[1].getAttribute('href')).toBe('/?tab=tasks&taskView=table');
-    expect(views()[2].getAttribute('href')).toBe('/?tab=tasks&taskView=board');
-    expect(views()[3].getAttribute('href')).toBe('/?tab=tasks&taskView=timeline');
     expect(el('app-board-view')).toBeNull();
   });
 

@@ -78,8 +78,9 @@ describe('CurrentUpcomingTasks', () => {
     clearSettingsCache();
   });
 
-  /** Seeds the saved limit; must run before the component (and SettingsStore) is created. */
-  const limitTo = (limit: number) => seedSettings({ dashboardTaskLimit: limit });
+  /** Seeds the saved limits; must run before the component (and SettingsStore) is created. */
+  const limitTo = (today: number, upcoming = today) =>
+    seedSettings({ todayTaskLimit: today, upcomingTaskLimit: upcoming });
 
   it('shows a loading message until the tasks arrive', () => {
     create();
@@ -163,8 +164,8 @@ describe('CurrentUpcomingTasks', () => {
     expect(titlesIn('today')).toEqual(['Task 1']);
   });
 
-  it('shows at most the saved number of tasks across the days, with View all for the rest', () => {
-    limitTo(3);
+  it('caps Today and Upcoming independently, with View all for the rest', () => {
+    limitTo(2, 1);
     create();
     respond([
       task(1, '2026-11-06'),
@@ -190,7 +191,7 @@ describe('CurrentUpcomingTasks', () => {
   });
 
   it('uses the total a Sprint 5 server sends with its capped list', () => {
-    limitTo(2);
+    limitTo(1, 1);
     create();
     http
       .expectOne(`${URL}?days=7`)

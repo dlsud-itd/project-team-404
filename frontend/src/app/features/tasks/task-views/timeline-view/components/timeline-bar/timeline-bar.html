@@ -5,8 +5,13 @@
   [class.cut-start]="geometry()?.clippedStart"
   [class.cut-end]="geometry()?.clippedEnd"
   [style.--project-color]="bar().projectColor"
-  [cdkContextMenuTriggerFor]="menu"
+  appTaskPress
+  [taskPressDisabled]="busy()"
+  (taskMenu)="openMenu($event)"
+  (taskHold)="start()"
   (click)="open.emit()"
+  (keydown.shift.f10)="openMenuFromKey($event)"
+  (keydown.contextmenu)="openMenuFromKey($event)"
 >
   @if (geometry()?.clippedStart) {
     <span class="cut" aria-hidden="true">‹</span>
@@ -24,21 +29,31 @@
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.25 2.25 2.25 4.75-5" /></svg>
   </button>
-  <button type="button" class="title" [attr.aria-label]="label()" [title]="tooltip()">
+  <button
+    type="button"
+    class="title"
+    data-task-press
+    [attr.aria-label]="label()"
+    [title]="tooltip()"
+  >
     {{ bar().title }}
+  </button>
+  <button
+    #more
+    type="button"
+    class="task-more"
+    aria-haspopup="menu"
+    [attr.aria-label]="'Actions for ' + bar().title"
+    title="Actions"
+    (click)="$event.stopPropagation(); openMenu(more)"
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="3.5" cy="8" r="1.25" />
+      <circle cx="8" cy="8" r="1.25" />
+      <circle cx="12.5" cy="8" r="1.25" />
+    </svg>
   </button>
   @if (geometry()?.clippedEnd) {
     <span class="cut" aria-hidden="true">›</span>
   }
 </div>
-
-<ng-template #menu>
-  <div class="menu" cdkMenu [attr.aria-label]="'Actions for ' + bar().title">
-    <button type="button" class="item" cdkMenuItem (cdkMenuItemTriggered)="open.emit()">
-      Edit
-    </button>
-    <button type="button" class="item" cdkMenuItem (cdkMenuItemTriggered)="archive.emit()">
-      Archive
-    </button>
-  </div>
-</ng-template>

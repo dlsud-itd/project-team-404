@@ -1,5 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TaskActionsService } from '../../../task-actions/task-actions.service';
+import { HOLD_MS } from '../../../shared/directives/task-press.directive';
 import { SessionService } from '../../../../auth/session/session.service';
 import type { Task } from '../../../shared/types/task.types';
 import { formatDate } from '../../../task-scheduling/utils/date-format.util';
@@ -49,6 +53,8 @@ describe('TaskItem', () => {
       imports: [TaskItem],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: SessionService, useValue: { currentUser: () => ({ timezone: 'Asia/Manila' }) } },
       ],
     }).compileComponents();
@@ -109,19 +115,95 @@ describe('TaskItem', () => {
     expect(page.textContent).toContain('Every week');
   });
 
-  it('links to the edit page of the task', () => {
+  it('links the title to the edit page of the task', () => {
     render(STUDY);
 
-    expect(el('a.edit')?.getAttribute('href')).toBe('/projects/10/tasks/1/edit');
-    expect(el('a.edit')?.getAttribute('aria-label')).toBe('Edit Study ILT Module 4');
+    expect(el('a.open')?.getAttribute('href')).toBe('/projects/10/tasks/1/edit');
+    expect(text('a.open')).toBe('Study ILT Module 4');
   });
 
-  it('offers Archive and no Delete; tasks are deleted only from the Archive', () => {
+  it('opens the task actions menu from its "..." button; tasks are deleted only from the Archive', () => {
     render(STUDY);
+    const actions = TestBed.inject(TaskActionsService);
+    const open = vi.spyOn(actions, 'openMenu');
 
-    expect(el('button[aria-label="Archive task Study ILT Module 4"]')).toBeTruthy();
-    expect(el('button.delete')).toBeNull();
+    const more = el<HTMLButtonElement>('button.task-more')!;
+    expect(more.getAttribute('aria-label')).toBe('Actions for Study ILT Module 4');
+    more.click();
+
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: 1, projectId: 10, title: 'Study ILT Module 4' }),
+      more,
+    );
     expect(page.textContent).not.toContain('Delete');
+  });
+
+  it('opens the task actions menu on right-click', () => {
+    render(STUDY);
+    const open = vi.spyOn(TestBed.inject(TaskActionsService), 'openMenu');
+
+    el('.item')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 50 }),
+    );
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ taskId: 1 }), { x: 40, y: 50 });
+  });
+
+  it('ticks the task through the API; the server picks the default Complete status', () => {
+    render(STUDY);
+    const http = TestBed.inject(HttpTestingController);
+
+    el<HTMLInputElement>('input.task-checkbox')!.click();
+
+    const request = http.expectOne((req) => req.url.endsWith('/api/tasks/1'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toMatchObject({ isDone: true });
+    expect(request.request.body.statusId).toBeUndefined();
+    http.verify();
+  });
+
+  it('starts the task (default In progress status) when held', () => {
+    vi.useFakeTimers();
+    try {
+      render(STUDY);
+      const start = vi.spyOn(TestBed.inject(TaskActionsService), 'setDefaultStatus');
+      const item = el('.item')!;
+
+      item.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerType: 'mouse',
+        }),
+      );
+      vi.advanceTimersByTime(HOLD_MS);
+
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ taskId: 1 }), 'in_progress');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not start the task when the pointer moves before the hold ends', () => {
+    vi.useFakeTimers();
+    try {
+      render(STUDY);
+      const start = vi.spyOn(TestBed.inject(TaskActionsService), 'setDefaultStatus');
+      const item = el('.item')!;
+
+      item.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, clientX: 0, clientY: 0 }),
+      );
+      item.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }),
+      );
+      vi.advanceTimersByTime(HOLD_MS);
+
+      expect(start).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows priority as a small marker with a tooltip, not as a task tint or tag', () => {

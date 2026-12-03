@@ -12,6 +12,12 @@ import { PROJECTS_ROUTES } from '../projects/projects.routes';
 import { TASK_QUERY_DEBOUNCE_MS } from '../tasks/task-organization/state/task-query.store';
 import { Home } from './home';
 import { NavigationSidebarState } from '../../shared/components/navigation-sidebar/navigation-sidebar-state';
+import {
+  cancelOptionsDialog,
+  chooseOption,
+  optionsChoices,
+  saveOptionsDialog,
+} from '../../shared/testing/options-dialog';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -60,13 +66,25 @@ describe('Home navigation', () => {
     [...page().querySelectorAll<HTMLAnchorElement>('.focus-card')].find(
       (link) => link.querySelector('strong')?.textContent?.trim() === name,
     )!;
+  const SIDEBAR_SORTS = { main: 'Main', filters: 'Filters', favorites: 'Favorite projects' };
+  const SORT_LABELS: Record<string, string> = {
+    custom: 'Custom',
+    alphabetical: 'Alphabetical',
+    'recently-accessed': 'Recently accessed',
+  };
+
+  /** A sidebar section's sort icon, e.g. "Sort Main". */
+  function sidebarSortTrigger(section: keyof typeof SIDEBAR_SORTS): HTMLButtonElement {
+    return [...page().querySelectorAll<HTMLButtonElement>('.sort-controls .icon-trigger')].find(
+      (button) => button.getAttribute('aria-label')?.startsWith(`Sort ${SIDEBAR_SORTS[section]}`),
+    )!;
+  }
+
   function chooseSidebarSort(section: 'main' | 'filters' | 'favorites', value: string): void {
-    const trigger = el<HTMLButtonElement>(`#sidebar-sort-${section}`)!;
-    trigger.click();
+    sidebarSortTrigger(section).click();
     harness.detectChanges();
-    page()
-      .querySelector<HTMLInputElement>(`#sidebar-sort-${section}-options input[value="${value}"]`)!
-      .click();
+    chooseOption(SORT_LABELS[value]);
+    saveOptionsDialog();
     harness.detectChanges();
   }
 
@@ -183,18 +201,17 @@ describe('Home navigation', () => {
   it('offers the three sidebar sort modes and sorts a category alphabetically', async () => {
     await openHome();
 
-    const groups = ['Main', 'Filters', 'Favorite projects'];
-    for (const group of groups) {
-      const heading = [...page().querySelectorAll('.section-heading')].find((item) =>
-        item.textContent?.includes(group),
-      );
-      heading?.querySelector<HTMLButtonElement>('app-choice-menu button')?.click();
+    for (const section of ['main', 'filters', 'favorites'] as const) {
+      sidebarSortTrigger(section).click();
       harness.detectChanges();
-      expect(
-        [...(heading?.querySelectorAll('.panel .option') ?? [])].map((option) =>
-          option.textContent?.trim(),
-        ),
-      ).toEqual(['Custom', 'Alphabetical', 'Recently accessed']);
+      // A plain order, with no ascending / descending to pick.
+      expect(optionsChoices().map((choice) => choice.textContent?.trim())).toEqual([
+        'Custom',
+        'Alphabetical',
+        'Recently accessed',
+      ]);
+      cancelOptionsDialog();
+      harness.detectChanges();
     }
 
     chooseSidebarSort('main', 'alphabetical');

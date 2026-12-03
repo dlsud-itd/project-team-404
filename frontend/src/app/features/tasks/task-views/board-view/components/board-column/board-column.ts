@@ -66,6 +66,8 @@ export class BoardColumn {
   readonly toggled = output<void>();
   /** A card's menu asked to archive it. */
   readonly archived = output<BoardCardModel>();
+  /** A card's task changed through its actions menu; the board reloads. */
+  readonly changed = output<void>();
   readonly statusDragStarted = output<number>();
   readonly statusDragEnded = output<void>();
   readonly statusDropped = output<{ statusId: number; event: DragEvent }>();

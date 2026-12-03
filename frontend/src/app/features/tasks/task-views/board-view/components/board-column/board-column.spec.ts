@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TASK_MENU_LABELS, taskMenuLabels } from '../../../../shared/testing/task-actions-menu';
 import { boardTask, card } from '../../testing/board-fixtures';
 import type { BoardCard, BoardColumnKey, BoardMove } from '../../types/task-board.types';
 import { BoardColumn } from './board-column';
@@ -173,8 +174,9 @@ describe('BoardColumn', () => {
     expect(el('.list')!.classList).toContain('cdk-drop-list-disabled');
     expect(el('.slot')!.classList).toContain('cdk-drag-disabled');
 
+    // No workflow moves here: the "..." button opens the shared task actions menu instead.
     el<HTMLButtonElement>('.move')!.click();
     fixture.detectChanges();
-    expect(items().map((item) => item.textContent?.trim())).toEqual(['Archive']);
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
   });
 });

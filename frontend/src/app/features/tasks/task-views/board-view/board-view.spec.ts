@@ -10,6 +10,11 @@ import { TaskService } from '../../task-crud/services/task.service';
 import { BoardView } from './board-view';
 import { apiBoard, boardTask } from './testing/board-fixtures';
 import type { BoardColumnKey, BoardFilter } from './types/task-board.types';
+import {
+  TASK_MENU_LABELS,
+  taskMenuItem,
+  taskMenuLabels,
+} from '../../shared/testing/task-actions-menu';
 
 const BOARD_URL = `${environment.apiBaseUrl}/api/tasks/board`;
 const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses/reorder`;
@@ -100,13 +105,18 @@ describe('BoardView', () => {
   }
 
   /** Opens a card's Move menu and picks an item, e.g. "Move to Done". */
-  function moveWithMenu(taskId: number, label: string): void {
+  /** Opens the card's task actions menu and picks a status under "Change status". */
+  function moveWithMenu(taskId: number, statusName: string): void {
     host.querySelector<HTMLButtonElement>(`#board-card-${taskId}-move`)!.click();
     fixture.detectChanges();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (i) => i.textContent?.trim() === label,
-    );
-    item!.click();
+    taskMenuItem('Change status')!.click();
+    fixture.detectChanges();
+    // The menu loads the statuses the first time it needs them.
+    http
+      .match((request) => request.url.endsWith('/api/statuses'))
+      .forEach((request) => request.flush(apiBoard({}).statuses));
+    fixture.detectChanges();
+    taskMenuItem(statusName)!.click();
     fixture.detectChanges();
   }
 
@@ -244,7 +254,7 @@ describe('BoardView', () => {
     render();
     flushLoad({ todo: [OUTLINE, DRAFT], inProgress: [REVIEW] });
 
-    moveWithMenu(2, 'Move to In progress');
+    moveWithMenu(2, 'In progress');
 
     const req = http.expectOne(`${TASKS_URL}/2`);
     expect(req.request.method).toBe('PUT');
@@ -331,7 +341,7 @@ describe('BoardView', () => {
     render();
     flushLoad({ todo: [DAILY] });
     http.match((r) => r.url.endsWith('/streak')).forEach((r) => r.flush({}));
-    moveWithMenu(4, 'Move to Done');
+    moveWithMenu(4, 'Done');
     http.expectOne(`${TASKS_URL}/4`).flush({
       id: 4,
       isDone: true,
@@ -361,7 +371,7 @@ describe('BoardView', () => {
     TestBed.inject(TaskService).completions.subscribe((completion) => completions.push(completion));
     render();
     flushLoad({ done: [REVIEW] });
-    moveWithMenu(3, 'Move to Not started');
+    moveWithMenu(3, 'Not started');
     http.expectOne(`${TASKS_URL}/3`).flush({
       id: 3,
       isDone: false,
@@ -415,7 +425,7 @@ describe('BoardView', () => {
     expect(el('.board')?.getAttribute('data-group-by')).toBe('status');
   });
 
-  it('duplicates multi-label tasks and keeps unlabelled tasks in No label without move actions', () => {
+  it('duplicates multi-label tasks and keeps unlabelled tasks in No label without drag moves', () => {
     render();
     flushLoad({ todo: [MULTI_LABEL, NO_LABEL] });
 
@@ -428,11 +438,7 @@ describe('BoardView', () => {
 
     host.querySelector<HTMLButtonElement>('#board-card-5-move')!.click();
     fixture.detectChanges();
-    expect(
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((item) =>
-        item.textContent?.trim(),
-      ),
-    ).toEqual(['Archive']);
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
   });
 
   it('can archive completed tasks beyond the status board display cap', () => {
@@ -446,9 +452,7 @@ describe('BoardView', () => {
     expect(groupedTitles('priority-3')).toContain('Older completed task');
     host.querySelector<HTMLButtonElement>('#board-card-9-move')!.click();
     fixture.detectChanges();
-    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find((item) => item.textContent?.trim() === 'Archive')!
-      .click();
+    taskMenuItem('Archive')!.click();
     fixture.detectChanges();
 
     http.expectOne(`${TASKS_URL}/9/archive`).flush({});

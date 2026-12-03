@@ -42,7 +42,6 @@
               [id]="field.id"
               [formControlName]="field.key"
               [min]="field.min"
-              [max]="field.max"
               step="1"
               [attr.aria-invalid]="!!message(field.key)"
               [attr.aria-describedby]="field.id + '-hint ' + field.id + '-error'"
@@ -60,7 +59,7 @@
             </button>
           </div>
           <p class="hint" [id]="field.id + '-hint'">
-            {{ field.min }}–{{ field.max }}. {{ field.hint }}
+            {{ field.hint }}
           </p>
           <p class="error" [id]="field.id + '-error'" aria-live="polite">
             {{ message(field.key) }}

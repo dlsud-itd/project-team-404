@@ -378,7 +378,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       expect(el('[role="dialog"]')).toBeNull();
       expect(text('app-task-item .title')).toBe('Gym');
-      expect(itemMeta()).toContain('Starts Dec 18');
+      // A repeat is due on its occurrence day, as the task form labels it.
+      expect(itemMeta()).toContain('Due Dec 18');
       expect(text('app-task-item .badge')).toBe('Every week on Mon and Fri, until Dec 31');
     });
 
