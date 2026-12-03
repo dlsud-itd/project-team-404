@@ -17,7 +17,18 @@ import {
   RouterLink,
   convertToParamMap,
 } from '@angular/router';
-import { EMPTY, Subject, catchError, filter, finalize, of, switchMap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  filter,
+  finalize,
+  from,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 import { SessionService } from '../../auth/session/session.service';
 import { mapProjectError } from '../../projects/project-crud/mappers/project-error.mapper';
 import { ProjectService } from '../../projects/project-crud/services/project.service';
@@ -41,9 +52,16 @@ import { TaskActionsService } from '../../tasks/task-actions/task-actions.servic
 import type { TaskMenuOrigin } from '../../tasks/task-actions/task-actions.types';
 import { taskActionTarget } from '../../tasks/task-actions/utils/task-action-target.util';
 import { BackToTop } from '../../../shared/components/back-to-top/back-to-top';
-import { ShowMore } from '../../../shared/components/show-more/show-more';
+import { Pager, clampPage } from '../../../shared/components/pager/pager';
 import { SettingsStore } from '../../settings/state/settings.store';
-import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
+import {
+  ArchiveUndoService,
+  UNDO_DURATION_MS,
+  type ArchiveHooks,
+} from '../../archive/services/archive-undo.service';
+import { ArchiveService } from '../../archive/services/archive.service';
+import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
+import { ToastService } from '../../../shared/services/toast.service';
 import { TaskQueryStore } from '../../tasks/task-organization/state/task-query.store';
 import {
   ALL_TASKS_SORT_OPTIONS,
@@ -93,7 +111,8 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     ViewSwitcher,
     TaskPressDirective,
     BackToTop,
-    ShowMore,
+    Pager,
+    ConfirmDialog,
   ],
   providers: [TaskQueryStore],
   templateUrl: './tasks-page.html',
@@ -140,22 +159,49 @@ export class TasksPage {
         );
   });
   private readonly settings = inject(SettingsStore);
-  /** Rows added by "Show more"; a new filter or sort starts again from the limit. */
-  private readonly listExtra = signal(0);
+  /** Rows per page: Settings → Config's list limit. */
   protected readonly listLimit = this.settings.listLimit;
-  protected readonly listShown = computed(() =>
-    Math.min(this.listLimit() + this.listExtra(), this.tasks().length),
+  /** The page the arrows have moved to; a new filter, sort or page scope starts again at 1. */
+  private readonly listPageWanted = signal(0);
+  /** Pulled back when archiving or completing emptied the last page. */
+  protected readonly listPage = computed(() =>
+    clampPage(this.listPageWanted(), this.tasks().length, this.listLimit()),
   );
-  protected showMoreTasks(): void {
-    this.listExtra.update((extra) => extra + this.listLimit());
+  protected setListPage(page: number): void {
+    this.startPaging(page > this.listPage() ? 'next' : 'prev');
+    this.listPageWanted.set(page);
   }
-  /** The rows on screen: the first few, as many as Settings → Config allows. */
-  protected readonly visibleTasks = computed(() =>
-    this.tasks().slice(0, this.listLimit() + this.listExtra()),
+
+  /**
+   * Set while a page change renders: the old page's rows go at once (no collapse), and the new
+   * page slides in from the side the user is moving to. Other changes keep the row animations.
+   */
+  private readonly paging = signal<'next' | 'prev' | null>(null);
+  private pagingTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly stopPagingTimer = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.pagingTimer),
   );
-  private readonly resetListShown = effect(() => {
+  protected readonly rowEnter = computed(() => {
+    const paging = this.paging();
+    return paging === 'next' ? 'page-in-next' : paging === 'prev' ? 'page-in-prev' : 'row-enter';
+  });
+  protected readonly rowLeave = computed(() => (this.paging() ? 'page-out' : 'row-leave'));
+
+  private startPaging(direction: 'next' | 'prev'): void {
+    clearTimeout(this.pagingTimer);
+    this.paging.set(direction);
+    this.pagingTimer = setTimeout(() => this.paging.set(null), 400);
+  }
+  /** The rows on screen: one page, as many as Settings → Config allows. */
+  protected readonly visibleTasks = computed(() => {
+    const start = this.listPage() * this.listLimit();
+    return this.tasks().slice(start, start + this.listLimit());
+  });
+  private readonly resetListPage = effect(() => {
     this.query.query();
-    untracked(() => this.listExtra.set(0));
+    this.section();
+    this.projectScope();
+    untracked(() => this.listPageWanted.set(0));
   });
   protected readonly loading = signal(true);
   /** A filter change is reloading the list; the current tasks stay on screen meanwhile. */
@@ -276,9 +322,24 @@ export class TasksPage {
       this.reloadView();
     });
     this.tasksApi.completions.pipe(takeUntilDestroyed()).subscribe(({ taskId, completedAt }) => {
+      // A task reopened from the Completed section joins the open list straight away.
+      const fromCompleted = this.completedList().find((task) => task.taskId === taskId);
       this.taskList.update((tasks) =>
+        tasks.some((task) => task.taskId === taskId)
+          ? tasks.map((task) => (task.taskId === taskId ? { ...task, completedAt } : task))
+          : completedAt === null && fromCompleted
+            ? [...tasks, { ...fromCompleted, completedAt }]
+            : tasks,
+      );
+      this.completedList.update((tasks) =>
         tasks.map((task) => (task.taskId === taskId ? { ...task, completedAt } : task)),
       );
+    });
+    // The Completed section loads its own list whenever the page's scope changes.
+    effect(() => {
+      const show = this.showCompletedSection();
+      const projectId = this.projectScope();
+      untracked(() => (show ? this.loadCompleted(projectId) : this.completedList.set([])));
     });
     this.labelsApi
       .list()
@@ -443,7 +504,8 @@ export class TasksPage {
   protected canToggleCompleted(task: Task): boolean {
     if (this.isBusy(task)) return false;
     if (task.completedAt !== null) {
-      return this.section() === 'completed' && this.isCompletedToday(task);
+      // Only today's completions can be undone, on the Completed page or in its section.
+      return this.isCompletedToday(task);
     }
     return this.notDueLabel(task) === null;
   }
@@ -469,15 +531,19 @@ export class TasksPage {
   }
 
   /**
-   * New tasks go to the board's project while one project's board is shown, otherwise to the
-   * default project chosen in Settings (the Inbox when none is chosen).
+   * New tasks go to the project on screen: the board's project, or the project this page is
+   * showing. Otherwise they go to the default project chosen in Settings (the Inbox when none is
+   * chosen).
    */
   protected openNewTaskDialog(): void {
     const boardProject = this.view() === 'board' ? this.boardProjectId() : null;
     const projectId =
       this.section() === 'inbox'
         ? (this.projectsStore.inbox()?.projectId ?? null)
-        : (boardProject ?? this.projectsStore.defaultProject()?.projectId ?? null);
+        : (boardProject ??
+          this.projectScope() ??
+          this.projectsStore.defaultProject()?.projectId ??
+          null);
     this.tasksStore.creating.set({ projectId });
   }
 
@@ -518,6 +584,168 @@ export class TasksPage {
       },
     };
   };
+
+  // ── Completed section ──────────────────────────────────────────────────────────────────────
+  // Below the open tasks in List view on Tasks and Inbox: the scope's completed tasks, newest
+  // first, each with an Archive button, plus "Archive all".
+
+  private readonly archive$ = inject(ArchiveService);
+  private readonly archiveUndo = inject(ArchiveUndoService);
+  private readonly toast = inject(ToastService);
+  private readonly completedList = signal<Task[]>([]);
+  private readonly completedPageWanted = signal(0);
+  protected readonly completedLoading = signal(false);
+  protected readonly completedError = signal<string | null>(null);
+  protected readonly completedOpen = signal(true);
+  protected readonly archivingAll = signal(false);
+  /** "Archive all" asks first, in a dialog. */
+  protected readonly confirmingArchiveAll = signal(false);
+
+  protected readonly showCompletedSection = computed(
+    () => this.view() === 'list' && (this.section() === 'tasks' || this.section() === 'inbox'),
+  );
+
+  /** Completed here or on load, newest first; a task ticked on this page shows up at once. */
+  protected readonly completedTasks = computed(() => {
+    const byId = new Map<number, Task>();
+    for (const task of this.completedList()) byId.set(task.taskId, task);
+    for (const task of this.taskList()) byId.set(task.taskId, task);
+    return [...byId.values()]
+      .filter((task) => task.completedAt !== null && !task.isArchived)
+      .sort(
+        (left, right) =>
+          (right.completedAt ?? '').localeCompare(left.completedAt ?? '') ||
+          right.taskId - left.taskId,
+      );
+  });
+  protected readonly completedPage = computed(() =>
+    clampPage(this.completedPageWanted(), this.completedTasks().length, this.listLimit()),
+  );
+  protected readonly visibleCompleted = computed(() => {
+    const start = this.completedPage() * this.listLimit();
+    return this.completedTasks().slice(start, start + this.listLimit());
+  });
+
+  protected setCompletedPage(page: number): void {
+    this.startPaging(page > this.completedPage() ? 'next' : 'prev');
+    this.completedPageWanted.set(page);
+  }
+
+  protected toggleCompletedSection(): void {
+    this.completedOpen.update((open) => !open);
+  }
+
+  private loadCompleted(projectId: number | null): void {
+    // The Inbox page waits for the Inbox's id rather than briefly listing every project.
+    if (this.section() === 'inbox' && projectId === null) return;
+    this.completedLoading.set(true);
+    this.completedError.set(null);
+    this.completedPageWanted.set(0);
+    this.tasksApi
+      .listAll(projectId === null ? { status: 'completed' } : { status: 'completed', projectId })
+      .pipe(
+        finalize(() => this.completedLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (tasks) => this.completedList.set(tasks),
+        error: (error: unknown) => this.completedError.set(mapTaskError(error).message),
+      });
+  }
+
+  /** Takes completed tasks off the page (archiving) or puts them back (Undo, or a failure). */
+  private setCompletedArchived(tasks: readonly Task[], archived: boolean): void {
+    const ids = new Set(tasks.map((task) => task.taskId));
+    if (archived) {
+      this.completedList.update((list) => list.filter((task) => !ids.has(task.taskId)));
+      this.taskList.update((list) => list.filter((task) => !ids.has(task.taskId)));
+    } else {
+      this.completedList.update((list) => [
+        ...list.filter((task) => !ids.has(task.taskId)),
+        ...tasks,
+      ]);
+    }
+  }
+
+  /** Archives one completed task, with Undo. */
+  protected archiveCompleted(task: Task): void {
+    if (this.isBusy(task) || this.archivingAll()) return;
+    this.archiveUndo.archive(
+      { kind: 'task', id: task.taskId, name: task.title },
+      {
+        apply: () => this.setCompletedArchived([task], true),
+        rollback: () => this.setCompletedArchived([task], false),
+      },
+    );
+  }
+
+  protected askArchiveAll(): void {
+    if (this.completedTasks().length && !this.archivingAll()) this.confirmingArchiveAll.set(true);
+  }
+
+  protected confirmArchiveAll(): void {
+    this.confirmingArchiveAll.set(false);
+    this.archiveAllCompleted();
+  }
+
+  protected archiveAllMessage(): string {
+    const count = this.completedTasks().length;
+    const tasks = count === 1 ? '1 completed task' : `${count} completed tasks`;
+    return `${tasks} will move to the Archive and leave this list. You can undo right after, or restore them from the Archive page later.`;
+  }
+
+  /** Archives every completed task in the section, a few requests at a time, with one Undo. */
+  protected archiveAllCompleted(): void {
+    const tasks = this.completedTasks();
+    if (!tasks.length || this.archivingAll()) return;
+    const noun = tasks.length === 1 ? 'completed task' : 'completed tasks';
+    this.archivingAll.set(true);
+    this.setCompletedArchived(tasks, true);
+    this.setAllArchived(tasks, true).subscribe({
+      next: (failed) => {
+        this.archivingAll.set(false);
+        if (failed.length) {
+          this.setCompletedArchived(failed, false);
+          this.toast.error(
+            `${failed.length} of ${tasks.length} ${noun} couldn't be archived. Please try again.`,
+          );
+          return;
+        }
+        const archived = tasks;
+        this.toast.show(`${archived.length} ${noun} archived`, {
+          kind: 'warning',
+          durationMs: UNDO_DURATION_MS,
+          action: {
+            label: 'Undo',
+            run: () => {
+              this.setCompletedArchived(archived, false);
+              this.setAllArchived(archived, false).subscribe((stillArchived) => {
+                if (!stillArchived.length) return;
+                this.setCompletedArchived(stillArchived, true);
+                this.toast.error("Some tasks couldn't be restored. They're on the Archive page.");
+              });
+            },
+          },
+        });
+      },
+    });
+  }
+
+  /** Archives or restores tasks, four at a time; emits the ones whose request failed. */
+  private setAllArchived(tasks: readonly Task[], archived: boolean) {
+    return from(tasks).pipe(
+      mergeMap(
+        (task) =>
+          this.archive$.setArchived('task', task.taskId, archived).pipe(
+            switchMap(() => EMPTY),
+            catchError(() => of(task)),
+          ),
+        4,
+      ),
+      toArray(),
+      takeUntilDestroyed(this.destroyRef),
+    );
+  }
 
   protected isOverdue(task: Task): boolean {
     const due = taskDueDate(task);

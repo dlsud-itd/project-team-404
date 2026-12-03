@@ -107,7 +107,6 @@
       <div class="list-header completed-header" aria-hidden="true">
         <span>Task</span>
         <span>Project</span>
-        <span>Priority</span>
         <span>Due Date</span>
         <span>Completed</span>
       </div>
@@ -133,20 +132,13 @@
                 <span class="title strike-sweep">{{ task.title }}</span>
               </label>
             </span>
-            <span class="project">
+            <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
+            <span class="project" title="">
               <app-project-icon
                 [icon]="projectIcon(task.projectId)"
                 [color]="projectColor(task.projectId)"
               />
-              <span class="project-name">{{ projectName(task.projectId) }}</span>
-            </span>
-            <span class="priority">
-              <span
-                class="priority-dot"
-                [style.background]="priorities.checkboxColorOf(task.priorityId)"
-                aria-hidden="true"
-              ></span>
-              {{ priorities.nameOf(task.priorityId) }}
+              <span class="project-label">{{ projectName(task.projectId) }}</span>
             </span>
             <span class="due" [class.overdue]="isOverdue(task)">
               @if (dueOf(task); as date) {
@@ -161,11 +153,11 @@
           </li>
         }
       </ul>
-      <app-show-more
-        [shown]="listShown()"
+      <app-pager
+        [page]="listPage()"
+        [pageSize]="listLimit()"
         [total]="tasks().length"
-        [step]="listLimit()"
-        (more)="showMoreTasks()"
+        (pageChange)="setListPage($event)"
       />
     } @else if (query.count() > 0) {
       <div class="empty">
@@ -195,7 +187,6 @@
       <div class="list-header" aria-hidden="true">
         <span class="col-title">Task Title</span>
         <span class="col-project">Project</span>
-        <span class="col-priority">Priority</span>
         <span class="col-due">Due Date</span>
         <span class="col-actions"></span>
       </div>
@@ -209,8 +200,8 @@
           (taskHold)="startTask(task)"
           [class.done]="task.completedAt !== null"
           [attr.title]="'Priority: ' + tone(task.priorityId).name"
-          animate.enter="row-enter"
-          animate.leave="row-leave"
+          [animate.enter]="rowEnter()"
+          [animate.leave]="rowLeave()"
         >
           <!-- The badge sits beside the label, not in it, so clicking it never ticks the task. -->
           <span class="name">
@@ -242,20 +233,13 @@
               <app-streak-badge class="streak" [task]="task" />
             }
           </span>
-          <span class="project">
+          <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
+          <span class="project" title="">
             <app-project-icon
               [icon]="projectIcon(task.projectId)"
               [color]="projectColor(task.projectId)"
             />
-            <span class="project-name">{{ projectName(task.projectId) }}</span>
-          </span>
-          <span class="priority">
-            <span
-              class="priority-dot"
-              [style.background]="priorities.checkboxColorOf(task.priorityId)"
-              aria-hidden="true"
-            ></span>
-            {{ priorities.nameOf(task.priorityId) }}
+            <span class="project-label">{{ projectName(task.projectId) }}</span>
           </span>
           <span class="due" [class.overdue]="isOverdue(task)">
             @if (dueOf(task); as date) {
@@ -300,14 +284,133 @@
         }
       }
     </ul>
-    <app-show-more
-      [shown]="listShown()"
+    <app-pager
+      [page]="listPage()"
+      [pageSize]="listLimit()"
       [total]="tasks().length"
-      [step]="listLimit()"
-      (more)="showMoreTasks()"
+      (pageChange)="setListPage($event)"
     />
+
+    @if (showCompletedSection()) {
+      <!-- Completed tasks in this scope, newest first: archive each one, or all at once. -->
+      <section class="completed-section" aria-labelledby="completed-section-heading">
+        <header class="completed-head">
+          <button
+            type="button"
+            class="completed-toggle"
+            aria-controls="completed-section-list"
+            [attr.aria-expanded]="completedOpen()"
+            (click)="toggleCompletedSection()"
+          >
+            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="m4 6 4 4 4-4" />
+            </svg>
+            <h2 id="completed-section-heading">Completed</h2>
+            <span class="completed-count">{{ completedTasks().length }}</span>
+          </button>
+          @if (completedTasks().length) {
+            <button
+              type="button"
+              class="archive-all"
+              [disabled]="archivingAll()"
+              (click)="askArchiveAll()"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="5" rx="1" />
+                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+              </svg>
+              {{ archivingAll() ? 'Archiving…' : 'Archive all' }}
+            </button>
+          }
+        </header>
+
+        @if (completedOpen()) {
+          <div id="completed-section-list">
+            @if (completedError(); as message) {
+              <p class="completed-note" role="alert">{{ message }}</p>
+            } @else if (completedLoading() && !completedTasks().length) {
+              <p class="completed-note" role="status">Loading completed tasks…</p>
+            } @else if (!completedTasks().length) {
+              <p class="completed-note">Tasks you complete show up here.</p>
+            } @else {
+              <ul class="list completed-list" [attr.aria-busy]="completedLoading()">
+                @for (task of visibleCompleted(); track task.taskId) {
+                  <li class="task done" [animate.enter]="rowEnter()" [animate.leave]="rowLeave()">
+                    <span class="name">
+                      <label
+                        class="check"
+                        [attr.title]="
+                          canToggleCompleted(task) ? null : 'Only today’s completions can be undone'
+                        "
+                      >
+                        <input
+                          #reopen
+                          type="checkbox"
+                          class="task-checkbox"
+                          checked
+                          [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
+                          [disabled]="!canToggleCompleted(task)"
+                          [attr.aria-label]="'Mark ' + task.title + ' incomplete'"
+                          (change)="toggleCompleted(task, reopen)"
+                        />
+                        <span class="title strike-sweep">{{ task.title }}</span>
+                      </label>
+                    </span>
+                    <span class="project" title="">
+                      <app-project-icon
+                        [icon]="projectIcon(task.projectId)"
+                        [color]="projectColor(task.projectId)"
+                      />
+                      <span class="project-label">{{ projectName(task.projectId) }}</span>
+                    </span>
+                    <span class="due completed-on">
+                      @if (completionDate(task); as date) {
+                        <app-task-date-label [date]="date" [today]="today()" />
+                      }
+                    </span>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="task-more archive-one"
+                        [attr.aria-label]="'Archive ' + task.title"
+                        title="Archive"
+                        [disabled]="isBusy(task) || archivingAll()"
+                        (click)="archiveCompleted(task)"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="3" y="4" width="18" height="5" rx="1" />
+                          <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+                        </svg>
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+              <app-pager
+                [page]="completedPage()"
+                [pageSize]="listLimit()"
+                [total]="completedTasks().length"
+                (pageChange)="setCompletedPage($event)"
+              />
+            }
+          </div>
+        }
+      </section>
+    }
   }
 </section>
+
+@if (confirmingArchiveAll()) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Archive all completed tasks?'"
+    [message]="archiveAllMessage()"
+    confirmLabel="Archive all"
+    busyLabel="Archiving…"
+    (confirmed)="confirmArchiveAll()"
+    (cancelled)="confirmingArchiveAll.set(false)"
+  />
+}
 
 @if (tasksStore.creating()) {
   <app-new-task-dialog animate.leave="dialog-host-leave" (created)="addCreatedTask($event)" />

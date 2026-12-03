@@ -48,38 +48,29 @@
   font-weight: 600;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  margin: 0 0 1.25rem;
-
-  app-project-filter-bar {
-    flex: 1 1 16rem;
-  }
-
-  .sort {
-    flex: none;
-  }
+/* Wider than the shared page so the cards can sit side by side. */
+.page {
+  max-width: 72rem;
+  padding-top: 2rem;
 }
 
-.hint {
-  margin: 1.25rem 0 0;
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
+.sort {
+  flex: none;
 }
 
-$handle: 1.5rem;
-$gutter: 0.25rem;
+.group:first-of-type {
+  margin-top: 0;
+}
 
-/* A reorderable row: the drag handle (shown on hover) sits in the gutter to the card's left. */
+/* Cards fill the row: as many columns as fit, each at least 17rem wide. */
+.list {
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
 .item {
   display: flex;
-  align-items: center;
-  gap: $gutter;
-  margin-left: -($handle + $gutter);
+  min-width: 0;
 }
 
 .item-card {
@@ -87,53 +78,41 @@ $gutter: 0.25rem;
   min-width: 0;
 }
 
-/* Inbox is in My projects but stays outside the reorderable rows. */
-.inbox {
-  display: block;
-}
-
-/* Holds the handle's place when sorting turns dragging off, so cards don't shift. */
-.handle-space {
-  flex-shrink: 0;
-  width: $handle;
-}
-
-.handle {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: $handle;
-  height: 2.25rem;
-  border-radius: 0.25rem;
-  color: var(--ink-muted);
-  touch-action: none;
-
-  svg {
-    width: 1rem;
-    height: 1rem;
-    fill: currentColor;
-  }
-
-  &:hover {
-    background: var(--hover-bg);
-  }
+.item.draggable {
+  cursor: grab;
 
   &:active {
     cursor: grabbing;
   }
 }
 
+/* The Inbox has no star or timestamps; a light outline sets it apart from the projects. */
+.inbox-item {
+  cursor: default;
+}
+
+/* The card being dragged, and the gap it leaves. */
+.item.cdk-drag-preview {
+  box-shadow: var(--elevation-2);
+  border-radius: 0.5rem;
+}
+
+.item.cdk-drag-animating,
+.list.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
 .placeholder {
-  min-height: 3rem;
   flex: 1;
+  min-height: 4.5rem;
   border: 1px dashed var(--divider);
   border-radius: 0.5rem;
   background: var(--hover-bg);
 }
 
-/* Narrow screens have no gutter to spare, so the handle stays inside. */
-@media (max-width: 52rem) {
-  .item {
-    margin-left: 0;
+@media (prefers-reduced-motion: reduce) {
+  .item.cdk-drag-animating,
+  .list.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) {
+    transition: none;
   }
 }

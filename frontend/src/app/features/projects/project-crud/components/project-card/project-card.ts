@@ -41,20 +41,23 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
     ProjectIcon,
   ],
   template: `
-    <article class="card" [class.inbox]="project().isInbox" [class.default-entry]="defaultEntry()">
+    <article class="card" [class.inbox]="project().isInbox">
       <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
 
       <div class="body">
         <h3 class="name">
-          {{ project().name }}
+          <span class="name-text" [title]="project().name">{{ project().name }}</span>
+          @if (isDefault()) {
+            <span class="tag" title="New tasks go here">Default</span>
+          }
         </h3>
         @if (project().description; as description) {
-          <p class="description">{{ description }}</p>
+          <p class="description" [title]="description">{{ description }}</p>
         }
         @if (!project().isInbox) {
           <app-created-updated-timestamps
-            [createdAt]="project().createdAt ?? null"
-            [updatedAt]="project().updatedAt ?? null"
+            class="updated"
+            [updatedAt]="project().updatedAt ?? project().createdAt ?? null"
           />
         }
       </div>
@@ -147,7 +150,9 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
-      padding: 0.75rem 0.75rem 0.75rem 1rem;
+      box-sizing: border-box;
+      height: 100%;
+      padding: 0.875rem 0.625rem 0.875rem 1rem;
       border-radius: 0.5rem;
       background: var(--theme-surface);
       color: var(--theme-text);
@@ -161,35 +166,54 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       box-shadow: inset 0 0 0 1px var(--divider);
       background: transparent;
     }
-    .default-entry {
-      background: var(--theme-surface);
-      box-shadow: var(--elevation-1);
-    }
     /* The project's icon, drawn in its color. */
     .project-icon {
+      flex-shrink: 0;
       width: 1.125rem;
       height: 1.125rem;
-      margin-top: 0.125rem;
+      margin-top: 0.3125rem;
     }
     .body {
       flex: 1;
       min-width: 0;
+      padding-top: 0.25rem;
     }
     .name {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+      min-width: 0;
       margin: 0;
       font-size: var(--text-md);
       font-weight: 600;
-      overflow-wrap: anywhere;
+    }
+    .name-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tag {
+      flex-shrink: 0;
+      padding: 0.0625rem 0.4375rem;
+      border-radius: 999px;
+      background: var(--active-bg);
+      color: var(--ink-muted);
+      font-size: var(--text-xs);
+      font-weight: 500;
     }
     .description {
+      display: -webkit-box;
       margin: 0.25rem 0 0;
+      overflow: hidden;
       color: var(--ink-muted);
       font-size: var(--text-sm);
-      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    .updated {
+      display: block;
+      margin-top: 0.5rem;
     }
     .actions {
       display: flex;
@@ -301,7 +325,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
 })
 export class ProjectCard {
   readonly project = input.required<Project>();
-  readonly defaultEntry = input(false);
 
   private readonly store = inject(ProjectsStore);
   private readonly settings = inject(SettingsStore);

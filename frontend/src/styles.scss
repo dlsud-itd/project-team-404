@@ -219,10 +219,10 @@ textarea:focus-visible {
 input.task-checkbox[type='checkbox'] {
   appearance: none;
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  width: 1.125rem;
+  height: 1.125rem;
   margin: 0;
-  border: 1.5px solid var(--priority-accent, var(--priority-none-accent));
+  border: 2.5px solid var(--priority-accent, var(--priority-none-accent));
   border-radius: 50%;
   background-color: var(--theme-surface);
   cursor: pointer;

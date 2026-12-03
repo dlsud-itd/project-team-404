@@ -142,13 +142,13 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                 </button>
               }
               @if (item.id === 'tasks' || item.id === 'inbox') {
-                <!-- Both add a task to the Inbox (a null project). -->
+                <!-- Inbox adds to the Inbox; Tasks adds to the project on screen, if any. -->
                 <button
                   type="button"
                   class="row-action"
                   [attr.aria-label]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
                   [title]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
-                  (click)="tasksStore.creating.set({ projectId: null })"
+                  (click)="tasksStore.creating.set({ projectId: item.id === 'tasks' ? openProjectId() : null })"
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
                 </button>
@@ -306,6 +306,20 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             (addTask)="addTaskForDate($event)"
           />
         </div>
+
+        <!-- Archive sits under the calendar: everything archived, in one place. -->
+        <div class="nav-row archive-row">
+          <a
+            routerLink="/archive"
+            [class.active]="activeSection() === 'archive'"
+            [attr.aria-current]="activeSection() === 'archive' ? 'page' : null"
+          >
+            <ng-container
+              *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"
+            ></ng-container>
+            <span>Archive</span>
+          </a>
+        </div>
       </nav>
       @if (sidebarState.collapsed()) {
         <div class="rail" role="navigation" aria-label="Main navigation shortcuts">
@@ -370,6 +384,19 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
               </a>
             }
           }
+          <span class="rail-divider" aria-hidden="true"></span>
+          <a
+            class="rail-link"
+            routerLink="/archive"
+            [class.active]="activeSection() === 'archive'"
+            [attr.aria-current]="activeSection() === 'archive' ? 'page' : null"
+            aria-label="Archive"
+            title="Archive"
+          >
+            <ng-container
+              *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"
+            ></ng-container>
+          </a>
         </div>
       }
     </aside>
@@ -409,6 +436,10 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
           @case ('statuses') {
             <rect x="3" y="3" width="14" height="14" rx="2" />
             <path d="M7 7h6m-6 3h6m-6 3h3" />
+          }
+          @case ('archive') {
+            <rect x="2.5" y="3.5" width="15" height="4" rx="1" />
+            <path d="M4 7.5v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8M8.5 11h3" />
           }
         }
       </svg>
@@ -758,6 +789,11 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       padding: 1rem 0.625rem 0;
       border-top: 1px solid var(--divider);
     }
+    .archive-row {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--divider);
+    }
     .favorite {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -884,11 +920,19 @@ export class NavigationSidebar {
       return path[0];
     }
     if (path[0] === 'dashboard') return 'dashboard';
+    if (path[0] === 'archive') return 'archive';
     if (path[0] === 'settings') return path[1] ?? 'profile';
     if (path[0] !== 'home') return '';
     const section = tree.queryParams['tab'];
     const sections = ['inbox', 'tasks', 'projects'];
     return typeof section === 'string' && sections.includes(section) ? section : 'inbox';
+  });
+
+  /** The project the Tasks page is showing, so its "+" adds there; null elsewhere. */
+  protected readonly openProjectId = computed(() => {
+    if (this.activeSection() !== 'tasks') return null;
+    const id = Number(this.router.parseUrl(this.url()).queryParams['project']);
+    return Number.isInteger(id) && id > 0 ? id : null;
   });
 
   protected readonly filterActive = computed(() =>

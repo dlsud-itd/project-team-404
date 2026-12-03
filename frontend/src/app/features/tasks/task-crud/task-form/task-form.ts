@@ -199,6 +199,8 @@ export class TaskForm implements OnInit {
     return options;
   });
 
+  /** Set by the first Save with errors; from then on empty required fields say so. */
+  private triedSubmit = false;
   protected readonly submitting = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
@@ -413,6 +415,7 @@ export class TaskForm implements OnInit {
     this.serverErrors.set({});
 
     if (this.form.invalid) {
+      this.triedSubmit = true;
       this.form.markAllAsTouched();
       return;
     }
@@ -663,7 +666,8 @@ export class TaskForm implements OnInit {
     if (!errors || !(control.touched || control.dirty)) return null;
 
     if (errors['required']) {
-      return control.touched ? 'Task title is required.' : null;
+      // Not just for clicking past the title: only once saving was tried, or text was deleted.
+      return this.triedSubmit || control.dirty ? 'Task title is required.' : null;
     }
     if (errors['maxlength']) return `Use ${TASK_TITLE_MAX_LENGTH} characters or fewer.`;
     return null;

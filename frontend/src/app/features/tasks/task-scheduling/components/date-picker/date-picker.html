@@ -57,8 +57,12 @@
 
   @if (open()) {
     <section
+      #calendar
       [id]="fieldId() + '-calendar'"
       class="calendar"
+      [style.top.px]="place()?.top"
+      [style.left.px]="place()?.left"
+      [style.visibility]="place() ? null : 'hidden'"
       role="dialog"
       [attr.aria-label]="'Choose ' + label().toLowerCase()"
       (keydown.escape)="closeCalendar($event)"

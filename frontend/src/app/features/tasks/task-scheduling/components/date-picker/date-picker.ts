@@ -77,6 +77,9 @@ export class DatePicker {
   private readonly calendarMonth = signal(monthStart(new Date()));
   private readonly focusKey = signal<string | null>(null);
   protected readonly open = signal(false);
+  /** Where the open calendar sits on screen. It floats above any scrolling popup, so nothing clips it. */
+  protected readonly place = signal<{ top: number; left: number } | null>(null);
+  private readonly calendar = viewChild<ElementRef<HTMLElement>>('calendar');
   protected readonly weekdays = WEEKDAYS;
   protected readonly today = dateKey(new Date());
   private readonly selectedKey = signal('');
@@ -149,6 +152,20 @@ export class DatePicker {
       this.selectedKey.set(control.value);
       const subscription = control.valueChanges.subscribe((value) => this.selectedKey.set(value));
       onCleanup(() => subscription.unsubscribe());
+    });
+
+    // Keep the open calendar beside its field while the page or popup scrolls or resizes.
+    effect((onCleanup) => {
+      if (!this.open()) return;
+      const follow = () => this.position();
+      afterNextRender(follow, { injector: this.injector });
+      window.addEventListener('scroll', follow, true);
+      window.addEventListener('resize', follow);
+      onCleanup(() => {
+        window.removeEventListener('scroll', follow, true);
+        window.removeEventListener('resize', follow);
+        this.place.set(null);
+      });
     });
   }
 
@@ -232,6 +249,30 @@ export class DatePicker {
       () => this.host.nativeElement.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus(),
       { injector: this.injector },
     );
+  }
+
+  /**
+   * Puts the calendar under its field, or above it when there is no room below, and keeps it
+   * inside the window.
+   */
+  private position(): void {
+    const field = this.dateField()?.nativeElement;
+    const panel = this.calendar()?.nativeElement;
+    if (!field || !panel) return;
+    const margin = 8;
+    const gap = 6;
+    const anchor = field.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const below = anchor.bottom + gap;
+    const fitsBelow = below + height <= window.innerHeight - margin;
+    const fitsAbove = anchor.top - gap - height >= margin;
+    const top =
+      fitsBelow || !fitsAbove
+        ? Math.max(margin, Math.min(below, window.innerHeight - margin - height))
+        : anchor.top - gap - height;
+    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - margin - width));
+    this.place.set({ top, left });
   }
 
   private shiftedMonthKey(key: string, amount: number): string {

@@ -1,15 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MAX_ACTIVE_PROJECTS } from '../../project-limit';
 import { ProjectsStore } from '../../state/projects.store';
 
 /** Title and new-project popup of the Projects page. */
 @Component({
   selector: 'app-projects-header',
-  imports: [RouterLink],
+  imports: [],
   template: `
     <header>
-      <a class="back" routerLink="/home">← Home</a>
       <div class="title-row">
         <div class="page-copy">
           <h1>Projects</h1>
@@ -26,6 +24,7 @@ import { ProjectsStore } from '../../state/projects.store';
               }
             </p>
           }
+          <ng-content />
           <button
             type="button"
             class="new"
@@ -43,22 +42,13 @@ import { ProjectsStore } from '../../state/projects.store';
     :host {
       display: block;
     }
-    .back {
-      color: var(--theme-primary);
-      font-size: var(--text-base);
-      font-weight: 600;
-      text-decoration: none;
-      &:hover {
-        text-decoration: underline;
-      }
-    }
     .title-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      margin: 0.75rem 0 1.25rem;
+      margin: 0 0 1.5rem;
     }
     h1 {
       margin: 0;
@@ -108,7 +98,6 @@ import { ProjectsStore } from '../../state/projects.store';
         color: var(--ink);
       }
     }
-    .back,
     .new {
       &:focus-visible {
         outline: 2px solid var(--ink);
