@@ -57,9 +57,6 @@
             </button>
           </div>
         }
-        @if (task.isRecurring) {
-          <app-streak-detail class="streak" [task]="task" />
-        }
       }
 
       <form
@@ -266,17 +263,6 @@
           </button>
         </div>
       </form>
-      @if (pendingStreakLoss() !== null) {
-        <app-confirm-dialog
-          animate.leave="dialog-host-leave"
-          title="Reset recurring task streak?"
-          [message]="recurrenceWarning()"
-          confirmLabel="Reset and save"
-          [busy]="submitting()"
-          (confirmed)="confirmRecurrenceChange()"
-          (cancelled)="cancelRecurrenceChange()"
-        />
-      }
     }
   }
 </div>

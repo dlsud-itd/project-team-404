@@ -9,6 +9,7 @@ import type { Task } from '../../../features/tasks/shared/types/task.types';
 import { SearchBox } from '../../../features/search/components/search-box/search-box';
 import { NewTaskDialog } from '../../../features/tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
+import { DailyStreakStore } from '../../../features/dashboard/shared/state/daily-streak.store';
 
 /** The bar above every signed-in page: search and account actions. */
 @Component({
@@ -21,7 +22,12 @@ import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
 export class TopBar {
   protected readonly session = inject(SessionService);
   protected readonly tasksStore = inject(TasksStore);
+  protected readonly dailyStreak = inject(DailyStreakStore);
   private readonly router = inject(Router);
+
+  constructor() {
+    this.dailyStreak.refresh();
+  }
 
   protected readonly loggingOut = signal(false);
   protected readonly menuOpen = signal(false);

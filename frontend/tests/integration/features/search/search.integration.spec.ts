@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -316,7 +317,10 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
         });
-      if (http) http.verify({ ignoreCancelled: true });
+      if (http) {
+        answerDailyStreak(http);
+        http.verify({ ignoreCancelled: true });
+      }
     } finally {
       TestBed.resetTestingModule();
     }

@@ -157,7 +157,7 @@ button:disabled {
   }
 }
 
-// The first column: the checkbox label, then a repeating task's streak badge.
+// The first column: the checkbox label and the date under it.
 .name {
   display: flex;
   min-width: 0;
@@ -174,10 +174,6 @@ button:disabled {
 
 .row-date {
   margin-left: 1.775rem;
-}
-
-.streak {
-  flex-shrink: 0;
 }
 
 // A repeat that can't be ticked before its day.

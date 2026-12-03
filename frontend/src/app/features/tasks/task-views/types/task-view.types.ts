@@ -18,15 +18,7 @@ export const TASK_VIEW_OPTIONS: readonly TaskViewOption[] = [
 ];
 
 export type TableColumnKey =
-  | 'title'
-  | 'project'
-  | 'priority'
-  | 'labels'
-  | 'scheduled'
-  | 'due'
-  | 'recurrence'
-  | 'streak'
-  | 'status';
+  'title' | 'project' | 'priority' | 'labels' | 'scheduled' | 'due' | 'recurrence' | 'status';
 
 /** A column of the table view. */
 export interface TableColumn {

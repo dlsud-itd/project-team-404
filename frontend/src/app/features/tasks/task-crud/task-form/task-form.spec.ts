@@ -200,27 +200,6 @@ describe('TaskForm', () => {
     harness.detectChanges();
   }
 
-  function confirmResetWarning(currentStreak = 2): void {
-    const requests = http.match((req) => req.url.endsWith('/streak'));
-    for (const request of requests) {
-      request.flush({
-        taskId: 1,
-        currentStreak,
-        longestStreak: currentStreak,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: 'Asia/Manila',
-      });
-    }
-    harness.detectChanges();
-    expect(text('app-confirm-dialog')).toContain(`current streak of ${currentStreak} weeks`);
-    const confirm = [
-      ...page().querySelectorAll<HTMLButtonElement>('app-confirm-dialog button'),
-    ].find((button) => button.textContent?.trim() === 'Reset and save');
-    confirm!.click();
-    harness.detectChanges();
-  }
-
   function fail(url: string, status: number, error: string | null = null): void {
     http.expectOne(url).flush(error ? { error } : null, { status, statusText: 'Error' });
     harness.detectChanges();
@@ -266,8 +245,6 @@ describe('TaskForm', () => {
   });
 
   afterEach(() => {
-    // Repeating tasks also load their streak; streak-detail.spec.ts covers that view.
-    http.match((req) => req.url.endsWith('/streak'));
     // A new task's form loads the statuses to pick its default; answer any still open.
     http.match((r) => r.url.includes('/api/statuses')).forEach((r) => !r.cancelled && r.flush([]));
     http.verify();
@@ -901,28 +878,6 @@ describe('TaskForm', () => {
       expect(el<HTMLSelectElement>('#task-recurrence-month-day-32').value).toBe('32');
     });
 
-    it("shows a repeating task's streak above the form", async () => {
-      await open({ ...STUDY, recurrence: 'daily', isRecurring: true });
-
-      http.expectOne(`${URL}/1/streak`).flush({
-        taskId: 1,
-        currentStreak: 2,
-        longestStreak: 5,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: 'Asia/Manila',
-      });
-      harness.detectChanges();
-      expect(el('app-streak-detail')?.querySelector('h2')?.textContent?.trim()).toBe('Streak');
-    });
-
-    it('shows no streak for a task that does not repeat', async () => {
-      await open();
-
-      expect(el('app-streak-detail')).toBeNull();
-      http.expectNone(`${URL}/1/streak`);
-    });
-
     it('keeps Save off until something changes', async () => {
       await open();
       expect(saveButton().disabled).toBe(true);
@@ -996,29 +951,11 @@ describe('TaskForm', () => {
         recurrenceDays: [5],
       });
       harness.detectChanges();
-      http.expectOne(`${URL}/1/streak`).flush({
-        taskId: 1,
-        currentStreak: 0,
-        longestStreak: 0,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: 'Asia/Manila',
-      });
-      harness.detectChanges();
       expect(text('.summary')).toBe('Repeats every week on Fri');
 
       repeat('Never');
       submit();
 
-      http.expectOne(`${URL}/1/streak`).flush({
-        taskId: 1,
-        currentStreak: 0,
-        longestStreak: 0,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: 'Asia/Manila',
-      });
-      harness.detectChanges();
       expect(el('app-confirm-dialog')).toBeNull();
 
       const clear = http.expectOne(`${URL}/1/recurrence`);
@@ -1049,7 +986,9 @@ describe('TaskForm', () => {
       endsRadio('Never').click();
       harness.detectChanges();
       submit();
-      confirmResetWarning(2);
+      // Changing the rule saves straight away: there is no task streak to warn about.
+      expect(el('app-confirm-dialog')).toBeNull();
+      http.expectNone(`${URL}/1/streak`);
 
       const set = http.expectOne(`${URL}/1/recurrence`);
       expect(set.request.body).toEqual({

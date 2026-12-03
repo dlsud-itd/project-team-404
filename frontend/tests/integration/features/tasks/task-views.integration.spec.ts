@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -263,6 +264,7 @@ describe('Task views integration (List & Table views + API)', () => {
     // Opening a project stamps it for the dashboard's "Recently accessed" sort.
     http.match((r) => r.url.endsWith('/access'));
     answerSidebarRequests();
+    answerDailyStreak(http);
     http.verify();
     TestBed.resetTestingModule();
     configure();
@@ -355,7 +357,10 @@ describe('Task views integration (List & Table views + API)', () => {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
       if (http) answerSidebarRequests();
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }
@@ -415,7 +420,6 @@ describe('Task views integration (List & Table views + API)', () => {
         'Start date',
         'End date',
         'Recurrence',
-        'Streak',
         'Status',
       ]);
       expect(column('title')).toEqual(TITLES);

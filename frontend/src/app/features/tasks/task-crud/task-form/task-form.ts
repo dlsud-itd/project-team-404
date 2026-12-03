@@ -36,13 +36,10 @@ import {
 } from '../../task-scheduling/types/task-scheduling.types';
 import { endAfterStartValidator } from '../../task-scheduling/validators/end-after-start.validator';
 import { recurrenceRuleValidator } from '../../task-scheduling/validators/recurrence-rule.validator';
-import { StreakDetail } from '../../task-streaks/components/streak-detail/streak-detail';
-import { TaskStreaksService } from '../../task-streaks/services/task-streaks.service';
 import { mapTaskError } from '../mappers/task-error.mapper';
 import { TaskService } from '../services/task.service';
 import { taskTitleValidator } from '../validators/task-title.validator';
 import { ArchiveAction } from '../../../archive/components/archive-action/archive-action';
-import { ConfirmDialog } from '../../../archive/components/confirm-dialog/confirm-dialog';
 import { CreatedUpdatedTimestamps } from '../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import {
   type ArchiveHooks,
@@ -78,9 +75,7 @@ function dateKey(date: Date): string {
     DatePicker,
     RecurrencePicker,
     ChoiceMenu,
-    StreakDetail,
     ArchiveAction,
-    ConfirmDialog,
     CreatedUpdatedTimestamps,
     TaskLabelsField,
   ],
@@ -114,7 +109,6 @@ export class TaskForm implements OnInit {
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly archiveUndo = inject(ArchiveUndoService);
-  private readonly streaks = inject(TaskStreaksService);
   private readonly labelsField = viewChild(TaskLabelsField);
 
   /** What the new-task popup asked for; null on the edit page. */
@@ -206,9 +200,6 @@ export class TaskForm implements OnInit {
   protected readonly statusesError = signal<string | null>(null);
   protected readonly statusesLoading = signal(false);
   private statusesLoaded = false;
-  protected readonly pendingStreakLoss = signal<number | null>(null);
-  private readonly loadingStreakWarning = signal(false);
-  private recurrenceChangeConfirmed = false;
 
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
@@ -411,43 +402,7 @@ export class TaskForm implements OnInit {
       return;
     }
     if (this.mode === 'create') this.create();
-    else if (
-      this.task()?.recurrence !== 'none' &&
-      this.recurrenceRuleChanged() &&
-      !this.recurrenceChangeConfirmed
-    ) {
-      this.loadStreakWarning();
-    } else this.update();
-  }
-
-  protected recurrenceWarning(): string {
-    const streak = this.pendingStreakLoss() ?? 0;
-    const recurrence = this.task()?.recurrence;
-    const period =
-      recurrence === 'daily'
-        ? streak === 1
-          ? 'day'
-          : 'days'
-        : recurrence === 'weekly'
-          ? streak === 1
-            ? 'week'
-            : 'weeks'
-          : streak === 1
-            ? 'month'
-            : 'months';
-    return `Changing this repeat rule will reset your current streak of ${streak} ${period}. Continue?`;
-  }
-
-  protected confirmRecurrenceChange(): void {
-    if (this.pendingStreakLoss() === null) return;
-    this.pendingStreakLoss.set(null);
-    this.recurrenceChangeConfirmed = true;
-    this.update();
-  }
-
-  protected cancelRecurrenceChange(): void {
-    this.pendingStreakLoss.set(null);
-    this.recurrenceChangeConfirmed = false;
+    else this.update();
   }
 
   protected cancel(): void {
@@ -547,7 +502,7 @@ export class TaskForm implements OnInit {
 
   protected handleEscape(): void {
     if (this.labelsField()?.close()) return;
-    if (this.dialog && this.pendingStreakLoss() === null) {
+    if (this.dialog) {
       this.cancel();
     }
   }
@@ -764,7 +719,6 @@ export class TaskForm implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.recurrenceChangeConfirmed = false;
           const updated = this.task();
           if (updated) {
             this.fill(updated);
@@ -774,37 +728,6 @@ export class TaskForm implements OnInit {
         },
         // The store keeps whatever part did save, so Save then offers only what is left.
         error: (error: unknown) => this.showError(error),
-      });
-  }
-
-  private recurrenceRuleChanged(): boolean {
-    const task = this.task();
-    if (!task) return false;
-    const values = this.values();
-    return (
-      values.recurrence !== task.recurrence ||
-      values.recurrenceDays.join() !== this.defaultRecurrenceDays(task).join() ||
-      values.recurrenceInterval !== (task.recurrenceInterval ?? 1) ||
-      values.recurrenceEndDate !== task.recurrenceEndDate
-    );
-  }
-
-  private loadStreakWarning(): void {
-    const task = this.task();
-    if (!task || this.loadingStreakWarning()) return;
-    this.loadingStreakWarning.set(true);
-    this.streaks
-      .get(task.taskId)
-      .pipe(
-        finalize(() => this.loadingStreakWarning.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (streak) => {
-          if (streak.currentStreak > 0) this.pendingStreakLoss.set(streak.currentStreak);
-          else this.update();
-        },
-        error: () => this.formError.set('Could not load the current streak. Please try again.'),
       });
   }
 

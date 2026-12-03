@@ -77,7 +77,6 @@ import {
   availableOnLabel,
   occurrenceAvailableOn,
 } from '../../tasks/shared/utils/occurrence-due.util';
-import { StreakBadge } from '../../tasks/task-streaks/components/streak-badge/streak-badge';
 import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import { BoardView } from '../../tasks/task-views/board-view/board-view';
 import { toBoardFilter } from '../../tasks/task-views/board-view/services/task-board.service';
@@ -107,7 +106,6 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     ProjectIcon,
     TaskFilterBar,
     SortMenu,
-    StreakBadge,
     TaskDateLabel,
     BoardView,
     TableView,

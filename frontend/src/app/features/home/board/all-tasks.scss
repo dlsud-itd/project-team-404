@@ -185,11 +185,6 @@
   min-width: 0;
 }
 
-// A repeating task's streak badge, beside the checkbox label so clicking it never ticks the task.
-.streak {
-  flex-shrink: 0;
-}
-
 // A repeat that can't be ticked before its day.
 .not-due {
   flex-shrink: 0;

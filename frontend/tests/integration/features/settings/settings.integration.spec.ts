@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -275,7 +276,10 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
 
   afterEach(() => {
     try {
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
       localStorage.clear();

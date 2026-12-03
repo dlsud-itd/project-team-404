@@ -56,11 +56,6 @@
           }}<app-task-date-label [class.overdue]="overdue()" [date]="due" [today]="today()" />
         </span>
       }
-      @if (task(); as task) {
-        @if (task.isRecurring) {
-          <app-streak-badge class="streak" [task]="task" />
-        }
-      }
     </p>
   }
 

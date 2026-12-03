@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -97,7 +98,10 @@ describe('Home integration', () => {
       http
         ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
         .forEach((r) => !r.cancelled && r.flush([]));
-      http?.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

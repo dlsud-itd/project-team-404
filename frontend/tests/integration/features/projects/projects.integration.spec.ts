@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { type CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -240,7 +241,10 @@ describe('Projects integration (Project CRUD screens + API)', () => {
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
         });
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

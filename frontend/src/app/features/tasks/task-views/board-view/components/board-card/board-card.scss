@@ -145,12 +145,6 @@ app-project-icon {
   }
 }
 
-/* The badge has its own tooltip, so it sits above the stretched link. */
-.streak {
-  position: relative;
-  z-index: 1;
-}
-
 .labels {
   display: flex;
   flex-wrap: wrap;

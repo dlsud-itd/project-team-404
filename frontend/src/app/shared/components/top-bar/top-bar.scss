@@ -53,6 +53,13 @@
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
 
+  /* A running streak of three days or more: the count reads at full strength. */
+  &.on-streak {
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
   &:hover {
     background: var(--hover-bg);
     color: var(--ink);

@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -174,13 +175,16 @@ describe('Streak page integration (Current & Upcoming + API)', () => {
 
   afterEach(() => {
     try {
-      // The Streaks section has its own specs (dashboard/streaks).
+      // The daily streak card has its own specs.
       http?.match(
         (r) =>
-          r.url.endsWith('/api/dashboard/streaks') ||
+          r.url.endsWith('/api/dashboard/daily-streak') ||
           (r.url.endsWith('/api/tasks') && r.params.get('recurring') === 'true'),
       );
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -317,7 +318,10 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       http
         ?.match((r) => r.url.includes('/api/statuses'))
         .forEach((r) => !r.cancelled && r.flush([]));
-      if (http) http.verify({ ignoreCancelled: true });
+      if (http) {
+        answerDailyStreak(http);
+        http.verify({ ignoreCancelled: true });
+      }
     } finally {
       TestBed.resetTestingModule();
     }

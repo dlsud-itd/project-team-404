@@ -134,13 +134,6 @@
           <td class="col-recurrence">
             {{ row.recurrence ?? '—' }}
           </td>
-          <td class="col-streak">
-            @if (row.task.isRecurring) {
-              <app-streak-badge [task]="row.task" />
-            } @else {
-              <span class="none">—</span>
-            }
-          </td>
           <td class="col-status">
             <span class="status" [attr.data-status]="row.task.status?.name ?? row.status">
               <span class="dot" aria-hidden="true"></span>

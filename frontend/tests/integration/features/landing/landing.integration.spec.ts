@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { ViewportScroller } from '@angular/common';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
@@ -94,6 +95,7 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
 
   afterEach(() => {
     try {
+      answerDailyStreak(http);
       http.verify();
     } finally {
       TestBed.resetTestingModule();

@@ -191,7 +191,8 @@ export class TaskStreaksService {
       .slice(0, limit);
   }
 
-  private async pauseCalendar(userId: string): Promise<StreakPauseCalendar> {
+  /** The user's days off and vacations, which pause every streak. */
+  async pauseCalendar(userId: string): Promise<StreakPauseCalendar> {
     const [settings, periods] = await Promise.all([
       prisma.userSetting.findUnique({
         where: { userId },

@@ -81,8 +81,6 @@ describe('TableView', () => {
     fixture.componentRef.setInput('tasks', tasks);
     fixture.componentRef.setInput('sort', sort);
     fixture.detectChanges();
-    // Streak badges ask for their streaks; these tests don't look at them.
-    http.match((req) => req.url.endsWith('/streak')).forEach((req) => req.flush({}));
   }
 
   beforeEach(() => {
@@ -130,7 +128,6 @@ describe('TableView', () => {
       'Start date',
       'End date',
       'Recurrence',
-      'Streak',
       'Status',
     ]);
     expect(headers().map((h) => !!h.querySelector('button.sort'))).toEqual([
@@ -140,7 +137,6 @@ describe('TableView', () => {
       false,
       true,
       true,
-      false,
       false,
       false,
     ]);
@@ -156,7 +152,6 @@ describe('TableView', () => {
       'SchoolWriting',
       formatDate('2099-03-01'),
       formatDate('2099-03-02'),
-      '—',
       '—',
       'To do',
     ]);
@@ -192,12 +187,12 @@ describe('TableView', () => {
     expect(rows()).toHaveLength(55);
   });
 
-  it('describes a repeat and shows its streak', () => {
+  it('describes a repeat', () => {
     render([LATER_REPEAT]);
 
     const row = rows()[0];
     expect(row.querySelector('.col-recurrence')?.textContent?.trim()).toBe('Every week on Mon');
-    expect(row.querySelector('.col-streak app-streak-badge')).not.toBeNull();
+    expect(row.querySelector('.col-streak')).toBeNull();
   });
 
   describe('sorting', () => {

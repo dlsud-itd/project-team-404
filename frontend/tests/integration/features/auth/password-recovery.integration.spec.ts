@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { HttpParams, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -127,7 +128,10 @@ describe('Password Recovery integration (Forgot / Reset Password UI + API)', () 
     sessionStorage.clear();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    answerDailyStreak(http);
+    http.verify();
+  });
 
   describe('forgot password', () => {
     beforeEach(async () => {

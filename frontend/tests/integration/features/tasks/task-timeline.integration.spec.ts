@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -340,7 +341,10 @@ describe('Task timeline integration (Timeline view + API)', () => {
       http
         ?.match((r) => r.url.includes('/api/statuses'))
         .forEach((r) => !r.cancelled && r.flush([]));
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

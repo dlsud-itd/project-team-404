@@ -240,9 +240,6 @@
                 />
               }
             </span>
-            @if (task.isRecurring) {
-              <app-streak-badge class="streak" [task]="task" />
-            }
           </span>
           <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
           @if (!oneProject()) {
