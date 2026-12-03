@@ -313,8 +313,10 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
           (r) =>
             r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
-        .forEach((req) => req.flush([]));
-      if (http) http.verify();
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      if (http) http.verify({ ignoreCancelled: true });
     } finally {
       TestBed.resetTestingModule();
     }

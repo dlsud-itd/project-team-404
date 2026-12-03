@@ -951,6 +951,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         await openNewTask([{ id: 7, name: 'Study', color: '#2563EB' }]);
 
         type('#task-title', 'Review notes');
+        click('section[aria-labelledby="task-labels-heading"] .label-picker-trigger');
         click('section[aria-labelledby="task-labels-heading"] input[type="checkbox"]');
         await submit();
         http.expectOne(TASKS_API).flush(

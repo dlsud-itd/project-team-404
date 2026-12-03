@@ -190,11 +190,22 @@ describe('TaskList', () => {
   });
 
   afterEach(() => {
-    flushAccess();
-    http
-      ?.match((req) => req.url === TASKS_URL && req.params.get('status') === 'all')
-      .forEach((req) => req.flush([]));
-    http.verify();
+    try {
+      flushAccess();
+      http
+        ?.match((req) => req.url.startsWith(PROJECTS_URL) && req.params.has('isArchived'))
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      http
+        ?.match((req) => req.url === TASKS_URL && req.params.get('status') === 'all')
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   it('shows a loading state until the list arrives', async () => {
@@ -358,9 +369,7 @@ describe('TaskList', () => {
 
       expect(el('[role="dialog"]')).toBeTruthy();
       expect(titles()).toEqual(['Write chapter 1']);
-      expect(el<HTMLSelectElement>('#task-project')!.selectedOptions[0].textContent).toContain(
-        'Capstone',
-      );
+      expect(text('#task-project-value')).toContain('Capstone');
     });
 
     it('adds the task to the list without a reload', async () => {

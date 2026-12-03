@@ -593,7 +593,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     });
 
     // FE-SF-05
-    it('reports a range that ends before it starts and does not send the bounds', async () => {
+    it('does not allow the To date to precede the From date', async () => {
       await startSignedIn();
       await openTaskList();
 
@@ -601,15 +601,26 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         await openChip('Due');
         await pick('task-filter-due', 'Custom range…');
         await setRange('From', '2026-11-22');
-        await setRange('To', '2026-11-16');
       });
 
-      expect(text('#task-filter-range-error')).toBe('“From” must be on or before “To”.');
-      // The server would refuse dueFrom > dueTo, so the list asks without the range.
-      const req = expectTaskList();
-      expect(paramsOf(req)).toEqual(BASE_PARAMS);
-      req.flush(ALL_TASKS);
+      const request = expectTaskList();
+      expect(request.request.params.get('dueFrom')).toBe('2026-11-22');
+      expect(request.request.params.has('dueTo')).toBe(false);
+      request.flush(ALL_TASKS);
       await settle();
+
+      await changeFilters(() => setRange('To', '2026-11-16'));
+
+      const toInput = el<HTMLInputElement>('#task-filter-due-to');
+      expect(toInput.dataset['dateValue']).toBe('');
+      expect(
+        toInput
+          .closest('app-date-picker')!
+          .querySelector<HTMLButtonElement>('[data-date="2026-11-16"]')!.disabled,
+      ).toBe(true);
+      http.expectNone(
+        (req) => req.url === TASKS_API && req.params.get('projectId') === `${CAPSTONE.id}`,
+      );
     });
   });
 

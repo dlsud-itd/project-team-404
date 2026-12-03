@@ -290,6 +290,8 @@ describe('RecurrencePicker', () => {
       const picker = input.closest('app-date-picker')!;
       input.click();
       fixture.detectChanges();
+      picker.querySelector<HTMLButtonElement>('button[aria-label="Previous month"]')!.click();
+      fixture.detectChanges();
       expect(picker.querySelector<HTMLButtonElement>('[data-date="2026-11-04"]')!.disabled).toBe(
         true,
       );
