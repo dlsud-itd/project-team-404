@@ -278,6 +278,35 @@
           <span class="label">Next week</span>
           <span class="hint">{{ days().nextWeek }}</span>
         </button>
+        @if (!target().isRecurring) {
+          <button
+            type="button"
+            class="item"
+            role="menuitem"
+            data-panel="custom-date"
+            aria-controls="reschedule-calendar"
+            [attr.aria-expanded]="calendarOpen()"
+            (click)="toggleCalendar()"
+          >
+            <span class="label">Custom date</span>
+            <svg
+              class="chevron"
+              [class.open]="calendarOpen()"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path d="M6 3.5 10.5 8 6 12.5" />
+            </svg>
+          </button>
+          @if (calendarOpen()) {
+            <app-reschedule-calendar
+              id="reschedule-calendar"
+              [today]="today()"
+              [selected]="target().dueDate ?? ''"
+              (picked)="reschedule({ date: $event })"
+            />
+          }
+        }
       </div>
     }
   }

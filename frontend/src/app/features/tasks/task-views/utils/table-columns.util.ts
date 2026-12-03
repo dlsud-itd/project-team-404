@@ -13,7 +13,6 @@ export const TABLE_COLUMNS: readonly TableColumn[] = [
   { key: 'scheduled', label: 'Start date', sortField: 'scheduledDate' },
   { key: 'due', label: 'End date', sortField: 'dueDate' },
   { key: 'recurrence', label: 'Recurrence', sortField: null },
-  { key: 'streak', label: 'Streak', sortField: null },
   { key: 'status', label: 'Status', sortField: null },
 ];
 

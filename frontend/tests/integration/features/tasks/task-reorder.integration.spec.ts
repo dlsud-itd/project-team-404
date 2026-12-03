@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
@@ -201,7 +202,10 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
             r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

@@ -95,7 +95,7 @@ describe('AppShell', () => {
     const sidebarLinks = () =>
       [...page().querySelectorAll('.sidebar a')].map((link) => link.textContent?.trim());
     // Priorities, Labels and Statuses wait behind a closed "More".
-    // Archive sits on its own under the calendar.
+    // Archive is pinned on its own at the foot of the sidebar.
     expect(sidebarLinks()).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Archive']);
     const more = el<HTMLButtonElement>('.more-toggle')!;
     expect(more.textContent?.trim()).toBe('More');

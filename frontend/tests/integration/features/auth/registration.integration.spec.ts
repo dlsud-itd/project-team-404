@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -102,6 +103,7 @@ describe('Registration integration (Sign-Up UI + API)', () => {
   });
 
   afterEach(() => {
+    answerDailyStreak(http);
     http.verify();
     vi.useRealTimers();
   });

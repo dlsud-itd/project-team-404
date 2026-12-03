@@ -125,6 +125,11 @@
     background: var(--hover-bg);
   }
 
+  /* Only one highlight: an item that is focused but not under the mouse steps back. */
+  .list:hover &:focus:not(:hover) {
+    background: none;
+  }
+
   &[aria-checked='true'] .label {
     font-weight: 600;
   }
@@ -170,6 +175,11 @@
   width: 0.75rem;
   height: 0.75rem;
   color: var(--ink-muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+
+  &.open {
+    transform: rotate(90deg);
+  }
 }
 
 .check {

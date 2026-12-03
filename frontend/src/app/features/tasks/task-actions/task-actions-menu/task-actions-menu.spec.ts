@@ -151,4 +151,39 @@ describe('TaskActionsMenu', () => {
     expect(taskMenuItem('Postpone')).toBeUndefined();
     http.expectNone((req) => req.url.endsWith('/postpone-date'));
   });
+
+  it('reschedules a one-off task to a day picked under Custom date', () => {
+    vi.spyOn(actions, 'today').mockReturnValue('2026-12-03');
+    open({ ...TARGET, dueDate: '2026-12-10' });
+    choose('Reschedule');
+    expect(document.querySelector('app-reschedule-calendar')).toBeNull();
+
+    choose('Custom date');
+    const calendar = document.querySelector('app-reschedule-calendar')!;
+    expect(calendar.querySelector('.month')?.textContent).toContain('December 2026');
+    // The task's current day is marked; days before today can't be picked.
+    expect(calendar.querySelector('[data-date="2026-12-10"]')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(calendar.querySelector<HTMLButtonElement>('[data-date="2026-12-02"]')!.disabled).toBe(
+      true,
+    );
+
+    calendar.querySelector<HTMLButtonElement>('[data-date="2026-12-18"]')!.click();
+    TestBed.tick();
+
+    const request = http.expectOne((req) => req.url.endsWith('/api/tasks/7/reschedule'));
+    expect(request.request.body).toEqual({ date: '2026-12-18' });
+    // Sent the same way as Today or Next week, which close the menu.
+    expect(document.querySelector('app-task-actions-menu')).toBeNull();
+    request.flush(null, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('offers no Custom date for a repeating task', () => {
+    open({ ...TARGET, isRecurring: true });
+    choose('Reschedule');
+    http.expectOne((req) => req.url.endsWith('/postpone-date')).flush({ date: '2026-12-07' });
+
+    expect(taskMenuItem('Custom date')).toBeUndefined();
+  });
 });

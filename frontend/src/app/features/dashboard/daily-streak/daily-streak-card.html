@@ -1,0 +1,65 @@
+<section class="card" aria-labelledby="daily-streak-heading">
+  <h2 id="daily-streak-heading" class="pill">Daily streak</h2>
+
+  @if (!store.loaded()) {
+    <p class="status" role="status">Loading your streak…</p>
+  } @else if (store.error() && !streak()) {
+    <div class="status" role="alert">
+      <p>We couldn't load your streak.</p>
+      <button type="button" class="retry" (click)="store.refresh()">Try again</button>
+    </div>
+  } @else {
+    <div class="body">
+      <svg class="flame" [class.lit]="current() >= minDays" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 2c1 3.6-1.6 5.2-1.6 7.7 0 1.4 1 2.5 2.4 2.5 1.6 0 2.7-1.4 2.3-3.5 2.4 1.7 3.9 4.3 3.9 6.8 0 3.6-3.1 6.5-7 6.5s-7-2.9-7-6.5C5 10 10.5 7.6 12 2z"
+        />
+      </svg>
+
+      <div class="text">
+        @if (current() >= minDays) {
+          <p class="count">{{ plural(current()) }}</p>
+          <p class="note">
+            @if (streak()?.doneToday) {
+              Today is done. Come back tomorrow to keep it going.
+            } @else {
+              Tick off a task today to keep it going.
+            }
+          </p>
+        } @else {
+          <p class="title">Tick off one task a day to build a streak</p>
+          <p class="note">
+            Your streak shows here and in the top bar from day {{ minDays }}.
+            @if (current() > 0) {
+              You're on {{ plural(current()) }} so far.
+            }
+          </p>
+        }
+        @if ((streak()?.longestStreak ?? 0) >= minDays) {
+          <p class="best">Best: {{ plural(streak()!.longestStreak) }}</p>
+        }
+      </div>
+    </div>
+
+    @if (days().length) {
+      <ol class="days" aria-label="The last four weeks">
+        @for (day of days(); track day.date) {
+          <li
+            class="day"
+            [class.done]="day.done"
+            [class.paused]="day.paused && !day.done"
+            [class.today]="day.date === today()"
+            [attr.title]="dayLabel(day)"
+          >
+            <span class="visually-hidden">{{ dayLabel(day) }}</span>
+          </li>
+        }
+      </ol>
+      <p class="legend" aria-hidden="true">
+        <span><i class="day done"></i>Done</span>
+        <span><i class="day paused"></i>Day off</span>
+        <span><i class="day"></i>Nothing done</span>
+      </p>
+    }
+  }
+</section>

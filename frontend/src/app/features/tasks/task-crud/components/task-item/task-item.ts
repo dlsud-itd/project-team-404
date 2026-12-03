@@ -23,13 +23,12 @@ import type { TaskMenuOrigin } from '../../../task-actions/task-actions.types';
 import { taskActionTarget } from '../../../task-actions/utils/task-action-target.util';
 import { instantToDate, userTimeZone } from '../../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../../task-scheduling/utils/recurrence-label.util';
-import { StreakBadge } from '../../../task-streaks/components/streak-badge/streak-badge';
 import { mapTaskError } from '../../mappers/task-error.mapper';
 import { TaskService } from '../../services/task.service';
 
 @Component({
   selector: 'app-task-item',
-  imports: [RouterLink, StreakBadge, TaskDateLabel, TaskPressDirective],
+  imports: [RouterLink, TaskDateLabel, TaskPressDirective],
   template: `
     <article
       class="item"
@@ -93,9 +92,6 @@ import { TaskService } from '../../services/task.service';
           }
           @if (repeats(); as repeats) {
             <span class="badge">{{ repeats }}</span>
-          }
-          @if (task().isRecurring) {
-            <app-streak-badge [task]="task()" />
           }
           @if (task().status; as status) {
             <span class="badge" [class.complete]="done()">{{ status.name }}</span>

@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { CdkDropList } from '@angular/cdk/drag-drop';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
@@ -353,7 +354,15 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
         });
-      if (http) http.verify();
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      if (http)
+        http
+          .match((r) => r.url.includes('/api/statuses'))
+          .forEach((r) => !r.cancelled && r.flush([]));
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

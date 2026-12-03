@@ -22,6 +22,7 @@ import { StatusesStore } from '../../../settings/state/statuses.store';
 import { LabelService, type Label } from '../../task-organization/services/label.service';
 import { TaskSchedulingService } from '../../task-scheduling/services/task-scheduling.service';
 import { STATUS_CATEGORIES } from '../../../settings/types/settings.types';
+import { RescheduleCalendar } from '../reschedule-calendar/reschedule-calendar';
 import { TaskActionsService } from '../task-actions.service';
 import type { RescheduleChoice, TaskActionHooks, TaskActionTarget } from '../task-actions.types';
 import { postponeLabel, rescheduleTarget, shortDayLabel } from '../utils/reschedule-date.util';
@@ -37,11 +38,11 @@ const PROJECT_SEARCH_THRESHOLD = 8;
  */
 @Component({
   selector: 'app-task-actions-menu',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, RescheduleCalendar],
   templateUrl: './task-actions-menu.html',
   styleUrl: './task-actions-menu.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(keydown)': 'onKeydown($event)' },
+  host: { '(keydown)': 'onKeydown($event)', '(pointerover)': 'followPointer($event)' },
 })
 export class TaskActionsMenu {
   readonly target = input.required<TaskActionTarget>();
@@ -168,6 +169,7 @@ export class TaskActionsMenu {
   protected go(panel: Panel): void {
     const from = this.panel();
     this.panel.set(panel);
+    this.calendarOpen.set(false);
     this.projectQuery.set('');
     if (panel === 'status') this.statusesStore.ensureLoaded().subscribe({ error: () => undefined });
     if (panel === 'labels') this.loadLabels();
@@ -275,7 +277,24 @@ export class TaskActionsMenu {
     this.actions.moveToProject(this.target(), project, this.hooks());
   }
 
-  protected reschedule(choice: RescheduleChoice): void {
+  /** Whether Reschedule shows its calendar, under "Custom date". */
+  protected readonly calendarOpen = signal(false);
+  protected readonly today = computed(() => this.actions.today());
+
+  /** Opens the calendar under "Custom date" and scrolls it into view, or closes it. */
+  protected toggleCalendar(): void {
+    this.calendarOpen.update((open) => !open);
+    if (!this.calendarOpen()) return;
+    afterNextRender(
+      () =>
+        this.host
+          .querySelector('app-reschedule-calendar')
+          ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }),
+      { injector: this.injector },
+    );
+  }
+
+  protected reschedule(choice: RescheduleChoice | { date: string }): void {
     this.closed.emit();
     this.actions.reschedule(this.target(), choice, this.hooks());
   }
@@ -283,6 +302,18 @@ export class TaskActionsMenu {
   protected archive(): void {
     this.closed.emit();
     this.actions.archive(this.target(), this.hooks());
+  }
+
+  /**
+   * Focus follows the pointer, so the item under the mouse is the only one highlighted and the
+   * arrow keys carry on from there. A search field keeps its focus while the user types.
+   */
+  protected followPointer(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    const item = (event.target as HTMLElement).closest<HTMLElement>('[role^="menuitem"]');
+    if (!item || item === document.activeElement || (item as HTMLButtonElement).disabled) return;
+    if (document.activeElement?.tagName === 'INPUT') return;
+    item.focus({ preventScroll: true });
   }
 
   /** Arrow keys move between items; Right opens a panel, Left goes back. */

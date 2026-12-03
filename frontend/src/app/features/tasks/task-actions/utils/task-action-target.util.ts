@@ -12,6 +12,7 @@ export function taskActionTarget(task: Task): TaskActionTarget {
     isRecurring: task.isRecurring,
     recurrence: task.recurrence,
     priorityId: task.priorityId,
+    dueDate: task.dueDate,
     labelIds: task.labels.map((label) => label.labelId),
   };
 }

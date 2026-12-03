@@ -23,7 +23,6 @@ import { DashboardWidgetsStore } from '../dashboard-widgets.store';
 import { CollapseToggle } from '../../../shared/components/collapse-toggle/collapse-toggle';
 import { mapTaskError } from '../../tasks/task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../tasks/task-crud/services/task.service';
-import { StreakBadge } from '../../tasks/task-streaks/components/streak-badge/streak-badge';
 import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import { TaskPressDirective } from '../../tasks/shared/directives/task-press.directive';
 import { TaskActionsService } from '../../tasks/task-actions/task-actions.service';
@@ -49,7 +48,6 @@ const notBlank: ValidatorFn = ({ value }) =>
     ReactiveFormsModule,
     NewTaskDialog,
     ViewAllLink,
-    StreakBadge,
     TaskDateLabel,
     TaskPressDirective,
     CollapseToggle,

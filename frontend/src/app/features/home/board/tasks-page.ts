@@ -1,4 +1,5 @@
 import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
+import { Logo } from '../../../shared/components/logo/logo';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,8 +29,10 @@ import {
   of,
   switchMap,
   toArray,
+  Subscription,
 } from 'rxjs';
 import { SessionService } from '../../auth/session/session.service';
+import { TaskListCache } from './task-list-cache';
 import { mapProjectError } from '../../projects/project-crud/mappers/project-error.mapper';
 import { ProjectService } from '../../projects/project-crud/services/project.service';
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
@@ -74,7 +77,6 @@ import {
   availableOnLabel,
   occurrenceAvailableOn,
 } from '../../tasks/shared/utils/occurrence-due.util';
-import { StreakBadge } from '../../tasks/task-streaks/components/streak-badge/streak-badge';
 import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
 import { BoardView } from '../../tasks/task-views/board-view/board-view';
 import { toBoardFilter } from '../../tasks/task-views/board-view/services/task-board.service';
@@ -98,12 +100,12 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
 @Component({
   selector: 'app-tasks-page',
   imports: [
+    Logo,
     NewTaskDialog,
     RouterLink,
     ProjectIcon,
     TaskFilterBar,
     SortMenu,
-    StreakBadge,
     TaskDateLabel,
     BoardView,
     TableView,
@@ -129,6 +131,7 @@ export class TasksPage {
   protected readonly tasksStore = inject(TasksStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
+  private readonly cache = inject(TaskListCache);
   private readonly labelsApi = inject(LabelService);
   /** Filters and sort, kept in the URL next to ?tab=tasks. */
   protected readonly query = inject(TaskQueryStore);
@@ -206,8 +209,14 @@ export class TasksPage {
   protected readonly loading = signal(true);
   /** A filter change is reloading the list; the current tasks stay on screen meanwhile. */
   protected readonly refreshing = signal(false);
-  /** Each filter reload replaces the one before it, so a slow old answer never wins. */
-  private readonly reloads = new Subject<void>();
+  /** Another section or project is loading and none of its tasks are known yet. */
+  protected readonly switching = signal(false);
+  /**
+   * Each reload replaces the one before it, so a slow old answer never wins. A 'filter' reload
+   * keeps the list on screen, dimmed; a 'switch' to another section shows that section's last
+   * known list at once (or nothing, never the previous section's tasks) and refreshes it quietly.
+   */
+  private readonly reloads = new Subject<'filter' | 'switch'>();
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly busyTasks = signal<ReadonlySet<number>>(new Set());
@@ -274,6 +283,10 @@ export class TasksPage {
     return project && !project.isInbox ? project : null;
   });
   protected readonly projectId = this.projectScope;
+  /** The Inbox or a single project: every row is in the same project, so no Project column. */
+  protected readonly oneProject = computed(
+    () => this.section() === 'inbox' || this.projectScope() !== null,
+  );
   /**
    * The board's project: the one in the URL if it is still active, otherwise null, which shows
    * the project selected for this page.
@@ -303,11 +316,21 @@ export class TasksPage {
       .subscribe(() => this.syncRouteState(true));
     this.reloads
       .pipe(
-        switchMap(() => {
-          this.refreshing.set(true);
+        switchMap((reason) => {
+          const filter = this.filter();
           this.loadError.set(null);
-          return this.tasksApi.listAll(this.filter()).pipe(
-            finalize(() => this.refreshing.set(false)),
+          if (reason === 'switch') {
+            const cached = this.cache.get(filter);
+            this.taskList.set(cached ? [...cached] : []);
+            this.switching.set(!cached);
+          } else {
+            this.refreshing.set(true);
+          }
+          return this.tasksApi.listAll(filter).pipe(
+            finalize(() => {
+              this.refreshing.set(false);
+              this.switching.set(false);
+            }),
             catchError((error: unknown) => {
               this.loadError.set(mapTaskError(error).message);
               return EMPTY;
@@ -335,11 +358,23 @@ export class TasksPage {
         tasks.map((task) => (task.taskId === taskId ? { ...task, completedAt } : task)),
       );
     });
+    // What the page shows, ticks and archiving included, is what a return visit starts from.
+    effect(() => {
+      const settled =
+        !this.loading() && !this.switching() && !this.refreshing() && !this.loadError();
+      if (settled) this.cache.set(this.filter(), this.taskList());
+    });
+    effect(() => {
+      const filter = this.completedFilter();
+      if (filter && !this.completedLoading() && !this.completedError()) {
+        this.cache.set(filter, this.completedList());
+      }
+    });
     // The Completed section loads its own list whenever the page's scope changes.
     effect(() => {
       const show = this.showCompletedSection();
-      const projectId = this.projectScope();
-      untracked(() => (show ? this.loadCompleted(projectId) : this.completedList.set([])));
+      this.completedFilter();
+      untracked(() => (show ? this.loadCompleted() : this.completedList.set([])));
     });
     this.labelsApi
       .list()
@@ -352,8 +387,11 @@ export class TasksPage {
   }
 
   protected load(): void {
-    this.loading.set(true);
     this.loadError.set(null);
+    // Back on a list seen before (say, from the Dashboard): show it while a fresh copy loads.
+    const cached = this.projectsStore.loaded() ? this.cache.get(this.filter()) : undefined;
+    if (cached) this.taskList.set([...cached]);
+    this.loading.set(!cached);
     const projects = this.projectsStore.loaded()
       ? of(this.projectsStore.projects())
       : this.projects.refresh();
@@ -378,11 +416,11 @@ export class TasksPage {
   }
 
   /** Reloads whichever view is on screen with the current filters. */
-  private reloadView(): void {
+  private reloadView(reason: 'filter' | 'switch' = 'filter'): void {
     if (this.view() === 'board' || this.view() === 'timeline') {
       this.boardFilter.set(toBoardFilter(this.filter()));
     } else {
-      this.reloads.next();
+      this.reloads.next(reason);
     }
   }
 
@@ -413,7 +451,7 @@ export class TasksPage {
     this.previousQuery = this.query.query();
     if (reload && !queryChanged) {
       if (previousSection !== this.section() || previousProject !== this.projectScope()) {
-        this.reloadView();
+        this.reloadView('switch');
       } else if (viewChanged && (view === 'board' || view === 'timeline')) {
         this.reloadView();
       }
@@ -593,6 +631,8 @@ export class TasksPage {
   private readonly completedList = signal<Task[]>([]);
   private readonly completedPageWanted = signal(0);
   protected readonly completedLoading = signal(false);
+  /** The Completed section's request in flight; a new scope's load cancels it. */
+  private completedRequest?: Subscription;
   protected readonly completedError = signal<string | null>(null);
   protected readonly completedOpen = signal(true);
   protected readonly archivingAll = signal(false);
@@ -633,14 +673,28 @@ export class TasksPage {
     this.completedOpen.update((open) => !open);
   }
 
-  private loadCompleted(projectId: number | null): void {
+  /** The Completed section's API filter; null while the Inbox's id is not known yet. */
+  private readonly completedFilter = computed(() => {
+    const projectId = this.projectScope();
     // The Inbox page waits for the Inbox's id rather than briefly listing every project.
-    if (this.section() === 'inbox' && projectId === null) return;
+    if (this.section() === 'inbox' && projectId === null) return null;
+    return projectId === null
+      ? { status: 'completed' as const }
+      : { status: 'completed' as const, projectId };
+  });
+
+  private loadCompleted(): void {
+    const filter = this.completedFilter();
+    if (!filter) return;
+    // Another scope's completed tasks never show here: its own last list, or none, until loaded.
+    this.completedList.set([...(this.cache.get(filter) ?? [])]);
     this.completedLoading.set(true);
     this.completedError.set(null);
     this.completedPageWanted.set(0);
-    this.tasksApi
-      .listAll(projectId === null ? { status: 'completed' } : { status: 'completed', projectId })
+    // A slow answer for the section just left must not land in this one.
+    this.completedRequest?.unsubscribe();
+    this.completedRequest = this.tasksApi
+      .listAll(filter)
       .pipe(
         finalize(() => this.completedLoading.set(false)),
         takeUntilDestroyed(this.destroyRef),

@@ -306,6 +306,67 @@ textarea {
   gap: 0 0.75rem;
 }
 
+/* A due date on its own keeps a half-width field, with room for a start date beside it. */
+.row.dates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 30rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.date-slot {
+  min-width: 0;
+  margin-bottom: 0.5rem;
+}
+
+/* Beside a date field, an "Add" button lines up with the field, below its label row. */
+.row.dates:has(app-date-picker) .date-slot {
+  padding-top: 2rem;
+}
+
+/* "Add start date" / "Add due date": a dashed stand-in, the size of the field it becomes. */
+.add-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--field-border);
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 1px;
+  }
+
+  svg {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+}
+
 .schedule {
   margin-top: 0.5rem;
   padding-top: 1rem;
@@ -316,11 +377,6 @@ textarea {
     font-size: var(--text-md);
     font-weight: 500;
   }
-}
-
-// A recurring task's streak, above the edit form.
-.streak {
-  margin-bottom: 1rem;
 }
 
 .actions .archive {

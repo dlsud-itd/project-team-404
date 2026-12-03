@@ -19,7 +19,6 @@ describe('table columns', () => {
       ['Start date', 'scheduledDate'],
       ['End date', 'dueDate'],
       ['Recurrence', null],
-      ['Streak', null],
       ['Status', null],
     ]);
   });

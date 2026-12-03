@@ -24,6 +24,7 @@ import { ProjectsStore } from '../../../features/projects/shared/state/projects.
 import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
 import type { ChoiceOption } from '../../../features/tasks/task-organization/components/choice-menu/choice-menu';
 import { SortMenu } from '../../../features/tasks/task-organization/components/sort-menu/sort-menu';
+import { DayTasksDialog } from '../../../features/home/sidebar/day-tasks-dialog';
 import { MiniCalendar } from '../../../features/home/sidebar/mini-calendar';
 import { ProjectIcon } from '../../../features/projects/shared/components/project-icon/project-icon';
 import { NewProjectDialog } from '../../../features/projects/project-crud/components/new-project-dialog/new-project-dialog';
@@ -51,6 +52,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     CdkDragHandle,
     SortMenu,
     MiniCalendar,
+    DayTasksDialog,
     ProjectIcon,
     NewProjectDialog,
   ],
@@ -305,13 +307,10 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         }
 
         <div class="calendar-block">
-          <app-mini-calendar
-            (dateSelected)="openTasksForDate($event)"
-            (addTask)="addTaskForDate($event)"
-          />
+          <app-mini-calendar (dateSelected)="openDay($event)" (addTask)="addTaskForDate($event)" />
         </div>
 
-        <!-- Archive sits under the calendar: everything archived, in one place. -->
+        <!-- Archive is pinned to the foot of the sidebar: always in view, however long the list. -->
         <div class="nav-row archive-row">
           <a
             routerLink="/archive"
@@ -400,6 +399,14 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         </div>
       }
     </aside>
+    @if (dayOpen(); as day) {
+      <app-day-tasks-dialog
+        [date]="day"
+        (addTask)="addTaskFromDay($event)"
+        (viewAll)="viewAllFromDay($event)"
+        (closed)="dayOpen.set(null)"
+      />
+    }
     @if (projects.creating()) {
       <app-new-project-dialog animate.leave="dialog-host-leave" />
     }
@@ -522,6 +529,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       min-width: calc(var(--sidebar-width) - 1.5rem - 1px);
       animation: sidebar-content-in var(--duration-slow) var(--ease-out);
       display: flex;
+      flex: 1 0 auto;
       flex-direction: column;
       gap: 0.125rem;
     }
@@ -545,8 +553,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       justify-content: space-between;
       gap: 0.25rem;
       min-height: 1.75rem;
-      margin: 0.875rem 0 0.25rem;
-      padding: 0 0.25rem 0 0.625rem;
+      margin: 1.25rem 0 0.375rem;
+      padding: 0 0.25rem 0 0.75rem;
       &:first-child {
         margin-top: 0;
       }
@@ -610,17 +618,27 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     }
     a {
       display: flex;
-      min-height: 2rem;
+      min-height: 2.375rem;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.375rem 0.625rem;
-      border-radius: 0.375rem;
+      gap: 0.75rem;
+      padding: 0.4375rem 0.75rem;
+      border-radius: 0.5rem;
       color: var(--ink);
-      font-size: var(--text-sm);
+      font-size: var(--text-base);
       text-decoration: none;
-      &:hover,
+      transition: background var(--duration-fast) var(--ease-out);
+      &:hover {
+        background: var(--hover-bg);
+      }
+      /* The current page: tinted in the theme color, so it reads at a glance. */
       &.active {
-        background: var(--active-bg);
+        background: color-mix(in srgb, var(--theme-primary) 10%, transparent);
+        color: var(--theme-primary);
+        font-weight: 600;
+      }
+      app-project-icon {
+        width: 1.125rem;
+        height: 1.125rem;
       }
       &:focus-visible {
         outline: 2px solid var(--theme-primary);
@@ -635,21 +653,21 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     .more-toggle {
       display: flex;
       width: 100%;
-      min-height: 2rem;
+      min-height: 2.375rem;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.75rem;
       margin-top: 0.125rem;
-      padding: 0.375rem 0.625rem;
+      padding: 0.4375rem 0.75rem;
       border: 0;
-      border-radius: 0.375rem;
+      border-radius: 0.5rem;
       background: transparent;
       color: var(--ink);
       font: inherit;
-      font-size: var(--text-sm);
+      font-size: var(--text-base);
       text-align: left;
       cursor: pointer;
       &:hover {
-        background: var(--active-bg);
+        background: var(--hover-bg);
       }
       &:focus-visible {
         outline: 2px solid var(--theme-primary);
@@ -746,8 +764,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       }
     }
     .nav-icon {
-      width: 1rem;
-      height: 1rem;
+      width: 1.125rem;
+      height: 1.125rem;
       flex: 0 0 auto;
       fill: none;
       stroke: currentColor;
@@ -785,14 +803,22 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       border-top: 1px solid var(--divider);
     }
     .calendar-block {
-      margin-top: 1rem;
+      /* Room before the Archive row below, so the last week does not crowd its divider. */
+      margin-block: 1rem 1.5rem;
       padding: 1rem 0.625rem 0;
       border-top: 1px solid var(--divider);
     }
     .archive-row {
-      margin-top: 0.75rem;
-      padding-top: 0.75rem;
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      /* At the foot of the sidebar when there's room; pinned there when the rest scrolls. */
+      margin-top: auto;
+      padding: 0.375rem 0;
+      /* Covers the sidebar's bottom padding, so nothing scrolls by underneath. */
+      margin-bottom: -1.25rem;
       border-top: 1px solid var(--divider);
+      background: var(--theme-surface);
     }
     .favorite {
       overflow: hidden;
@@ -996,6 +1022,26 @@ export class NavigationSidebar {
 
   protected markFavoriteAccessed(projectId: number): void {
     this.markAccessed('favorites', String(projectId));
+  }
+
+  /** The day whose tasks are shown in a dialog, after a click in the calendar. */
+  protected readonly dayOpen = signal<string | null>(null);
+  private readonly calendarTasks = inject(DashboardStore);
+
+  /** A day with tasks shows them in a dialog; an empty day goes straight to adding one. */
+  protected openDay(date: string): void {
+    if (this.calendarTasks.tasksByDay().get(date)?.length) this.dayOpen.set(date);
+    else this.tasksStore.creating.set({ projectId: null, dueDate: date });
+  }
+
+  protected addTaskFromDay(date: string): void {
+    this.dayOpen.set(null);
+    this.tasksStore.creating.set({ projectId: null, dueDate: date });
+  }
+
+  protected viewAllFromDay(date: string): void {
+    this.dayOpen.set(null);
+    this.openTasksForDate(date);
   }
 
   protected openTasksForDate(date: string): void {

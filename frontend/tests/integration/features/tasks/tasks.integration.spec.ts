@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -106,6 +107,16 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   }
 
   function type(selector: string, value: string): void {
+    // A one-off task's dates wait behind "Add start date" and "Add due date".
+    const add = { '#task-scheduled-date': 'Add start date', '#task-due-date': 'Add due date' }[
+      selector
+    ];
+    if (add && !page().querySelector(selector)) {
+      [...page().querySelectorAll<HTMLButtonElement>('.add-date')]
+        .find((button) => button.textContent?.trim() === add)
+        ?.click();
+      harness.detectChanges();
+    }
     const input = el<HTMLInputElement | HTMLTextAreaElement>(selector);
     if (input instanceof HTMLInputElement && input.hasAttribute('data-date-value')) {
       input.click();
@@ -274,17 +285,6 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     // The labels field loads its list once the edit form shows.
     http.match(LABELS_API).forEach((req) => req.flush([]));
     await settle();
-    if (task.recurrence && task.recurrence !== 'none') {
-      http.expectOne(`${TASKS_API}/${task.id}/streak`).flush({
-        taskId: task.id,
-        currentStreak: 0,
-        longestStreak: 0,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: USER.timezone,
-      });
-      await settle();
-    }
   }
 
   function expectPut(path: string): TestRequest {
@@ -313,8 +313,6 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
   afterEach(() => {
     try {
-      // Repeating tasks also load their streak; task-streaks has its own specs for that.
-      http?.match((r) => r.url.endsWith('/streak'));
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
       http
@@ -323,7 +321,15 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
             r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
-      if (http) http.verify();
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      if (http)
+        http
+          .match((r) => r.url.includes('/api/statuses'))
+          .forEach((r) => !r.cancelled && r.flush([]));
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }
@@ -401,15 +407,6 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       type('#task-scheduled-date', '2026-12-19');
       repeat('daily');
       await submit();
-      http.expectOne(`${TASKS_API}/${SCHEDULED.id}/streak`).flush({
-        taskId: SCHEDULED.id,
-        currentStreak: 0,
-        longestStreak: 0,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: USER.timezone,
-      });
-      await settle();
 
       // Details did not change, so only the schedule routes are called, in order.
       const scheduled = expectPut('schedule');
@@ -519,16 +516,6 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(el('app-recurrence-picker .summary')).toBeNull();
       await submit();
 
-      http.expectOne(`${TASKS_API}/${SCHEDULED.id}/streak`).flush({
-        taskId: SCHEDULED.id,
-        currentStreak: 0,
-        longestStreak: 0,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: USER.timezone,
-      });
-      await settle();
-
       const recurrence = expectPut('recurrence');
       expect(recurrence.request.body).toEqual({
         recurrence: 'none',
@@ -547,7 +534,12 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await settle();
 
       expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#task-due-date')).toBeTruthy();
+      // A one-off task again: it can be given a due date, which starts as an "Add" button.
+      expect(
+        [...page().querySelectorAll('.add-date')].some(
+          (button) => button.textContent?.trim() === 'Add due date',
+        ),
+      ).toBe(true);
     });
 
     // FE-SCH-10
@@ -561,8 +553,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       };
       await openEdit(nonRecurring);
 
-      expect(el('button[aria-label="Clear start date"]')).toBeNull();
-      click('button[aria-label="Clear end date"]');
+      // A one-off task's start date is optional now, so it can be cleared too; only the due date is.
+      expect(el('#task-scheduled-date')).toBeTruthy();
+      click('button[aria-label="Clear due date"]');
       await submit();
 
       const due = expectPut('due-date');
@@ -749,15 +742,6 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       repeat('monthly');
       await submit();
-      http.expectOne(`${TASKS_API}/${SCHEDULED.id}/streak`).flush({
-        taskId: SCHEDULED.id,
-        currentStreak: 0,
-        longestStreak: 0,
-        lastCompletedOn: null,
-        nextOccurrenceOn: null,
-        timezone: USER.timezone,
-      });
-      await settle();
       expectPut('recurrence').flush(
         { error: 'Token invalid or expired' },
         status(401, 'Unauthorized'),
@@ -854,9 +838,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       const req = expectDetailsPut();
       expect(req.request.body).toEqual({ priority: 'medium' });
       // Nothing about the schedule changed, so no scheduling route is called.
-      http.expectNone(
-        (r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`) && !r.url.endsWith('/streak'),
-      );
+      http.expectNone((r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`));
       req.flush(UPDATED);
       await settle();
 
@@ -914,9 +896,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(selectedPriority()).toBe('High');
       // The saved task is unchanged, so the change can be sent again.
       expect(saveButton().disabled).toBe(false);
-      http.expectNone(
-        (r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`) && !r.url.endsWith('/streak'),
-      );
+      http.expectNone((r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`));
     });
 
     // FE-ORG-05, FE-ORG-07

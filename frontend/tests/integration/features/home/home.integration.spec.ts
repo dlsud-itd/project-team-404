@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -96,8 +97,11 @@ describe('Home integration', () => {
       // The list view also loads its Completed section; these specs leave it empty.
       http
         ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
-        .forEach((r) => r.flush([]));
-      http?.verify();
+        .forEach((r) => !r.cancelled && r.flush([]));
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

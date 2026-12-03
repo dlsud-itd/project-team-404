@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -146,6 +147,7 @@ describe(
 
     afterEach(() => {
       try {
+        answerDailyStreak(http);
         http.verify();
       } finally {
         TestBed.resetTestingModule();

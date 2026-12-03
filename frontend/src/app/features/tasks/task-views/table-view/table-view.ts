@@ -30,7 +30,6 @@ import { mapTaskError } from '../../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../task-crud/services/task.service';
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../task-scheduling/utils/recurrence-label.util';
-import { StreakBadge } from '../../task-streaks/components/streak-badge/streak-badge';
 import type { TableColumn, TableSort } from '../types/task-view.types';
 import {
   TABLE_COLUMNS,
@@ -66,7 +65,7 @@ const INTERACTIVE = 'a, button, input, label, select, textarea, [tabindex]';
  */
 @Component({
   selector: 'app-table-view',
-  imports: [RouterLink, StreakBadge, TaskDateLabel, TaskPressDirective, ShowMore],
+  imports: [RouterLink, TaskDateLabel, TaskPressDirective, ShowMore],
   templateUrl: './table-view.html',
   styleUrl: './table-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

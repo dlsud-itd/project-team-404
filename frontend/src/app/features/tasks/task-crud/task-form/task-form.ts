@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -34,13 +36,10 @@ import {
 } from '../../task-scheduling/types/task-scheduling.types';
 import { endAfterStartValidator } from '../../task-scheduling/validators/end-after-start.validator';
 import { recurrenceRuleValidator } from '../../task-scheduling/validators/recurrence-rule.validator';
-import { StreakDetail } from '../../task-streaks/components/streak-detail/streak-detail';
-import { TaskStreaksService } from '../../task-streaks/services/task-streaks.service';
 import { mapTaskError } from '../mappers/task-error.mapper';
 import { TaskService } from '../services/task.service';
 import { taskTitleValidator } from '../validators/task-title.validator';
 import { ArchiveAction } from '../../../archive/components/archive-action/archive-action';
-import { ConfirmDialog } from '../../../archive/components/confirm-dialog/confirm-dialog';
 import { CreatedUpdatedTimestamps } from '../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import {
   type ArchiveHooks,
@@ -76,9 +75,7 @@ function dateKey(date: Date): string {
     DatePicker,
     RecurrencePicker,
     ChoiceMenu,
-    StreakDetail,
     ArchiveAction,
-    ConfirmDialog,
     CreatedUpdatedTimestamps,
     TaskLabelsField,
   ],
@@ -109,9 +106,9 @@ export class TaskForm implements OnInit {
   private readonly statusesApi = inject(StatusesService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly archiveUndo = inject(ArchiveUndoService);
-  private readonly streaks = inject(TaskStreaksService);
   private readonly labelsField = viewChild(TaskLabelsField);
 
   /** What the new-task popup asked for; null on the edit page. */
@@ -144,16 +141,16 @@ export class TaskForm implements OnInit {
       label: project.name,
     })),
   );
-  protected readonly statusChoices = computed<ChoiceOption[]>(() => [
-    { value: '', label: 'Use default status' },
-    ...this.statusCategories.flatMap((category) =>
+  /** Every active status from the Statuses page, grouped by category. */
+  protected readonly statusChoices = computed<ChoiceOption[]>(() =>
+    this.statusCategories.flatMap((category) =>
       this.statusesForCategory(category.value).map((status) => ({
         value: String(status.id),
         label: status.name,
         group: category.label,
       })),
     ),
-  ]);
+  );
 
   /** The task being edited, as last saved. */
   protected readonly task = computed(() =>
@@ -203,9 +200,6 @@ export class TaskForm implements OnInit {
   protected readonly statusesError = signal<string | null>(null);
   protected readonly statusesLoading = signal(false);
   private statusesLoaded = false;
-  protected readonly pendingStreakLoss = signal<number | null>(null);
-  private readonly loadingStreakWarning = signal(false);
-  private recurrenceChangeConfirmed = false;
 
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
@@ -215,7 +209,8 @@ export class TaskForm implements OnInit {
       projectId: [this.projectId],
       statusId: [null as number | null],
       labelIds: [[] as number[]],
-      scheduledDate: [this.today],
+      /** Optional for one-off tasks; a repeating task's first day, so required there. */
+      scheduledDate: [''],
       dueDate: [''],
       recurrence: [DEFAULT_TASK_RECURRENCE],
       /** Weekdays for weekly repeats or 1st, 15th, and last day for monthly repeats. */
@@ -232,10 +227,12 @@ export class TaskForm implements OnInit {
         recurrenceRuleValidator,
         (group) => {
           const startDate: unknown = group.get('scheduledDate')?.value;
+          const repeating = group.get('recurrence')?.value !== 'none';
           const startDateChanged = this.mode === 'create' || group.get('scheduledDate')?.dirty;
           if (!startDateChanged) return null;
           if (typeof startDate !== 'string' || !startDate) {
-            return { startDateRequired: true };
+            // Only a repeating task needs a first day; a to-do can go without.
+            return repeating ? { startDateRequired: true } : null;
           }
           return startDate < this.today ? { startDateInPast: true } : null;
         },
@@ -279,9 +276,13 @@ export class TaskForm implements OnInit {
     this.taskId = modalTaskId ?? Number(this.route.paramMap.get('taskId'));
     this.listUrl = `/projects/${this.route.paramMap.get('projectId')}/tasks`;
     this.form.controls.projectId.setValue(this.projectId);
-    if (this.popup?.dueDate) this.form.controls.dueDate.setValue(this.popup.dueDate);
+    if (this.popup?.dueDate) {
+      this.form.controls.dueDate.setValue(this.popup.dueDate);
+      this.dueDateShown.set(true);
+    }
     if (this.popup?.scheduledDate) {
       this.form.controls.scheduledDate.setValue(this.popup.scheduledDate);
+      this.startDateShown.set(true);
     }
     this.loadState.set(this.mode === 'edit' ? 'loading' : 'ready');
 
@@ -297,6 +298,9 @@ export class TaskForm implements OnInit {
         .subscribe({ error: () => {} });
     }
     if (this.mode === 'edit') this.load();
+    // The picker names the task's status (and a new task starts in the Todo default), so the
+    // statuses load at once rather than when the picker opens.
+    this.loadStatuses();
   }
 
   protected loadStatuses(): void {
@@ -313,9 +317,19 @@ export class TaskForm implements OnInit {
         next: (statuses) => {
           this.statusesLoaded = true;
           this.statuses.set(statuses);
+          this.applyDefaultStatus();
         },
         error: () => this.statusesError.set('Could not load statuses. Please try again.'),
       });
+  }
+
+  /** New tasks start in the Todo category's default status (or its first), until one is picked. */
+  private applyDefaultStatus(): void {
+    const status = this.form.controls.statusId;
+    if (this.mode !== 'create' || status.dirty || status.value !== null) return;
+    const todo = this.statusesForCategory('todo');
+    const fallback = todo.find((candidate) => candidate.isDefault) ?? todo[0];
+    if (fallback) status.setValue(fallback.id);
   }
 
   protected statusesForCategory(category: StatusCategory): StatusSetting[] {
@@ -388,43 +402,7 @@ export class TaskForm implements OnInit {
       return;
     }
     if (this.mode === 'create') this.create();
-    else if (
-      this.task()?.recurrence !== 'none' &&
-      this.recurrenceRuleChanged() &&
-      !this.recurrenceChangeConfirmed
-    ) {
-      this.loadStreakWarning();
-    } else this.update();
-  }
-
-  protected recurrenceWarning(): string {
-    const streak = this.pendingStreakLoss() ?? 0;
-    const recurrence = this.task()?.recurrence;
-    const period =
-      recurrence === 'daily'
-        ? streak === 1
-          ? 'day'
-          : 'days'
-        : recurrence === 'weekly'
-          ? streak === 1
-            ? 'week'
-            : 'weeks'
-          : streak === 1
-            ? 'month'
-            : 'months';
-    return `Changing this repeat rule will reset your current streak of ${streak} ${period}. Continue?`;
-  }
-
-  protected confirmRecurrenceChange(): void {
-    if (this.pendingStreakLoss() === null) return;
-    this.pendingStreakLoss.set(null);
-    this.recurrenceChangeConfirmed = true;
-    this.update();
-  }
-
-  protected cancelRecurrenceChange(): void {
-    this.pendingStreakLoss.set(null);
-    this.recurrenceChangeConfirmed = false;
+    else this.update();
   }
 
   protected cancel(): void {
@@ -464,6 +442,9 @@ export class TaskForm implements OnInit {
       );
     } else if (changed) {
       this.form.controls.recurrenceDays.setValue([]);
+      // Back to a one-off: a new task drops the series' first day; an existing one shows its date.
+      if (this.mode === 'create' && !this.startDateShown()) scheduledDate.setValue('');
+      else if (scheduledDate.value) this.startDateShown.set(true);
     }
     if (recurrence !== 'monthly') {
       this.form.controls.recurrenceInterval.setValue(1);
@@ -471,6 +452,17 @@ export class TaskForm implements OnInit {
     }
     this.lastRecurrence = recurrence;
     this.clearServerError('recurrence');
+  }
+
+  /** A one-off task's dates each wait behind an "Add" button until they're wanted. */
+  protected readonly startDateShown = signal(false);
+  protected readonly dueDateShown = signal(false);
+
+  /** Shows a date field in place of its "Add" button and moves focus to it. */
+  protected showDate(which: 'start' | 'due'): void {
+    (which === 'start' ? this.startDateShown : this.dueDateShown).set(true);
+    const id = which === 'start' ? 'task-scheduled-date' : 'task-due-date';
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
   }
 
   protected endDateMin(): string {
@@ -510,7 +502,7 @@ export class TaskForm implements OnInit {
 
   protected handleEscape(): void {
     if (this.labelsField()?.close()) return;
-    if (this.dialog && this.pendingStreakLoss() === null) {
+    if (this.dialog) {
       this.cancel();
     }
   }
@@ -521,10 +513,10 @@ export class TaskForm implements OnInit {
     if (server) return server;
 
     if (field === 'dueDate' && this.form.hasError('endBeforeStart')) {
-      return "The end date can't be before the start date.";
+      return "The due date can't be before the start date.";
     }
     if (field === 'scheduledDate' && this.form.hasError('startDateRequired')) {
-      return 'Start date is required.';
+      return 'A repeating task needs a start date.';
     }
     if (field === 'scheduledDate' && this.form.hasError('startDateInPast')) {
       return "The start date can't be before today.";
@@ -567,6 +559,8 @@ export class TaskForm implements OnInit {
 
   private fill(task: Task): void {
     const recurrenceDays = this.defaultRecurrenceDays(task);
+    this.startDateShown.set(!task.isRecurring && !!task.scheduledDate);
+    this.dueDateShown.set(task.recurrence === 'none' && !!task.dueDate);
     this.form.reset({
       title: task.title,
       description: task.description ?? '',
@@ -725,7 +719,6 @@ export class TaskForm implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.recurrenceChangeConfirmed = false;
           const updated = this.task();
           if (updated) {
             this.fill(updated);
@@ -735,37 +728,6 @@ export class TaskForm implements OnInit {
         },
         // The store keeps whatever part did save, so Save then offers only what is left.
         error: (error: unknown) => this.showError(error),
-      });
-  }
-
-  private recurrenceRuleChanged(): boolean {
-    const task = this.task();
-    if (!task) return false;
-    const values = this.values();
-    return (
-      values.recurrence !== task.recurrence ||
-      values.recurrenceDays.join() !== this.defaultRecurrenceDays(task).join() ||
-      values.recurrenceInterval !== (task.recurrenceInterval ?? 1) ||
-      values.recurrenceEndDate !== task.recurrenceEndDate
-    );
-  }
-
-  private loadStreakWarning(): void {
-    const task = this.task();
-    if (!task || this.loadingStreakWarning()) return;
-    this.loadingStreakWarning.set(true);
-    this.streaks
-      .get(task.taskId)
-      .pipe(
-        finalize(() => this.loadingStreakWarning.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (streak) => {
-          if (streak.currentStreak > 0) this.pendingStreakLoss.set(streak.currentStreak);
-          else this.update();
-        },
-        error: () => this.formError.set('Could not load the current streak. Please try again.'),
       });
   }
 

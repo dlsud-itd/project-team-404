@@ -124,12 +124,14 @@ export class DashboardStore {
       );
   });
 
-  /** Tasks with due dates, grouped for the calendar. */
+  /** Tasks by day for the calendar: on the due date, or the start date when there is none. */
   readonly tasksByDay = computed(() => {
     const days = new Map<string, Task[]>();
     for (const task of this.taskList()) {
-      const start = task.due ?? (task.isRecurring ? (task.scheduledDate ?? this.today()) : null);
-      if (start) days.set(start, [...(days.get(start) ?? []), { ...task, due: start }]);
+      const start = task.due ?? task.scheduledDate ?? (task.isRecurring ? this.today() : null);
+      // A one-off task placed by its start date keeps no due date, so it never reads as overdue.
+      const due = task.due ?? (task.isRecurring ? start : null);
+      if (start) days.set(start, [...(days.get(start) ?? []), { ...task, due }]);
     }
     return days;
   });

@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { validateRequest } from '../../../shared/middleware/validate-request.middleware';
 import { TaskStreaksService } from '../../tasks/task-streaks/task-streaks.service';
+import { DailyStreakService } from './daily-streak.service';
 
 const validator = z
   .object({ limit: z.coerce.number().int().min(1).max(100).default(20) })
@@ -26,5 +27,14 @@ export function createDashboardStreaksRouter(): Router {
       }
     }) as RequestHandler
   );
+  const daily = new DailyStreakService();
+  // GET /api/dashboard/daily-streak: days in a row with at least one task done.
+  router.get('/daily-streak', (async (req, res, next) => {
+    try {
+      res.status(200).json(await daily.getDailyStreak(req.auth!.userId));
+    } catch (error) {
+      next(error);
+    }
+  }) as RequestHandler);
   return router;
 }

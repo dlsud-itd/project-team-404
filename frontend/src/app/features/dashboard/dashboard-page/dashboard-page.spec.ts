@@ -13,8 +13,7 @@ import { DashboardPage } from './dashboard-page';
 const URL = `${environment.apiBaseUrl}/api/dashboard/current-upcoming-tasks?days=7`;
 const OVERDUE_URL = `${environment.apiBaseUrl}/api/dashboard/overdue-tasks`;
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
-const STREAKS_URL = `${environment.apiBaseUrl}/api/dashboard/streaks?limit=20`;
-const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
+const DAILY_STREAK_URL = `${environment.apiBaseUrl}/api/dashboard/daily-streak`;
 
 describe('StreakPage', () => {
   let http: HttpTestingController;
@@ -47,7 +46,7 @@ describe('StreakPage', () => {
     user.set(null);
   });
 
-  it('renders at /streak for a signed-in user with the Current & Upcoming, Streaks and Overdue sections', async () => {
+  it('renders at /streak for a signed-in user with the daily streak, Current & Upcoming and Overdue sections', async () => {
     user.set({ username: 'james', timezone: 'Asia/Manila' });
     setup();
     const harness = await RouterTestingHarness.create();
@@ -55,8 +54,13 @@ describe('StreakPage', () => {
     const page = await harness.navigateByUrl('/streak', DashboardPage);
     http.expectOne(URL).flush({ tasks: [] });
     http.expectOne(OVERDUE_URL).flush({ tasks: [] });
-    http.expectOne(STREAKS_URL).flush({ streaks: [] });
-    http.expectOne((req) => req.url === TASKS_URL).flush([]);
+    http.expectOne(DAILY_STREAK_URL).flush({
+      currentStreak: 4,
+      longestStreak: 6,
+      doneToday: true,
+      days: [],
+      timezone: 'Asia/Manila',
+    });
     http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush([]);
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
     harness.detectChanges();
@@ -69,7 +73,9 @@ describe('StreakPage', () => {
     expect(el.querySelector('app-current-upcoming-tasks h2')?.textContent?.trim()).toBe(
       'Current & Upcoming',
     );
-    expect(el.querySelector('app-dashboard-streaks h2')?.textContent).toContain('Streaks');
+    expect(el.querySelector('app-daily-streak-card h2')?.textContent?.trim()).toBe('Daily streak');
+    expect(el.querySelector('app-daily-streak-card .count')?.textContent?.trim()).toBe('4 days');
+    expect(el.querySelector('app-dashboard-streaks')).toBeNull();
     expect(el.querySelector('app-overdue-tasks h2')?.textContent).toContain('Overdue');
     expect(document.title).toBe('Streak · HabitFlow');
   });

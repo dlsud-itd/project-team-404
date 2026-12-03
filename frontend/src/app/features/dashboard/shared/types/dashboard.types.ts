@@ -24,11 +24,25 @@ export interface DashboardError {
   message: string;
 }
 
-export interface DashboardStreak {
-  taskId: number;
-  title: string;
+/** One day in the daily streak strip. */
+export interface DailyStreakDay {
+  /** Local date, YYYY-MM-DD. */
+  date: string;
+  /** At least one task was ticked off that day. */
+  done: boolean;
+  /** A day off or a vacation day: it neither counts nor breaks the streak. */
+  paused: boolean;
+}
+
+/** Days in a row with at least one task done, from GET /api/dashboard/daily-streak. */
+export interface DailyStreak {
   currentStreak: number;
   longestStreak: number;
-  lastCompletedOn: string | null;
-  nextOccurrenceOn: string | null;
+  doneToday: boolean;
+  /** The last few weeks, oldest first, ending today. */
+  days: DailyStreakDay[];
+  timezone: string;
 }
+
+/** The streak shows once it reaches this many days. */
+export const DAILY_STREAK_MIN_DAYS = 3;

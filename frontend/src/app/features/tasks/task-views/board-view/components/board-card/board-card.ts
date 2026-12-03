@@ -16,7 +16,6 @@ import type {
 } from '../../../../task-actions/task-actions.types';
 import { taskActionTarget } from '../../../../task-actions/utils/task-action-target.util';
 import { instantToDate, userTimeZone } from '../../../../task-scheduling/utils/date-format.util';
-import { StreakBadge } from '../../../../task-streaks/components/streak-badge/streak-badge';
 import type {
   BoardCard as BoardCardModel,
   BoardColumnKey,
@@ -38,7 +37,6 @@ const MAX_LABELS = 3;
     CdkMenuTrigger,
     CdkMenu,
     CdkMenuItem,
-    StreakBadge,
     TaskDateLabel,
     TaskPressDirective,
     ProjectIcon,

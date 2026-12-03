@@ -255,13 +255,16 @@ export class TaskActionsService {
 
   reschedule(
     target: TaskActionTarget,
-    choice: RescheduleChoice,
+    /** A quick choice, or a day picked in the calendar. */
+    choice: RescheduleChoice | { date: string },
     hooks: TaskActionHooks = {},
   ): void {
     const request =
-      choice === 'postpone'
-        ? ({ postpone: true } as const)
-        : { date: rescheduleTarget(choice, this.today()) };
+      typeof choice === 'object'
+        ? choice
+        : choice === 'postpone'
+          ? ({ postpone: true } as const)
+          : { date: rescheduleTarget(choice, this.today()) };
     this.scheduling.reschedule(target.taskId, request).subscribe({
       next: (task) => {
         const day = target.isRecurring ? task.scheduledDate : task.dueDate;

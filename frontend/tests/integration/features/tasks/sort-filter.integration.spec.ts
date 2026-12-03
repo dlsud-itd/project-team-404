@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -311,6 +312,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     http.match((r) => r.url.endsWith('/access'));
     answerCalendarTasks();
     answerSidebarProjects();
+    answerDailyStreak(http);
     http.verify();
     TestBed.resetTestingModule();
     configure();
@@ -536,7 +538,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       http?.match((r) => r.url.endsWith('/access'));
       if (http) answerCalendarTasks();
       if (http) answerSidebarProjects();
-      if (http) http.verify();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }

@@ -81,7 +81,7 @@ button:disabled {
 .list-header,
 .task {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem 2.25rem;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 2.25rem;
   align-items: center;
   column-gap: 1.25rem;
   padding-inline: 0.875rem 0.5rem;
@@ -98,10 +98,6 @@ button:disabled {
   text-transform: uppercase;
   user-select: none;
 
-  .col-due {
-    text-align: right;
-  }
-
   .col-project {
     text-align: center;
   }
@@ -110,7 +106,22 @@ button:disabled {
 // In a row the Project column can grow while its chip shows the name; the title column gives up
 // the room, so the name never covers anything.
 .task {
+  grid-template-columns: minmax(0, 1fr) minmax(4.5rem, auto) 2.25rem;
+}
+
+// The Inbox has no Project column.
+.list-header.no-project,
+.no-project > .task {
+  grid-template-columns: minmax(0, 1fr) 2.25rem;
+}
+
+// The Completed section keeps a column for the day each task was done.
+.completed-list > .task {
   grid-template-columns: minmax(0, 1fr) minmax(4.5rem, auto) 5.5rem 2.25rem;
+}
+
+.completed-list.no-project > .task {
+  grid-template-columns: minmax(0, 1fr) 5.5rem 2.25rem;
 }
 
 // Completed rows have Task, Project, Due Date and Completed.
@@ -146,7 +157,7 @@ button:disabled {
   }
 }
 
-// The first column: the checkbox label, then a repeating task's streak badge.
+// The first column: the checkbox label and the date under it.
 .name {
   display: flex;
   min-width: 0;
@@ -161,12 +172,8 @@ button:disabled {
   gap: 0.125rem;
 }
 
-.task-main app-task-timestamps {
-  margin-left: 1.65rem;
-}
-
-.streak {
-  flex-shrink: 0;
+.row-date {
+  margin-left: 1.775rem;
 }
 
 // A repeat that can't be ticked before its day.
@@ -264,8 +271,7 @@ app-project-icon {
   gap: 0.125rem;
 }
 
-.empty,
-.status {
+.empty {
   padding: 1.25rem 0;
   color: var(--ink-muted);
   text-align: center;
@@ -285,6 +291,10 @@ app-project-icon {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0.4rem 0.75rem;
     padding: 0.4rem 0.5rem 0.4rem 0.875rem;
+  }
+
+  .no-project > .task {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .name {
