@@ -65,6 +65,7 @@ export class DatePicker {
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
   readonly required = input(false);
+  readonly showOptionalLabel = input(true);
   readonly disabled = input(false);
   readonly error = input<string | null>(null);
   /** The user changed the date. */

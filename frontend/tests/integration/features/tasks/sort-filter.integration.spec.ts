@@ -441,7 +441,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     const choices = {
       priority: checkedChoices('#task-filter-priority'),
       labels: checkedChoices('#task-filter-labels'),
-      due: checkedChoices('#task-filter-due'),
+      startDate: checkedChoices('#task-filter-start-date'),
+      endDate: checkedChoices('#task-filter-end-date'),
       repeat: checkedChoices('#task-filter-repeat'),
       status: checkedChoices('#task-filter-status'),
     };
@@ -452,10 +453,16 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
   async function setRange(bound: 'From' | 'To', value: string): Promise<void> {
     await openFilters();
-    const picker = [
-      ...document.querySelectorAll<HTMLElement>('app-options-dialog .range app-date-picker'),
-    ].find((item) => clean(item.textContent).startsWith(bound))!;
-    picker.querySelector<HTMLInputElement>('input')!.click();
+    if (bound === 'From') {
+      await press(optionsInput('Custom date', '#task-filter-start-date'));
+    }
+    const fieldId = bound === 'From' ? 'task-filter-due-start' : 'task-filter-due-to';
+    const input = document.querySelector<HTMLInputElement>(`#${fieldId}`);
+    const picker = input?.closest<HTMLElement>('app-date-picker');
+    if (!input || !picker) {
+      throw new Error(`${bound} date picker not found`);
+    }
+    input.click();
     harness.detectChanges();
     const targetMonth = new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
       month: 'long',
@@ -563,14 +570,15 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(await filterChoices()).toEqual({
         priority: ['High', 'Low'],
         labels: ['Planning'],
-        due: ['Any date'],
+        startDate: ['Any Date'],
+        endDate: ['Any Date'],
         repeat: ['Any'],
         status: [],
       });
     });
 
     // FE-SF-02
-    it('sends any/all label matching, overdue, no-date, repeat and custom due-date bounds', async () => {
+    it('sends any/all label matching, repeat and custom date bounds', async () => {
       await startSignedIn();
       await openTaskList();
 
@@ -580,8 +588,6 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         await pick('task-filter-labels', 'Follow-up');
         await pick('task-filter-labels', 'All of these labels');
         await openFilters();
-        await pick('task-filter-due', 'Overdue');
-        await openFilters();
         await pick('task-filter-repeat', 'Repeating');
       });
       let req = expectTaskList();
@@ -589,40 +595,19 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         ...BASE_PARAMS,
         labelIds: '21,22',
         labelMatch: 'all',
-        overdue: 'true',
         recurring: 'true',
       });
-      req.flush([]);
+      req.flush([NOTES]);
       await settle();
       expect(urlParams()).toEqual({
         labelIds: '21,22',
         labelMatch: 'all',
-        due: 'overdue',
         recurring: 'true',
       });
-
-      await changeFilters(async () => {
-        await openFilters();
-        await pick('task-filter-due', 'No date');
-        await openFilters();
-        await pick('task-filter-repeat', 'One-time');
-      });
-      req = expectTaskList();
-      expect(paramsOf(req)).toEqual({
-        ...BASE_PARAMS,
-        labelIds: '21,22',
-        labelMatch: 'all',
-        hasDueDate: 'false',
-        recurring: 'false',
-      });
-      req.flush([NOTES]);
-      await settle();
       expect(titles()).toEqual(['Read notes']);
 
       // A custom range sends both inclusive bounds.
       await changeFilters(async () => {
-        await openFilters();
-        await pick('task-filter-due', 'Custom range…');
         await setRange('From', '2026-11-16');
         await setRange('To', '2026-11-22');
       });
@@ -636,7 +621,11 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         dueFrom: '2026-11-16',
         dueTo: '2026-11-22',
       });
-      expect((await filterChoices())['due']).toEqual(['Custom range…']);
+      expect(await filterChoices()).toMatchObject({
+        startDate: ['Custom date'],
+        endDate: ['Custom date'],
+        repeat: ['Repeating'],
+      });
     });
 
     // FE-SF-05
@@ -645,8 +634,6 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await openTaskList();
 
       await changeFilters(async () => {
-        await openFilters();
-        await pick('task-filter-due', 'Custom range…');
         await setRange('From', '2026-11-22');
       });
 
@@ -690,7 +677,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         await pick('task-filter-labels', 'Follow-up');
         await pick('task-filter-labels', 'All of these labels');
         await openFilters();
-        await pick('task-filter-due', 'Overdue');
+        await setRange('From', '2026-11-16');
+        await setRange('To', '2026-11-22');
         await openFilters();
         await pick('task-filter-status', 'Not started');
         await sortBy('Due Date', 'app-task-list', 'desc');
@@ -703,7 +691,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         priorities: 'high,low',
         labelIds: '21,22',
         labelMatch: 'all',
-        overdue: 'true',
+        dueFrom: '2026-11-16',
+        dueTo: '2026-11-22',
         orderBy: 'dueDate',
         orderDirection: 'desc',
       });
@@ -726,7 +715,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(await filterChoices()).toEqual({
         priority: ['High', 'Low'],
         labels: ['Planning', 'Follow-up', 'All of these labels'],
-        due: ['Overdue'],
+        startDate: ['Custom date'],
+        endDate: ['Custom date'],
         repeat: ['Any'],
         status: ['Not started'],
       });

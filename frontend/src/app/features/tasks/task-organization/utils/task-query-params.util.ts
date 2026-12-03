@@ -47,11 +47,25 @@ export function taskSortField(value: string): TaskSortField | null {
 
 const DUE_PRESETS: readonly DuePreset[] = [
   'today',
+  'tomorrow',
   'next7',
+  'this-week',
+  'this-month',
+  'next-month',
+  'this-year',
   'after-today',
   'overdue',
   'none',
   'custom',
+];
+const DATE_RANGE_PRESETS: readonly DuePreset[] = [
+  'today',
+  'tomorrow',
+  'next7',
+  'this-week',
+  'this-month',
+  'next-month',
+  'this-year',
 ];
 const STATUSES: readonly TaskStatusFilter[] = ['all', 'active', 'completed'];
 /** The API's limits on how many priorities, labels, and statuses one request may name. */
@@ -96,7 +110,7 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
     statusIds,
     // Overdue tasks are never completed, so the server refuses that pair; the status wins.
     due: due === 'overdue' && status === 'completed' ? null : due,
-    dueFrom: due === 'custom' ? dueFrom : null,
+    dueFrom: due === 'custom' || DATE_RANGE_PRESETS.includes(due as DuePreset) ? dueFrom : null,
     dueTo: due === 'custom' ? dueTo : null,
     recurring: recurring === 'true' ? true : recurring === 'false' ? false : null,
     status,
@@ -112,13 +126,14 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
  */
 export function taskQueryToParams(query: TaskQuery): Params {
   const custom = query.due === 'custom';
+  const hasStartDate = custom || DATE_RANGE_PRESETS.includes(query.due as DuePreset);
   return {
     priorities: query.priorities.length ? query.priorities.join(',') : null,
     labelIds: query.labelIds.length ? query.labelIds.join(',') : null,
     statusIds: query.statusIds.length ? query.statusIds.join(',') : null,
     labelMatch: query.labelIds.length > 1 && query.labelMatch === 'all' ? 'all' : null,
     due: query.due,
-    dueFrom: custom ? query.dueFrom : null,
+    dueFrom: hasStartDate ? query.dueFrom : null,
     dueTo: custom ? query.dueTo : null,
     recurring: query.recurring === null ? null : String(query.recurring),
     status: query.status === 'all' ? null : query.status,
@@ -137,8 +152,10 @@ export function updateTaskQuery(query: TaskQuery, changes: Partial<TaskQuery>): 
     if (changes.status === 'completed') next.due = null;
     else next.status = 'all';
   }
+  if (next.due === null || !DATE_RANGE_PRESETS.includes(next.due)) {
+    if (next.due !== 'custom') next.dueFrom = null;
+  }
   if (next.due !== 'custom') {
-    next.dueFrom = null;
     next.dueTo = null;
   }
   if (!next.orderBy) next.orderDirection = 'asc';
@@ -161,8 +178,11 @@ export function sameTaskQuery(left: TaskQuery, right: TaskQuery): boolean {
 }
 
 /** A custom range whose start is after its end; the server would refuse it. */
-export function hasInvalidRange(query: TaskQuery): boolean {
-  return query.due === 'custom' && !!query.dueFrom && !!query.dueTo && query.dueFrom > query.dueTo;
+export function hasInvalidRange(query: TaskQuery, today = localToday()): boolean {
+  if (!query.dueFrom) return false;
+  const endDate =
+    query.due === 'custom' ? query.dueTo : (datePresetBounds(query.due, today)?.to ?? null);
+  return !!endDate && query.dueFrom > endDate;
 }
 
 /** The GET /api/tasks filter for a query, with day presets resolved against `today`. */
@@ -179,13 +199,19 @@ export function toTaskListFilter(
   if (query.statusIds.length) filter.statusIds = query.statusIds;
   switch (query.due) {
     case 'today':
-      filter.dueFrom = today;
-      filter.dueTo = today;
-      break;
+    case 'tomorrow':
     case 'next7':
-      filter.dueFrom = today;
-      filter.dueTo = addDays(today, 6);
+    case 'this-week':
+    case 'this-month':
+    case 'next-month':
+    case 'this-year': {
+      const bounds = datePresetBounds(query.due, today);
+      if (bounds && !hasInvalidRange(query, today)) {
+        filter.dueFrom = query.dueFrom ?? bounds.from;
+        filter.dueTo = bounds.to;
+      }
       break;
+    }
     case 'after-today':
       filter.dueFrom = addDays(today, 1);
       break;
@@ -209,6 +235,47 @@ export function toTaskListFilter(
     filter.orderDirection = query.orderDirection;
   }
   return filter;
+}
+
+function datePresetBounds(
+  due: DuePreset | null,
+  today: string,
+): { from: string; to: string } | null {
+  const [year, month] = today.split('-').map(Number);
+  const nextMonthStart = month === 12 ? `${year + 1}-01-01` : `${year}-${pad(month + 1)}-01`;
+  switch (due) {
+    case 'today':
+      return { from: today, to: today };
+    case 'tomorrow':
+      return { from: addDays(today, 1), to: addDays(today, 1) };
+    case 'next7':
+      return { from: today, to: addDays(today, 6) };
+    case 'this-week': {
+      const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+      return { from: today, to: addDays(today, (7 - weekday) % 7) };
+    }
+    case 'this-month':
+      return { from: today, to: addDays(nextMonthStart, -1) };
+    case 'next-month': {
+      const [nextYear, nextMonth] = nextMonthStart.split('-').map(Number);
+      const followingMonthStart =
+        nextMonth === 12 ? `${nextYear + 1}-01-01` : `${nextYear}-${pad(nextMonth + 1)}-01`;
+      return { from: nextMonthStart, to: addDays(followingMonthStart, -1) };
+    }
+    case 'this-year':
+      return { from: today, to: `${year}-12-31` };
+    default:
+      return null;
+  }
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function localToday(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 }
 
 type QueryPart = 'priorities' | 'labels' | 'due' | 'recurring' | 'status' | 'sort';
