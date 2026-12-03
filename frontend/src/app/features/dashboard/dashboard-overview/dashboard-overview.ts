@@ -1,96 +1,368 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { CurrentUpcomingTasks } from '../current-upcoming-tasks/current-upcoming-tasks';
-import { OverdueTasks } from '../overdue-tasks/overdue-tasks';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  type OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { SessionService } from '../../auth/session/session.service';
+import { ProjectService } from '../../projects/project-crud/services/project.service';
+import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
+import { ProjectsStore } from '../../projects/shared/state/projects.store';
+import { PrioritiesStore } from '../../settings/state/priorities.store';
+import { SettingsStore } from '../../settings/state/settings.store';
+import type { Task } from '../../tasks/shared/types/task.types';
+import { mapTaskError } from '../../tasks/task-crud/mappers/task-error.mapper';
+import { TaskService } from '../../tasks/task-crud/services/task.service';
+import { instantToDate, userTimeZone } from '../../tasks/task-scheduling/utils/date-format.util';
+import { DASHBOARD_NOW } from '../shared/services/dashboard.service';
 
+type LoadState = 'loading' | 'ready' | 'error';
+export type SectionKey = 'today' | 'overdue' | 'ongoing' | 'upcoming' | 'completed';
+
+interface Section {
+  key: SectionKey;
+  title: string;
+  hint: string;
+  empty: string;
+  emptyHint: string;
+  tasks: Task[];
+}
+
+/** Rows a card shows before "Show more" when the setting is missing. */
+const PREVIEW_ROWS = 6;
+/** How far back the Completed card looks. */
+const COMPLETED_DAYS = 7;
+/** How far ahead the Upcoming card looks. */
+const UPCOMING_DAYS = 14;
+
+/** Days from `from` to `to`, both YYYY-MM-DD; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  const toUtc = (key: string) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((toUtc(to) - toUtc(from)) / 86_400_000);
+}
+
+/** The day a task is due: its end date, or for a repeating task without one, its start date. */
+export function taskDay(task: Task): string | null {
+  return task.dueDate ?? (task.isRecurring ? task.scheduledDate : null);
+}
+
+function shortDate(key: string, options: Intl.DateTimeFormatOptions): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', options);
+}
+
+/** "Today", "Tomorrow", "Fri", "Dec 18": a due date as people say it. */
+export function relativeDay(key: string, today: string): string {
+  const diff = daysBetween(today, key);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  if (diff > 1 && diff < 7) return shortDate(key, { weekday: 'long' });
+  return shortDate(key, { month: 'short', day: 'numeric' });
+}
+
+/**
+ * /dashboard: the signed-in user's tasks sorted into Today, Overdue, Ongoing, Upcoming and
+ * Completed, with a count strip on top that jumps to each card.
+ */
 @Component({
   selector: 'app-dashboard-overview',
-  imports: [CurrentUpcomingTasks, OverdueTasks],
-  template: `
-    <main class="page">
-      <header class="heading">
-        <div>
-          <p class="eyebrow">YOUR DAY, AT A GLANCE</p>
-          <h1>Dashboard</h1>
-          <p class="description">See what needs attention today and what’s coming next.</p>
-        </div>
-      </header>
-
-      <div class="widgets">
-        <section class="widget" aria-label="Tasks due today">
-          <app-current-upcoming-tasks mode="today" [days]="1" />
-        </section>
-        <section class="widget" aria-label="Upcoming tasks">
-          <app-current-upcoming-tasks mode="upcoming" />
-        </section>
-        <section class="widget overdue" aria-label="Overdue tasks">
-          <app-overdue-tasks />
-        </section>
-      </div>
-    </main>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .page {
-      max-width: 76rem;
-      margin: 0 auto;
-      padding: 2rem 1.5rem 4rem;
-    }
-    .heading {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .eyebrow {
-      margin: 0 0 0.375rem;
-      color: var(--theme-primary);
-      font-size: var(--text-xs);
-      font-weight: 700;
-      letter-spacing: 0.1em;
-    }
-    h1 {
-      margin: 0;
-      font-size: var(--text-title);
-      font-weight: 650;
-    }
-    .description {
-      margin: 0.375rem 0 0;
-      color: var(--ink-muted);
-      font-size: var(--text-base);
-    }
-    .widgets {
-      display: grid;
-      /* Today, Upcoming and Overdue side by side. */
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      align-items: start;
-      gap: 1rem;
-    }
-    .widget {
-      min-width: 0;
-      padding: 1rem;
-      border: 1px solid var(--divider);
-      border-radius: 0.875rem;
-      background: var(--theme-surface);
-      box-shadow: var(--elevation-1);
-    }
-    /* Three columns get cramped on tablets: two, with Overdue below. */
-    @media (max-width: 1100px) {
-      .widgets {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    @media (max-width: 760px) {
-      .page {
-        padding: 1.5rem 1rem 3rem;
-      }
-      .widgets {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-  `,
+  imports: [RouterLink, ProjectIcon],
+  templateUrl: './dashboard-overview.html',
+  styleUrl: './dashboard-overview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DashboardOverview {}
+export class DashboardOverview implements OnInit {
+  private readonly taskService = inject(TaskService);
+  private readonly projectService = inject(ProjectService);
+  private readonly projects = inject(ProjectsStore);
+  private readonly priorities = inject(PrioritiesStore);
+  private readonly settings = inject(SettingsStore);
+  private readonly session = inject(SessionService);
+  private readonly now = inject(DASHBOARD_NOW);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly cardOrder: readonly SectionKey[] = ['today', 'overdue', 'ongoing', 'upcoming', 'completed'];
+  protected readonly loadState = signal<LoadState>('loading');
+  protected readonly error = signal<string | null>(null);
+  private readonly tasks = signal<Task[]>([]);
+  private readonly loadedAt = signal(new Date());
+  /** Cards the user expanded past the first few rows. */
+  private readonly expanded = signal<ReadonlySet<SectionKey>>(new Set());
+  /** Tasks with a completion request in flight. */
+  protected readonly saving = signal<ReadonlySet<number>>(new Set());
+
+  private readonly timeZone = computed(() => userTimeZone(this.session.currentUser()?.timezone));
+  protected readonly today = computed(() =>
+    instantToDate(this.loadedAt().toISOString(), this.timeZone()),
+  );
+  protected readonly todayLabel = computed(() =>
+    shortDate(this.today(), { weekday: 'long', month: 'long', day: 'numeric' }),
+  );
+  protected readonly greeting = computed(() => {
+    const hour = this.loadedAt().getHours();
+    const name = this.session.currentUser()?.username;
+    const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    return name ? `${part}, ${name}` : part;
+  });
+
+  private readonly active = computed(() => this.tasks().filter((task) => !task.isArchived));
+
+  protected readonly sections = computed<Record<SectionKey, Section>>(() => {
+    const today = this.today();
+    const open = this.active().filter((task) => task.completedAt === null);
+    const byDay = (a: Task, b: Task) =>
+      (taskDay(a) ?? '9999').localeCompare(taskDay(b) ?? '9999') || this.byPriority(a, b);
+
+    const overdue = open
+      .filter((task) => {
+        const day = taskDay(task);
+        return day !== null && day < today;
+      })
+      .sort(byDay);
+    const dueToday = open.filter((task) => taskDay(task) === today).sort(this.byPriority);
+    const upcoming = open
+      .filter((task) => {
+        const day = taskDay(task);
+        return day !== null && day > today && daysBetween(today, day) <= UPCOMING_DAYS;
+      })
+      .sort(byDay);
+    const ongoing = open
+      .filter((task) => task.status?.category === 'in_progress')
+      .sort(byDay);
+    const completed = this.active()
+      .filter((task) => {
+        if (!task.completedAt) return false;
+        return daysBetween(this.completedDay(task), today) < COMPLETED_DAYS;
+      })
+      .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+
+    return {
+      today: {
+        key: 'today',
+        title: 'Today',
+        hint: 'Due today',
+        empty: 'Nothing due today',
+        emptyHint: 'Enjoy the breathing room.',
+        tasks: dueToday,
+      },
+      overdue: {
+        key: 'overdue',
+        title: 'Overdue',
+        hint: 'Past their due date',
+        empty: "You're all caught up",
+        emptyHint: 'No late tasks.',
+        tasks: overdue,
+      },
+      ongoing: {
+        key: 'ongoing',
+        title: 'Ongoing',
+        hint: 'In progress',
+        empty: 'Nothing in progress',
+        emptyHint: 'Tasks you start show up here.',
+        tasks: ongoing,
+      },
+      upcoming: {
+        key: 'upcoming',
+        title: 'Upcoming',
+        hint: `Next ${UPCOMING_DAYS} days`,
+        empty: 'Nothing coming up',
+        emptyHint: `No tasks due in the next ${UPCOMING_DAYS} days.`,
+        tasks: upcoming,
+      },
+      completed: {
+        key: 'completed',
+        title: 'Completed',
+        hint: `Last ${COMPLETED_DAYS} days`,
+        empty: 'Nothing completed yet',
+        emptyHint: 'Finished tasks show up here.',
+        tasks: completed,
+      },
+    };
+  });
+
+  /** Today's progress: what was done today against what was due or done today. */
+  protected readonly progress = computed(() => {
+    const today = this.today();
+    const done = this.active().filter(
+      (task) => task.completedAt && this.completedDay(task) === today,
+    ).length;
+    const left = this.sections().today.tasks.length;
+    const total = done + left;
+    return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
+  });
+
+  ngOnInit(): void {
+    if (!this.projects.loaded() && !this.projects.loading()) {
+      this.projectService
+        .refresh()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ error: () => {} });
+    }
+    this.taskService.completions
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ taskId, completedAt }) => this.patch(taskId, { completedAt }));
+    this.load();
+  }
+
+  protected load(): void {
+    this.loadState.set('loading');
+    this.error.set(null);
+    this.loadedAt.set(this.now());
+    this.taskService
+      .listAll({ status: 'all' })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tasks) => {
+          this.tasks.set(tasks);
+          this.loadState.set('ready');
+        },
+        error: (error: unknown) => {
+          this.error.set(mapTaskError(error).message);
+          this.loadState.set('error');
+        },
+      });
+  }
+
+  protected visible(section: Section): Task[] {
+    return this.isExpanded(section.key) ? section.tasks : section.tasks.slice(0, this.limit(section.key));
+  }
+
+  protected hiddenCount(section: Section): number {
+    return Math.max(section.tasks.length - this.limit(section.key), 0);
+  }
+
+  /** Rows shown before "Show more": the user's Today, Upcoming and Overdue limits, or the dashboard limit. */
+  private limit(key: SectionKey): number {
+    const limit =
+      key === 'today'
+        ? this.settings.todayLimit()
+        : key === 'upcoming'
+          ? this.settings.upcomingLimit()
+          : key === 'overdue'
+            ? this.settings.overdueLimit()
+            : this.settings.taskLimit();
+    return limit > 0 ? limit : PREVIEW_ROWS;
+  }
+
+  protected isExpanded(key: SectionKey): boolean {
+    return this.expanded().has(key);
+  }
+
+  protected toggleExpanded(key: SectionKey): void {
+    this.expanded.update((keys) => {
+      const next = new Set(keys);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  /** Marks a task done, or reopens it; the row moves at once and moves back if saving fails. */
+  protected toggleDone(task: Task): void {
+    if (this.saving().has(task.taskId)) return;
+    const previous = task.completedAt;
+    const completedAt = previous ? null : new Date().toISOString();
+    this.patch(task.taskId, { completedAt });
+    this.saving.update((ids) => new Set(ids).add(task.taskId));
+    this.taskService
+      .update(task.taskId, { completedAt })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.doneSaving(task.taskId),
+        error: () => {
+          this.patch(task.taskId, { completedAt: previous });
+          this.doneSaving(task.taskId);
+        },
+      });
+  }
+
+  protected editLink(task: Task): (string | number)[] | null {
+    return task.projectId > 0 ? ['/projects', task.projectId, 'tasks', task.taskId, 'edit'] : null;
+  }
+
+  protected project(task: Task) {
+    return this.projects.projects().find((project) => project.projectId === task.projectId);
+  }
+
+  protected projectName(task: Task): string {
+    const project = this.project(task);
+    if (!project) return 'Inbox';
+    return project.isInbox ? 'Inbox' : project.name;
+  }
+
+  protected priorityName(task: Task): string {
+    return this.priorities.nameOf(task.priorityId);
+  }
+
+  protected priorityColor(task: Task): string | null {
+    return this.priorities.byId(task.priorityId)?.color ?? null;
+  }
+
+  /** The date text a row shows, worded for its card. */
+  protected dateLabel(task: Task, key: SectionKey): string | null {
+    const today = this.today();
+    if (key === 'completed') {
+      const day = this.completedDay(task);
+      const when = relativeDay(day, today);
+      return when === 'Today' || when === 'Yesterday' ? `Done ${when.toLowerCase()}` : `Done ${when}`;
+    }
+    const day = taskDay(task);
+    if (!day) return null;
+    if (key === 'overdue') {
+      const late = daysBetween(day, today);
+      return late === 1 ? '1 day late' : `${late} days late`;
+    }
+    if (key === 'today') return null;
+    return relativeDay(day, today);
+  }
+
+  /** Upcoming rows are grouped under a day heading; true for the first row of each day. */
+  protected startsDay(section: Section, index: number): boolean {
+    if (section.key !== 'upcoming') return false;
+    const rows = this.visible(section);
+    return index === 0 || taskDay(rows[index]) !== taskDay(rows[index - 1]);
+  }
+
+  protected dayHeading(task: Task): string {
+    const day = taskDay(task);
+    if (!day) return '';
+    const relative = relativeDay(day, this.today());
+    const date = shortDate(day, { month: 'short', day: 'numeric' });
+    return relative === date ? shortDate(day, { weekday: 'long', month: 'short', day: 'numeric' }) : `${relative} · ${date}`;
+  }
+
+  protected isOngoing(task: Task): boolean {
+    return task.completedAt === null && task.status?.category === 'in_progress';
+  }
+
+  private readonly byPriority = (a: Task, b: Task): number =>
+    (a.prioritySortOrder ?? this.priorities.byId(a.priorityId)?.sortOrder ?? 99) -
+      (b.prioritySortOrder ?? this.priorities.byId(b.priorityId)?.sortOrder ?? 99) ||
+    a.taskId - b.taskId;
+
+  private completedDay(task: Task): string {
+    return instantToDate(task.completedAt ?? new Date().toISOString(), this.timeZone());
+  }
+
+  private patch(taskId: number, changes: Partial<Task>): void {
+    this.tasks.update((tasks) =>
+      tasks.map((task) => (task.taskId === taskId ? { ...task, ...changes } : task)),
+    );
+  }
+
+  private doneSaving(taskId: number): void {
+    this.saving.update((ids) => {
+      const next = new Set(ids);
+      next.delete(taskId);
+      return next;
+    });
+  }
+}

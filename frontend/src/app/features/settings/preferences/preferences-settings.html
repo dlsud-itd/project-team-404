@@ -83,34 +83,19 @@
     </div>
   </div>
 
-  <section class="theme-preview" aria-label="Theme preview">
-    <div class="preview-heading">
-      <span class="preview-mark" aria-hidden="true"></span>
-      <strong>HabitFlow</strong>
-      <span class="preview-tag">Today</span>
-    </div>
-    <p>Small steps add up.</p>
-    <div class="preview-bar"><span></span></div>
-    <div class="preview-status"><span class="preview-mark"></span> On track</div>
-  </section>
-
-  <fieldset class="field">
-    <legend>Font size</legend>
-    <div class="segmented">
-      @for (size of sizes; track size.value) {
-        <label class="segment" [class.selected]="fontSize() === size.value">
-          <input
-            type="radio"
-            name="font-size"
-            [value]="size.value"
-            [checked]="fontSize() === size.value"
-            (change)="pickSize(size.value)"
-          />
-          <span>{{ size.label }}</span>
-        </label>
-      }
-    </div>
-  </fieldset>
+  <div class="field">
+    <span class="field-label" id="theme-preview-label">Preview</span>
+    <section class="theme-preview" aria-labelledby="theme-preview-label">
+      <div class="preview-heading">
+        <span class="preview-mark" aria-hidden="true"></span>
+        <strong>HabitFlow</strong>
+        <span class="preview-tag">Today</span>
+      </div>
+      <p>Small steps add up.</p>
+      <div class="preview-bar"><span></span></div>
+      <div class="preview-status"><span class="preview-mark"></span> On track</div>
+    </section>
+  </div>
 
   <div class="field">
     <label for="font-family">Font</label>
@@ -129,7 +114,7 @@
   </div>
 
   <figure class="preview" aria-labelledby="font-preview-caption">
-    <figcaption id="font-preview-caption">Preview · {{ previewSize() }}</figcaption>
+    <figcaption id="font-preview-caption">Preview</figcaption>
     <p class="preview-text" [style.font-family]="previewFamily()">
       The quick brown fox finishes today’s three tasks before noon, then plans tomorrow’s deadlines:
       0123456789.

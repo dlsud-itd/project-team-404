@@ -64,6 +64,8 @@ interface BoardGroup {
   workflowColumn: BoardColumnKey | null;
   statusId?: number | null;
   accent: string | null;
+  /** Project columns only: the project's icon id (null for the default icon). */
+  projectIcon?: string | null;
   collapsible: boolean;
   collapsed: boolean;
 }
@@ -539,7 +541,12 @@ export class BoardView {
       this.projectsStore.projects().map((project) => [project.projectId, project]),
     );
     const groups = new Map<string, BoardGroup>();
-    const addProject = (id: string, title: string, accent: string | null): BoardGroup => {
+    const addProject = (
+      id: string,
+      title: string,
+      accent: string | null,
+      icon: string | null,
+    ): BoardGroup => {
       const group: BoardGroup = {
         id,
         title,
@@ -547,6 +554,7 @@ export class BoardView {
         count: 0,
         workflowColumn: null,
         accent,
+        projectIcon: icon,
         collapsible: false,
         collapsed: false,
       };
@@ -556,10 +564,22 @@ export class BoardView {
 
     const inbox = this.projectsStore.inbox();
     if (selectedProjectId === null || inbox?.projectId === selectedProjectId) {
-      addProject('project-inbox', inbox?.name ?? 'Inbox', inbox?.color ?? null);
+      addProject(
+        'project-inbox',
+        inbox?.name ?? 'Inbox',
+        inbox?.color ?? null,
+        inbox?.icon ?? null,
+      );
     }
     for (const project of activeProjects) {
-      if (!project.isInbox) addProject(`project-${project.projectId}`, project.name, project.color);
+      if (!project.isInbox) {
+        addProject(
+          `project-${project.projectId}`,
+          project.name,
+          project.color,
+          project.icon ?? null,
+        );
+      }
     }
 
     const grouped = new Map<string, BoardCard[]>();
@@ -573,6 +593,7 @@ export class BoardView {
           id,
           project?.name ?? (taskProjectId === 0 ? 'Inbox' : `Project ${taskProjectId}`),
           project?.color ?? null,
+          project?.icon ?? null,
         );
       }
       const list = grouped.get(id) ?? [];

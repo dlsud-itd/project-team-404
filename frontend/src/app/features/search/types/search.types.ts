@@ -58,6 +58,7 @@ export interface SearchTaskResult {
   projectId: number | null;
   projectName: string | null;
   projectColor: string | null;
+  projectIcon?: string | null;
   /** Only known when the task is already loaded in TasksStore. */
   priorityName: string | null;
   priorityColor: string | null;
@@ -75,6 +76,7 @@ export interface SearchProjectResult {
   id: number;
   name: string;
   color: string | null;
+  icon?: string | null;
   inDescription: boolean;
   snippet: string;
   isArchived: boolean;

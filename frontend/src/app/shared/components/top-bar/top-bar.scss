@@ -23,33 +23,6 @@
   text-decoration: none;
 }
 
-.home-icon {
-  display: grid;
-  flex: 0 0 2rem;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.5rem;
-  color: var(--ink-muted);
-  &:hover {
-    background: var(--hover-bg);
-    color: var(--ink);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--theme-primary);
-    outline-offset: 2px;
-  }
-  svg {
-    width: 1.125rem;
-    height: 1.125rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.6;
-  }
-}
-
 .actions {
   display: flex;
   align-items: center;

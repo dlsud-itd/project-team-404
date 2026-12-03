@@ -24,25 +24,17 @@ import { ToastService } from '../../../../shared/services/toast.service';
 import { ProjectsStore } from '../../shared/state/projects.store';
 import { mapProjectError } from '../mappers/project-error.mapper';
 import { ProjectService } from '../services/project.service';
+import { ProjectOrganizationService } from '../../project-organization/services/project-organization.service';
 import { isReadOnlyProject } from '../utils/project-permissions.util';
 import { projectNameValidator } from '../validators/project-name.validator';
+import {
+  DEFAULT_PROJECT_ICON,
+  PROJECT_COLORS,
+  type ProjectColorOption,
+} from '../../shared/project-appearance';
+import { ProjectAppearancePicker } from '../../shared/components/project-appearance-picker/project-appearance-picker';
 
 export type ProjectFormMode = 'create' | 'edit';
-
-/**
- * The colors a user can pick (plus a project's current color). They stay clear of the priority
- * colors (red, orange, yellow, blue) and the default purple accent, so a project dot never reads
- * as a priority. Projects saved with another color keep it.
- */
-export const PROJECT_COLORS: readonly { value: string; label: string }[] = [
-  { value: '#16A34A', label: 'Green' },
-  { value: '#65A30D', label: 'Lime' },
-  { value: '#0D9488', label: 'Teal' },
-  { value: '#0891B2', label: 'Cyan' },
-  { value: '#DB2777', label: 'Pink' },
-  { value: '#8B5E3C', label: 'Brown' },
-  { value: '#6B7280', label: 'Gray' },
-];
 
 const HEX_COLOR = /^(#[0-9A-Fa-f]{6})?$/;
 
@@ -50,7 +42,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
 @Component({
   selector: 'app-project-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ProjectAppearancePicker],
   templateUrl: './project-form.html',
   styleUrl: './project-form.scss',
   host: {
@@ -61,6 +53,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 })
 export class ProjectForm {
   private readonly projects = inject(ProjectService);
+  private readonly organization = inject(ProjectOrganizationService);
   private readonly projectsStore = inject(ProjectsStore);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -86,12 +79,11 @@ export class ProjectForm {
     return project !== null && isReadOnlyProject(project);
   });
 
-  protected readonly colors = computed(() => {
+  /** A saved color outside the palette, offered last in the picker so it can be kept. */
+  protected readonly extraColor = computed<ProjectColorOption | null>(() => {
     const current = this.project()?.color;
     const known = PROJECT_COLORS.some((c) => c.value.toLowerCase() === current?.toLowerCase());
-    return current && !known
-      ? [...PROJECT_COLORS, { value: current, label: 'Current color' }]
-      : PROJECT_COLORS;
+    return current && !known ? { value: current, label: 'Current color' } : null;
   });
 
   protected readonly submitting = signal(false);
@@ -99,10 +91,14 @@ export class ProjectForm {
   protected readonly saved = signal<string | null>(null);
   protected readonly serverErrors = signal<Partial<Record<ProjectField, string>>>({});
 
+  /** New projects only: the star next to Name. The project is favorited right after it's made. */
+  protected readonly favorite = signal(false);
+
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', projectNameValidator],
     description: ['', Validators.maxLength(PROJECT_DESCRIPTION_MAX_LENGTH)],
     color: ['', Validators.pattern(HEX_COLOR)],
+    icon: [this.mode === 'create' ? DEFAULT_PROJECT_ICON : ''],
   });
 
   constructor() {
@@ -125,6 +121,7 @@ export class ProjectForm {
             name: project.name,
             description: project.description ?? '',
             color: project.color ?? '',
+            icon: project.icon ?? '',
           });
           this.loadState.set('ready');
         },
@@ -159,6 +156,27 @@ export class ProjectForm {
     else void this.router.navigateByUrl('/projects');
   }
 
+  /**
+   * Opening the picker moves focus out of Name, which would mark an empty Name as left and show
+   * "required" before the user has typed. Choosing an icon first isn't leaving the field.
+   */
+  protected pickerOpened(): void {
+    const name = this.form.controls.name;
+    if (!name.value.trim()) name.markAsUntouched();
+  }
+
+  protected pickIcon(icon: string): void {
+    this.form.controls.icon.setValue(icon);
+    this.form.controls.icon.markAsDirty();
+    this.clearServerError('icon');
+  }
+
+  protected pickColor(color: string): void {
+    this.form.controls.color.setValue(color);
+    this.form.controls.color.markAsDirty();
+    this.clearServerError('color');
+  }
+
   protected clearServerError(field: ProjectField): void {
     if (this.serverErrors()[field]) {
       this.serverErrors.update((errors) => ({ ...errors, [field]: undefined }));
@@ -185,11 +203,12 @@ export class ProjectForm {
 
   /** The form's values as the API expects them: trimmed, with empty optional fields as null. */
   private values(): CreateProjectRequest {
-    const { name, description, color } = this.form.getRawValue();
+    const { name, description, color, icon } = this.form.getRawValue();
     return {
       name: name.trim(),
       description: description.trim() || null,
       color: color || null,
+      icon: icon || null,
     };
   }
 
@@ -201,6 +220,7 @@ export class ProjectForm {
     if (values.name !== project.name) changes.name = values.name;
     if (values.description !== project.description) changes.description = values.description;
     if (values.color?.toLowerCase() !== project.color?.toLowerCase()) changes.color = values.color;
+    if (values.icon !== (project.icon ?? null)) changes.icon = values.icon;
     return changes;
   }
 
@@ -215,6 +235,7 @@ export class ProjectForm {
       .subscribe({
         next: (project) => {
           this.toast.info(`Project “${project.name}” created`);
+          if (this.favorite()) this.markFavorite(project);
           this.closed.emit();
         },
         error: (error: unknown) => this.showError(error),
@@ -240,12 +261,21 @@ export class ProjectForm {
             name: updated.name,
             description: updated.description ?? '',
             color: updated.color ?? '',
+            icon: updated.icon ?? '',
           });
           this.saved.set('Changes saved.');
           this.toast.neutral(`Changes to “${updated.name}” saved`);
         },
         error: (error: unknown) => this.showError(error),
       });
+  }
+
+  /** Stars a just-created project. The project already exists, so a failure only gets a toast. */
+  private markFavorite(project: Project): void {
+    this.organization.setFavorite(project, true).subscribe({
+      error: () =>
+        this.toast.error(`“${project.name}” was created, but couldn't be added to favorites.`),
+    });
   }
 
   /** Shows a failed save next to the field it is about; the user's input is kept. */

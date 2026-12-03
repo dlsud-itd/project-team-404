@@ -1,10 +1,27 @@
 <section class="panel" aria-labelledby="all-tasks-heading">
   <header class="heading-row">
     <div class="page-title">
-      <h1 id="all-tasks-heading" class="heading" tabindex="-1">{{ heading() }}</h1>
+      <h1 id="all-tasks-heading" class="heading" tabindex="-1">
+        @if (scopedProject(); as project) {
+          <app-project-icon class="heading-icon" [icon]="project.icon" [color]="project.color" />
+        }
+        {{ heading() }}
+      </h1>
       <p class="description">{{ description() }}</p>
     </div>
     @if (section() !== 'completed') {
+      @if (scopedProject(); as project) {
+        <a
+          class="edit-project"
+          [routerLink]="['/projects', project.projectId, 'edit']"
+          [attr.aria-label]="'Edit project ' + project.name"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M10.5 2.5 13.5 5.5 6 13H3v-3l7.5-7.5Z" />
+          </svg>
+          Edit project
+        </a>
+      }
       <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
         + New task
       </button>
@@ -117,7 +134,10 @@
               </label>
             </span>
             <span class="project">
-              <span class="swatch" [style.background]="projectColor(task.projectId)"></span>
+              <app-project-icon
+                [icon]="projectIcon(task.projectId)"
+                [color]="projectColor(task.projectId)"
+              />
               <span class="project-name">{{ projectName(task.projectId) }}</span>
             </span>
             <span class="priority">
@@ -223,7 +243,10 @@
             }
           </span>
           <span class="project">
-            <span class="swatch" [style.background]="projectColor(task.projectId)"></span>
+            <app-project-icon
+              [icon]="projectIcon(task.projectId)"
+              [color]="projectColor(task.projectId)"
+            />
             <span class="project-name">{{ projectName(task.projectId) }}</span>
           </span>
           <span class="priority">

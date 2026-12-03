@@ -9,6 +9,11 @@ export const updateProjectValidator = z
       .regex(/^#[\da-fA-F]{6}$/)
       .nullable()
       .optional(),
+    icon: z
+      .string()
+      .regex(/^[a-z0-9-]{1,32}$/)
+      .nullable()
+      .optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

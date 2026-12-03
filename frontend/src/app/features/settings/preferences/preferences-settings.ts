@@ -15,9 +15,7 @@ import { settingsSaveError } from '../services/settings.service';
 import { SettingsStore } from '../state/settings.store';
 import {
   FONT_FAMILIES,
-  FONT_SIZES,
   isFontFamily,
-  isFontSize,
   isThemeMode,
   pairedThemePreset,
   THEME_COLOR_OPTIONS,
@@ -44,7 +42,6 @@ export class PreferencesSettings {
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
 
-  protected readonly sizes = FONT_SIZES;
   protected readonly families = FONT_FAMILIES;
   protected readonly themeModes: readonly { value: ThemeMode; label: string }[] = [
     { value: 'light', label: 'Light' },
@@ -78,9 +75,6 @@ export class PreferencesSettings {
   protected readonly previewFamily = computed(
     () => FONT_FAMILIES.find((family) => family.value === this.fontFamily())!.css,
   );
-  protected readonly previewSize = computed(
-    () => FONT_SIZES.find((size) => size.value === this.fontSize())!.label,
-  );
 
   constructor() {
     this.store.load();
@@ -96,12 +90,6 @@ export class PreferencesSettings {
       });
     });
     this.destroyRef.onDestroy(() => this.store.cancelPreview());
-  }
-
-  protected pickSize(value: string): void {
-    if (!isFontSize(value)) return;
-    this.fontSize.set(value);
-    this.applyCurrentAppearance();
   }
 
   protected pickFamily(value: string): void {

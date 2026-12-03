@@ -10,6 +10,7 @@ export interface Project {
   id: number;
   name: string;
   color: string | null;
+  icon?: string | null;
 }
 
 export interface Task {
@@ -170,7 +171,12 @@ export class DashboardStore {
     this.projectList.set(
       projects
         .filter((project) => !project.isArchived)
-        .map(({ projectId, name, color }) => ({ id: projectId, name, color })),
+        .map(({ projectId, name, color, icon }) => ({
+          id: projectId,
+          name,
+          color,
+          icon: icon ?? null,
+        })),
     );
     this.setTasks(tasks);
     this.loading.set(false);

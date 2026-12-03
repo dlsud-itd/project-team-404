@@ -167,6 +167,9 @@ export function taskCount(count: number): string {
     }
     h2 {
       margin: 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
       font-size: var(--text-base);
       font-weight: 600;
@@ -209,7 +212,7 @@ export function taskCount(count: number): string {
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       row-gap: 0.125rem;
       text-align: center;
       &[data-slide='right'] {
@@ -238,8 +241,8 @@ export function taskCount(count: number): string {
       position: relative;
       display: grid;
       place-items: center;
-      width: 1.75rem;
-      height: 1.75rem;
+      width: min(1.75rem, 100%);
+      aspect-ratio: 1;
       padding: 0;
       border: 0;
       border-radius: 50%;

@@ -215,7 +215,9 @@ describe('Streak page integration (Current & Upcoming + API)', () => {
       all('app-current-upcoming-tasks .task .title').map((title) => title.textContent?.trim()),
     ).toEqual(['Due today', 'Due tomorrow']);
     expect(text('app-overdue-tasks')).toContain('Past due');
-    expect(el<HTMLAnchorElement>('a.home-icon').getAttribute('href')).toBe('/dashboard');
+    expect(el<HTMLAnchorElement>('.sidebar a[aria-current="page"]').textContent?.trim()).toBe(
+      'Dashboard',
+    );
   });
 
   // Case 1

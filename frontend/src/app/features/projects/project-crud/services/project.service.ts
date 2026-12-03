@@ -58,6 +58,7 @@ export class ProjectService {
       name: request.name,
       description: request.description,
       color: request.color,
+      icon: request.icon ?? null,
     };
     return this.http.post<ApiProject>(this.baseUrl, body).pipe(
       map(toProject),

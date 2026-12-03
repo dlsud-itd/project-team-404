@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { NewProjectDialog } from '../../../project-crud/components/new-project-dialog/new-project-dialog';
 import { MAX_ACTIVE_PROJECTS } from '../../project-limit';
 import { ProjectsStore } from '../../state/projects.store';
 
 /** Title and new-project popup of the Projects page. */
 @Component({
   selector: 'app-projects-header',
-  imports: [RouterLink, NewProjectDialog],
+  imports: [RouterLink],
   template: `
     <header>
       <a class="back" routerLink="/home">← Home</a>
@@ -39,10 +38,6 @@ import { ProjectsStore } from '../../state/projects.store';
         </div>
       </div>
     </header>
-
-    @if (store.creating()) {
-      <app-new-project-dialog animate.leave="dialog-host-leave" />
-    }
   `,
   styles: `
     :host {

@@ -27,6 +27,8 @@ export interface ArchiveItem {
   projectName?: string | null;
   /** Projects and labels: hex color, or null for none. Tasks: their project's color. */
   color?: string | null;
+  /** Projects: their icon id. Tasks: their project's icon id. Null or missing for the default. */
+  icon?: string | null;
   /** Labels and priorities: how many tasks still use it. */
   taskCount?: number | null;
   /** Statuses: workflow category. */
@@ -69,6 +71,7 @@ export interface ApiArchivedProject {
   id: number;
   name: string;
   color: string | null;
+  icon?: string | null;
   isInbox?: boolean;
   archivedAt: string | null;
 }

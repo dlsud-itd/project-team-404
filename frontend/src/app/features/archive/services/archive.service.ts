@@ -167,6 +167,7 @@ export class ArchiveService {
           projectId: task.projectId,
           projectName: project?.name ?? null,
           color: project?.color ?? null,
+          icon: project?.icon ?? null,
         };
       }),
       ...body.projects.items.map((project): ArchiveItem => ({
@@ -175,6 +176,7 @@ export class ArchiveService {
         name: project.name,
         archivedAt: project.archivedAt ?? '',
         color: project.color,
+        icon: project.icon ?? null,
       })),
       ...body.labels.items.map((label): ArchiveItem => ({
         kind: 'label',

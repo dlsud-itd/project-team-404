@@ -166,8 +166,7 @@
   }
 }
 
-.priority,
-.swatch {
+.priority {
   flex: none;
   border-radius: 50%;
   background: var(--field-border);
@@ -185,17 +184,16 @@
   }
 }
 
-.swatch {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
+/* A project shows as its icon, in its color. */
+.meta-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .project-swatch {
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-top: 0.25rem;
-  border-radius: 0.1875rem;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
 }
 
 .body {

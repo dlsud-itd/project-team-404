@@ -6,12 +6,13 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100dvh;
+  transition: grid-template-columns var(--duration-slow) var(--ease-out);
 }
 
 .layout.collapsed {
-  grid-template-columns: 3.25rem minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
 }
 
 .content {
@@ -21,6 +22,12 @@
 .viewport {
   min-width: 0;
   padding: 1.25rem 1rem 4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout {
+    transition: none;
+  }
 }
 
 @media (max-width: 760px) {

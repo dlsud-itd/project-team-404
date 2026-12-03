@@ -8,6 +8,7 @@ export async function createProject(userId: string, input: CreateProjectInput) {
       name: input.name,
       description: input.description,
       color: input.color,
+      icon: input.icon,
     },
   });
 }

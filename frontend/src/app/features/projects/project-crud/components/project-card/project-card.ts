@@ -23,18 +23,26 @@ import { ProjectOrganizationService } from '../../../project-organization/servic
 import { ProjectsStore } from '../../../shared/state/projects.store';
 import type { Project } from '../../../shared/types/project.types';
 import { projectPermissions } from '../../utils/project-permissions.util';
+import { ProjectIcon } from '../../../shared/components/project-icon/project-icon';
 
 /**
- * One project on the Projects page: its name (with its color as a small dot), a favorite star,
+ * One project on the Projects page: its name (with its icon in its color), a favorite star,
  * and a ⋯ menu with Edit, "Set as default project" and Archive. Projects are deleted for good
  * only from the Archive page.
  */
 @Component({
   selector: 'app-project-card',
-  imports: [CdkMenuTrigger, CdkMenu, CdkMenuItem, ConfirmDialog, CreatedUpdatedTimestamps],
+  imports: [
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
+    ConfirmDialog,
+    CreatedUpdatedTimestamps,
+    ProjectIcon,
+  ],
   template: `
     <article class="card" [class.inbox]="project().isInbox" [class.default-entry]="defaultEntry()">
-      <span class="dot" [style.background]="project().color ?? null" aria-hidden="true"></span>
+      <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
 
       <div class="body">
         <h3 class="name">
@@ -157,14 +165,11 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       background: var(--theme-surface);
       box-shadow: var(--elevation-1);
     }
-    /* A project's color only ever shows as this dot. */
-    .dot {
-      flex-shrink: 0;
-      width: 0.625rem;
-      height: 0.625rem;
-      margin-top: 0.375rem;
-      border-radius: 50%;
-      background: var(--ink-muted);
+    /* The project's icon, drawn in its color. */
+    .project-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+      margin-top: 0.125rem;
     }
     .body {
       flex: 1;

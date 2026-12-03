@@ -47,12 +47,10 @@
   white-space: nowrap;
 }
 
-.dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  flex: none;
-  border-radius: 50%;
-  background: var(--ink-muted);
+// The project shows as its icon, in its color.
+app-project-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .move {

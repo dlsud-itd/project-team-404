@@ -9,7 +9,7 @@
   <div class="top">
     @if (showProject() && project(); as project) {
       <span class="project">
-        <span class="dot" [style.background]="project.color ?? null" aria-hidden="true"></span>
+        <app-project-icon [icon]="project.icon" [color]="project.color" />
         {{ project.name }}
       </span>
     }

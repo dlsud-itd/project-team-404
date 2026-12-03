@@ -4,6 +4,7 @@ model Project {
   name        String    @db.VarChar(150)
   description String?   @db.VarChar(500)
   color       String?   @db.Char(7)
+  icon        String?   @db.VarChar(32)
   isInbox     Boolean   @default(false) @map("is_inbox")
   isFavorite  Boolean   @default(false) @map("is_favorite")
   isArchived  Boolean   @default(false) @map("is_archived")

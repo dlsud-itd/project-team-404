@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +10,13 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, NavigationEnd, Router, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  convertToParamMap,
+} from '@angular/router';
 import { EMPTY, Subject, catchError, filter, finalize, of, switchMap } from 'rxjs';
 import { SessionService } from '../../auth/session/session.service';
 import { mapProjectError } from '../../projects/project-crud/mappers/project-error.mapper';
@@ -74,6 +81,8 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
   selector: 'app-tasks-page',
   imports: [
     NewTaskDialog,
+    RouterLink,
+    ProjectIcon,
     TaskFilterBar,
     SortMenu,
     StreakBadge,
@@ -211,6 +220,12 @@ export class TasksPage {
       default:
         return 'Your active tasks.';
     }
+  });
+  /** The project this page is showing, when it's one project other than the Inbox (which can't be edited). */
+  protected readonly scopedProject = computed(() => {
+    const id = this.section() === 'tasks' ? this.requestedProject() : null;
+    const project = id ? this.projectsStore.byId(id) : undefined;
+    return project && !project.isInbox ? project : null;
   });
   protected readonly projectId = this.projectScope;
   /**
@@ -383,6 +398,10 @@ export class TasksPage {
 
   protected projectColor(projectId: number): string | null {
     return this.projectsStore.byId(projectId)?.color ?? null;
+  }
+
+  protected projectIcon(projectId: number): string | null {
+    return this.projectsStore.byId(projectId)?.icon ?? null;
   }
 
   /** A row's priority tint, left accent and name. */

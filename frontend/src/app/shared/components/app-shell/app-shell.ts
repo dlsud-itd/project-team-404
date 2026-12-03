@@ -33,11 +33,17 @@ import { TopBar } from '../top-bar/top-bar';
     }
     .layout {
       display: grid;
-      grid-template-columns: 14rem minmax(0, 1fr);
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
       min-height: 100dvh;
+      transition: grid-template-columns var(--duration-slow) var(--ease-out);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .layout {
+        transition: none;
+      }
     }
     .layout.collapsed {
-      grid-template-columns: 3.25rem minmax(0, 1fr);
+      grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
     }
     .layout.no-sidebar {
       grid-template-columns: minmax(0, 1fr);

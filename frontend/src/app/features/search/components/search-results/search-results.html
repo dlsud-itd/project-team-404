@@ -149,7 +149,11 @@
       </span>
       <span class="meta">
         <span class="project">
-          <span class="swatch" [style.background]="item.projectColor" aria-hidden="true"></span>
+          <app-project-icon
+            class="meta-icon"
+            [icon]="item.projectIcon"
+            [color]="item.projectColor"
+          />
           {{ item.projectName ?? 'Project' }}
         </span>
         @if (item.priorityName) {
@@ -175,7 +179,7 @@
       }
     </span>
   } @else {
-    <span class="swatch project-swatch" [style.background]="item.color" aria-hidden="true"></span>
+    <app-project-icon class="project-swatch" [icon]="item.icon" [color]="item.color" />
     <span class="body">
       <span class="line">
         <span class="title">

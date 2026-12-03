@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../../../../projects/shared/components/project-icon/project-icon';
 import { CdkDrag, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
@@ -31,7 +32,7 @@ function isBoardColumnKey(key: string): key is BoardColumnKey {
  */
 @Component({
   selector: 'app-board-column',
-  imports: [CdkDropList, CdkDrag, BoardCard, ShowMore],
+  imports: [CdkDropList, CdkDrag, BoardCard, ShowMore, ProjectIcon],
   templateUrl: './board-column.html',
   styleUrl: './board-column.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +45,8 @@ export class BoardColumn {
   readonly statusTargets = input<readonly BoardStatus[] | null>(null);
   readonly title = input<string | null>(null);
   readonly accent = input<string | null>(null);
+  /** Set only for project columns: the heading shows the project icon instead of a dot. */
+  readonly projectIcon = input<string | null | undefined>(undefined);
   readonly showAccent = input(true);
   readonly moveEnabled = input(true);
   readonly reorderable = input(false);

@@ -19,7 +19,11 @@
   >
     <h2 class="name" [id]="headingId()">
       @if (showAccent()) {
-        <span class="dot" aria-hidden="true"></span>
+        @if (projectIcon() !== undefined) {
+          <app-project-icon class="project-icon" [icon]="projectIcon()" [color]="accent()" />
+        } @else {
+          <span class="dot" aria-hidden="true"></span>
+        }
       }
       {{ name() }}
       <span class="count">{{ count() }}</span>

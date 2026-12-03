@@ -170,8 +170,7 @@ h1 {
   border-radius: 0.375rem;
 }
 
-.dot,
-.swatch {
+.dot {
   display: inline-block;
   flex: none;
   width: 0.625rem;
@@ -180,10 +179,15 @@ h1 {
   background: var(--field-border);
 }
 
-.swatch {
+/* Projects show as their icon, in their color. */
+.project-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.chip-icon {
   width: 0.75rem;
   height: 0.75rem;
-  border-radius: 0.1875rem;
 }
 
 .actions {

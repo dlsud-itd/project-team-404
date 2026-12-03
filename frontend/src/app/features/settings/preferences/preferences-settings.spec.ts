@@ -34,8 +34,6 @@ describe('PreferencesSettings', () => {
     [...page.querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === label,
     )!;
-  const radios = () => [...page.querySelectorAll<HTMLInputElement>('input[name="font-size"]')];
-  const radio = (value: string) => radios().find((r) => r.value === value)!;
   const select = () => el<HTMLSelectElement>('#font-family')!;
   const selectedPreset = () => text('.preset-option.selected .preset-name');
   const rootStyle = (name: string) => document.documentElement.style.getPropertyValue(name);
@@ -44,11 +42,6 @@ describe('PreferencesSettings', () => {
     fixture.detectChanges();
     TestBed.tick();
     fixture.detectChanges();
-  }
-
-  function pickSize(value: string): void {
-    radio(value).click();
-    render();
   }
 
   function pickFamily(value: string): void {
@@ -87,15 +80,12 @@ describe('PreferencesSettings', () => {
     document.documentElement.removeAttribute(THEME_MODE_ATTRIBUTE);
   });
 
-  it('offers font size as a four-way segmented control with the saved size picked', () => {
+  it('has no font size control and always uses Medium, even for a size saved earlier', () => {
     open({ ...SAVED, fontSize: 'large' });
 
-    expect(text('fieldset:has(input[name="font-size"]) legend')).toBe('Font size');
-    expect(
-      radios().map((input) => input.closest('.segment')?.querySelector('span')?.textContent),
-    ).toEqual(['Small', 'Medium', 'Large', 'Extra large']);
-    expect(radios().map((r) => r.checked)).toEqual([false, false, true, false]);
-    expect(radio('large').closest('.segment')?.textContent?.trim()).toBe('Large');
+    expect(page.querySelector('input[name="font-size"]')).toBeNull();
+    expect(page.textContent).not.toContain('Font size');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 
   it('offers the five fonts in a labelled select with the saved one picked', () => {
@@ -165,22 +155,19 @@ describe('PreferencesSettings', () => {
 
   it('applies a change to the whole app at once and in the preview', () => {
     open();
-    pickSize('x-large');
     pickFamily('atkinson-hyperlegible');
 
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.25');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Atkinson Hyperlegible');
     expect(el<HTMLElement>('.preview-text')!.style.fontFamily).toContain('Atkinson Hyperlegible');
-    expect(text('figcaption')).toBe('Preview · Extra large');
+    expect(text('figcaption')).toBe('Preview');
     expect(text('.unsaved')).toBe('Unsaved changes');
     // Nothing is saved yet.
-    expect(TestBed.inject(SettingsStore).settings().fontSize).toBe('medium');
+    expect(TestBed.inject(SettingsStore).settings().fontFamily).toBe('system');
   });
 
   it('saves the choice', () => {
     open();
     expect(button('Save').disabled).toBe(true);
-    pickSize('small');
     pickFamily('monospace');
     button('Save').click();
     render();
@@ -188,11 +175,11 @@ describe('PreferencesSettings', () => {
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
-      fontSize: 'small',
+      fontSize: 'medium',
       fontFamily: 'monospace',
       theme: DEFAULT_SETTINGS.theme,
     });
-    req.flush({ ...SAVED, fontSize: 'small', fontFamily: 'monospace' });
+    req.flush({ ...SAVED, fontFamily: 'monospace' });
     render();
 
     expect(text('[role="status"].form-notice')).toBe('Preferences saved.');
@@ -202,49 +189,46 @@ describe('PreferencesSettings', () => {
         .map((t) => [t.kind, t.message]),
     ).toEqual([['neutral', 'Preferences saved']]);
     expect(el('.unsaved')).toBeNull();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('0.875');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
 
     // Leaving the page keeps the saved look.
     fixture.destroy();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('0.875');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
   });
 
   it('reverts the page and the controls on Cancel', () => {
     open();
-    pickSize('large');
     pickFamily('serif');
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Georgia');
 
     button('Cancel').click();
     render();
 
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Archivo');
-    expect(radio('medium').checked).toBe(true);
     expect(select().value).toBe('system');
     expect(button('Cancel').disabled).toBe(true);
   });
 
   it('drops an unsaved preview when the user leaves the page', () => {
     open();
-    pickSize('x-large');
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.25');
+    pickFamily('monospace');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
 
     fixture.destroy();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Archivo');
   });
 
   it('keeps the preview and shows an error when saving fails', () => {
     open();
-    pickSize('large');
+    pickFamily('monospace');
     button('Save').click();
     http.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
     render();
 
     expect(text('p.alert[role="alert"]')).toBe("Couldn't save your preferences. Please try again.");
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
     expect(text('.unsaved')).toBe('Unsaved changes');
   });
 
@@ -256,12 +240,12 @@ describe('PreferencesSettings', () => {
     render();
 
     expect(text('div.alert')).toContain("Couldn't load your settings.");
-    pickSize('large');
+    pickFamily('monospace');
     expect(button('Save').disabled).toBe(true);
     // The preview still works, and Cancel still reverts it.
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
     button('Cancel').click();
     render();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
+    expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Archivo');
   });
 });

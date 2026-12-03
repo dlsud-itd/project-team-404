@@ -62,26 +62,29 @@ describe('Home navigation', () => {
     [...page().querySelectorAll<HTMLAnchorElement>('.sidebar a')].find(
       (link) => link.textContent?.trim() === name,
     )!;
+  const openMore = () => {
+    el<HTMLButtonElement>('.more-toggle')!.click();
+    harness.detectChanges();
+  };
   const focusLink = (name: string) =>
     [...page().querySelectorAll<HTMLAnchorElement>('.focus-card')].find(
       (link) => link.querySelector('strong')?.textContent?.trim() === name,
     )!;
-  const SIDEBAR_SORTS = { main: 'Main', filters: 'Filters', favorites: 'Favorite projects' };
   const SORT_LABELS: Record<string, string> = {
     custom: 'Custom',
     alphabetical: 'Alphabetical',
     'recently-accessed': 'Recently accessed',
   };
 
-  /** A sidebar section's sort icon, e.g. "Sort Main". */
-  function sidebarSortTrigger(section: keyof typeof SIDEBAR_SORTS): HTMLButtonElement {
+  /** The Favorite Projects sort icon; it is the sidebar's only sort menu. */
+  function favoritesSortTrigger(): HTMLButtonElement {
     return [...page().querySelectorAll<HTMLButtonElement>('.sort-controls .icon-trigger')].find(
-      (button) => button.getAttribute('aria-label')?.startsWith(`Sort ${SIDEBAR_SORTS[section]}`),
+      (button) => button.getAttribute('aria-label')?.startsWith('Sort Favorite Projects'),
     )!;
   }
 
-  function chooseSidebarSort(section: 'main' | 'filters' | 'favorites', value: string): void {
-    sidebarSortTrigger(section).click();
+  function chooseSidebarSort(_section: 'favorites', value: string): void {
+    favoritesSortTrigger().click();
     harness.detectChanges();
     chooseOption(SORT_LABELS[value]);
     saveOptionsDialog();
@@ -198,29 +201,43 @@ describe('Home navigation', () => {
     expect(navLink('Inbox').getAttribute('aria-current')).toBe('page');
   });
 
-  it('offers the three sidebar sort modes and sorts a category alphabetically', async () => {
-    await openHome();
+  it('offers the three sort modes for Favorite projects and sorts them alphabetically', async () => {
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
 
-    for (const section of ['main', 'filters', 'favorites'] as const) {
-      sidebarSortTrigger(section).click();
-      harness.detectChanges();
-      // A plain order, with no ascending / descending to pick.
-      expect(optionsChoices().map((choice) => choice.textContent?.trim())).toEqual([
-        'Custom',
-        'Alphabetical',
-        'Recently accessed',
-      ]);
-      cancelOptionsDialog();
-      harness.detectChanges();
-    }
-
-    chooseSidebarSort('main', 'alphabetical');
+    // Only Favorite projects has a heading and a sort menu; the main links are a plain list.
     expect(
-      [...page().querySelectorAll('[data-section="main"] a')].map((link) =>
+      [...page().querySelectorAll('.section-heading')].map((h) => h.textContent?.trim()),
+    ).toEqual([expect.stringContaining('Favorite Projects')]);
+    expect(page().querySelectorAll('.sort-controls')).toHaveLength(1);
+
+    favoritesSortTrigger().click();
+    harness.detectChanges();
+    // A plain order, with no ascending / descending to pick.
+    expect(optionsChoices().map((choice) => choice.textContent?.trim())).toEqual([
+      'Custom',
+      'Alphabetical',
+      'Recently accessed',
+    ]);
+    cancelOptionsDialog();
+    harness.detectChanges();
+
+    chooseSidebarSort('favorites', 'alphabetical');
+    expect(
+      [...page().querySelectorAll('[data-section="favorites"] a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Inbox', 'Projects', 'Tasks']);
+    ).toEqual(['Garden', 'Studio']);
     expect(page().querySelector('.focus-trigger')).toBeTruthy();
+  });
+
+  it('pins Dashboard first, outside the reorderable list', async () => {
+    await openHome();
+
+    const links = [...page().querySelectorAll<HTMLAnchorElement>('.sidebar nav a')];
+    expect(links[0].textContent?.trim()).toBe('Dashboard');
+    expect(links[0].getAttribute('href')).toBe('/dashboard');
+    expect(links[0].closest('[data-section]')).toBeNull();
+    expect(links[0].closest('.nav-row')?.querySelector('.drag-handle')).toBeNull();
   });
 
   it('moves Today, Upcoming, Overdue, and Completed into the Focus menu', async () => {
@@ -247,6 +264,7 @@ describe('Home navigation', () => {
 
   it('reorders items in Custom mode and disables reordering in other modes', async () => {
     await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
+    openMore();
 
     const namesIn = (section: string) =>
       [...page().querySelectorAll<HTMLAnchorElement>(`[data-section="${section}"] a`)].map((link) =>
@@ -268,47 +286,56 @@ describe('Home navigation', () => {
     expect(namesIn('filters')).toEqual(['Statuses', 'Priorities', 'Labels']);
     expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
 
-    harness.detectChanges();
+    chooseSidebarSort('favorites', 'alphabetical');
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
+    expect(page().querySelector('[data-section="favorites"] .drag-handle')).toBeNull();
+    reorder('favorites', 0, 1);
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
 
-    chooseSidebarSort('main', 'alphabetical');
-    expect(namesIn('main')).toEqual(['Inbox', 'Projects', 'Tasks']);
-    expect(page().querySelector('[data-section="main"] .drag-handle')).toBeNull();
-    reorder('main', 0, 1);
-    expect(namesIn('main')).toEqual(['Inbox', 'Projects', 'Tasks']);
-
-    chooseSidebarSort('main', 'custom');
-    expect(namesIn('main')).toEqual(['Tasks', 'Inbox', 'Projects']);
+    chooseSidebarSort('favorites', 'custom');
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
   });
 
-  it('collapses individual sidebar sections', async () => {
+  it('keeps Priorities, Labels and Statuses behind More, closed until opened', async () => {
     await openHome();
 
-    const mainHeading = [...page().querySelectorAll('.section-heading')].find((item) =>
-      item.textContent?.includes('Main'),
-    )!;
-    mainHeading.querySelector<HTMLButtonElement>('.group-toggle')!.click();
-    harness.detectChanges();
+    const more = el<HTMLButtonElement>('.more-toggle')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(navLink('Priorities')).toBeUndefined();
 
-    expect(mainHeading.querySelector('.group-toggle')?.getAttribute('aria-expanded')).toBe('false');
-    expect(navLink('Tasks')).toBeUndefined();
-    expect(navLink('Inbox')).toBeUndefined();
+    openMore();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(navLink('Priorities')).toBeTruthy();
+
+    openMore();
+    expect(navLink('Priorities')).toBeUndefined();
   });
 
-  it('sorts recently accessed sidebar items first', async () => {
-    await openHome();
-    const sidebarState = TestBed.inject(NavigationSidebarState);
-    sidebarState.markAccessed('main:projects');
-    sidebarState.markAccessed('main:tasks');
-    sidebarState.markAccessed('main:inbox');
+  it('collapses Favorite projects', async () => {
+    await openHome('/home', [INBOX, FAVORITE]);
 
-    chooseSidebarSort('main', 'recently-accessed');
+    const toggle = el<HTMLButtonElement>('.section-heading .group-toggle')!;
+    toggle.click();
+    harness.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(navLink('Studio')).toBeUndefined();
+    expect(navLink('Inbox')).toBeTruthy();
+  });
+
+  it('sorts recently accessed favorites first', async () => {
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
+    const sidebarState = TestBed.inject(NavigationSidebarState);
+    sidebarState.markAccessed('favorites:2');
+    sidebarState.markAccessed('favorites:3');
+
+    chooseSidebarSort('favorites', 'recently-accessed');
 
     expect(
-      [...page().querySelectorAll('[data-section="main"] a')].map((link) =>
+      [...page().querySelectorAll('[data-section="favorites"] a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Inbox', 'Tasks', 'Projects']);
+    ).toEqual(['Garden', 'Studio']);
   });
 
   it('shows Today tasks with the due-today filter', async () => {
@@ -418,6 +445,7 @@ describe('Home navigation', () => {
 
   it('links management pages directly from the sidebar, outside Settings', async () => {
     await openHome();
+    openMore();
     expect(navLink('Priorities').getAttribute('href')).toBe('/priorities');
     expect(navLink('Labels').getAttribute('href')).toBe('/labels');
     expect(navLink('Statuses').getAttribute('href')).toBe('/statuses');

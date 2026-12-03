@@ -58,6 +58,10 @@
   --duration-base: 200ms;
   --duration-slow: 250ms;
 
+  /* Navigation sidebar widths, shared by every page layout that shows it. */
+  --sidebar-width: 17.5rem;
+  --sidebar-collapsed-width: 3.5rem;
+
   /*
    * Type scale. Every font-size in the app uses one of these. They're rem, so the user's Font size
    * preference (the root font size) scales all of them together.

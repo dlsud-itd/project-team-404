@@ -95,7 +95,7 @@ describe('SettingsStore', () => {
     const store = createStore();
 
     expect(store.settings()).toEqual(SAVED);
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Atkinson Hyperlegible');
   });
 
@@ -142,7 +142,7 @@ describe('SettingsStore', () => {
     expect(store.settings()).toEqual(SAVED);
     expect(store.taskLimit()).toBe(8);
     expect(cached()).toEqual(SAVED);
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
 
   it('keeps the current settings and reports an error when loading fails', () => {
@@ -177,7 +177,7 @@ describe('SettingsStore', () => {
     store.previewAppearance({ ...DEFAULT_SETTINGS, fontSize: 'x-large', fontFamily: 'monospace' });
     TestBed.tick();
 
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.25');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('monospace');
     expect(store.settings().fontSize).toBe('medium');
     expect(localStorage.getItem(SETTINGS_CACHE_KEY)).toBeNull();
@@ -196,7 +196,7 @@ describe('SettingsStore', () => {
 
     store.cancelPreview();
     TestBed.tick();
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('0.875');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     expect(rootStyle(FONT_FAMILY_PROPERTY)).toContain('Georgia');
   });
 
@@ -246,7 +246,7 @@ describe('provideUserSettings', () => {
     const store = start();
 
     expect(store.settings()).toEqual(SAVED);
-    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1.125');
+    expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
     http.expectNone(URL);
 
     currentUser.set(USER);

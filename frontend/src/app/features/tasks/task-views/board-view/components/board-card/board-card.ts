@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../../../../projects/shared/components/project-icon/project-icon';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -40,6 +41,7 @@ const MAX_LABELS = 3;
     StreakBadge,
     TaskDateLabel,
     TaskPressDirective,
+    ProjectIcon,
   ],
   templateUrl: './board-card.html',
   styleUrl: './board-card.scss',
