@@ -201,104 +201,11 @@
         </section>
 
         <!-- Labels: one compact row of chips and an Add button. -->
-        <section class="labels-row" aria-labelledby="task-labels-heading">
-          <h2 id="task-labels-heading" class="prop-label">Labels</h2>
-          @if (labelsError(); as message) {
-            <p class="field-message" role="alert">
-              {{ message }}
-              <button type="button" class="retry-labels" (click)="loadLabels()">Try again</button>
-            </p>
-          } @else {
-            <div class="selected-labels" aria-label="Selected labels">
-              <!-- Chips first, then the Add button, all on one line. -->
-              @for (label of selectedLabels(); track label.labelId) {
-                <span class="selected-label">
-                  {{ label.name }}
-                  <button
-                    type="button"
-                    [disabled]="archived() || submitting()"
-                    [attr.aria-label]="'Remove label ' + label.name"
-                    (click)="removeLabel(label.labelId)"
-                  >
-                    <span aria-hidden="true">×</span>
-                  </button>
-                </span>
-              }
-              @for (label of archivedLabels(); track label.labelId) {
-                <span class="selected-label archived" [attr.title]="label.name + ' is archived'">
-                  {{ label.name }} <span class="visually-hidden">(archived)</span>
-                </span>
-              }
-            </div>
-
-            <div #labelPickerWrap class="label-picker-wrap">
-              <button
-                type="button"
-                class="label-picker-trigger"
-                [attr.aria-expanded]="labelPickerOpen()"
-                aria-controls="task-label-picker"
-                [disabled]="archived() || submitting()"
-                (click)="toggleLabelPicker()"
-              >
-                + Add label
-              </button>
-              @if (labelPickerOpen()) {
-                <div
-                  id="task-label-picker"
-                  class="label-picker"
-                  role="dialog"
-                  aria-label="Add labels"
-                >
-                  <input
-                    id="task-label-search"
-                    type="search"
-                    autocomplete="off"
-                    placeholder="Type a label"
-                    aria-label="Search labels"
-                    [value]="labelSearch()"
-                    (input)="searchLabels($event)"
-                  />
-                  <div class="label-picker-results" role="group" aria-label="Available labels">
-                    @for (label of filteredLabels(); track label.labelId) {
-                      <label class="label-option">
-                        <input
-                          type="checkbox"
-                          [checked]="isLabelSelected(label.labelId)"
-                          [disabled]="archived() || submitting()"
-                          (change)="toggleLabel(label.labelId, $event)"
-                        />
-                        <span class="tag-icon" aria-hidden="true"></span>
-                        <span>{{ label.name }}</span>
-                      </label>
-                    } @empty {
-                      @if (labelSearch().trim()) {
-                        <p class="empty-labels">Label not found</p>
-                      } @else {
-                        <p class="empty-labels">No labels yet</p>
-                      }
-                    }
-                  </div>
-                  @if (canCreateLabel()) {
-                    <button
-                      type="button"
-                      class="create-label"
-                      [disabled]="creatingLabel()"
-                      (click)="createLabel()"
-                    >
-                      {{
-                        creatingLabel() ? 'Creating…' : '+ Create "' + labelSearch().trim() + '"'
-                      }}
-                    </button>
-                  }
-                  @if (labelCreateError(); as message) {
-                    <p class="field-message" role="alert">{{ message }}</p>
-                  }
-                  <a class="manage-labels" routerLink="/labels">Manage labels</a>
-                </div>
-              }
-            </div>
-          }
-        </section>
+        <app-task-labels-field
+          [control]="form.controls.labelIds"
+          [taskLabels]="task()?.labels ?? []"
+          [disabled]="archived() || submitting()"
+        />
 
         <div class="actions">
           @if (mode === 'edit' && task(); as task) {

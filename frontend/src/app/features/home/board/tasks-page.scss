@@ -37,19 +37,15 @@
   font-size: var(--text-sm);
 }
 
-.completed-note {
-  margin: -0.25rem 0 0.75rem;
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
-}
-
 // The title takes the space; the New task button stays at the end.
 .page-title {
   margin-right: auto;
 }
 
 .new,
-.retry {
+.retry,
+.clear-filters,
+.edit-project {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -244,38 +240,17 @@ button:disabled {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .project,
-  .project-label {
-    transition: none;
-  }
-}
-
 // A task's project shows as its icon, in its color.
 app-project-icon {
   width: 1.25rem;
   height: 1.25rem;
 }
 
-.due {
-  color: var(--ink-muted);
-  text-align: right;
-  white-space: nowrap;
-}
-
+.due,
 .completion-date {
   color: var(--ink-muted);
   text-align: right;
   white-space: nowrap;
-}
-
-.completed-task.historical {
-  color: var(--ink-muted);
-}
-
-.completed-task .title {
-  text-decoration: line-through;
-  text-decoration-color: var(--ink-muted);
 }
 
 .overdue {
@@ -358,29 +333,13 @@ app-project-icon {
 }
 
 .clear-filters {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--btn-height);
-  padding: 0 var(--btn-padding-x);
   border: 0;
-  border-radius: var(--btn-radius);
   background: var(--theme-primary);
   color: var(--on-primary);
-  font: inherit;
-  font-size: var(--btn-font-size);
-  font-weight: var(--btn-weight);
-  cursor: pointer;
 
   &:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .list[aria-busy='true'] {
-    transition: none;
   }
 }
 
@@ -392,16 +351,7 @@ app-project-icon {
 
 // Only on a single project's page; opens that project's edit form.
 .edit-project {
-  display: inline-flex;
-  align-items: center;
   gap: 0.375rem;
-  min-height: var(--btn-height);
-  padding: 0 var(--btn-padding-x);
-  border: 1px solid var(--field-border);
-  border-radius: var(--btn-radius);
-  color: var(--ink);
-  font-size: var(--btn-font-size);
-  font-weight: var(--btn-weight);
   text-decoration: none;
 
   &:hover {
@@ -544,13 +494,14 @@ app-project-icon {
   font-size: var(--text-sm);
 }
 
+.completed-task.historical,
 .completed-list .task {
   color: var(--ink-muted);
+}
 
-  .title {
-    text-decoration: line-through;
-    text-decoration-color: var(--ink-muted);
-  }
+:is(.completed-task, .completed-list .task) .title {
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-muted);
 }
 
 // The Archive button shows while its row is hovered or focused, like the task menu button.
@@ -571,12 +522,6 @@ app-project-icon {
   .completed-list .archive-one {
     display: inline-grid;
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .completed-toggle .chevron {
-    transition: none;
   }
 }
 
@@ -611,6 +556,13 @@ app-project-icon {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .project,
+  .project-label,
+  .list[aria-busy='true'],
+  .completed-toggle .chevron {
+    transition: none;
+  }
+
   .page-in-next,
   .page-in-prev {
     animation: none;
