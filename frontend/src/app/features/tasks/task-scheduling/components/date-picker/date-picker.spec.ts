@@ -42,6 +42,7 @@ describe('DatePicker', () => {
 
     const label = page.querySelector('label[for="task-due-date"]');
     expect(label?.textContent).toContain('End date');
+    expect(label?.textContent).toContain('(optional)');
     expect(input().type).toBe('text');
     expect(input().readOnly).toBe(true);
     expect(input().getAttribute('data-date-value')).toBe('2026-10-02');
@@ -126,5 +127,15 @@ describe('DatePicker', () => {
     const label = page.querySelector('label[for="task-due-date"]');
     expect(label?.textContent).not.toContain('(optional)');
     expect(clear()).toBeNull();
+  });
+
+  it('can hide the optional caption without making the date required', () => {
+    render('2026-10-02');
+    fixture.componentRef.setInput('showOptionalLabel', false);
+    fixture.detectChanges();
+
+    const label = page.querySelector('label[for="task-due-date"]');
+    expect(label?.textContent).not.toContain('(optional)');
+    expect(clear()).not.toBeNull();
   });
 });

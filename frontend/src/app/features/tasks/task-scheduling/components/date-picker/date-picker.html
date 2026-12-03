@@ -2,7 +2,7 @@
   <div class="label-row">
     <label [for]="fieldId()">
       {{ label() }}
-      @if (!required()) {
+      @if (!required() && showOptionalLabel()) {
         <span>(optional)</span>
       }
     </label>

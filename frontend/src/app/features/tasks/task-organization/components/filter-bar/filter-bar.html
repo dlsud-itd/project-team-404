@@ -96,6 +96,7 @@
           #customStartDate
           fieldId="task-filter-due-start"
           label="Custom start date"
+          [showOptionalLabel]="false"
           [value]="draft().dueFrom ?? ''"
           [max]="draft().due === 'custom' ? draft().dueTo : null"
           [error]="invalidRange() ? 'Start date must be on or before the end date.' : null"
@@ -111,6 +112,7 @@
           <input
             type="radio"
             name="task-filter-end-date"
+            [disabled]="startDateCustom() && option.value !== 'custom'"
             [checked]="
               option.value === 'custom'
                 ? endDateCustom()
@@ -128,6 +130,7 @@
           #customEndDate
           fieldId="task-filter-due-to"
           label="Custom end date"
+          [showOptionalLabel]="false"
           [value]="draft().dueTo ?? ''"
           [min]="draft().dueFrom"
           [error]="invalidRange() ? 'End date must be on or after the start date.' : null"

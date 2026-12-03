@@ -125,9 +125,13 @@ export class TaskFilterBar {
 
   protected open(): void {
     const query = this.query();
-    this.draft.set({ ...query });
-    this.startDateCustom.set(!!query.dueFrom);
-    this.endDateCustom.set(query.due === 'custom' && !!query.dueTo);
+    const hasCustomStart = !!query.dueFrom;
+    this.draft.set({
+      ...query,
+      ...(hasCustomStart && query.due !== 'custom' ? { due: 'custom', dueTo: null } : {}),
+    });
+    this.startDateCustom.set(hasCustomStart);
+    this.endDateCustom.set(hasCustomStart || (query.due === 'custom' && !!query.dueTo));
     this.dialogRef = this.dialogs.open(this.template(), 'Filter tasks');
     if (!this.statusesLoaded() && !this.statusesLoading()) this.loadStatuses();
   }
@@ -135,9 +139,13 @@ export class TaskFilterBar {
   /** Applies the draft: every filter field at once, or a plain clear when none is left. */
   protected save(): void {
     if (this.invalidRange()) return;
-    const draft = this.draft();
+    const currentDraft = this.draft();
+    const draft =
+      currentDraft.due === 'custom' && !currentDraft.dueFrom && !currentDraft.dueTo
+        ? { ...currentDraft, due: null }
+        : currentDraft;
     if (JSON.stringify(filterFields(draft)) !== JSON.stringify(filterFields(this.query()))) {
-      if (this.draftCount() === 0) this.cleared.emit();
+      if (activeFilterCount(draft) === 0) this.cleared.emit();
       else this.changed.emit(filterFields(draft));
     }
     this.close();
@@ -230,10 +238,13 @@ export class TaskFilterBar {
   protected setStartDateMode(custom: boolean): void {
     this.startDateCustom.set(custom);
     if (custom) {
+      this.endDateCustom.set(true);
+      if (this.draft().due !== 'custom') this.edit({ due: 'custom', dueTo: null });
       afterNextRender(() => this.customStartDate()?.focus(), { injector: this.injector });
       return;
     }
     const draft = this.draft();
+    this.endDateCustom.set(!!draft.dueTo);
     this.edit({
       dueFrom: null,
       ...(draft.due === 'custom' && !draft.dueTo ? { due: null } : {}),

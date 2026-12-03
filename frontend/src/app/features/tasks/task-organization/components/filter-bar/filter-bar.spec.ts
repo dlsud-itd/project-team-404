@@ -188,7 +188,7 @@ describe('TaskFilterBar', () => {
     ]);
   });
 
-  it('offers Any Date or Custom date for Start Date and focuses both custom pickers', async () => {
+  it('offers Any Date or Custom date for Start Date and forces Custom Date for End Date', async () => {
     open();
     expect(checkedChoices('#task-filter-start-date')).toEqual(['Any Date']);
     expect(document.querySelector('#task-filter-due-start')).toBeNull();
@@ -198,13 +198,24 @@ describe('TaskFilterBar', () => {
     const start = document.querySelector<HTMLInputElement>('#task-filter-due-start');
     expect(start).not.toBeNull();
     expect(document.activeElement).toBe(start);
+    expect(
+      document.querySelector('#task-filter-start-date app-date-picker')?.textContent,
+    ).not.toContain('(optional)');
 
-    choose('Custom date', '#task-filter-end-date');
-    await fixture.whenStable();
     const end = document.querySelector<HTMLInputElement>('#task-filter-due-to');
     expect(end).not.toBeNull();
-    expect(document.activeElement).toBe(end);
+    expect(
+      document.querySelector('#task-filter-end-date app-date-picker')?.textContent,
+    ).not.toContain('(optional)');
     expect(checkedChoices('#task-filter-end-date')).toEqual(['Custom date']);
+    expect(optionsInput('Any Date', '#task-filter-end-date')!.disabled).toBe(true);
+    expect(optionsInput('Today', '#task-filter-end-date')!.disabled).toBe(true);
+    expect(optionsInput('Tomorrow', '#task-filter-end-date')!.disabled).toBe(true);
+    expect(optionsInput('This week', '#task-filter-end-date')!.disabled).toBe(true);
+    expect(optionsInput('Custom date', '#task-filter-end-date')!.disabled).toBe(false);
+
+    choose('Any Date', '#task-filter-start-date');
+    expect(optionsInput('Today', '#task-filter-end-date')!.disabled).toBe(false);
   });
 
   it('offers only the requested end-date presets', () => {
