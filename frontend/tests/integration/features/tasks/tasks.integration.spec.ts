@@ -271,6 +271,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       )
       .forEach((candidate) => candidate.flush([]));
     await settle();
+    // The labels field loads its list once the edit form shows.
+    http.match(LABELS_API).forEach((req) => req.flush([]));
+    await settle();
     if (task.recurrence && task.recurrence !== 'none') {
       http.expectOne(`${TASKS_API}/${task.id}/streak`).flush({
         taskId: task.id,

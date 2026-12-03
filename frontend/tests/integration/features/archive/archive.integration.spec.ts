@@ -249,8 +249,10 @@ describe('Archive integration (task list, task form, project switcher, Archive p
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks/${task.id}/edit`);
     await settle();
     answerProjects();
-    http.match(LABELS_API).forEach((req) => req.flush(ACTIVE_LABELS));
     http.expectOne(`${TASKS_API}/${task.id}`).flush(task);
+    await settle();
+    // The labels field loads its list once the form shows.
+    http.match(LABELS_API).forEach((req) => req.flush(ACTIVE_LABELS));
     await settle();
   }
 
