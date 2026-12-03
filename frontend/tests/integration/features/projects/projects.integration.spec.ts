@@ -100,9 +100,24 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     harness.detectChanges();
   }
 
-  function pickColor(value: string): void {
-    el<HTMLInputElement>(`input[type="radio"][data-color="${value}"]`).click();
+  /** Opens the icon and color picker beside the name, if it is closed. */
+  function openPicker(): void {
+    const trigger = el<HTMLButtonElement>('app-project-appearance-picker .trigger');
+    if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
     harness.detectChanges();
+  }
+
+  function pickColor(value: string): void {
+    openPicker();
+    el<HTMLButtonElement>(`button[data-color="${value}"]`).click();
+    harness.detectChanges();
+  }
+
+  /** Names of the cards that carry the "Default" tag. */
+  function defaultNames(): string[] {
+    return all('app-project-card')
+      .filter((c) => c.querySelector('.tag')?.textContent?.trim() === 'Default')
+      .map((c) => c.querySelector('.name-text')?.textContent?.trim() ?? '');
   }
 
   function submit(): void {
@@ -111,13 +126,13 @@ describe('Projects integration (Project CRUD screens + API)', () => {
   }
 
   function cardNames(scope = ''): string[] {
-    const selector = scope ? `${scope} app-project-card .name` : 'app-project-card .name';
+    const selector = scope ? `${scope} app-project-card .name-text` : 'app-project-card .name-text';
     return all(selector).map((n) => n.firstChild?.textContent?.trim() ?? '');
   }
 
   function card(name: string): HTMLElement {
     return all('app-project-card').find((c) =>
-      c.querySelector('.name')?.textContent?.includes(name),
+      c.querySelector('.name-text')?.textContent?.includes(name),
     )!;
   }
 
@@ -254,25 +269,29 @@ describe('Projects integration (Project CRUD screens + API)', () => {
   // Case 1: list page and its states.
   describe('Project list', () => {
     // FE-LST-01, FE-LST-11
-    it('loads GET /api/projects with the token and shows Inbox in Default project', async () => {
+    it('loads GET /api/projects with the token and shows the Inbox first, tagged Default', async () => {
       await startSignedIn();
       await openList([THESIS, CAPSTONE, INBOX]);
 
       expect(router.url).toBe('/home?tab=projects');
       expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Thesis']);
-      expect(cardNames('section[aria-labelledby="default-project-heading"]')).toEqual(['Inbox']);
-      expect(el('section[aria-labelledby="default-project-heading"] article.inbox')).toBeTruthy();
-      expect(el('#default-project-note')).toBeNull();
+      expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual([
+        'Inbox',
+        'Capstone',
+        'Thesis',
+      ]);
+      expect(el('.inbox-item article.inbox')).toBeTruthy();
+      expect(defaultNames()).toEqual(['Inbox']);
       expect(card('Capstone').querySelector('.description')?.textContent?.trim()).toBe(
         'Final project',
       );
-      // A project's color shows only as a small dot.
-      expect(card('Capstone').querySelector<HTMLElement>('.dot')?.style.background).toBe(
+      // A project's color shows on its icon.
+      expect(card('Capstone').querySelector<HTMLElement>('app-project-icon')?.style.color).toBe(
         'rgb(37, 99, 235)',
       );
     });
 
-    it('moves a project into the Default project section when selected from its menu', async () => {
+    it('moves the Default tag to a project selected from its menu', async () => {
       await startSignedIn();
       await openList();
 
@@ -283,10 +302,12 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       req.flush({ defaultProjectId: CAPSTONE.id });
       await settle();
 
-      expect(cardNames('section[aria-labelledby="default-project-heading"]')).toEqual(['Capstone']);
-      expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox', 'Thesis']);
-      expect(el('section[aria-labelledby="default-project-heading"] .default-entry')).toBeTruthy();
-      expect(card('Capstone').querySelector('.badge')).toBeNull();
+      expect(defaultNames()).toEqual(['Capstone']);
+      expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual([
+        'Inbox',
+        'Capstone',
+        'Thesis',
+      ]);
     });
 
     // FE-LST-06
@@ -378,11 +399,11 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       expect(el('label[for="project-name"]')).toBeTruthy();
       expect(el('label[for="project-description"]')).toBeTruthy();
       expect(text('button[type="submit"]')).toBe('Create project');
-      const colors = all('input[type="radio"]').map((r) => r.getAttribute('data-color'));
+      openPicker();
+      const colors = all('.color-option').map((r) => r.getAttribute('data-color'));
       expect(colors.length).toBeGreaterThan(1);
-      // "No color" plus only #RRGGBB values.
-      expect(colors.filter((c) => c !== '').every((c) => /^#[0-9A-F]{6}$/i.test(c!))).toBe(true);
-      expect(colors).toContain('');
+      // Only #RRGGBB values.
+      expect(colors.every((c) => /^#[0-9A-F]{6}$/i.test(c!))).toBe(true);
     });
 
     // FE-CRT-02
@@ -410,12 +431,12 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     });
 
     // FE-CRT-05, FE-CRT-06, FE-CRT-11
-    it('POSTs {name, description, color} once, then shows the new card on the list without a reload', async () => {
+    it('POSTs {name, description, color, icon} once, then shows the new card on the list without a reload', async () => {
       await startSignedIn();
       await openCreate();
       type('project-name', '  Thesis  ');
       type('project-description', 'Chapter drafts');
-      pickColor('#16A34A');
+      pickColor('#299438');
       submit();
 
       const button = el<HTMLButtonElement>('button[type="submit"]');
@@ -429,10 +450,11 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       expect(req.request.body).toEqual({
         name: 'Thesis',
         description: 'Chapter drafts',
-        color: '#16A34A',
+        color: '#299438',
+        icon: 'hash',
       });
       req.flush(
-        { ...THESIS, description: 'Chapter drafts', color: '#16A34A' },
+        { ...THESIS, description: 'Chapter drafts', color: '#299438' },
         status(201, 'Created'),
       );
       await settle();
@@ -451,7 +473,13 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       submit();
 
       const req = http.expectOne(API);
-      expect(req.request.body).toEqual({ name: 'Thesis', description: null, color: null });
+      // A new project starts with the default icon.
+      expect(req.request.body).toEqual({
+        name: 'Thesis',
+        description: null,
+        color: null,
+        icon: 'hash',
+      });
       req.flush(THESIS, status(201, 'Created'));
       await settle();
     });
@@ -515,7 +543,8 @@ describe('Projects integration (Project CRUD screens + API)', () => {
 
       expect(el<HTMLInputElement>('#project-name').value).toBe('Capstone');
       expect(el<HTMLTextAreaElement>('#project-description').value).toBe('Final project');
-      expect(el<HTMLInputElement>('input[data-color="#2563EB"]').checked).toBe(true);
+      openPicker();
+      expect(el('button[data-color="#2563EB"]').getAttribute('aria-pressed')).toBe('true');
       expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
     });
 
@@ -739,7 +768,10 @@ describe('Projects integration (Project CRUD screens + API)', () => {
 
     const button = (label: string) => el<HTMLButtonElement>(`button[aria-label="${label}"]`);
     const names = (scope: string) =>
-      all(`${scope} .item app-project-card .name`).map((n) => n.textContent?.trim() ?? '');
+      // The Inbox leads My projects but is not one of the movable cards.
+      all(`${scope} .item:not(.inbox-item) app-project-card .name-text`).map(
+        (n) => n.textContent?.trim() ?? '',
+      );
     const favorites = () => names('section[aria-labelledby="favorites-heading"]');
     const active = () => names('section[aria-labelledby="projects-heading"]');
 
@@ -770,7 +802,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await startSignedIn();
       await openPage([OLD, THESIS, CAPSTONE, GYM, INBOX]);
 
-      expect(card('Inbox').querySelector('.name')?.textContent?.trim()).toBe('Inbox');
+      expect(card('Inbox').querySelector('.name-text')?.textContent?.trim()).toBe('Inbox');
       expect(favorites()).toEqual(['Gym']);
       expect(active()).toEqual(['Capstone', 'Thesis']);
       expect(page().textContent).not.toContain('Old class');

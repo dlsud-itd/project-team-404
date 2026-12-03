@@ -77,22 +77,22 @@ describe('ProjectCard', () => {
 
   afterEach(() => http.verify());
 
-  it('shows the name, description and its color as a small dot', () => {
+  it('shows the name, description and its icon in its color', () => {
     render(CAPSTONE);
 
     expect(el('.name')?.textContent).toContain('Capstone');
     expect(el('.description')?.textContent).toContain('Final requirements');
-    expect(el<HTMLElement>('.dot')?.style.background).toBe('rgb(37, 99, 235)');
+    expect(el<HTMLElement>('app-project-icon')?.style.color).toBe('rgb(37, 99, 235)');
   });
 
-  it('shows creation and update date and time in the user timezone', () => {
+  it('shows when it was last updated, in the user timezone', () => {
     render(CAPSTONE);
 
     expect(
       el('.timestamps')
         ?.textContent?.replace(/\u00a0/g, ' ')
         .trim(),
-    ).toBe('Created: Oct 3, 2026, 2:00 AM · Updated: Oct 3, 2026, 3:45 AM');
+    ).toBe('Updated: Oct 3, 2026, 3:45 AM');
   });
 
   it('does not show timestamps for the system Inbox project', () => {
@@ -104,11 +104,11 @@ describe('ProjectCard', () => {
   it('shows the project name without opening a separate task page', () => {
     render(CAPSTONE);
     expect(el('a.tasks-link')).toBeNull();
-    expect(el('.name')?.textContent?.trim()).toBe('Capstone');
+    expect(el('.name-text')?.textContent?.trim()).toBe('Capstone');
 
     render(INBOX);
     expect(el('a.tasks-link')).toBeNull();
-    expect(el('.name')?.textContent?.trim()).toBe('Inbox');
+    expect(el('.name-text')?.textContent?.trim()).toBe('Inbox');
   });
 
   it('offers Edit, Set as default and Archive in its menu, and never Delete', () => {

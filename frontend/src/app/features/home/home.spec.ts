@@ -66,10 +66,6 @@ describe('Home navigation', () => {
     el<HTMLButtonElement>('.more-toggle')!.click();
     harness.detectChanges();
   };
-  const focusLink = (name: string) =>
-    [...page().querySelectorAll<HTMLAnchorElement>('.focus-card')].find(
-      (link) => link.querySelector('strong')?.textContent?.trim() === name,
-    )!;
   const SORT_LABELS: Record<string, string> = {
     custom: 'Custom',
     alphabetical: 'Alphabetical',
@@ -101,6 +97,7 @@ describe('Home navigation', () => {
       (candidate) =>
         candidate.url === TASKS_URL &&
         candidate.params.get('status') !== 'all' &&
+        candidate.params.get('status') !== 'completed' &&
         candidate.params.get('pageSize') === '100' &&
         candidate.params.get('page') === '1',
     );
@@ -122,15 +119,31 @@ describe('Home navigation', () => {
       .flush([]);
   }
 
+  /** The list view of Inbox and Tasks also loads its Completed section. */
+  function flushCompletedSection(): void {
+    http
+      .match(
+        (candidate) =>
+          candidate.url === TASKS_URL && candidate.params.get('status') === 'completed',
+      )
+      .forEach((request) => request.flush([]));
+  }
+
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
 
-  async function chooseFocusView(name: string): Promise<void> {
-    el<HTMLButtonElement>('.focus-trigger')!.click();
-    harness.detectChanges();
-    focusLink(name).click();
+  /** Today, Upcoming, Overdue and Completed open from the Dashboard's cards, by URL. */
+  const SECTION_URLS: Record<string, string> = {
+    Today: '/home?tab=today&due=today',
+    Upcoming: '/home?tab=upcoming&taskView=list&due=after-today',
+    Overdue: '/home?tab=overdue&due=overdue',
+    Completed: '/home?tab=completed&taskView=list',
+  };
+
+  async function openSection(name: string): Promise<void> {
+    await harness.navigateByUrl(SECTION_URLS[name]);
     await settle();
   }
 
@@ -142,6 +155,8 @@ describe('Home navigation', () => {
     );
     flushCalendarTasks();
     http.expectOne(LABELS_URL).flush([]);
+    await settle();
+    flushCompletedSection();
     await settle();
   }
 
@@ -165,7 +180,14 @@ describe('Home navigation', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      flushCompletedSection();
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('opens the Inbox by default and replaces the old top-bar tabs with a sidebar', async () => {
     await openHome();
@@ -227,7 +249,6 @@ describe('Home navigation', () => {
         link.textContent?.trim(),
       ),
     ).toEqual(['Garden', 'Studio']);
-    expect(page().querySelector('.focus-trigger')).toBeTruthy();
   });
 
   it('pins Dashboard first, outside the reorderable list', async () => {
@@ -240,26 +261,13 @@ describe('Home navigation', () => {
     expect(links[0].closest('.nav-row')?.querySelector('.drag-handle')).toBeNull();
   });
 
-  it('moves Today, Upcoming, Overdue, and Completed into the Focus menu', async () => {
+  it('leaves Today, Upcoming, Overdue, and Completed to the Dashboard, not the sidebar', async () => {
     await openHome();
 
     for (const name of ['Today', 'Upcoming', 'Overdue', 'Completed']) {
       expect(navLink(name)).toBeUndefined();
     }
-
-    const trigger = el<HTMLButtonElement>('.focus-trigger')!;
-    trigger.click();
-    harness.detectChanges();
-
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(
-      [...page().querySelectorAll('.focus-card strong')].map((item) => item.textContent?.trim()),
-    ).toEqual(['Today', 'Upcoming', 'Overdue', 'Completed']);
-    expect(focusLink('Today').textContent).toContain('What needs attention now');
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    harness.detectChanges();
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(el('.focus-trigger')).toBeNull();
   });
 
   it('reorders items in Custom mode and disables reordering in other modes', async () => {
@@ -340,7 +348,7 @@ describe('Home navigation', () => {
 
   it('shows Today tasks with the due-today filter', async () => {
     await openHome();
-    await chooseFocusView('Today');
+    await openSection('Today');
 
     expect(router.url).toBe('/home?tab=today&due=today');
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Today');
@@ -355,7 +363,7 @@ describe('Home navigation', () => {
 
   it('opens the Completed log from Focus and requests completed tasks', async () => {
     await openHome();
-    await chooseFocusView('Completed');
+    await openSection('Completed');
 
     expect(router.url).toBe('/home?tab=completed&taskView=list');
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Completed');
@@ -390,7 +398,7 @@ describe('Home navigation', () => {
 
   it('shows all overdue tasks from the sidebar', async () => {
     await openHome();
-    await chooseFocusView('Overdue');
+    await openSection('Overdue');
 
     expect(router.url).toBe('/home?tab=overdue&due=overdue');
     expect(el('.description')?.textContent?.trim()).toContain('due dates have passed');
@@ -404,7 +412,7 @@ describe('Home navigation', () => {
 
   it('opens Upcoming in list view and requests all active tasks', async () => {
     await openHome();
-    await chooseFocusView('Upcoming');
+    await openSection('Upcoming');
 
     expect(router.url).toBe('/home?tab=upcoming&taskView=list&due=after-today');
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Upcoming');
@@ -436,6 +444,7 @@ describe('Home navigation', () => {
       (candidate) =>
         candidate.url === TASKS_URL &&
         candidate.params.get('projectId') === '2' &&
+        candidate.params.get('status') === 'active' &&
         candidate.params.get('page') === '1',
     );
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Studio');

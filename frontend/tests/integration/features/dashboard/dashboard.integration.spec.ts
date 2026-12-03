@@ -186,35 +186,38 @@ describe('Streak page integration (Current & Upcoming + API)', () => {
     }
   });
 
-  it('opens the restored Dashboard with separate Today, Upcoming, and Overdue widgets', async () => {
+  it('opens the Dashboard with Today, Overdue, Ongoing, Upcoming and Completed cards', async () => {
     await startSignedIn();
     await harness.navigateByUrl('/dashboard');
     await settle();
 
-    http.expectOne(`${CURRENT_API}?days=1`).flush({
-      tasks: [apiTask(1, 'Due today', { dueDate: '2026-11-07' })],
-    });
-    http.expectOne(`${CURRENT_API}?days=7`).flush({
-      tasks: [apiTask(2, 'Due tomorrow', { dueDate: '2026-11-08' })],
-    });
-    http.expectOne(OVERDUE_API).flush({
-      tasks: [apiTask(3, 'Past due', { dueDate: '2026-11-01' })],
-    });
+    // The cards are built from one list of every task; the sidebar calendar asks for it too.
     http.match((req) => req.url === PROJECTS_API).forEach((req) => req.flush([]));
     http
-      .expectOne((req) => req.url.endsWith('/api/tasks') && req.params.get('status') === 'all')
-      .flush([]);
+      .match((req) => req.url.endsWith('/api/tasks') && req.params.get('status') === 'all')
+      .forEach((req) =>
+        req.flush([
+          apiTask(1, 'Due today', { dueDate: '2026-11-07' }),
+          apiTask(2, 'Due tomorrow', { dueDate: '2026-11-08' }),
+          apiTask(3, 'Past due', { dueDate: '2026-11-01' }),
+        ]),
+      );
     await settle();
 
-    expect(text('h1')).toBe('Dashboard');
-    expect(
-      all('app-current-upcoming-tasks #current-upcoming-heading').map((h) => h.textContent?.trim()),
-    ).toEqual(['Today', 'Upcoming']);
-    expect(text('app-overdue-tasks h2')).toContain('Overdue');
-    expect(
-      all('app-current-upcoming-tasks .task .title').map((title) => title.textContent?.trim()),
-    ).toEqual(['Due today', 'Due tomorrow']);
-    expect(text('app-overdue-tasks')).toContain('Past due');
+    const titles = (key: string) =>
+      all(`#dashboard-${key} .title`).map((title) => title.textContent?.trim());
+    expect(all('.cards .card h2').map((h) => h.textContent?.trim())).toEqual([
+      'Today',
+      'Overdue',
+      'Ongoing',
+      'Upcoming',
+      'Completed',
+    ]);
+    expect(titles('today')).toEqual(['Due today']);
+    expect(titles('overdue')).toEqual(['Past due']);
+    expect(titles('upcoming')).toEqual(['Due tomorrow']);
+    http.expectNone(CURRENT_API);
+    http.expectNone(OVERDUE_API);
     expect(el<HTMLAnchorElement>('.sidebar a[aria-current="page"]').textContent?.trim()).toBe(
       'Dashboard',
     );

@@ -297,6 +297,10 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      // The list view also loads its Completed section; these specs leave it empty.
+      http
+        ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
+        .forEach((r) => r.flush([]));
       http
         ?.match(
           (r) =>
@@ -652,8 +656,11 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       expectTaskStreak(41).flush(taskStreak(41, { currentStreak: 5, lastCompletedOn: TODAY }));
       await settle();
 
+      // It leaves the open list for the Completed section.
       expect(
-        all('app-tasks-page .task .title').map((title) => title.textContent?.trim()),
+        all('app-tasks-page ul.list:not(.completed-list) .task .title').map((title) =>
+          title.textContent?.trim(),
+        ),
       ).not.toContain('Morning review');
     });
   });

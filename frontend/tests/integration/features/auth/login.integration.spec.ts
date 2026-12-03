@@ -168,7 +168,7 @@ describe(
         expect(storedToken()).toBe(TOKEN);
         expect(session.currentUser()).toEqual(USER);
         expect(router.url).toBe(POST_LOGIN_REDIRECT);
-        expect(el('app-tasks-page h1').textContent).toBe('Inbox');
+        expect(el('app-tasks-page h1').textContent?.trim()).toBe('Inbox');
       });
 
       // FE-LOG-05
@@ -235,7 +235,7 @@ describe(
         await settle();
         expect(session.currentUser()).toEqual(USER);
         expect(router.url).toBe('/home');
-        expect(el('app-tasks-page h1').textContent).toBe('Inbox');
+        expect(el('app-tasks-page h1').textContent?.trim()).toBe('Inbox');
       });
 
       it('clears the token and goes to /login when /me answers 401', async () => {
@@ -376,7 +376,7 @@ describe(
       http.expectOne(`${API}/me`).flush(USER);
       await harness.navigateByUrl('/home');
       await settle();
-      expect(el('app-tasks-page h1').textContent).toBe('Inbox');
+      expect(el('app-tasks-page h1').textContent?.trim()).toBe('Inbox');
 
       await clickLogOut();
       http.expectOne(`${API}/logout`).flush(LOGOUT_OK);

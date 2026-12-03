@@ -6,6 +6,11 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../../../../environments/environment';
 import { ToastService } from '../../../../shared/services/toast.service';
+import {
+  DEFAULT_PROJECT_ICON,
+  PROJECT_COLORS,
+  PROJECT_ICONS,
+} from '../../shared/project-appearance';
 import type { Project } from '../../shared/types/project.types';
 import { ProjectForm } from './project-form';
 import { apiProject } from '../../testing/helpers/api-project';
@@ -66,8 +71,16 @@ describe('ProjectForm', () => {
     harness.detectChanges();
   }
 
+  /** Opens the icon and color picker beside the name, if it is closed. */
+  function openPicker(): void {
+    const trigger = el<HTMLButtonElement>('app-project-appearance-picker .trigger');
+    if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
+    harness.detectChanges();
+  }
+
   function pickColor(value: string): void {
-    el<HTMLInputElement>(`input[data-color="${value}"]`).click();
+    openPicker();
+    el<HTMLButtonElement>(`button[data-color="${value}"]`).click();
     harness.detectChanges();
   }
 
@@ -101,16 +114,17 @@ describe('ProjectForm', () => {
       await harness.navigateByUrl('/create-host');
     });
 
-    it('shows labelled name and description fields, a color picker and a submit button', () => {
+    it('shows labelled name and description fields, an icon and color picker and a submit button', () => {
       expect(text('h2')).toBe('New project');
       for (const id of ['project-name', 'project-description']) {
         expect(el(`#${id}`)).toBeTruthy();
         expect(el(`label[for="${id}"]`)).toBeTruthy();
       }
-      // "No color" plus the seven preset colors.
-      expect(page().querySelectorAll('input[type="radio"]')).toHaveLength(8);
-      expect(text('legend')).toContain('Color');
       expect(saveButton().textContent).toContain('Create project');
+
+      openPicker();
+      expect(page().querySelectorAll('.icon-option')).toHaveLength(PROJECT_ICONS.length);
+      expect(page().querySelectorAll('.color-option')).toHaveLength(PROJECT_COLORS.length);
     });
 
     it('requires a name and makes no request when submitted empty', () => {
@@ -138,20 +152,27 @@ describe('ProjectForm', () => {
 
       const req = http.expectOne(URL);
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ name: 'Capstone', description: null, color: null });
+      // A new project starts with the default icon.
+      expect(req.request.body).toEqual({
+        name: 'Capstone',
+        description: null,
+        color: null,
+        icon: DEFAULT_PROJECT_ICON,
+      });
       req.flush(apiProject(CAPSTONE));
     });
 
     it('sends the chosen description and color', () => {
       type('project-name', 'Capstone');
       type('project-description', 'Final requirements');
-      pickColor('#0891B2');
+      pickColor('#4073FF');
       submit();
 
       expect(http.expectOne(URL).request.body).toEqual({
         name: 'Capstone',
         description: 'Final requirements',
-        color: '#0891B2',
+        color: '#4073FF',
+        icon: DEFAULT_PROJECT_ICON,
       });
     });
 
@@ -226,7 +247,9 @@ describe('ProjectForm', () => {
       expect(text('h1')).toBe('Edit project');
       expect(el<HTMLInputElement>('#project-name').value).toBe('Capstone');
       expect(el<HTMLTextAreaElement>('#project-description').value).toBe('Final requirements');
-      expect(el<HTMLInputElement>('input[data-color="#2563EB"]').checked).toBe(true);
+      // #2563EB is not in the palette, so the picker offers it last as the current color.
+      openPicker();
+      expect(el('button[data-color="#2563EB"]').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('keeps Save off until something changes', async () => {
@@ -256,13 +279,20 @@ describe('ProjectForm', () => {
       expect(toastList()).toEqual([['neutral', 'Changes to “Capstone 2” saved']]);
     });
 
-    it('sends null to clear the description and remove the color', async () => {
+    it('sends null to clear the description', async () => {
       await open();
       type('project-description', '');
-      pickColor('');
       submit();
 
-      expect(http.expectOne(`${URL}/10`).request.body).toEqual({ description: null, color: null });
+      expect(http.expectOne(`${URL}/10`).request.body).toEqual({ description: null });
+    });
+
+    it('sends only the color when another one is picked', async () => {
+      await open();
+      pickColor('#299438');
+      submit();
+
+      expect(http.expectOne(`${URL}/10`).request.body).toEqual({ color: '#299438' });
     });
 
     it('shows a 400 on the description field', async () => {

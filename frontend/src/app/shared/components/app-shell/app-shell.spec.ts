@@ -95,7 +95,8 @@ describe('AppShell', () => {
     const sidebarLinks = () =>
       [...page().querySelectorAll('.sidebar a')].map((link) => link.textContent?.trim());
     // Priorities, Labels and Statuses wait behind a closed "More".
-    expect(sidebarLinks()).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects']);
+    // Archive sits on its own under the calendar.
+    expect(sidebarLinks()).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Archive']);
     const more = el<HTMLButtonElement>('.more-toggle')!;
     expect(more.textContent?.trim()).toBe('More');
     expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -111,13 +112,11 @@ describe('AppShell', () => {
       'Priorities',
       'Labels',
       'Statuses',
+      'Archive',
     ]);
 
-    el<HTMLButtonElement>('.focus-trigger')!.click();
-    await settle();
-    expect(
-      [...page().querySelectorAll('.focus-card strong')].map((label) => label.textContent),
-    ).toEqual(['Today', 'Upcoming', 'Overdue', 'Completed']);
+    // Today, Upcoming, Overdue and Completed open from the Dashboard, not a Focus menu.
+    expect(el('.focus-trigger')).toBeNull();
   });
 
   it('can collapse and expand the persistent navigation', async () => {
