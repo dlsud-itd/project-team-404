@@ -1,13 +1,5 @@
 <main class="page">
-  <app-projects-header />
-
-  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
-
-  @if (actionError(); as message) {
-    <p class="banner-error" role="alert">{{ message }}</p>
-  }
-
-  <section class="toolbar" aria-label="Sort projects">
+  <app-projects-header>
     <app-sort-menu
       class="sort"
       label="Sort projects"
@@ -16,7 +8,13 @@
       [direction]="query().orderDirection"
       (changed)="setSort($event)"
     />
-  </section>
+  </app-projects-header>
+
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+  @if (actionError(); as message) {
+    <p class="banner-error" role="alert">{{ message }}</p>
+  }
 
   @if (store.error(); as message) {
     <div class="load-error" role="alert">
@@ -30,24 +28,6 @@
   @if (firstLoad()) {
     <p class="status" role="status">Loading projects…</p>
   } @else if (store.loaded()) {
-    <section class="group" aria-labelledby="default-project-heading">
-      <h2 id="default-project-heading">Default project</h2>
-      @if (defaultProject(); as project) {
-        <app-project-card [project]="project" [defaultEntry]="true" />
-      } @else {
-        <p id="default-project-note" class="status">
-          New tasks go to your Inbox until you choose a default project.
-        </p>
-      }
-    </section>
-
-    @if (customOrder()) {
-      <p class="hint">
-        Drag a project by its handle (or press Alt+↑ / Alt+↓) to set your custom order. Star a
-        project to pin it to the dashboard.
-      </p>
-    }
-
     @if (sections().favorites.length) {
       <section class="group" aria-labelledby="favorites-heading">
         <h2 id="favorites-heading">Favorites</h2>
@@ -60,67 +40,54 @@
 
     <section class="group" aria-labelledby="projects-heading">
       <h2 id="projects-heading">My projects</h2>
-      @if (showInboxInMyProjects()) {
-        @if (sections().inbox; as inbox) {
-          <app-project-card class="inbox" [project]="inbox" />
-        }
-      }
-      @if (sections().active.length) {
+      @if (sections().active.length || sections().inbox) {
         <ng-container
           [ngTemplateOutlet]="reorderable"
-          [ngTemplateOutletContext]="{ $implicit: sections().active, group: 'active' }"
+          [ngTemplateOutletContext]="{
+            $implicit: sections().active,
+            group: 'active',
+            inbox: sections().inbox,
+          }"
         />
-      } @else if (!showInboxInMyProjects() && !defaultProject() && !sections().favorites.length) {
+      }
+      @if (!sections().active.length && !sections().favorites.length) {
         <ng-container [ngTemplateOutlet]="onlyInbox" />
-      } @else if (!showInboxInMyProjects() && defaultProject()) {
-        <p class="status">No other projects to show.</p>
-      } @else if (!showInboxInMyProjects()) {
-        <p class="status">Every project is a favorite.</p>
       }
     </section>
   }
 </main>
 
-<!-- One section's projects. In custom order they can be dragged, but only within the section. -->
-<ng-template #reorderable let-projects let-group="group">
+<!--
+  One section's projects as a grid of cards. In custom order a card can be dragged (or moved
+  with Alt+↑ / Alt+↓), but only within its section.
+-->
+<ng-template #reorderable let-projects let-group="group" let-inbox="inbox">
   <ul
     class="list"
     cdkDropList
-    cdkDropListLockAxis="y"
+    cdkDropListOrientation="mixed"
     [cdkDropListDisabled]="reordering() || !customOrder()"
     (cdkDropListDropped)="dropped(group, $event)"
   >
+    <!-- The Inbox leads My projects and stays put: it is not one of the draggable cards. -->
+    @if (inbox) {
+      <li class="item inbox-item">
+        <app-project-card class="item-card" [project]="inbox" />
+      </li>
+    }
     @for (project of projects; track project.projectId; let i = $index) {
       <li
         class="item"
+        [class.draggable]="customOrder()"
         cdkDrag
         [cdkDragData]="project"
+        [attr.title]="customOrder() ? 'Drag to reorder' : null"
         animate.enter="row-enter"
         animate.leave="row-leave"
         [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"
         (keydown.alt.arrowup)="moveByKey($event, group, i, i - 1)"
         (keydown.alt.arrowdown)="moveByKey($event, group, i, i + 1)"
       >
-        @if (customOrder()) {
-          <span
-            class="handle hover-handle"
-            cdkDragHandle
-            aria-hidden="true"
-            title="Drag to reorder"
-          >
-            <svg viewBox="0 0 24 24">
-              <circle cx="9" cy="6" r="1.5" />
-              <circle cx="15" cy="6" r="1.5" />
-              <circle cx="9" cy="12" r="1.5" />
-              <circle cx="15" cy="12" r="1.5" />
-              <circle cx="9" cy="18" r="1.5" />
-              <circle cx="15" cy="18" r="1.5" />
-            </svg>
-          </span>
-        } @else {
-          <!-- Keeps the card where it sits in custom order. -->
-          <span class="handle-space" aria-hidden="true"></span>
-        }
         <app-project-card class="item-card" [project]="project" />
         <div class="placeholder" *cdkDragPlaceholder></div>
       </li>

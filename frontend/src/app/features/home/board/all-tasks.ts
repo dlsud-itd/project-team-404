@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -44,6 +45,7 @@ const notBlank: ValidatorFn = ({ value }) =>
 @Component({
   selector: 'app-all-tasks',
   imports: [
+    ProjectIcon,
     ReactiveFormsModule,
     NewTaskDialog,
     ViewAllLink,

@@ -6,7 +6,15 @@ import {
   type CdkDragDrop,
 } from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, finalize, map, startWith } from 'rxjs';
@@ -17,6 +25,8 @@ import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
 import type { ChoiceOption } from '../../../features/tasks/task-organization/components/choice-menu/choice-menu';
 import { SortMenu } from '../../../features/tasks/task-organization/components/sort-menu/sort-menu';
 import { MiniCalendar } from '../../../features/home/sidebar/mini-calendar';
+import { ProjectIcon } from '../../../features/projects/shared/components/project-icon/project-icon';
+import { NewProjectDialog } from '../../../features/projects/project-crud/components/new-project-dialog/new-project-dialog';
 import { DashboardStore } from '../../../features/home/dashboard.store';
 import {
   NavigationSidebarState,
@@ -41,6 +51,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     CdkDragHandle,
     SortMenu,
     MiniCalendar,
+    ProjectIcon,
+    NewProjectDialog,
   ],
   template: `
     <aside
@@ -56,110 +68,123 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         [title]="sidebarState.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
         (click)="sidebarState.toggle()"
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
+        <!-- A panel icon: the left column is the sidebar, the arrow says which way it will move. -->
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+          <path d="M7.5 3.5v13" />
           @if (sidebarState.collapsed()) {
-            <path d="m6 3 5 5-5 5" />
+            <path d="m11 8 2 2-2 2" />
           } @else {
-            <path d="m10 3-5 5 5 5" />
+            <path d="m13 8-2 2 2 2" />
           }
         </svg>
       </button>
       <nav [hidden]="sidebarState.collapsed()">
-        <div class="section-heading">
-          <button
-            type="button"
-            class="group-toggle"
-            [attr.aria-expanded]="sidebarState.expandedSections().main"
-            (click)="sidebarState.toggleSection('main')"
+        <!-- Dashboard is pinned first: it is not part of the reorderable list below. -->
+        <div class="nav-row pinned">
+          <a
+            routerLink="/dashboard"
+            [class.active]="activeSection() === 'dashboard'"
+            [attr.aria-current]="activeSection() === 'dashboard' ? 'page' : null"
           >
-            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="m4 6 4 4 4-4" />
-            </svg>
-            <h2>Main</h2>
-          </button>
-          <app-sort-menu
-            class="sort-controls"
-            label="Sort Main"
-            [compact]="true"
-            [directional]="false"
-            [options]="sortOptions"
-            [value]="sortMode('main')"
-            (changed)="setSortMode('main', $event.value)"
-          />
+            <ng-container
+              *ngTemplateOutlet="navIcon; context: { icon: 'dashboard' }"
+            ></ng-container>
+            <span>Dashboard</span>
+          </a>
         </div>
-        @if (sidebarState.expandedSections().main) {
-          <div
-            class="nav-list"
-            data-section="main"
-            cdkDropList
-            cdkDropListLockAxis="y"
-            [cdkDropListDisabled]="sortMode('main') !== 'custom'"
-            (cdkDropListDropped)="dropItems('main', $event)"
-          >
-            @for (item of mainItems(); track item.id) {
-              <div
-                class="nav-row"
-                cdkDrag
-                [cdkDragData]="item.id"
-                [cdkDragDisabled]="sortMode('main') !== 'custom'"
-                (keydown.alt.arrowup)="moveByKey($event, 'main', $index, $index - 1)"
-                (keydown.alt.arrowdown)="moveByKey($event, 'main', $index, $index + 1)"
+        <div
+          class="nav-list"
+          data-section="main"
+          cdkDropList
+          cdkDropListLockAxis="y"
+          [cdkDropListDisabled]="sortMode('main') !== 'custom'"
+          (cdkDropListDropped)="dropItems('main', $event)"
+        >
+          @for (item of mainItems(); track item.id) {
+            <div
+              class="nav-row"
+              cdkDrag
+              [cdkDragData]="item.id"
+              [cdkDragDisabled]="sortMode('main') !== 'custom'"
+              (keydown.alt.arrowup)="moveByKey($event, 'main', $index, $index - 1)"
+              (keydown.alt.arrowdown)="moveByKey($event, 'main', $index, $index + 1)"
+            >
+              <a
+                [routerLink]="item.path"
+                [queryParams]="item.query"
+                [class.active]="activeSection() === item.id"
+                [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+                [attr.aria-keyshortcuts]="
+                  sortMode('main') === 'custom' ? 'Alt+ArrowUp Alt+ArrowDown' : null
+                "
+                (click)="markAccessed('main', item.id)"
               >
-                <a
-                  [routerLink]="item.path"
-                  [queryParams]="item.query"
-                  [class.active]="activeSection() === item.id"
-                  [attr.aria-current]="activeSection() === item.id ? 'page' : null"
-                  [attr.aria-keyshortcuts]="
-                    sortMode('main') === 'custom' ? 'Alt+ArrowUp Alt+ArrowDown' : null
+                <ng-container
+                  *ngTemplateOutlet="navIcon; context: { icon: item.icon }"
+                ></ng-container>
+                <span>{{ item.label }}</span>
+              </a>
+              @if (item.id === 'projects') {
+                <button
+                  type="button"
+                  class="row-action"
+                  aria-label="New project"
+                  [title]="
+                    projects.atProjectLimit()
+                      ? 'Project limit reached: archive one to add another'
+                      : 'New project'
                   "
-                  (click)="markAccessed('main', item.id)"
+                  [disabled]="projects.atProjectLimit()"
+                  (click)="projects.creating.set(true)"
                 >
-                  <ng-container
-                    *ngTemplateOutlet="navIcon; context: { icon: item.icon }"
-                  ></ng-container>
-                  <span>{{ item.label }}</span>
-                </a>
-                @if (sortMode('main') === 'custom') {
-                  <span
-                    class="drag-handle"
-                    cdkDragHandle
-                    aria-hidden="true"
-                    title="Drag to reorder"
-                  >
-                    <ng-container *ngTemplateOutlet="dragIcon"></ng-container>
-                  </span>
-                }
-              </div>
-            }
-          </div>
-        }
-
-        <div class="section-heading">
-          <button
-            type="button"
-            class="group-toggle"
-            [attr.aria-expanded]="sidebarState.expandedSections().filters"
-            (click)="sidebarState.toggleSection('filters')"
-          >
-            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="m4 6 4 4 4-4" />
-            </svg>
-            <h2>Filters</h2>
-          </button>
-          <app-sort-menu
-            class="sort-controls"
-            label="Sort Filters"
-            [compact]="true"
-            [directional]="false"
-            [options]="sortOptions"
-            [value]="sortMode('filters')"
-            (changed)="setSortMode('filters', $event.value)"
-          />
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                </button>
+              }
+              @if (item.id === 'tasks' || item.id === 'inbox') {
+                <!-- Inbox adds to the Inbox; Tasks adds to the project on screen, if any. -->
+                <button
+                  type="button"
+                  class="row-action"
+                  [attr.aria-label]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
+                  [title]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
+                  (click)="
+                    tasksStore.creating.set({
+                      projectId: item.id === 'tasks' ? openProjectId() : null,
+                    })
+                  "
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                </button>
+              }
+              @if (sortMode('main') === 'custom') {
+                <span class="drag-handle" cdkDragHandle aria-hidden="true" title="Drag to reorder">
+                  <ng-container *ngTemplateOutlet="dragIcon"></ng-container>
+                </span>
+              }
+            </div>
+          }
         </div>
-        @if (sidebarState.expandedSections().filters) {
+
+        <!-- Priorities, Labels and Statuses sit behind "More" to keep the sidebar short. -->
+        <button
+          type="button"
+          class="more-toggle"
+          aria-controls="sidebar-more-list"
+          [class.has-active]="filterActive()"
+          [attr.aria-expanded]="moreOpen()"
+          (click)="toggleMore()"
+        >
+          <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'more' }"></ng-container>
+          <span>More</span>
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        </button>
+        @if (moreOpen()) {
           <div
-            class="nav-list"
+            id="sidebar-more-list"
+            class="nav-list more-list"
             data-section="filters"
             cdkDropList
             cdkDropListLockAxis="y"
@@ -204,7 +229,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
           </div>
         }
 
-        <div class="section-heading favorites-heading">
+        <div class="section-heading">
           <button
             type="button"
             class="group-toggle"
@@ -214,11 +239,11 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
               <path d="m4 6 4 4 4-4" />
             </svg>
-            <h2>Favorite projects</h2>
+            <h2>Favorite Projects</h2>
           </button>
           <app-sort-menu
             class="sort-controls"
-            label="Sort Favorite projects"
+            label="Sort Favorite Projects"
             [compact]="true"
             [directional]="false"
             [options]="sortOptions"
@@ -258,7 +283,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                     "
                     (click)="markFavoriteAccessed(project.projectId)"
                   >
-                    <span class="dot" [style.background]="project.color ?? null"></span>
+                    <app-project-icon [icon]="project.icon" [color]="project.color" />
                     <span>{{ project.name }}</span>
                   </a>
                   @if (sortMode('favorites') === 'custom') {
@@ -279,17 +304,116 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
           }
         }
 
-        <!-- Below Favorite projects, with room between them. -->
-        <app-mini-calendar
-          class="sidebar-calendar"
-          (dateSelected)="openTasksForDate($event)"
-          (addTask)="addTaskForDate($event)"
-        />
+        <div class="calendar-block">
+          <app-mini-calendar
+            (dateSelected)="openTasksForDate($event)"
+            (addTask)="addTaskForDate($event)"
+          />
+        </div>
+
+        <!-- Archive sits under the calendar: everything archived, in one place. -->
+        <div class="nav-row archive-row">
+          <a
+            routerLink="/archive"
+            [class.active]="activeSection() === 'archive'"
+            [attr.aria-current]="activeSection() === 'archive' ? 'page' : null"
+          >
+            <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"></ng-container>
+            <span>Archive</span>
+          </a>
+        </div>
       </nav>
+      @if (sidebarState.collapsed()) {
+        <div class="rail" role="navigation" aria-label="Main navigation shortcuts">
+          <a
+            class="rail-link"
+            routerLink="/dashboard"
+            [class.active]="activeSection() === 'dashboard'"
+            [attr.aria-current]="activeSection() === 'dashboard' ? 'page' : null"
+            aria-label="Dashboard"
+            title="Dashboard"
+          >
+            <ng-container
+              *ngTemplateOutlet="navIcon; context: { icon: 'dashboard' }"
+            ></ng-container>
+          </a>
+          @for (item of mainItems(); track item.id) {
+            <a
+              class="rail-link"
+              [routerLink]="item.path"
+              [queryParams]="item.query"
+              [class.active]="activeSection() === item.id"
+              [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+              [attr.aria-label]="item.label"
+              [title]="item.label"
+              (click)="markAccessed('main', item.id)"
+            >
+              <ng-container
+                *ngTemplateOutlet="navIcon; context: { icon: item.icon }"
+              ></ng-container>
+            </a>
+          }
+          <span class="rail-divider" aria-hidden="true"></span>
+          @for (item of filterItems(); track item.id) {
+            <a
+              class="rail-link"
+              [routerLink]="item.path"
+              [class.active]="activeSection() === item.id"
+              [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+              [attr.aria-label]="item.label"
+              [title]="item.label"
+              (click)="markAccessed('filters', item.id)"
+            >
+              <ng-container
+                *ngTemplateOutlet="navIcon; context: { icon: item.icon }"
+              ></ng-container>
+            </a>
+          }
+          @if (orderedFavorites().length) {
+            <span class="rail-divider" aria-hidden="true"></span>
+            @for (project of orderedFavorites(); track project.projectId) {
+              <a
+                class="rail-link"
+                [routerLink]="['/home']"
+                [queryParams]="{ tab: 'tasks', project: project.projectId }"
+                [class.active]="favoriteIsActive(project.projectId)"
+                [attr.aria-current]="favoriteIsActive(project.projectId) ? 'page' : null"
+                [attr.aria-label]="project.name"
+                [title]="project.name"
+                (click)="markFavoriteAccessed(project.projectId)"
+              >
+                <app-project-icon [icon]="project.icon" [color]="project.color" />
+              </a>
+            }
+          }
+          <span class="rail-divider" aria-hidden="true"></span>
+          <a
+            class="rail-link"
+            routerLink="/archive"
+            [class.active]="activeSection() === 'archive'"
+            [attr.aria-current]="activeSection() === 'archive' ? 'page' : null"
+            aria-label="Archive"
+            title="Archive"
+          >
+            <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"></ng-container>
+          </a>
+        </div>
+      }
     </aside>
+    @if (projects.creating()) {
+      <app-new-project-dialog animate.leave="dialog-host-leave" />
+    }
     <ng-template #navIcon let-icon="icon">
       <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true">
         @switch (icon) {
+          @case ('more') {
+            <circle cx="5" cy="10" r="1.25" />
+            <circle cx="10" cy="10" r="1.25" />
+            <circle cx="15" cy="10" r="1.25" />
+          }
+          @case ('dashboard') {
+            <path d="m2.5 9 7.5-6 7.5 6v8.5h-5v-5h-5v5h-5V9Z" />
+          }
           @case ('inbox') {
             <path d="M3 5h14l1 10H2L3 5Z" />
             <path d="M2.5 11h4l1.5 2h4l1.5-2h4" />
@@ -312,6 +436,10 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
           @case ('statuses') {
             <rect x="3" y="3" width="14" height="14" rx="2" />
             <path d="M7 7h6m-6 3h6m-6 3h3" />
+          }
+          @case ('archive') {
+            <rect x="2.5" y="3.5" width="15" height="4" rx="1" />
+            <path d="M4 7.5v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8M8.5 11h3" />
           }
         }
       </svg>
@@ -338,8 +466,14 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       display: flex;
       height: 100dvh;
       flex-direction: column;
+      overflow-x: hidden;
       overflow-y: auto;
-      padding: 1.25rem 0.75rem;
+      /* No visible scrollbar; on short screens the sidebar still scrolls with the wheel or touch. */
+      scrollbar-width: none;
+      padding: 0.75rem 0.75rem 1.25rem;
+      &::-webkit-scrollbar {
+        display: none;
+      }
       border-right: 1px solid var(--divider);
       background: var(--theme-surface);
     }
@@ -351,9 +485,10 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       display: grid;
       flex: 0 0 auto;
       place-items: center;
-      width: 2rem;
-      height: 2rem;
-      margin: 0 0 0.5rem auto;
+      width: 2.25rem;
+      height: 2.25rem;
+      /* Lines its icon up with the nav icons below it. */
+      margin: 0 0 0.75rem 0.0625rem;
       padding: 0;
       border: 0;
       border-radius: 0.375rem;
@@ -369,8 +504,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         outline-offset: 1px;
       }
       svg {
-        width: 1rem;
-        height: 1rem;
+        width: 1.125rem;
+        height: 1.125rem;
         fill: none;
         stroke: currentColor;
         stroke-linecap: round;
@@ -380,8 +515,12 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     }
     .sidebar.collapsed .collapse-toggle {
       margin-inline: 0;
+      margin-bottom: 0.5rem;
     }
     nav {
+      /* Keeps the open width while the column animates, so labels don't wrap mid-slide. */
+      min-width: calc(var(--sidebar-width) - 1.5rem - 1px);
+      animation: sidebar-content-in var(--duration-slow) var(--ease-out);
       display: flex;
       flex-direction: column;
       gap: 0.125rem;
@@ -395,13 +534,12 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       color: var(--ink-muted);
       font-size: var(--text-xs);
       font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
     h2:first-child {
       margin-top: 0;
     }
     .section-heading {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -426,11 +564,12 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       h2 {
         margin: 0;
         padding: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         color: var(--ink-muted);
         font-size: var(--text-xs);
         font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
       }
       &:hover h2 {
         color: var(--ink);
@@ -455,7 +594,13 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       transform: rotate(-90deg);
     }
     .sort-controls {
+      /* Floats over the heading's right edge so the hidden menu doesn't squeeze the title. */
+      position: absolute;
+      top: 50%;
+      right: 0.25rem;
       display: flex;
+      transform: translateY(-50%);
+      background: var(--theme-surface);
       opacity: 0;
       transition: opacity var(--duration-fast) var(--ease-out);
       .section-heading:hover &,
@@ -487,6 +632,47 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       flex-direction: column;
       gap: 0.125rem;
     }
+    .more-toggle {
+      display: flex;
+      width: 100%;
+      min-height: 2rem;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.125rem;
+      padding: 0.375rem 0.625rem;
+      border: 0;
+      border-radius: 0.375rem;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--text-sm);
+      text-align: left;
+      cursor: pointer;
+      &:hover {
+        background: var(--active-bg);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 1px;
+      }
+      .chevron {
+        margin-left: auto;
+      }
+      &[aria-expanded='false'] .chevron {
+        transform: rotate(-90deg);
+      }
+      /* Closed while one of its pages is open: mark it so the user can see where they are. */
+      &.has-active[aria-expanded='false'] {
+        background: var(--active-bg);
+      }
+    }
+    .more-list {
+      padding-left: 1rem;
+    }
+    /* Lines up with the rows below, which keep room for a drag handle on the right. */
+    .pinned {
+      margin-right: 1.5rem;
+    }
     .nav-row {
       display: flex;
       min-width: 0;
@@ -494,6 +680,54 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       > a {
         flex: 1;
         min-width: 0;
+      }
+    }
+    /* The + on the Projects row: shown on hover or keyboard focus, just left of the drag handle. */
+    .nav-row {
+      position: relative;
+    }
+    .row-action {
+      position: absolute;
+      top: 50%;
+      right: 1.875rem;
+      display: grid;
+      place-items: center;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin-top: -0.75rem;
+      padding: 0;
+      border: 0;
+      border-radius: 0.375rem;
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      opacity: 0;
+      .nav-row:hover &,
+      .nav-row:focus-within & {
+        opacity: 1;
+      }
+      &:hover {
+        background: var(--hover-bg);
+        color: var(--ink);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 1px;
+      }
+      &:disabled {
+        cursor: not-allowed;
+        .nav-row:hover &,
+        .nav-row:focus-within & {
+          opacity: 0.4;
+        }
+      }
+      svg {
+        width: 0.875rem;
+        height: 0.875rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-width: 1.75;
       }
     }
     .drag-handle {
@@ -521,24 +755,49 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       stroke-linejoin: round;
       stroke-width: 1.5;
     }
-    .favorites-heading {
-      margin-top: 1rem;
+    .rail {
+      animation: sidebar-content-in var(--duration-slow) var(--ease-out);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
     }
-    .sidebar-calendar {
-      display: block;
-      margin-top: 1.5rem;
+    .rail-link {
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      min-height: 0;
+      padding: 0;
+      color: var(--ink-muted);
+      &:hover,
+      &.active {
+        color: var(--ink);
+      }
+      .nav-icon,
+      app-project-icon {
+        width: 1.125rem;
+        height: 1.125rem;
+      }
+    }
+    .rail-divider {
+      width: 1.25rem;
+      margin: 0.375rem 0;
+      border-top: 1px solid var(--divider);
+    }
+    .calendar-block {
+      margin-top: 1rem;
+      padding: 1rem 0.625rem 0;
+      border-top: 1px solid var(--divider);
+    }
+    .archive-row {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--divider);
     }
     .favorite {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-    .dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      flex: 0 0 auto;
-      border-radius: 50%;
-      background: var(--ink-muted);
     }
     .empty,
     .error {
@@ -550,7 +809,21 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     .error {
       color: var(--error);
     }
+    @keyframes sidebar-content-in {
+      from {
+        opacity: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      nav,
+      .rail {
+        animation: none;
+      }
+    }
     @media (max-width: 760px) {
+      nav {
+        min-width: 0;
+      }
       .sidebar {
         position: relative;
         height: auto;
@@ -566,6 +839,16 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
       .sidebar.collapsed .collapse-toggle {
         margin-left: 0;
       }
+      .rail {
+        flex-flow: row wrap;
+      }
+      .rail-divider {
+        width: 0;
+        height: 1.25rem;
+        margin: 0 0.375rem;
+        border-top: 0;
+        border-left: 1px solid var(--divider);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -574,7 +857,7 @@ export class NavigationSidebar {
   protected readonly sortOptions = SORT_OPTIONS;
 
   private readonly router = inject(Router);
-  private readonly tasksStore = inject(TasksStore);
+  protected readonly tasksStore = inject(TasksStore);
   protected readonly sidebarState = inject(NavigationSidebarState);
   protected readonly projects = inject(ProjectsStore);
   private readonly projectService = inject(ProjectService);
@@ -636,6 +919,8 @@ export class NavigationSidebar {
     if (path[0] === 'priorities' || path[0] === 'labels' || path[0] === 'statuses') {
       return path[0];
     }
+    if (path[0] === 'dashboard') return 'dashboard';
+    if (path[0] === 'archive') return 'archive';
     if (path[0] === 'settings') return path[1] ?? 'profile';
     if (path[0] !== 'home') return '';
     const section = tree.queryParams['tab'];
@@ -643,7 +928,29 @@ export class NavigationSidebar {
     return typeof section === 'string' && sections.includes(section) ? section : 'inbox';
   });
 
+  /** The project the Tasks page is showing, so its "+" adds there; null elsewhere. */
+  protected readonly openProjectId = computed(() => {
+    if (this.activeSection() !== 'tasks') return null;
+    const id = Number(this.router.parseUrl(this.url()).queryParams['project']);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+
+  protected readonly filterActive = computed(() =>
+    this.filterNavigationItems.some((item) => item.id === this.activeSection()),
+  );
+  protected readonly moreOpen = computed(() => this.sidebarState.expandedSections().filters);
+
+  protected toggleMore(): void {
+    this.sidebarState.toggleSection('filters');
+  }
+
   constructor() {
+    // Opening a page that lives under More opens More, so the current page is always in view.
+    effect(() => {
+      if (this.filterActive() && !untracked(this.moreOpen)) {
+        untracked(() => this.sidebarState.toggleSection('filters'));
+      }
+    });
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),

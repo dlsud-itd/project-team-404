@@ -75,7 +75,7 @@ describe('AppShell', () => {
       expect(el('header.topbar')).toBeTruthy();
       expect(el('app-navigation-sidebar')).toBeTruthy();
       expect(el('.page-content')).toBeTruthy();
-      expect(el('a.home-icon')?.getAttribute('href')).toBe('/dashboard');
+      expect(el('.sidebar a[href="/dashboard"]')?.textContent?.trim()).toBe('Dashboard');
     },
   );
 
@@ -92,15 +92,31 @@ describe('AppShell', () => {
     await open('/projects/10/tasks');
 
     expect(el('[role="tablist"]')).toBeNull();
-    expect(
-      [...page().querySelectorAll('.sidebar a')].map((link) => link.textContent?.trim()),
-    ).toEqual(['Inbox', 'Tasks', 'Projects', 'Priorities', 'Labels', 'Statuses']);
+    const sidebarLinks = () =>
+      [...page().querySelectorAll('.sidebar a')].map((link) => link.textContent?.trim());
+    // Priorities, Labels and Statuses wait behind a closed "More".
+    // Archive sits on its own under the calendar.
+    expect(sidebarLinks()).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Archive']);
+    const more = el<HTMLButtonElement>('.more-toggle')!;
+    expect(more.textContent?.trim()).toBe('More');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
 
-    el<HTMLButtonElement>('.focus-trigger')!.click();
+    more.click();
     await settle();
-    expect(
-      [...page().querySelectorAll('.focus-card strong')].map((label) => label.textContent),
-    ).toEqual(['Today', 'Upcoming', 'Overdue', 'Completed']);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(sidebarLinks()).toEqual([
+      'Dashboard',
+      'Inbox',
+      'Tasks',
+      'Projects',
+      'Priorities',
+      'Labels',
+      'Statuses',
+      'Archive',
+    ]);
+
+    // Today, Upcoming, Overdue and Completed open from the Dashboard, not a Focus menu.
+    expect(el('.focus-trigger')).toBeNull();
   });
 
   it('can collapse and expand the persistent navigation', async () => {
@@ -111,11 +127,18 @@ describe('AppShell', () => {
 
     expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(true);
     expect(el('button[aria-label="Expand sidebar"]')).toBeTruthy();
+    // Collapsed, the sidebar keeps an icon for each destination.
+    expect(
+      [...page().querySelectorAll('.rail .rail-link')]
+        .slice(0, 7)
+        .map((link) => link.getAttribute('aria-label')),
+    ).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Priorities', 'Labels', 'Statuses']);
 
     el<HTMLButtonElement>('.collapse-toggle')!.click();
     await settle();
 
     expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(false);
+    expect(el('.rail')).toBeNull();
   });
 
   it.each(['/projects/10/tasks', '/projects/10/edit', '/settings/profile'])(

@@ -84,7 +84,7 @@
             <section class="group" [attr.aria-label]="groupName(group)">
               <div class="row group-row" (click)="addAt($event, group)">
                 <h4 class="group-label">
-                  <span class="swatch" [style.background]="group.projectColor"></span>
+                  <app-project-icon [icon]="groupIcon(group)" [color]="group.projectColor" />
                   <span class="group-name">{{ groupName(group) }}</span>
                   <span class="count">
                     {{ group.bars.length }}

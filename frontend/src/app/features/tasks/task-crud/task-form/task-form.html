@@ -1,8 +1,20 @@
 <div class="page" [attr.role]="dialog ? null : 'main'">
   @if (dialog) {
-    <h2 id="new-task-title" class="dialog-title">
-      {{ mode === 'create' ? 'New task' : 'Edit task' }}
-    </h2>
+    <header class="dialog-head">
+      <h2 id="new-task-title" class="dialog-title">
+        {{ mode === 'create' ? 'New task' : 'Edit task' }}
+      </h2>
+      <button
+        type="button"
+        class="close"
+        aria-label="Close"
+        title="Close"
+        [disabled]="submitting()"
+        (click)="cancel()"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </header>
   } @else {
     <a class="back" [routerLink]="listUrl">← Tasks</a>
     <h1>{{ mode === 'create' ? 'New task' : 'Edit task' }}</h1>
@@ -63,45 +75,49 @@
             [updatedAt]="task.updatedAt ?? null"
           />
         }
-        <div class="field">
-          <div class="label-row">
-            <label for="task-title">Title</label>
-            <span class="count" [class.over]="form.controls.title.value.trim().length > titleMax">
-              {{ form.controls.title.value.trim().length }}/{{ titleMax }}
-            </span>
-          </div>
+        <!-- What the task is: a large title, then an optional note. -->
+        <div class="basics">
+          <label for="task-title" class="visually-hidden">Title</label>
           <input
             id="task-title"
+            class="title-input"
             type="text"
             formControlName="title"
             autocomplete="off"
-            placeholder="e.g. Study ILT Module 4"
+            placeholder="Task name, e.g. Study ILT Module 4"
             [attr.aria-invalid]="!!fieldError('title')"
             aria-describedby="task-title-status"
             (input)="clearServerError('title')"
           />
-          <p id="task-title-status" class="field-message" aria-live="polite">
-            {{ fieldError('title') }}
-          </p>
-        </div>
-
-        <div class="field">
-          <label for="task-description">Description <span>(optional)</span></label>
+          <label for="task-description" class="visually-hidden">Description (optional)</label>
           <textarea
             id="task-description"
+            class="description-input"
             formControlName="description"
-            rows="3"
-            placeholder="Notes, links or steps"
+            rows="2"
+            placeholder="Add a description (optional)"
             [attr.aria-invalid]="!!fieldError('description')"
             aria-describedby="task-description-status"
             (input)="clearServerError('description')"
           ></textarea>
+        </div>
+        <div class="basics-status">
+          <p id="task-title-status" class="field-message" aria-live="polite">
+            {{ fieldError('title') }}
+          </p>
           <p id="task-description-status" class="field-message" aria-live="polite">
             {{ fieldError('description') }}
           </p>
+          <!-- The count only appears near the limit, where it helps. -->
+          @if (form.controls.title.value.trim().length > titleMax - 40) {
+            <span class="count" [class.over]="form.controls.title.value.trim().length > titleMax">
+              {{ form.controls.title.value.trim().length }}/{{ titleMax }}
+            </span>
+          }
         </div>
 
-        <div class="row">
+        <!-- Where it goes and how it's tracked, side by side. -->
+        <div class="row props">
           <app-choice-menu
             fieldId="task-priority"
             label="Priority"
@@ -121,132 +137,29 @@
             [disabled]="archived()"
             (changed)="setProject($event)"
           />
-        </div>
 
-        <div class="field">
-          <app-choice-menu
-            fieldId="task-status"
-            label="Status"
-            [options]="statusChoices()"
-            [value]="form.controls.statusId.value?.toString() ?? ''"
-            [hint]="statusesLoading() ? 'Loading statuses…' : null"
-            [error]="statusesError() ?? fieldError('statusId')"
-            [disabled]="archived()"
-            (opened)="loadStatuses()"
-            (changed)="setStatus($event)"
-          />
-          @if (statusesError()) {
-            <button type="button" class="retry-status" (click)="loadStatuses()">
-              Try loading statuses again
-            </button>
-          }
-        </div>
-
-        <section class="field" aria-labelledby="task-labels-heading">
-          <div class="label-row">
-            <h2 id="task-labels-heading">Labels</h2>
-            <a routerLink="/labels">Manage labels</a>
-          </div>
-          @if (labelsError(); as message) {
-            <p class="field-message" role="alert">
-              {{ message }}
-              <button type="button" class="retry-labels" (click)="loadLabels()">Try again</button>
-            </p>
-          } @else {
-            <div class="selected-labels" aria-label="Selected labels">
-              @for (label of selectedLabels(); track label.labelId) {
-                <span class="selected-label">
-                  {{ label.name }}
-                  <button
-                    type="button"
-                    [disabled]="archived() || submitting()"
-                    [attr.aria-label]="'Remove label ' + label.name"
-                    (click)="removeLabel(label.labelId)"
-                  >
-                    <span aria-hidden="true">×</span>
-                  </button>
-                </span>
-              }
-              @for (label of archivedLabels(); track label.labelId) {
-                <span class="selected-label archived" [attr.title]="label.name + ' is archived'">
-                  {{ label.name }} <span class="visually-hidden">(archived)</span>
-                </span>
-              }
-              @if (selectedLabels().length === 0 && archivedLabels().length === 0) {
-                <span class="empty-labels">No labels selected</span>
-              }
-            </div>
-
-            <div #labelPickerWrap class="label-picker-wrap">
-              <button
-                type="button"
-                class="label-picker-trigger"
-                [attr.aria-expanded]="labelPickerOpen()"
-                aria-controls="task-label-picker"
-                [disabled]="archived() || submitting()"
-                (click)="toggleLabelPicker()"
-              >
-                + Add labels
+          <div class="status-field">
+            <app-choice-menu
+              fieldId="task-status"
+              label="Status"
+              [options]="statusChoices()"
+              [value]="form.controls.statusId.value?.toString() ?? ''"
+              [hint]="statusesLoading() ? 'Loading statuses…' : null"
+              [error]="statusesError() ?? fieldError('statusId')"
+              [disabled]="archived()"
+              (opened)="loadStatuses()"
+              (changed)="setStatus($event)"
+            />
+            @if (statusesError()) {
+              <button type="button" class="retry-status" (click)="loadStatuses()">
+                Try loading statuses again
               </button>
-              @if (labelPickerOpen()) {
-                <div
-                  id="task-label-picker"
-                  class="label-picker"
-                  role="dialog"
-                  aria-label="Add labels"
-                >
-                  <input
-                    id="task-label-search"
-                    type="search"
-                    autocomplete="off"
-                    placeholder="Type a label"
-                    aria-label="Search labels"
-                    [value]="labelSearch()"
-                    (input)="searchLabels($event)"
-                  />
-                  <div class="label-picker-results" role="group" aria-label="Available labels">
-                    @for (label of filteredLabels(); track label.labelId) {
-                      <label class="label-option">
-                        <input
-                          type="checkbox"
-                          [checked]="isLabelSelected(label.labelId)"
-                          [disabled]="archived() || submitting()"
-                          (change)="toggleLabel(label.labelId, $event)"
-                        />
-                        <span class="tag-icon" aria-hidden="true"></span>
-                        <span>{{ label.name }}</span>
-                      </label>
-                    } @empty {
-                      @if (labelSearch().trim()) {
-                        <p class="empty-labels">Label not found</p>
-                      } @else {
-                        <p class="empty-labels">No labels yet</p>
-                      }
-                    }
-                  </div>
-                  @if (canCreateLabel()) {
-                    <button
-                      type="button"
-                      class="create-label"
-                      [disabled]="creatingLabel()"
-                      (click)="createLabel()"
-                    >
-                      {{
-                        creatingLabel() ? 'Creating…' : '+ Create "' + labelSearch().trim() + '"'
-                      }}
-                    </button>
-                  }
-                  @if (labelCreateError(); as message) {
-                    <p class="field-message" role="alert">{{ message }}</p>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </section>
+            }
+          </div>
+        </div>
 
         <section class="schedule" aria-labelledby="task-schedule-heading">
-          <h2 id="task-schedule-heading">Dates</h2>
+          <h2 id="task-schedule-heading" class="visually-hidden">Dates</h2>
           <div class="row">
             <app-date-picker
               fieldId="task-scheduled-date"
@@ -286,6 +199,13 @@
             (edited)="recurrenceEdited()"
           />
         </section>
+
+        <!-- Labels: one compact row of chips and an Add button. -->
+        <app-task-labels-field
+          [control]="form.controls.labelIds"
+          [taskLabels]="task()?.labels ?? []"
+          [disabled]="archived() || submitting()"
+        />
 
         <div class="actions">
           @if (mode === 'edit' && task(); as task) {

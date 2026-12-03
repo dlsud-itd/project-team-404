@@ -269,7 +269,6 @@ describe('AllTasks', () => {
     taskMenuItem('Edit')!.click();
     render();
 
-    http.expectOne(LABELS_URL).flush([]);
     expect(doc('[role="dialog"] #new-task-title')?.textContent?.trim()).toBe('Edit task');
     http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush([]);
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
@@ -282,6 +281,9 @@ describe('AllTasks', () => {
       listedTask.done,
     );
     http.expectOne(`${TASKS_URL}/${listedTask.id}`).flush(asApiTask(taskToEdit));
+    render();
+    // The labels field loads its list once the edit form shows.
+    http.expectOne(LABELS_URL).flush([]);
     render();
     const titleInput = doc<HTMLInputElement>('[role="dialog"] #task-title')!;
     expect(titleInput.value).toBe(listedTask.title);

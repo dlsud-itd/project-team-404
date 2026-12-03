@@ -30,6 +30,7 @@ import {
   type SortOption,
 } from '../../tasks/task-organization/components/sort-menu/sort-menu';
 import { DashboardStore } from '../dashboard.store';
+import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import { sortDashboardProjects } from './sort-dashboard-projects.util';
 
 const SORT_OPTIONS: readonly SortOption[] = DASHBOARD_PROJECT_SORT_FIELDS;
@@ -40,7 +41,7 @@ const SORT_OPTIONS: readonly SortOption[] = DASHBOARD_PROJECT_SORT_FIELDS;
  */
 @Component({
   selector: 'app-project-list',
-  imports: [ViewAllLink, RouterLink, SortMenu, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [ViewAllLink, RouterLink, SortMenu, CdkDropList, CdkDrag, CdkDragHandle, ProjectIcon],
   template: `
     <section class="card" aria-labelledby="projects-heading">
       <header class="head">
@@ -108,7 +109,11 @@ const SORT_OPTIONS: readonly SortOption[] = DASHBOARD_PROJECT_SORT_FIELDS;
               [attr.aria-keyshortcuts]="sort() === 'custom' ? 'Alt+ArrowUp Alt+ArrowDown' : null"
               (click)="toggle(project.projectId)"
             >
-              <span class="dot" [style.background]="project.color ?? null"></span>
+              <app-project-icon
+                class="project-icon"
+                [icon]="project.icon"
+                [color]="project.color"
+              />
               <span class="name">{{ project.name }}</span>
               <span class="count">{{ store.projectCounts().get(project.projectId) ?? 0 }}</span>
             </button>
@@ -233,14 +238,9 @@ const SORT_OPTIONS: readonly SortOption[] = DASHBOARD_PROJECT_SORT_FIELDS;
     .project:focus-within .handle {
       opacity: 1;
     }
-    /* A project's color only ever shows as this dot. */
-    .dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      margin: 0 0.25rem;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: var(--ink-muted);
+    /* The project's icon, drawn in its color. */
+    .project-icon {
+      margin: 0 0.125rem;
     }
     .name {
       flex: 1;

@@ -209,6 +209,7 @@ describe('SearchService', () => {
         id: 5,
         name: 'Home',
         color: '#2563EB',
+        icon: null,
         inDescription: true,
         snippet: 'milk run',
         isArchived: false,

@@ -4,19 +4,21 @@ import type { ProjectError, ProjectField } from '../../shared/types/project.type
 
 const GENERIC = 'Something went wrong. Please try again.';
 const NOT_FOUND = 'Project not found.';
-const FIELDS: readonly ProjectField[] = ['name', 'description', 'color'];
+const FIELDS: readonly ProjectField[] = ['name', 'description', 'color', 'icon'];
 
 /** What to show for a field the server rejected; the server's own wording is Zod's. */
 const FIELD_MESSAGES: Record<ProjectField, string> = {
   name: 'Enter a project name of 150 characters or fewer.',
   description: 'Use 500 characters or fewer.',
   color: 'Pick one of the colors shown.',
+  icon: 'Pick one of the icons shown.',
 };
 
 /** Picks the form field a 400 message is about, e.g. "Project name cannot be empty" → name. */
 function fieldFor(message: string): ProjectField | undefined {
   if (/description/i.test(message)) return 'description';
   if (/colou?r/i.test(message)) return 'color';
+  if (/icon/i.test(message)) return 'icon';
   if (/name/i.test(message)) return 'name';
   return undefined;
 }

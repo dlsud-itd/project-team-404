@@ -23,30 +23,41 @@ import { ProjectOrganizationService } from '../../../project-organization/servic
 import { ProjectsStore } from '../../../shared/state/projects.store';
 import type { Project } from '../../../shared/types/project.types';
 import { projectPermissions } from '../../utils/project-permissions.util';
+import { ProjectIcon } from '../../../shared/components/project-icon/project-icon';
 
 /**
- * One project on the Projects page: its name (with its color as a small dot), a favorite star,
+ * One project on the Projects page: its name (with its icon in its color), a favorite star,
  * and a ⋯ menu with Edit, "Set as default project" and Archive. Projects are deleted for good
  * only from the Archive page.
  */
 @Component({
   selector: 'app-project-card',
-  imports: [CdkMenuTrigger, CdkMenu, CdkMenuItem, ConfirmDialog, CreatedUpdatedTimestamps],
+  imports: [
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
+    ConfirmDialog,
+    CreatedUpdatedTimestamps,
+    ProjectIcon,
+  ],
   template: `
-    <article class="card" [class.inbox]="project().isInbox" [class.default-entry]="defaultEntry()">
-      <span class="dot" [style.background]="project().color ?? null" aria-hidden="true"></span>
+    <article class="card" [class.inbox]="project().isInbox">
+      <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
 
       <div class="body">
         <h3 class="name">
-          {{ project().name }}
+          <span class="name-text" [title]="project().name">{{ project().name }}</span>
+          @if (isDefault()) {
+            <span class="tag" title="New tasks go here">Default</span>
+          }
         </h3>
         @if (project().description; as description) {
-          <p class="description">{{ description }}</p>
+          <p class="description" [title]="description">{{ description }}</p>
         }
         @if (!project().isInbox) {
           <app-created-updated-timestamps
-            [createdAt]="project().createdAt ?? null"
-            [updatedAt]="project().updatedAt ?? null"
+            class="updated"
+            [updatedAt]="project().updatedAt ?? project().createdAt ?? null"
           />
         }
       </div>
@@ -139,7 +150,9 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
-      padding: 0.75rem 0.75rem 0.75rem 1rem;
+      box-sizing: border-box;
+      height: 100%;
+      padding: 0.875rem 0.625rem 0.875rem 1rem;
       border-radius: 0.5rem;
       background: var(--theme-surface);
       color: var(--theme-text);
@@ -153,38 +166,54 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       box-shadow: inset 0 0 0 1px var(--divider);
       background: transparent;
     }
-    .default-entry {
-      background: var(--theme-surface);
-      box-shadow: var(--elevation-1);
-    }
-    /* A project's color only ever shows as this dot. */
-    .dot {
+    /* The project's icon, drawn in its color. */
+    .project-icon {
       flex-shrink: 0;
-      width: 0.625rem;
-      height: 0.625rem;
-      margin-top: 0.375rem;
-      border-radius: 50%;
-      background: var(--ink-muted);
+      width: 1.125rem;
+      height: 1.125rem;
+      margin-top: 0.3125rem;
     }
     .body {
       flex: 1;
       min-width: 0;
+      padding-top: 0.25rem;
     }
     .name {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+      min-width: 0;
       margin: 0;
       font-size: var(--text-md);
       font-weight: 600;
-      overflow-wrap: anywhere;
+    }
+    .name-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tag {
+      flex-shrink: 0;
+      padding: 0.0625rem 0.4375rem;
+      border-radius: 999px;
+      background: var(--active-bg);
+      color: var(--ink-muted);
+      font-size: var(--text-xs);
+      font-weight: 500;
     }
     .description {
+      display: -webkit-box;
       margin: 0.25rem 0 0;
+      overflow: hidden;
       color: var(--ink-muted);
       font-size: var(--text-sm);
-      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    .updated {
+      display: block;
+      margin-top: 0.5rem;
     }
     .actions {
       display: flex;
@@ -296,7 +325,6 @@ import { projectPermissions } from '../../utils/project-permissions.util';
 })
 export class ProjectCard {
   readonly project = input.required<Project>();
-  readonly defaultEntry = input(false);
 
   private readonly store = inject(ProjectsStore);
   private readonly settings = inject(SettingsStore);

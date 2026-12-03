@@ -6,6 +6,7 @@ import { environment } from '../../../../../environments/environment';
 import { SettingsStore } from '../../../settings/state/settings.store';
 import { clearSettingsCache } from '../../../settings/testing/settings-cache';
 import { DEFAULT_SETTINGS } from '../../../settings/types/user-settings.types';
+import { ProjectsStore } from '../../shared/state/projects.store';
 import type { Project } from '../../shared/types/project.types';
 import { ProjectList } from './project-list';
 import { apiProject } from '../../testing/helpers/api-project';
@@ -51,6 +52,11 @@ describe('ProjectList', () => {
       n.childNodes[0].textContent?.trim(),
     );
   const render = () => fixture.detectChanges();
+  /** The name on each card that carries the "Default" tag. */
+  const defaultNames = () =>
+    [...page.querySelectorAll('app-project-card')]
+      .filter((card) => card.querySelector('.tag')?.textContent?.trim() === 'Default')
+      .map((card) => card.querySelector('.name-text')?.textContent?.trim());
 
   function loadWith(projects: Project[]): void {
     http
@@ -94,64 +100,45 @@ describe('ProjectList', () => {
     expect(text('.description')).toContain('Organize related tasks into projects');
   });
 
-  it('shows the fallback Inbox as the Default project, then Favorites and My projects', () => {
+  it('shows Favorites, then My projects led by the Inbox, tagged as the fallback default', () => {
     loadWith([CAPSTONE, OLD, GYM, INBOX]);
 
-    expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone']);
-    expect(page.querySelector('app-project-card.inbox')).toBeNull();
-    expect(
-      page.querySelector('section[aria-labelledby="default-project-heading"] article.inbox'),
-    ).not.toBeNull();
-    expect(
-      page.querySelector(
-        'section[aria-labelledby="default-project-heading"] article.default-entry',
-      ),
-    ).not.toBeNull();
-    expect(text('#default-project-heading')).toBe('Default project');
-    expect(el('#default-project-note')).toBeNull();
+    expect(cardNames()).toEqual(['Gym', 'Inbox', 'Capstone']);
     expect(text('#favorites-heading')).toBe('Favorites');
     expect(cardNames('section[aria-labelledby="favorites-heading"]')).toEqual(['Gym']);
     expect(text('#projects-heading')).toBe('My projects');
-    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Capstone']);
+    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox', 'Capstone']);
+    expect(el('.inbox-item app-project-card article.inbox')).not.toBeNull();
+    expect(defaultNames()).toEqual(['Inbox']);
     expect(page.textContent).not.toContain('Old class');
   });
 
-  it('puts Inbox in My projects when another project is selected as default', () => {
+  it('moves the Default tag to the project chosen as default, keeping the Inbox first', () => {
     loadWith([CAPSTONE, OLD, GYM, INBOX]);
     setDefaultProject(CAPSTONE.projectId);
 
-    expect(cardNames('section[aria-labelledby="default-project-heading"]')).toEqual(['Capstone']);
-    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox']);
-    expect(
-      page.querySelector('section[aria-labelledby="default-project-heading"] .default-entry'),
-    ).not.toBeNull();
-    expect(page.querySelector('.badge')).toBeNull();
-    expect(
-      page.querySelector('section[aria-labelledby="projects-heading"] app-project-card.inbox'),
-    ).not.toBeNull();
-    expect(page.querySelectorAll('app-project-card.inbox')).toHaveLength(1);
-    expect(
-      page.querySelector(
-        'section[aria-labelledby="default-project-heading"] app-project-card.inbox',
-      ),
-    ).toBeNull();
+    expect(defaultNames()).toEqual(['Capstone']);
+    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox', 'Capstone']);
+    expect(page.querySelectorAll('app-project-card article.inbox')).toHaveLength(1);
   });
 
   it('leaves out the Favorites section when there are no favorites', () => {
     loadWith([CAPSTONE, INBOX]);
 
     expect(el('#favorites-heading')).toBeNull();
-    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Capstone']);
+    expect(cardNames('section[aria-labelledby="projects-heading"]')).toEqual(['Inbox', 'Capstone']);
   });
 
   it('opens the new-project popup from the header', () => {
     loadWith([INBOX, CAPSTONE]);
-    expect(el('app-new-project-dialog')).toBeNull();
+    const store = TestBed.inject(ProjectsStore);
+    expect(store.creating()).toBe(false);
 
     el<HTMLButtonElement>('.title-row button.new')!.click();
     render();
 
-    expect(el('app-new-project-dialog [role="dialog"]')).toBeTruthy();
+    // The sidebar shows the popup; the header only asks for it.
+    expect(store.creating()).toBe(true);
   });
 
   it('invites the user to create a project when only the Inbox exists', () => {
@@ -198,7 +185,7 @@ describe('ProjectList', () => {
 
       await goTo('/?favorites=true&archived=true&color=%232563eb');
 
-      expect(cardNames()).toEqual(['Inbox', 'Gym', 'Capstone', 'Blue notes']);
+      expect(cardNames()).toEqual(['Gym', 'Inbox', 'Capstone', 'Blue notes']);
       expect(text('#projects-heading')).toBe('My projects');
     });
 
@@ -208,9 +195,9 @@ describe('ProjectList', () => {
 
       await goTo('/?sort=name&dir=desc');
 
-      expect(cardNames()).toEqual(['Inbox', 'Zebra', 'Gym', 'Capstone', 'Blue notes']);
+      expect(cardNames()).toEqual(['Zebra', 'Gym', 'Inbox', 'Capstone', 'Blue notes']);
       expect(cardNames('section[aria-labelledby="favorites-heading"]')).toEqual(['Zebra', 'Gym']);
-      expect(page.querySelectorAll('.hover-handle')).toHaveLength(0);
+      expect(page.querySelectorAll('.item.draggable')).toHaveLength(0);
       expect(el('.hint')).toBeNull();
       expect(el('app-sort-menu .icon-trigger')?.getAttribute('aria-label')).toContain('Name');
     });
@@ -226,24 +213,25 @@ describe('ProjectList', () => {
       expect(el('button[aria-label^="Delete"]')).toBeNull();
     });
 
-    it('shows a drag handle on each reorderable project', () => {
+    it('makes each project but the Inbox draggable', () => {
       loadWith([INBOX, CAPSTONE, NOTES, GYM]);
 
-      expect(page.querySelectorAll('.item .hover-handle').length).toBe(3);
+      expect(page.querySelectorAll('.item.draggable').length).toBe(3);
+      expect(el('.inbox-item.draggable')).toBeNull();
       expect(page.querySelectorAll('app-project-card article.inbox').length).toBe(1);
     });
 
     it('moves a project with Alt+Down and saves the whole order', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
-      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[0];
+      const first = page.querySelectorAll<HTMLElement>('ul.list .item.draggable')[0];
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
       render();
 
       const req = http.expectOne(`${URL}/reorder`);
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual({ projectIds: [14, 10] });
-      expect(cardNames('ul.list')).toEqual(['Notes', 'Capstone']);
+      expect(cardNames('ul.list')).toEqual(['Inbox', 'Notes', 'Capstone']);
       req.flush({
         projects: [
           { projectId: 14, sortOrder: 0 },
@@ -256,14 +244,14 @@ describe('ProjectList', () => {
     it('puts the order back and says so when saving fails', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
-      const first = page.querySelectorAll<HTMLElement>('ul.list .item')[0];
+      const first = page.querySelectorAll<HTMLElement>('ul.list .item.draggable')[0];
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
       http
         .expectOne(`${URL}/reorder`)
         .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
       render();
 
-      expect(cardNames('ul.list')).toEqual(['Capstone', 'Notes']);
+      expect(cardNames('ul.list')).toEqual(['Inbox', 'Capstone', 'Notes']);
       expect(text('.banner-error')).toContain("Your new order wasn't saved.");
     });
   });

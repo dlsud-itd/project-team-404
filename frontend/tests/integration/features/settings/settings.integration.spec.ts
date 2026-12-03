@@ -110,7 +110,8 @@ function settings(overrides: Partial<ApiSettings> = {}): ApiSettings {
 
 const css = (family: string) => FONT_FAMILIES.find((option) => option.value === family)!.css;
 const DEFAULT_LOOK = { size: '1', family: css('system') };
-const LARGE_SERIF = { size: '1.125', family: css('serif') };
+// A saved size other than Medium is ignored: the app always uses Medium.
+const SAVED_SERIF = { size: '1', family: css('serif') };
 
 const status = (code: number, statusText = 'Error') => ({ status: code, statusText });
 
@@ -303,14 +304,14 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
 
       expectSettingsGet().flush(settings({ fontSize: 'large', fontFamily: 'serif' }));
       await settle();
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
       expect(cached()).toEqual(expect.objectContaining({ fontSize: 'large', fontFamily: 'serif' }));
 
       expect(text('app-tasks-page [role="status"]')).toBe('Loading your tasks…');
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
       answerHome();
       await settle();
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
     });
 
     // FE-SET-01
@@ -329,28 +330,21 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
 
       await createApp();
       // GET /api/auth/me has not been answered yet.
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
 
       http.expectOne(`${AUTH_API}/me`).flush(USER);
       await settle();
       answerPriorities();
       const req = expectSettingsGet();
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
       req.flush(settings({ fontSize: 'large', fontFamily: 'serif' }));
       await settle();
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
     });
   });
 
   // Case 2
   describe('Preferences', () => {
-    function pickSize(value: string): void {
-      const radio = el<HTMLInputElement>(`input[name="font-size"][value="${value}"]`);
-      radio.checked = true;
-      radio.dispatchEvent(new Event('change'));
-      harness.detectChanges();
-    }
-
     function pickFamily(value: string): void {
       const select = el<HTMLSelectElement>('#font-family');
       select.value = value;
@@ -359,55 +353,50 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
     }
 
     // FE-SET-02
-    it('previews a new size and font on the page at once and saves them with PATCH', async () => {
+    it('previews a new font on the page at once and saves it with PATCH', async () => {
       await startSignedIn();
       await openSettings('preferences');
       expect(look()).toEqual(DEFAULT_LOOK);
 
-      pickSize('large');
-      await settle();
-      expect(text('#font-preview-caption')).toBe('Preview · Large');
-      expect(look().size).toBe('1.125');
-
       pickFamily('serif');
       await settle();
       expect(el<HTMLElement>('.preview-text').style.fontFamily).toContain('Georgia');
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
       expect(text('.unsaved')).toBe('Unsaved changes');
       http.expectNone((r) => r.method === 'PATCH');
 
       await press(saveButton());
       const req = expectSettingsPatch();
       expect(req.request.body).toEqual({
-        fontSize: 'large',
+        fontSize: 'medium',
         fontFamily: 'serif',
         theme: DEFAULT_SETTINGS.theme,
       });
-      req.flush(settings({ fontSize: 'large', fontFamily: 'serif', updatedAt: NOW }));
+      req.flush(settings({ fontFamily: 'serif', updatedAt: NOW }));
       await settle();
 
       expect(text('.form-notice')).toBe('Preferences saved.');
       expect(el('.unsaved')).toBeNull();
-      expect(look()).toEqual(LARGE_SERIF);
-      expect(cached()).toEqual(expect.objectContaining({ fontSize: 'large', fontFamily: 'serif' }));
+      expect(look()).toEqual(SAVED_SERIF);
+      expect(cached()).toEqual(
+        expect.objectContaining({ fontSize: 'medium', fontFamily: 'serif' }),
+      );
     });
 
     // FE-SET-02
-    it('Cancel puts the saved size and font back without saving', async () => {
+    it('Cancel puts the saved font back without saving', async () => {
       const saved = settings({ fontSize: 'large', fontFamily: 'serif' });
       await startSignedIn(saved);
       await openSettings('preferences', saved);
 
-      pickSize('small');
       pickFamily('monospace');
       await settle();
-      expect(look()).toEqual({ size: '0.875', family: css('monospace') });
+      expect(look()).toEqual({ size: '1', family: css('monospace') });
 
       await press(button('Cancel'));
-      expect(look()).toEqual(LARGE_SERIF);
-      expect(el<HTMLInputElement>('input[name="font-size"][value="large"]').checked).toBe(true);
+      expect(look()).toEqual(SAVED_SERIF);
       expect(el<HTMLSelectElement>('#font-family').value).toBe('serif');
-      expect(text('#font-preview-caption')).toBe('Preview · Large');
+      expect(text('#font-preview-caption')).toBe('Preview');
       expect(saveButton().disabled).toBe(true);
       http.expectNone((r) => r.method === 'PATCH');
     });
@@ -524,7 +513,7 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
       await startSignedIn(settings({ fontSize: 'large', fontFamily: 'serif' }));
       await openHome('tasks');
       expect(cached()).not.toBeNull();
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
 
       await press(el('button.avatar'));
       await press(el('button.logout'));
@@ -591,8 +580,7 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
       await settle();
 
       expect(el('app-preferences-settings div.alert')).toBeNull();
-      expect(el<HTMLInputElement>('input[name="font-size"][value="large"]').checked).toBe(true);
-      expect(look()).toEqual(LARGE_SERIF);
+      expect(look()).toEqual(SAVED_SERIF);
     });
 
     // FE-SET-05

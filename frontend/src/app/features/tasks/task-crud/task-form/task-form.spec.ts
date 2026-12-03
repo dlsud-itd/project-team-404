@@ -215,9 +215,15 @@ describe('TaskForm', () => {
     harness.detectChanges();
   }
 
-  function flushProjects(): void {
+  /** The labels field loads its list once the form shows, so an edit form asks only after the task. */
+  function flushProjects(labels = true): void {
     http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush(PROJECTS.map(asApi));
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
+    if (labels) http.expectOne(LABELS_URL).flush([]);
+    harness.detectChanges();
+  }
+
+  function flushLabels(): void {
     http.expectOne(LABELS_URL).flush([]);
     harness.detectChanges();
   }
@@ -792,10 +798,11 @@ describe('TaskForm', () => {
   describe('edit mode', () => {
     async function open(task: Task = STUDY): Promise<void> {
       await harness.navigateByUrl(`/projects/10/tasks/${task.taskId}/edit`);
-      flushProjects();
+      flushProjects(false);
       expect(text('[role="status"]')).toBe('Loading task…');
       http.expectOne(`${URL}/${task.taskId}`).flush(asApiTask(task));
       harness.detectChanges();
+      flushLabels();
     }
 
     it('fills the form with the current values', async () => {
@@ -1084,7 +1091,7 @@ describe('TaskForm', () => {
 
     it('shows "Task not found" when the task cannot be loaded', async () => {
       await harness.navigateByUrl('/projects/10/tasks/99/edit');
-      flushProjects();
+      flushProjects(false);
       fail(`${URL}/99`, 404, 'Task not found');
 
       expect(text('.message p')).toBe('Task not found.');
@@ -1093,19 +1100,20 @@ describe('TaskForm', () => {
 
     it('treats a non-numeric task id as not found without a task request', async () => {
       await harness.navigateByUrl('/projects/10/tasks/abc/edit');
-      flushProjects();
+      flushProjects(false);
 
       expect(text('.message p')).toBe('Task not found.');
     });
 
     it('offers a retry when loading fails', async () => {
       await harness.navigateByUrl('/projects/10/tasks/1/edit');
-      flushProjects();
+      flushProjects(false);
       fail(`${URL}/1`, 500);
 
       el<HTMLButtonElement>('.message button').click();
       http.expectOne(`${URL}/1`).flush(TASK_REPLY);
       harness.detectChanges();
+      flushLabels();
 
       expect(value('task-title')).toBe('Study ILT Module 4');
     });

@@ -58,6 +58,10 @@
   --duration-base: 200ms;
   --duration-slow: 250ms;
 
+  /* Navigation sidebar widths, shared by every page layout that shows it. */
+  --sidebar-width: 17.5rem;
+  --sidebar-collapsed-width: 3.5rem;
+
   /*
    * Type scale. Every font-size in the app uses one of these. They're rem, so the user's Font size
    * preference (the root font size) scales all of them together.
@@ -215,10 +219,10 @@ textarea:focus-visible {
 input.task-checkbox[type='checkbox'] {
   appearance: none;
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  width: 1.125rem;
+  height: 1.125rem;
   margin: 0;
-  border: 1.5px solid var(--priority-accent, var(--priority-none-accent));
+  border: 2.5px solid var(--priority-accent, var(--priority-none-accent));
   border-radius: 50%;
   background-color: var(--theme-surface);
   cursor: pointer;

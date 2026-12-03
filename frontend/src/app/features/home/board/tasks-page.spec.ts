@@ -27,6 +27,13 @@ const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const LIST_URL = `${TASKS_URL}?status=active&pageSize=100&page=1`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
+/** The list view also loads its Completed section; these specs leave it empty. */
+function flushCompletedSection(http: HttpTestingController): void {
+  http
+    .match((r) => r.url === TASKS_URL && r.params.get('status') === 'completed')
+    .forEach((r) => r.flush([]));
+}
+
 const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses?isArchived=false`;
 const STATUSES = [
   {
@@ -107,18 +114,24 @@ describe('TasksPage', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      flushCompletedSection(http);
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('loads real projects and tasks from their APIs', () => {
     load();
 
     expect(element('li.task .title')?.textContent).toContain(TASK.title);
     expect(element('li.task .project')?.textContent).toContain('Design');
-    expect(element<HTMLElement>('li.task .swatch')?.style.background).toBe('rgb(37, 99, 235)');
-    expect(element('li.task .priority')?.textContent?.trim()).toBe('High');
-    expect(element<HTMLElement>('li.task .priority-dot')?.style.background).toBe(
-      'rgb(216, 74, 74)',
-    );
+    expect(element<HTMLElement>('li.task app-project-icon')?.style.color).toBe('rgb(37, 99, 235)');
+    // No Priority column: the checkbox color, the row's title and screen-reader text carry it.
+    expect(element('li.task .priority')).toBeNull();
+    expect(element('li.task .visually-hidden')?.textContent).toContain('High priority');
     expect(element('li.task')?.getAttribute('title')).toBe('Priority: High');
     expect(element('li.task app-created-updated-timestamps')).toBeNull();
     expect(element('li.task')?.classList).not.toContain('priority-tint');
@@ -145,7 +158,9 @@ describe('TasksPage', () => {
     request.flush({ taskId: TASK.taskId, message: 'Task updated successfully' });
     fixture.detectChanges();
 
-    expect(element('li.task')).toBeNull();
+    // It leaves the open list for the Completed section below it.
+    expect(element('ul.list:not(.completed-list) li.task')).toBeNull();
+    expect(element('.completed-count')?.textContent?.trim()).toBe('1');
   });
 
   it('opens the new-task dialog for the Inbox project', () => {
@@ -254,7 +269,14 @@ describe('TasksPage filters and sort', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      flushCompletedSection(http);
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('reloads with the picked filters and keeps them in the URL next to the tab', async () => {
     await open('/?tab=tasks', listUrl());
@@ -421,7 +443,14 @@ describe('TasksPage board view', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      flushCompletedSection(http);
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('offers List, Table, Board and Timeline views and keeps the tab', async () => {
     await open('/?tab=tasks');

@@ -564,6 +564,8 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(task.request.headers.get('Authorization')).toBe(`Bearer ${TOKEN}`);
       task.flush(apiTask(OUTLINE.id, OUTLINE.title));
       http.match((r) => r.url.startsWith(PROJECTS_API)).forEach((r) => r.flush([CAPSTONE]));
+      await settle();
+      // The labels field loads its list once the form shows.
       http.match(LABELS_API).forEach((r) => r.flush([]));
       await settle();
       const title = document.querySelector<HTMLInputElement>('app-new-task-dialog #task-title');

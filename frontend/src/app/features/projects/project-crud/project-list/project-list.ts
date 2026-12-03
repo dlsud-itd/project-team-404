@@ -1,10 +1,4 @@
-import {
-  CdkDrag,
-  CdkDragHandle,
-  CdkDragPlaceholder,
-  CdkDropList,
-  type CdkDragDrop,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragPlaceholder, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -47,9 +41,9 @@ const SORT_OPTIONS: readonly SortOption[] = [
 ];
 
 /**
- * The Projects tab: the Inbox and default project are followed by Favorites and My projects,
- * each sorted by the Sort menu. In custom order, projects can be dragged within their section
- * (the handle shows on hover), or moved with Alt+Up and Alt+Down; that order is the dashboard's
+ * The Projects tab: Favorites and My projects (led by the Inbox) as grids of cards, each sorted
+ * by the Sort menu. The default project is tagged on its card. In custom order, cards can be
+ * dragged within their section, or moved with Alt+Up and Alt+Down; that order is the dashboard's
  * "Custom" sort. Archived projects live on the Archive page.
  */
 @Component({
@@ -61,7 +55,6 @@ const SORT_OPTIONS: readonly SortOption[] = [
     NgTemplateOutlet,
     CdkDropList,
     CdkDrag,
-    CdkDragHandle,
     CdkDragPlaceholder,
   ],
   templateUrl: './project-list.html',
@@ -92,25 +85,10 @@ export class ProjectList {
     },
   );
   protected readonly sortOptions = SORT_OPTIONS;
-  /** The Inbox is the default when no other active project has been selected. */
-  protected readonly defaultProject = computed(() => this.store.defaultProject());
-  protected readonly showInboxInMyProjects = computed(() => {
-    const inbox = this.sections().inbox;
-    return inbox !== null && inbox.projectId !== this.defaultProject()?.projectId;
-  });
-  /** Keep the default project in its own section instead of repeating it under Favorites or My projects. */
-  protected readonly sections = computed(() => {
-    // Favorites are a section now, not a filter, so an old ?favorites=true link is ignored.
-    const sections = splitProjects(
-      applyProjectQuery(this.store.projects(), { ...this.query(), favorites: false }),
-    );
-    const defaultProjectId = this.defaultProject()?.projectId;
-    return {
-      ...sections,
-      favorites: sections.favorites.filter((project) => project.projectId !== defaultProjectId),
-      active: sections.active.filter((project) => project.projectId !== defaultProjectId),
-    };
-  });
+  // Favorites are a section now, not a filter, so an old ?favorites=true link is ignored.
+  protected readonly sections = computed(() =>
+    splitProjects(applyProjectQuery(this.store.projects(), { ...this.query(), favorites: false })),
+  );
   /** Projects can only be dragged into a new order while the list is in custom order. */
   protected readonly customOrder = computed(() => this.query().orderBy === 'sortOrder');
   /** True until the first list request settles. */

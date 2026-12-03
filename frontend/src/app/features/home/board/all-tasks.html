@@ -84,7 +84,7 @@
           </div>
           @if (store.projectById(task.projectId); as project) {
             <span class="project">
-              <span class="swatch" [style.background]="project.color"></span>
+              <app-project-icon [icon]="project.icon" [color]="project.color" />
               <span class="project-name">{{ project.name }}</span>
             </span>
           } @else {

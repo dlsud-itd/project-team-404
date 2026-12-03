@@ -256,7 +256,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   const clean = (value: string | null | undefined) => value?.trim().replace(/\s+/g, ' ') ?? '';
   const text = (selector: string) => clean(el(selector)?.textContent);
   const titles = () => all('app-task-item .title').map((t) => clean(t.textContent));
-  const cardNames = () => all('app-project-card .name').map((name) => clean(name.textContent));
+  const cardNames = () => all('app-project-card .name-text').map((name) => clean(name.textContent));
 
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
@@ -977,12 +977,12 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
     /** Project names in one section of the Projects page. */
     const sectionNames = (heading: 'favorites-heading' | 'projects-heading') =>
-      all(`section[aria-labelledby="${heading}"] app-project-card .name`).map((name) =>
+      all(`section[aria-labelledby="${heading}"] app-project-card .name-text`).map((name) =>
         clean(name.textContent),
       );
 
     // FE-SF-06
-    it('shows the Inbox, then Favorites and My projects sections', async () => {
+    it('shows Favorites, then My projects led by the Inbox', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -993,8 +993,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(text('#favorites-heading')).toBe('Favorites');
       expect(text('#projects-heading')).toBe('My projects');
       expect(sectionNames('favorites-heading')).toEqual(['Capstone', 'Biology']);
-      expect(sectionNames('projects-heading')).toEqual(['Thesis', 'Zoology']);
-      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
+      expect(sectionNames('projects-heading')).toEqual(['Inbox', 'Thesis', 'Zoology']);
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Thesis', 'Zoology']);
       expect(sortText('app-projects-page')).toBe('Sort projects');
     });
 
@@ -1011,10 +1011,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
       await sortBy('Name', 'app-projects-page');
       expect(urlParams()).toEqual({ tab: 'projects', sort: 'name' });
-      expect(cardNames()).toEqual(['Inbox', 'Biology', 'Capstone', 'Thesis', 'Zoology']);
+      expect(cardNames()).toEqual(['Biology', 'Capstone', 'Inbox', 'Thesis', 'Zoology']);
       await flipDirection('app-projects-page');
       expect(urlParams()).toMatchObject({ sort: 'name', dir: 'desc' });
-      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Zoology', 'Thesis']);
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Zoology', 'Thesis']);
 
       // Archived projects never show here; they live on the Archive page.
       expect(cardNames()).not.toContain('Old notes');
@@ -1033,9 +1033,9 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
       await sortBy('Created', 'app-projects-page');
       // Each section sorts on its own; Zoology has no date, so it comes last in My projects.
-      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Thesis', 'Zoology']);
       await flipDirection('app-projects-page');
-      expect(cardNames()).toEqual(['Inbox', 'Biology', 'Capstone', 'Thesis', 'Zoology']);
+      expect(cardNames()).toEqual(['Biology', 'Capstone', 'Inbox', 'Thesis', 'Zoology']);
       expect(urlParams()).toEqual({ tab: 'projects', sort: 'createdAt', dir: 'desc' });
     });
 
@@ -1050,7 +1050,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(sortText('app-projects-page')).toBe('Sort projects: Name');
       expect(await sortChoices('app-projects-page')).toEqual(['Name', 'Descending']);
       // Favorites are a section now, not a filter, so every project still shows.
-      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Zoology', 'Thesis']);
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Zoology', 'Thesis']);
     });
   });
 

@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../../projects/shared/components/project-icon/project-icon';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -60,7 +61,7 @@ const COUNT_KEY: Record<ArchiveItem['kind'], Exclude<ArchiveTab, 'all'>> = {
  */
 @Component({
   selector: 'app-archive-page',
-  imports: [RouterLink, ConfirmDialog, DeletePriorityDialog],
+  imports: [RouterLink, ConfirmDialog, DeletePriorityDialog, ProjectIcon],
   templateUrl: './archive-page.html',
   styleUrl: './archive-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -194,6 +195,12 @@ export class ArchivePage {
     if (item.color) return item.color;
     if (item.projectId == null) return null;
     return this.projects.projects().find((p) => p.projectId === item.projectId)?.color ?? null;
+  }
+
+  protected projectIcon(item: ArchiveItem): string | null {
+    if (item.icon) return item.icon;
+    if (item.projectId == null) return null;
+    return this.projects.projects().find((p) => p.projectId === item.projectId)?.icon ?? null;
   }
 
   protected retry(): void {

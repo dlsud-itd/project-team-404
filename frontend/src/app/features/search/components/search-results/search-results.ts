@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../../projects/shared/components/project-icon/project-icon';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TaskDateLabel } from '../../../tasks/shared/components/task-date-label/task-date-label';
@@ -21,7 +22,7 @@ export function resultId(prefix: string, result: SearchResult): string {
  */
 @Component({
   selector: 'app-search-results',
-  imports: [NgTemplateOutlet, TaskDateLabel],
+  imports: [NgTemplateOutlet, TaskDateLabel, ProjectIcon],
   templateUrl: './search-results.html',
   styleUrl: './search-results.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

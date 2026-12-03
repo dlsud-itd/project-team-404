@@ -246,32 +246,27 @@ test('Config sets separate dashboard widget limits without overlap at desktop an
   }
 });
 
-test('Preferences apply Large and Serif at once and keep them after reload and a new sign-in', async ({
+test('Preferences apply Serif at once and keep it after reload and a new sign-in, with the size fixed at Medium', async ({
   page,
   browser,
 }) => {
   await logIn(page, harvey.email, harvey.password);
   await page.goto(`${baseUrl}/settings/preferences`);
-  await expect(page.locator('#font-preview-caption')).toHaveText(
-    'Preview · Medium'
-  );
+  await expect(page.locator('#font-preview-caption')).toHaveText('Preview');
   const before = await bodyFontSize(page);
   expect((await look(page)).family).not.toContain('Georgia');
 
-  await page.getByRole('radio', { name: 'Large', exact: true }).check();
   await page.getByLabel('Font', { exact: true }).selectOption('serif');
 
   // Applied across the page before anything is saved.
-  await expect(page.locator('#font-preview-caption')).toHaveText(
-    'Preview · Large'
-  );
+  await expect(page.locator('#font-preview-caption')).toHaveText('Preview');
   await expect
     .poll(() => look(page))
     .toEqual({
-      size: '112.5%',
+      size: expect.any(String),
       family: expect.stringContaining('Georgia'),
     });
-  expect(await bodyFontSize(page)).toBeGreaterThan(before);
+  expect(await bodyFontSize(page)).toBe(before);
   expect(await settingsRow()).toMatchObject({
     font_size: 'medium',
     font_family: 'system',
@@ -284,14 +279,14 @@ test('Preferences apply Large and Serif at once and keep them after reload and a
   );
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await patched).request().postDataJSON()).toEqual({
-    fontSize: 'large',
+    fontSize: 'medium',
     fontFamily: 'serif',
   });
   await expect(
     page.getByRole('status').filter({ hasText: 'Preferences saved.' })
   ).toBeVisible();
   expect(await settingsRow()).toMatchObject({
-    font_size: 'large',
+    font_size: 'medium',
     font_family: 'serif',
   });
 
@@ -299,12 +294,10 @@ test('Preferences apply Large and Serif at once and keep them after reload and a
   await expect
     .poll(() => look(page))
     .toEqual({
-      size: '112.5%',
+      size: expect.any(String),
       family: expect.stringContaining('Georgia'),
     });
-  await expect(page.locator('#font-preview-caption')).toHaveText(
-    'Preview · Large'
-  );
+  await expect(page.locator('#font-preview-caption')).toHaveText('Preview');
 
   // A fresh browser has no cached look: the saved one comes from the server after sign-in.
   const fresh = await browser.newContext();
@@ -314,13 +307,10 @@ test('Preferences apply Large and Serif at once and keep them after reload and a
     await expect
       .poll(() => look(other))
       .toEqual({
-        size: '112.5%',
+        size: expect.any(String),
         family: expect.stringContaining('Georgia'),
       });
     await other.goto(`${baseUrl}/settings/preferences`);
-    await expect(
-      other.locator('input[name="font-size"][value="large"]')
-    ).toBeChecked();
     await expect(other.getByLabel('Font', { exact: true })).toHaveValue(
       'serif'
     );
@@ -346,7 +336,7 @@ test('Preferences apply Large and Serif at once and keep them after reload and a
     await logIn(alexPage, alex.email, alex.password);
     await alexPage.goto(`${baseUrl}/settings/preferences`);
     await expect(alexPage.locator('#font-preview-caption')).toHaveText(
-      'Preview · Medium'
+      'Preview'
     );
     await expect(alexPage.getByLabel('Font', { exact: true })).toHaveValue(
       'system'

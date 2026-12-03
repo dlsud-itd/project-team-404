@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -12,7 +11,7 @@ import {
   viewChild,
   type OnInit,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, map, of, switchMap, tap } from 'rxjs';
@@ -52,7 +51,8 @@ import {
   ChoiceMenu,
   type ChoiceOption,
 } from '../../task-organization/components/choice-menu/choice-menu';
-import { LabelService, type Label } from '../../task-organization/services/label.service';
+import { LabelService } from '../../task-organization/services/label.service';
+import { TaskLabelsField } from '../components/task-labels-field/task-labels-field';
 import {
   STATUS_CATEGORIES,
   type StatusCategory,
@@ -80,13 +80,13 @@ function dateKey(date: Date): string {
     ArchiveAction,
     ConfirmDialog,
     CreatedUpdatedTimestamps,
+    TaskLabelsField,
   ],
   templateUrl: './task-form.html',
   styleUrl: './task-form.scss',
   host: {
     '[class.in-dialog]': 'dialog',
     '(document:keydown.escape)': 'handleEscape()',
-    '(document:click)': 'closeLabelPickerIfOutside($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -112,7 +112,7 @@ export class TaskForm implements OnInit {
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly streaks = inject(TaskStreaksService);
-  private readonly labelPickerWrap = viewChild<ElementRef<HTMLElement>>('labelPickerWrap');
+  private readonly labelsField = viewChild(TaskLabelsField);
 
   /** What the new-task popup asked for; null on the edit page. */
   private readonly popup = this.tasksStore.creating();
@@ -162,13 +162,6 @@ export class TaskForm implements OnInit {
   protected readonly loadState = signal<LoadState>('ready');
   /** Archived tasks are read-only until they are restored. */
   protected readonly archived = computed(() => this.task()?.isArchived ?? false);
-  /** Archived labels already on the task: shown greyed, and they can't be picked again. */
-  protected readonly archivedLabels = computed(() => {
-    const active = new Set(this.labels().map((label) => label.labelId));
-    return (this.task()?.labels ?? []).filter(
-      (label) => label.isArchived && !active.has(label.labelId),
-    );
-  });
   protected readonly priorityChoices = computed<ChoiceOption[]>(() =>
     this.priorities().map((priority) => ({
       value: String(priority.priorityId),
@@ -199,27 +192,12 @@ export class TaskForm implements OnInit {
     return options;
   });
 
+  /** Set by the first Save with errors; from then on empty required fields say so. */
+  private triedSubmit = false;
   protected readonly submitting = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
   protected readonly serverErrors = signal<Partial<Record<TaskField, string>>>({});
-  protected readonly labels = signal<Label[]>([]);
-  protected readonly labelsError = signal<string | null>(null);
-  protected readonly labelPickerOpen = signal(false);
-  protected readonly labelSearch = signal('');
-  protected readonly labelCreateError = signal<string | null>(null);
-  protected readonly creatingLabel = signal(false);
-  protected readonly filteredLabels = computed(() => {
-    const query = this.labelSearch().trim().toLocaleLowerCase();
-    return this.labels().filter((label) => label.name.toLocaleLowerCase().includes(query));
-  });
-  protected readonly canCreateLabel = computed(() => {
-    const name = this.labelSearch().trim();
-    return (
-      name.length > 0 &&
-      !this.labels().some((label) => label.name.toLocaleLowerCase() === name.toLocaleLowerCase())
-    );
-  });
   protected readonly statusCategories = STATUS_CATEGORIES;
   protected readonly statuses = signal<StatusSetting[]>([]);
   protected readonly statusesError = signal<string | null>(null);
@@ -265,6 +243,10 @@ export class TaskForm implements OnInit {
     },
   );
   private lastRecurrence = DEFAULT_TASK_RECURRENCE;
+  /** The labels field edits the control on its own, sometimes after a request, so Save follows a signal. */
+  private readonly selectedLabelIds = toSignal(this.form.controls.labelIds.valueChanges, {
+    initialValue: this.form.controls.labelIds.value,
+  });
 
   constructor() {
     // An archived task can be read but not edited.
@@ -314,7 +296,6 @@ export class TaskForm implements OnInit {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({ error: () => {} });
     }
-    this.loadLabels();
     if (this.mode === 'edit') this.load();
   }
 
@@ -339,17 +320,6 @@ export class TaskForm implements OnInit {
 
   protected statusesForCategory(category: StatusCategory): StatusSetting[] {
     return this.statuses().filter((status) => status.category === category);
-  }
-
-  protected loadLabels(): void {
-    this.labelsError.set(null);
-    this.labelsApi
-      .list()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (labels) => this.labels.set(labels),
-        error: () => this.labelsError.set('Could not load labels. Please try again.'),
-      });
   }
 
   protected load(): void {
@@ -413,6 +383,7 @@ export class TaskForm implements OnInit {
     this.serverErrors.set({});
 
     if (this.form.invalid) {
+      this.triedSubmit = true;
       this.form.markAllAsTouched();
       return;
     }
@@ -509,65 +480,6 @@ export class TaskForm implements OnInit {
       : this.today;
   }
 
-  protected toggleLabel(labelId: number, event: Event): void {
-    if (this.archived()) return;
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    this.setLabelSelected(labelId, target.checked);
-  }
-
-  protected selectedLabels(): Label[] {
-    const selected = new Set(this.form.controls.labelIds.value);
-    return this.labels().filter((label) => selected.has(label.labelId));
-  }
-
-  protected isLabelSelected(labelId: number): boolean {
-    return this.form.controls.labelIds.value.includes(labelId);
-  }
-
-  protected removeLabel(labelId: number): void {
-    this.setLabelSelected(labelId, false);
-  }
-
-  protected searchLabels(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    this.labelSearch.set(target.value);
-    this.labelCreateError.set(null);
-  }
-
-  protected toggleLabelPicker(): void {
-    const opening = !this.labelPickerOpen();
-    this.labelPickerOpen.set(opening);
-    this.labelCreateError.set(null);
-    if (!opening) this.labelSearch.set('');
-  }
-
-  protected createLabel(): void {
-    const name = this.labelSearch().trim();
-    if (!name || !this.canCreateLabel() || this.creatingLabel()) return;
-    this.creatingLabel.set(true);
-    this.labelCreateError.set(null);
-    this.labelsApi
-      .create({ name, color: null })
-      .pipe(
-        finalize(() => this.creatingLabel.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (label) => {
-          this.labels.update((labels) =>
-            labels.some((existing) => existing.labelId === label.labelId)
-              ? labels
-              : [...labels, label],
-          );
-          this.setLabelSelected(label.labelId, true);
-          this.labelSearch.set('');
-        },
-        error: () => this.labelCreateError.set('Could not create label. Please try again.'),
-      });
-  }
-
   protected setPriority(value: string): void {
     const priorityId = Number(value);
     if (!this.priorities().some((priority) => priority.priorityId === priorityId)) return;
@@ -597,31 +509,10 @@ export class TaskForm implements OnInit {
   }
 
   protected handleEscape(): void {
-    if (this.labelPickerOpen()) {
-      this.labelPickerOpen.set(false);
-      this.labelSearch.set('');
-    } else if (this.dialog && this.pendingStreakLoss() === null) {
+    if (this.labelsField()?.close()) return;
+    if (this.dialog && this.pendingStreakLoss() === null) {
       this.cancel();
     }
-  }
-
-  protected closeLabelPickerIfOutside(event: Event): void {
-    if (!this.labelPickerOpen()) return;
-    const wrap = this.labelPickerWrap()?.nativeElement;
-    const target = event.target;
-    if (wrap && target instanceof Node && !wrap.contains(target)) {
-      this.labelPickerOpen.set(false);
-      this.labelSearch.set('');
-    }
-  }
-
-  private setLabelSelected(labelId: number, checked: boolean): void {
-    if (this.archived() || this.submitting()) return;
-    const selected = new Set(this.form.controls.labelIds.value);
-    if (checked) selected.add(labelId);
-    else selected.delete(labelId);
-    this.form.controls.labelIds.setValue([...selected]);
-    this.form.controls.labelIds.markAsDirty();
   }
 
   /** Message for a field, or null. Length and schedule errors show at once; required after leaving. */
@@ -663,7 +554,8 @@ export class TaskForm implements OnInit {
     if (!errors || !(control.touched || control.dirty)) return null;
 
     if (errors['required']) {
-      return control.touched ? 'Task title is required.' : null;
+      // Not just for clicking past the title: only once saving was tried, or text was deleted.
+      return this.triedSubmit || control.dirty ? 'Task title is required.' : null;
     }
     if (errors['maxlength']) return `Use ${TASK_TITLE_MAX_LENGTH} characters or fewer.`;
     return null;
@@ -779,7 +671,7 @@ export class TaskForm implements OnInit {
 
   private labelsChanged(): boolean {
     const current = this.task()?.labels.map((label) => label.labelId) ?? [];
-    const selected = this.form.controls.labelIds.value;
+    const selected = this.selectedLabelIds();
     return (
       [...current].sort((a, b) => a - b).join(',') !== [...selected].sort((a, b) => a - b).join(',')
     );

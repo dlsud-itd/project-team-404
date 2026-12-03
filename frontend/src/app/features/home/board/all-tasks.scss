@@ -253,12 +253,10 @@
   border-radius: 50%;
 }
 
-// A project shows only as a small dot beside its name.
-.swatch {
-  flex-shrink: 0;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
+// A project shows as its icon, in its color, beside its name.
+app-project-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .due {

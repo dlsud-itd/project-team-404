@@ -62,26 +62,25 @@ describe('Home navigation', () => {
     [...page().querySelectorAll<HTMLAnchorElement>('.sidebar a')].find(
       (link) => link.textContent?.trim() === name,
     )!;
-  const focusLink = (name: string) =>
-    [...page().querySelectorAll<HTMLAnchorElement>('.focus-card')].find(
-      (link) => link.querySelector('strong')?.textContent?.trim() === name,
-    )!;
-  const SIDEBAR_SORTS = { main: 'Main', filters: 'Filters', favorites: 'Favorite projects' };
+  const openMore = () => {
+    el<HTMLButtonElement>('.more-toggle')!.click();
+    harness.detectChanges();
+  };
   const SORT_LABELS: Record<string, string> = {
     custom: 'Custom',
     alphabetical: 'Alphabetical',
     'recently-accessed': 'Recently accessed',
   };
 
-  /** A sidebar section's sort icon, e.g. "Sort Main". */
-  function sidebarSortTrigger(section: keyof typeof SIDEBAR_SORTS): HTMLButtonElement {
+  /** The Favorite Projects sort icon; it is the sidebar's only sort menu. */
+  function favoritesSortTrigger(): HTMLButtonElement {
     return [...page().querySelectorAll<HTMLButtonElement>('.sort-controls .icon-trigger')].find(
-      (button) => button.getAttribute('aria-label')?.startsWith(`Sort ${SIDEBAR_SORTS[section]}`),
+      (button) => button.getAttribute('aria-label')?.startsWith('Sort Favorite Projects'),
     )!;
   }
 
-  function chooseSidebarSort(section: 'main' | 'filters' | 'favorites', value: string): void {
-    sidebarSortTrigger(section).click();
+  function chooseSidebarSort(_section: 'favorites', value: string): void {
+    favoritesSortTrigger().click();
     harness.detectChanges();
     chooseOption(SORT_LABELS[value]);
     saveOptionsDialog();
@@ -98,6 +97,7 @@ describe('Home navigation', () => {
       (candidate) =>
         candidate.url === TASKS_URL &&
         candidate.params.get('status') !== 'all' &&
+        candidate.params.get('status') !== 'completed' &&
         candidate.params.get('pageSize') === '100' &&
         candidate.params.get('page') === '1',
     );
@@ -119,15 +119,31 @@ describe('Home navigation', () => {
       .flush([]);
   }
 
+  /** The list view of Inbox and Tasks also loads its Completed section. */
+  function flushCompletedSection(): void {
+    http
+      .match(
+        (candidate) =>
+          candidate.url === TASKS_URL && candidate.params.get('status') === 'completed',
+      )
+      .forEach((request) => request.flush([]));
+  }
+
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
 
-  async function chooseFocusView(name: string): Promise<void> {
-    el<HTMLButtonElement>('.focus-trigger')!.click();
-    harness.detectChanges();
-    focusLink(name).click();
+  /** Today, Upcoming, Overdue and Completed open from the Dashboard's cards, by URL. */
+  const SECTION_URLS: Record<string, string> = {
+    Today: '/home?tab=today&due=today',
+    Upcoming: '/home?tab=upcoming&taskView=list&due=after-today',
+    Overdue: '/home?tab=overdue&due=overdue',
+    Completed: '/home?tab=completed&taskView=list',
+  };
+
+  async function openSection(name: string): Promise<void> {
+    await harness.navigateByUrl(SECTION_URLS[name]);
     await settle();
   }
 
@@ -139,6 +155,8 @@ describe('Home navigation', () => {
     );
     flushCalendarTasks();
     http.expectOne(LABELS_URL).flush([]);
+    await settle();
+    flushCompletedSection();
     await settle();
   }
 
@@ -162,7 +180,14 @@ describe('Home navigation', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      flushCompletedSection();
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('opens the Inbox by default and replaces the old top-bar tabs with a sidebar', async () => {
     await openHome();
@@ -198,55 +223,56 @@ describe('Home navigation', () => {
     expect(navLink('Inbox').getAttribute('aria-current')).toBe('page');
   });
 
-  it('offers the three sidebar sort modes and sorts a category alphabetically', async () => {
-    await openHome();
+  it('offers the three sort modes for Favorite projects and sorts them alphabetically', async () => {
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
 
-    for (const section of ['main', 'filters', 'favorites'] as const) {
-      sidebarSortTrigger(section).click();
-      harness.detectChanges();
-      // A plain order, with no ascending / descending to pick.
-      expect(optionsChoices().map((choice) => choice.textContent?.trim())).toEqual([
-        'Custom',
-        'Alphabetical',
-        'Recently accessed',
-      ]);
-      cancelOptionsDialog();
-      harness.detectChanges();
-    }
-
-    chooseSidebarSort('main', 'alphabetical');
+    // Only Favorite projects has a heading and a sort menu; the main links are a plain list.
     expect(
-      [...page().querySelectorAll('[data-section="main"] a')].map((link) =>
+      [...page().querySelectorAll('.section-heading')].map((h) => h.textContent?.trim()),
+    ).toEqual([expect.stringContaining('Favorite Projects')]);
+    expect(page().querySelectorAll('.sort-controls')).toHaveLength(1);
+
+    favoritesSortTrigger().click();
+    harness.detectChanges();
+    // A plain order, with no ascending / descending to pick.
+    expect(optionsChoices().map((choice) => choice.textContent?.trim())).toEqual([
+      'Custom',
+      'Alphabetical',
+      'Recently accessed',
+    ]);
+    cancelOptionsDialog();
+    harness.detectChanges();
+
+    chooseSidebarSort('favorites', 'alphabetical');
+    expect(
+      [...page().querySelectorAll('[data-section="favorites"] a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Inbox', 'Projects', 'Tasks']);
-    expect(page().querySelector('.focus-trigger')).toBeTruthy();
+    ).toEqual(['Garden', 'Studio']);
   });
 
-  it('moves Today, Upcoming, Overdue, and Completed into the Focus menu', async () => {
+  it('pins Dashboard first, outside the reorderable list', async () => {
+    await openHome();
+
+    const links = [...page().querySelectorAll<HTMLAnchorElement>('.sidebar nav a')];
+    expect(links[0].textContent?.trim()).toBe('Dashboard');
+    expect(links[0].getAttribute('href')).toBe('/dashboard');
+    expect(links[0].closest('[data-section]')).toBeNull();
+    expect(links[0].closest('.nav-row')?.querySelector('.drag-handle')).toBeNull();
+  });
+
+  it('leaves Today, Upcoming, Overdue, and Completed to the Dashboard, not the sidebar', async () => {
     await openHome();
 
     for (const name of ['Today', 'Upcoming', 'Overdue', 'Completed']) {
       expect(navLink(name)).toBeUndefined();
     }
-
-    const trigger = el<HTMLButtonElement>('.focus-trigger')!;
-    trigger.click();
-    harness.detectChanges();
-
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(
-      [...page().querySelectorAll('.focus-card strong')].map((item) => item.textContent?.trim()),
-    ).toEqual(['Today', 'Upcoming', 'Overdue', 'Completed']);
-    expect(focusLink('Today').textContent).toContain('What needs attention now');
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    harness.detectChanges();
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(el('.focus-trigger')).toBeNull();
   });
 
   it('reorders items in Custom mode and disables reordering in other modes', async () => {
     await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
+    openMore();
 
     const namesIn = (section: string) =>
       [...page().querySelectorAll<HTMLAnchorElement>(`[data-section="${section}"] a`)].map((link) =>
@@ -268,52 +294,61 @@ describe('Home navigation', () => {
     expect(namesIn('filters')).toEqual(['Statuses', 'Priorities', 'Labels']);
     expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
 
-    harness.detectChanges();
+    chooseSidebarSort('favorites', 'alphabetical');
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
+    expect(page().querySelector('[data-section="favorites"] .drag-handle')).toBeNull();
+    reorder('favorites', 0, 1);
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
 
-    chooseSidebarSort('main', 'alphabetical');
-    expect(namesIn('main')).toEqual(['Inbox', 'Projects', 'Tasks']);
-    expect(page().querySelector('[data-section="main"] .drag-handle')).toBeNull();
-    reorder('main', 0, 1);
-    expect(namesIn('main')).toEqual(['Inbox', 'Projects', 'Tasks']);
-
-    chooseSidebarSort('main', 'custom');
-    expect(namesIn('main')).toEqual(['Tasks', 'Inbox', 'Projects']);
+    chooseSidebarSort('favorites', 'custom');
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
   });
 
-  it('collapses individual sidebar sections', async () => {
+  it('keeps Priorities, Labels and Statuses behind More, closed until opened', async () => {
     await openHome();
 
-    const mainHeading = [...page().querySelectorAll('.section-heading')].find((item) =>
-      item.textContent?.includes('Main'),
-    )!;
-    mainHeading.querySelector<HTMLButtonElement>('.group-toggle')!.click();
-    harness.detectChanges();
+    const more = el<HTMLButtonElement>('.more-toggle')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(navLink('Priorities')).toBeUndefined();
 
-    expect(mainHeading.querySelector('.group-toggle')?.getAttribute('aria-expanded')).toBe('false');
-    expect(navLink('Tasks')).toBeUndefined();
-    expect(navLink('Inbox')).toBeUndefined();
+    openMore();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(navLink('Priorities')).toBeTruthy();
+
+    openMore();
+    expect(navLink('Priorities')).toBeUndefined();
   });
 
-  it('sorts recently accessed sidebar items first', async () => {
-    await openHome();
-    const sidebarState = TestBed.inject(NavigationSidebarState);
-    sidebarState.markAccessed('main:projects');
-    sidebarState.markAccessed('main:tasks');
-    sidebarState.markAccessed('main:inbox');
+  it('collapses Favorite projects', async () => {
+    await openHome('/home', [INBOX, FAVORITE]);
 
-    chooseSidebarSort('main', 'recently-accessed');
+    const toggle = el<HTMLButtonElement>('.section-heading .group-toggle')!;
+    toggle.click();
+    harness.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(navLink('Studio')).toBeUndefined();
+    expect(navLink('Inbox')).toBeTruthy();
+  });
+
+  it('sorts recently accessed favorites first', async () => {
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
+    const sidebarState = TestBed.inject(NavigationSidebarState);
+    sidebarState.markAccessed('favorites:2');
+    sidebarState.markAccessed('favorites:3');
+
+    chooseSidebarSort('favorites', 'recently-accessed');
 
     expect(
-      [...page().querySelectorAll('[data-section="main"] a')].map((link) =>
+      [...page().querySelectorAll('[data-section="favorites"] a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Inbox', 'Tasks', 'Projects']);
+    ).toEqual(['Garden', 'Studio']);
   });
 
   it('shows Today tasks with the due-today filter', async () => {
     await openHome();
-    await chooseFocusView('Today');
+    await openSection('Today');
 
     expect(router.url).toBe('/home?tab=today&due=today');
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Today');
@@ -328,7 +363,7 @@ describe('Home navigation', () => {
 
   it('opens the Completed log from Focus and requests completed tasks', async () => {
     await openHome();
-    await chooseFocusView('Completed');
+    await openSection('Completed');
 
     expect(router.url).toBe('/home?tab=completed&taskView=list');
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Completed');
@@ -363,7 +398,7 @@ describe('Home navigation', () => {
 
   it('shows all overdue tasks from the sidebar', async () => {
     await openHome();
-    await chooseFocusView('Overdue');
+    await openSection('Overdue');
 
     expect(router.url).toBe('/home?tab=overdue&due=overdue');
     expect(el('.description')?.textContent?.trim()).toContain('due dates have passed');
@@ -377,7 +412,7 @@ describe('Home navigation', () => {
 
   it('opens Upcoming in list view and requests all active tasks', async () => {
     await openHome();
-    await chooseFocusView('Upcoming');
+    await openSection('Upcoming');
 
     expect(router.url).toBe('/home?tab=upcoming&taskView=list&due=after-today');
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Upcoming');
@@ -409,6 +444,7 @@ describe('Home navigation', () => {
       (candidate) =>
         candidate.url === TASKS_URL &&
         candidate.params.get('projectId') === '2' &&
+        candidate.params.get('status') === 'active' &&
         candidate.params.get('page') === '1',
     );
     expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Studio');
@@ -418,6 +454,7 @@ describe('Home navigation', () => {
 
   it('links management pages directly from the sidebar, outside Settings', async () => {
     await openHome();
+    openMore();
     expect(navLink('Priorities').getAttribute('href')).toBe('/priorities');
     expect(navLink('Labels').getAttribute('href')).toBe('/labels');
     expect(navLink('Statuses').getAttribute('href')).toBe('/statuses');

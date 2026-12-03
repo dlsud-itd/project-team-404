@@ -442,9 +442,10 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
     http.expectOne(`${PROJECTS_API}?isArchived=true`).flush([OLD]);
     await settle();
     const active = () =>
-      all('section[aria-labelledby="projects-heading"] .item app-project-card .name').map((n) =>
-        n.textContent?.trim(),
-      );
+      // The Inbox leads the section but is not one of the draggable cards.
+      all(
+        'section[aria-labelledby="projects-heading"] .item.draggable app-project-card .name-text',
+      ).map((n) => n.textContent?.trim());
     expect(active()).toEqual(['Capstone', 'Thesis']);
 
     const lists = harness

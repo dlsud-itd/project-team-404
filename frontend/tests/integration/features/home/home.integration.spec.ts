@@ -91,7 +91,17 @@ describe('Home integration', () => {
     sessionStorage.clear();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      // The list view also loads its Completed section; these specs leave it empty.
+      http
+        ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
+        .forEach((r) => r.flush([]));
+      http?.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('redirects signed-out users from Home', async () => {
     configure();
@@ -115,11 +125,8 @@ describe('Home integration', () => {
 
   it('opens Today with the due-today filter across projects', async () => {
     await openHome();
-    page().querySelector<HTMLButtonElement>('.focus-trigger')!.click();
-    await settle();
-    [...page().querySelectorAll<HTMLAnchorElement>('.focus-card')]
-      .find((item) => item.querySelector('strong')?.textContent?.trim() === 'Today')!
-      .click();
+    // Today opens from the Dashboard's card, which links here.
+    await harness.navigateByUrl('/home?tab=today&due=today');
     await new Promise((resolve) => setTimeout(resolve, 300));
     await settle();
 
@@ -148,7 +155,8 @@ describe('Home integration', () => {
       .expectOne(
         (candidate) =>
           candidate.url === TASKS_API &&
-          candidate.params.get('projectId') === String(USER.inboxProjectId),
+          candidate.params.get('projectId') === String(USER.inboxProjectId) &&
+          candidate.params.get('status') === 'active',
       )
       .flush([]);
     await settle();
@@ -158,7 +166,10 @@ describe('Home integration', () => {
     await settle();
     expect(router.url).toBe('/home?tab=tasks&project=1');
     const request = http.expectOne(
-      (candidate) => candidate.url === TASKS_API && candidate.params.get('projectId') === '1',
+      (candidate) =>
+        candidate.url === TASKS_API &&
+        candidate.params.get('projectId') === '1' &&
+        candidate.params.get('status') === 'active',
     );
     request.flush([]);
     expect(page().querySelector('#all-tasks-heading')?.textContent?.trim()).toBe('School');

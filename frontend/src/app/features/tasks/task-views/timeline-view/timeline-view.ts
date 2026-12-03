@@ -1,3 +1,5 @@
+import { ProjectIcon } from '../../../projects/shared/components/project-icon/project-icon';
+import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -66,7 +68,7 @@ export const TIMELINE_PROJECT_GONE = 'This project is no longer available.';
  */
 @Component({
   selector: 'app-timeline-view',
-  imports: [NewTaskDialog, RouterLink, ResizeHandle, TimelineBar, TimelineHeader],
+  imports: [NewTaskDialog, RouterLink, ResizeHandle, TimelineBar, TimelineHeader, ProjectIcon],
   templateUrl: './timeline-view.html',
   styleUrl: './timeline-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,6 +89,7 @@ export class TimelineView {
   private readonly api = inject(TaskTimelineService);
   private readonly tasks = inject(TaskService);
   private readonly tasksStore = inject(TasksStore);
+  private readonly projectsStore = inject(ProjectsStore);
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly toast = inject(ToastService);
   private readonly session = inject(SessionService);
@@ -375,6 +378,13 @@ export class TimelineView {
 
   protected groupName(group: ApiTimelineGroup): string {
     return group.projectName ?? 'Inbox';
+  }
+
+  /** The timeline API sends colors but not icons, so the icon comes from the projects store. */
+  protected groupIcon(group: ApiTimelineGroup): string | null {
+    return group.projectId === null
+      ? null
+      : (this.projectsStore.byId(group.projectId)?.icon ?? null);
   }
 
   protected groupKey(group: ApiTimelineGroup): string {

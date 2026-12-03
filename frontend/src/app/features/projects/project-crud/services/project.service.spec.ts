@@ -13,6 +13,7 @@ const INBOX: Project = {
   name: 'Inbox',
   description: null,
   color: null,
+  icon: null,
   isInbox: true,
   isFavorite: false,
   isArchived: false,
@@ -113,13 +114,18 @@ describe('ProjectService', () => {
     expect(store.byId(10)).toEqual(CAPSTONE);
   });
 
-  it('creates a project with only name, description and color', () => {
+  it('creates a project with only name, description, color and icon', () => {
     const request = { name: 'Capstone', description: null, color: null, isInbox: true };
     service.create(request).subscribe();
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ name: 'Capstone', description: null, color: null });
+    expect(req.request.body).toEqual({
+      name: 'Capstone',
+      description: null,
+      color: null,
+      icon: null,
+    });
     req.flush(apiProject(CAPSTONE));
 
     expect(store.byId(10)).toEqual(CAPSTONE);

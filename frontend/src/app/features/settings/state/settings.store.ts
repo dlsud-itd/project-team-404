@@ -194,13 +194,13 @@ export function provideUserSettings() {
   });
 }
 
-/** Sets the font custom properties on <html>. */
-export function applyAppearance(
-  document: Document,
-  { fontSize, fontFamily, theme }: Appearance,
-): void {
+/**
+ * Sets the font custom properties on <html>. The font size is always Medium: Preferences no longer
+ * offers a size choice, so a size saved before that is ignored.
+ */
+export function applyAppearance(document: Document, { fontFamily, theme }: Appearance): void {
   const root = document.documentElement;
-  const size = FONT_SIZES.find((option) => option.value === fontSize) ?? FONT_SIZES[1];
+  const size = FONT_SIZES.find((option) => option.value === DEFAULT_SETTINGS.fontSize)!;
   const family = FONT_FAMILIES.find((option) => option.value === fontFamily) ?? FONT_FAMILIES[0];
   root.style.setProperty(FONT_SIZE_PROPERTY, size.css);
   root.style.setProperty(FONT_FAMILY_PROPERTY, family.css);

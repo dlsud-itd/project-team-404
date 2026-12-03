@@ -205,18 +205,16 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
   async function openTask(task: ApiTask = MORNING_REVIEW): Promise<void> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks/${task.id}/edit`);
     await settle();
-    answerEditPage(task);
-    await settle();
+    await answerEditPage(task);
   }
 
-  /** Answers the edit page's project, label and task requests. */
-  function answerEditPage(task: ApiTask): void {
+  /** Answers the edit page's project, task and label requests. */
+  async function answerEditPage(task: ApiTask): Promise<void> {
     http
       .match((req) => req.url === PROJECTS_API)
       .forEach((req) =>
         req.flush(req.request.params.get('isArchived') === 'true' ? [] : [CAPSTONE]),
       );
-    http.match(LABELS_API).forEach((req) => req.flush([]));
     http.expectOne(`${TASKS_API}/${task.id}`).flush(task);
     http
       .match(
@@ -226,6 +224,10 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
           !req.params.has('recurring'),
       )
       .forEach((req) => req.flush([]));
+    await settle();
+    // The labels field loads its list once the form shows.
+    http.match(LABELS_API).forEach((req) => req.flush([]));
+    await settle();
   }
 
   /** Opens the project's task list and answers everything but the streaks. */
@@ -295,6 +297,10 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      // The list view also loads its Completed section; these specs leave it empty.
+      http
+        ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
+        .forEach((r) => r.flush([]));
       http
         ?.match(
           (r) =>
@@ -603,8 +609,7 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       const link = el<HTMLAnchorElement>('app-dashboard-streaks a.title');
       expect(link.getAttribute('href')).toBe(`/projects/${CAPSTONE.id}/tasks/22/edit`);
       await click(link);
-      answerEditPage(next);
-      await settle();
+      await answerEditPage(next);
       expectTaskStreak(22).flush(
         taskStreak(22, {
           currentStreak: 3,
@@ -651,8 +656,11 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       expectTaskStreak(41).flush(taskStreak(41, { currentStreak: 5, lastCompletedOn: TODAY }));
       await settle();
 
+      // It leaves the open list for the Completed section.
       expect(
-        all('app-tasks-page .task .title').map((title) => title.textContent?.trim()),
+        all('app-tasks-page ul.list:not(.completed-list) .task .title').map((title) =>
+          title.textContent?.trim(),
+        ),
       ).not.toContain('Morning review');
     });
   });

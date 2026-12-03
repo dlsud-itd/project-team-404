@@ -123,6 +123,7 @@ describe('ArchiveService', () => {
           name: 'Old',
           archivedAt: '2026-11-21T09:00:00.000Z',
           color: '#ff0000',
+          icon: null,
         },
         {
           kind: 'task',
@@ -132,6 +133,7 @@ describe('ArchiveService', () => {
           projectId: 5,
           projectName: 'Home',
           color: '#2563EB',
+          icon: null,
         },
         {
           kind: 'label',

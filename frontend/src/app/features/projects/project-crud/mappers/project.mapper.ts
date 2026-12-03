@@ -7,6 +7,7 @@ export function toProject(project: ApiProject): Project {
     name: project.name,
     description: project.description,
     color: project.color,
+    icon: project.icon ?? null,
     isInbox: project.isInbox,
     isFavorite: project.isFavorite,
     isArchived: project.isArchived,

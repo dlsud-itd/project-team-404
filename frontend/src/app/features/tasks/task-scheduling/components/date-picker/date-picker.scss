@@ -112,9 +112,10 @@ input {
 .calendar {
   @include chips.panel;
 
-  position: absolute;
-  z-index: 45;
-  top: calc(100% + 0.375rem);
+  // Fixed, so a scrolling popup around the field cannot clip it; the component sets top and left.
+  position: fixed;
+  z-index: 200;
+  top: 0;
   left: 0;
   width: min(19rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);

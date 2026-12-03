@@ -64,11 +64,7 @@
                     aria-hidden="true"
                   ></span>
                 } @else if (item.kind === 'project') {
-                  <span
-                    class="swatch"
-                    [style.background]="item.color ?? null"
-                    aria-hidden="true"
-                  ></span>
+                  <app-project-icon class="project-icon" [icon]="item.icon" [color]="item.color" />
                 }
                 <span class="title">{{ item.name }}</span>
               </p>
@@ -77,11 +73,11 @@
                 @if (item.kind === 'task') {
                   @if (projectName(item); as project) {
                     <span class="chip">
-                      <span
-                        class="dot"
-                        [style.background]="projectColor(item)"
-                        aria-hidden="true"
-                      ></span>
+                      <app-project-icon
+                        class="chip-icon"
+                        [icon]="projectIcon(item)"
+                        [color]="projectColor(item)"
+                      />
                       {{ project }}
                     </span>
                   }

@@ -143,12 +143,10 @@
   font-weight: 500;
 }
 
-.swatch {
-  flex: none;
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 0.1875rem;
-  background: var(--theme-primary);
+/* A group's project, shown as its icon in its color. */
+.group-label app-project-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .group-name {

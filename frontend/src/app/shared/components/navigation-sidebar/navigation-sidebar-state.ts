@@ -8,7 +8,8 @@ export class NavigationSidebarState {
   readonly collapsed = signal(false);
   readonly expandedSections = signal<Record<SidebarSection, boolean>>({
     main: true,
-    filters: true,
+    // "More" (Priorities, Labels, Statuses) starts closed.
+    filters: false,
     favorites: true,
   });
   readonly sortModes = signal<Record<SidebarSection, SidebarSort>>({
