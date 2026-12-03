@@ -40,6 +40,7 @@ describe('taskQueryFromParams', () => {
         orderDirection: 'desc',
       }),
     ).toEqual({
+      projectId: null,
       priorities: ['high', 'urgent'],
       labelIds: [4, 9],
       statusIds: [12, 14],
@@ -96,6 +97,12 @@ describe('taskQueryFromParams', () => {
     );
   });
 
+  it('reads a valid project filter and ignores invalid project IDs', () => {
+    expect(fromUrl({ project: '12' })).toEqual(query({ projectId: 12 }));
+    expect(fromUrl({ project: '-1' })).toEqual(DEFAULT_TASK_QUERY);
+    expect(fromUrl({ project: '1.5' })).toEqual(DEFAULT_TASK_QUERY);
+  });
+
   it('lets the status win over overdue, which the server refuses with completed', () => {
     expect(fromUrl({ due: 'overdue', status: 'completed' })).toEqual(
       query({ status: 'completed' }),
@@ -145,6 +152,13 @@ describe('taskQueryToParams', () => {
       orderDirection: 'desc',
     });
     expect(fromUrl(nonNull)).toEqual(original);
+  });
+
+  it('writes the selected project ID to the URL', () => {
+    const original = query({ projectId: 12 });
+
+    expect(taskQueryToParams(original)['project']).toBe(12);
+    expect(fromUrl({ project: '12' })).toEqual(original);
   });
 
   it('leaves out label matching for fewer than two labels and direction without a sort', () => {
@@ -199,6 +213,7 @@ describe('activeFilterCount', () => {
         }),
       ),
     ).toBe(5);
+    expect(activeFilterCount(query({ projectId: 12 }))).toBe(1);
   });
 
   it('does not count a custom range with no dates yet', () => {

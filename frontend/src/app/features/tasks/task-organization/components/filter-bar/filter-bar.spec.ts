@@ -5,6 +5,7 @@ import { environment } from '../../../../../../environments/environment';
 import { BUILT_IN_PRIORITIES } from '../../../../settings/state/priorities.store';
 import type { StatusSetting } from '../../../../settings/types/settings.types';
 import type { Label } from '../../services/label.service';
+import type { Project } from '../../../../projects/shared/types/project.types';
 import { DEFAULT_TASK_QUERY, type TaskQuery } from '../../types/task-query.types';
 import {
   cancelOptionsDialog,
@@ -22,6 +23,28 @@ const LABELS: Label[] = [
   { labelId: 4, name: 'Planning', color: '#54A6A1' },
   { labelId: 9, name: 'Study', color: null },
   { labelId: 12, name: 'Home', color: null },
+];
+const PROJECTS: Project[] = [
+  {
+    projectId: 2,
+    name: 'Design',
+    description: null,
+    color: null,
+    isInbox: false,
+    isFavorite: false,
+    isArchived: false,
+    sortOrder: 1,
+  },
+  {
+    projectId: 3,
+    name: 'Home',
+    description: null,
+    color: null,
+    isInbox: false,
+    isFavorite: false,
+    isArchived: false,
+    sortOrder: 2,
+  },
 ];
 const STATUSES: StatusSetting[] = [
   {
@@ -97,6 +120,7 @@ describe('TaskFilterBar', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.componentRef.setInput('levels', BUILT_IN_PRIORITIES);
     fixture.componentRef.setInput('labels', LABELS);
+    fixture.componentRef.setInput('projects', PROJECTS);
     changes = [];
     cleared = 0;
     fixture.componentInstance.changed.subscribe((change) => changes.push(change));
@@ -122,10 +146,17 @@ describe('TaskFilterBar', () => {
   });
 
   it('opens a dialog of every filter, showing the filters in effect', () => {
-    render({ priorities: ['high'], labelIds: [9], due: 'this-week', recurring: false });
+    render({
+      projectId: 2,
+      priorities: ['high'],
+      labelIds: [9],
+      due: 'this-week',
+      recurring: false,
+    });
     open();
 
     expect(optionsDialogTitle()).toBe('Filter tasks');
+    expect(checkedChoices('#task-filter-project')).toEqual(['Design']);
     expect(checkedChoices('#task-filter-priority')).toEqual(['High']);
     expect(checkedChoices('#task-filter-labels')).toEqual(['Study']);
     expect(checkedChoices('#task-filter-end-date')).toEqual(['This week']);
@@ -151,6 +182,7 @@ describe('TaskFilterBar', () => {
 
     expect(changes).toEqual([
       {
+        projectId: null,
         priorities: ['high', 'low'],
         labelIds: [4, 9],
         labelMatch: 'all',
@@ -163,6 +195,27 @@ describe('TaskFilterBar', () => {
       },
     ]);
     expect(optionsDialog()).toBeNull();
+  });
+
+  it('selects one project or all projects from the filter dialog', () => {
+    open();
+    optionsInput('Home', '#task-filter-project')!.click();
+    fixture.detectChanges();
+    saveOptionsDialog();
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        projectId: 3,
+      }),
+    ]);
+
+    render({ projectId: 3 });
+    open();
+    optionsInput('All projects', '#task-filter-project')!.click();
+    fixture.detectChanges();
+    saveOptionsDialog();
+
+    expect(cleared).toBe(1);
   });
 
   it('discards the changes on Cancel', () => {
