@@ -228,7 +228,7 @@ export class TasksPage {
   /** The selected task view; the URL keeps it. */
   protected readonly view = signal<TaskView>('list');
   /** The project named in the URL, if any. */
-  private readonly requestedProject = signal<number | null>(null);
+  private readonly requestedProject = computed(() => this.query.query().projectId);
   private readonly requestedBoardProject = signal<number | null>(null);
   protected readonly section = signal('inbox');
   private readonly projectScope = computed(() =>
@@ -440,8 +440,6 @@ export class TasksPage {
             ? 'inbox'
             : 'tasks',
     );
-    const project = Number(params.get('project'));
-    this.requestedProject.set(Number.isInteger(project) && project > 0 ? project : null);
     const view = this.section() === 'completed' ? 'list' : toTaskView(params.get(TASK_VIEW_PARAM));
     const boardProject = Number(params.get(BOARD_PROJECT_PARAM));
     this.requestedBoardProject.set(

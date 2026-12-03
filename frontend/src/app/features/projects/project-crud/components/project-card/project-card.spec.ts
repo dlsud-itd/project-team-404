@@ -101,13 +101,17 @@ describe('ProjectCard', () => {
     expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
-  it('shows the project name without opening a separate task page', () => {
+  it('links the project name and details to its filtered Tasks page', () => {
     render(CAPSTONE);
-    expect(el('a.tasks-link')).toBeNull();
+    expect(el<HTMLAnchorElement>('.project-link')?.getAttribute('href')).toBe(
+      '/home?tab=tasks&project=10',
+    );
     expect(el('.name-text')?.textContent?.trim()).toBe('Capstone');
 
     render(INBOX);
-    expect(el('a.tasks-link')).toBeNull();
+    expect(el<HTMLAnchorElement>('.project-link')?.getAttribute('href')).toBe(
+      '/home?tab=tasks&project=1',
+    );
     expect(el('.name-text')?.textContent?.trim()).toBe('Inbox');
   });
 

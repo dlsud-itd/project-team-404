@@ -401,6 +401,28 @@ describe('TasksPage filters and sort', () => {
     expect(el('app-task-filter-bar .icon-trigger-badge')?.textContent?.trim()).toBe('2');
   });
 
+  it('filters Tasks by the project selected in the filter dialog', async () => {
+    await open('/?tab=tasks', listUrl());
+    openFilters();
+    optionsInput('Design', '#task-filter-project')!.click();
+    fixture.detectChanges();
+    saveButton()!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/?tab=tasks&project=2');
+    http
+      .expectOne(
+        (request) =>
+          request.url === TASKS_URL &&
+          request.params.get('projectId') === '2' &&
+          request.params.get('status') === 'active' &&
+          request.params.get('page') === '1',
+      )
+      .flush([asApiTask(TASK)]);
+    fixture.detectChanges();
+  });
+
   it('restores filters from the URL on the first load', async () => {
     await open('/?tab=tasks&labelIds=7&recurring=false', listUrl('labelId=7&recurring=false'));
 

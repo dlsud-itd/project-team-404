@@ -29,6 +29,32 @@
       </button>
     }
 
+    @if (projects().length > 0) {
+      <fieldset id="task-filter-project" class="options-section">
+        <legend>Project</legend>
+        <label class="options-choice">
+          <input
+            type="radio"
+            name="task-filter-project"
+            [checked]="draft().projectId === null"
+            (change)="setProject(null)"
+          />
+          All projects
+        </label>
+        @for (project of projects(); track project.projectId) {
+          <label class="options-choice">
+            <input
+              type="radio"
+              name="task-filter-project"
+              [checked]="draft().projectId === project.projectId"
+              (change)="setProject(project.projectId)"
+            />
+            {{ project.name }}
+          </label>
+        }
+      </fieldset>
+    }
+
     <fieldset id="task-filter-priority" class="options-section">
       <legend>Priority</legend>
       @for (level of levels(); track level.id) {

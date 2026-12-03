@@ -219,6 +219,19 @@ describe('Home navigation', () => {
       .forEach((r) => !r.cancelled && r.flush([]));
   });
 
+  it('highlights a favorite project instead of also highlighting Tasks', async () => {
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
+
+    navLink('Studio').click();
+    await settle();
+    flushTaskList(2);
+    flushCompletedSection();
+    await settle();
+
+    expect(navLink('Studio').getAttribute('aria-current')).toBe('page');
+    expect(navLink('Tasks').getAttribute('aria-current')).toBeNull();
+  });
+
   it('maps old dashboard tab links to the Inbox', async () => {
     await openHome();
     await harness.navigateByUrl('/home?tab=dashboard');
