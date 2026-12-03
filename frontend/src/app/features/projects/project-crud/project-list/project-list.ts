@@ -1,9 +1,4 @@
-import {
-  CdkDrag,
-  CdkDragPlaceholder,
-  CdkDropList,
-  type CdkDragDrop,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragPlaceholder, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,

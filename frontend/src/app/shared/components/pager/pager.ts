@@ -8,9 +8,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   selector: 'app-pager',
   host: { '[style.display]': 'pages() > 1 ? null : "none"' },
   template: `
-    <p class="range" aria-live="polite">
-      {{ first() }}–{{ last() }} of {{ total() }} {{ noun() }}
-    </p>
+    <p class="range" aria-live="polite">{{ first() }}–{{ last() }} of {{ total() }} {{ noun() }}</p>
     <nav class="arrows" [attr.aria-label]="noun() + ' pages'">
       <button
         type="button"
@@ -154,9 +152,7 @@ export class Pager {
   protected readonly pages = computed(() =>
     Math.max(Math.ceil(this.total() / Math.max(this.pageSize(), 1)), 1),
   );
-  protected readonly first = computed(() =>
-    this.total() ? this.page() * this.pageSize() + 1 : 0,
-  );
+  protected readonly first = computed(() => (this.total() ? this.page() * this.pageSize() + 1 : 0));
   /** Page numbers to show (from 0), null for a "…" gap: the first, the last, and the current one with its neighbours. */
   protected readonly items = computed<(number | null)[]>(() => {
     const pages = this.pages();

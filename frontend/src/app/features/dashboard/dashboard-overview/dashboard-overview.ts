@@ -90,7 +90,13 @@ export class DashboardOverview implements OnInit {
   private readonly now = inject(DASHBOARD_NOW);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly cardOrder: readonly SectionKey[] = ['today', 'overdue', 'ongoing', 'upcoming', 'completed'];
+  protected readonly cardOrder: readonly SectionKey[] = [
+    'today',
+    'overdue',
+    'ongoing',
+    'upcoming',
+    'completed',
+  ];
   protected readonly loadState = signal<LoadState>('loading');
   protected readonly error = signal<string | null>(null);
   private readonly tasks = signal<Task[]>([]);
@@ -135,9 +141,7 @@ export class DashboardOverview implements OnInit {
         return day !== null && day > today && daysBetween(today, day) <= UPCOMING_DAYS;
       })
       .sort(byDay);
-    const ongoing = open
-      .filter((task) => task.status?.category === 'in_progress')
-      .sort(byDay);
+    const ongoing = open.filter((task) => task.status?.category === 'in_progress').sort(byDay);
     const completed = this.active()
       .filter((task) => {
         if (!task.completedAt) return false;
@@ -233,7 +237,9 @@ export class DashboardOverview implements OnInit {
   }
 
   protected visible(section: Section): Task[] {
-    return this.isExpanded(section.key) ? section.tasks : section.tasks.slice(0, this.limit(section.key));
+    return this.isExpanded(section.key)
+      ? section.tasks
+      : section.tasks.slice(0, this.limit(section.key));
   }
 
   protected hiddenCount(section: Section): number {
@@ -312,7 +318,9 @@ export class DashboardOverview implements OnInit {
     if (key === 'completed') {
       const day = this.completedDay(task);
       const when = relativeDay(day, today);
-      return when === 'Today' || when === 'Yesterday' ? `Done ${when.toLowerCase()}` : `Done ${when}`;
+      return when === 'Today' || when === 'Yesterday'
+        ? `Done ${when.toLowerCase()}`
+        : `Done ${when}`;
     }
     const day = taskDay(task);
     if (!day) return null;
@@ -336,7 +344,9 @@ export class DashboardOverview implements OnInit {
     if (!day) return '';
     const relative = relativeDay(day, this.today());
     const date = shortDate(day, { month: 'short', day: 'numeric' });
-    return relative === date ? shortDate(day, { weekday: 'long', month: 'short', day: 'numeric' }) : `${relative} · ${date}`;
+    return relative === date
+      ? shortDate(day, { weekday: 'long', month: 'short', day: 'numeric' })
+      : `${relative} · ${date}`;
   }
 
   protected isOngoing(task: Task): boolean {

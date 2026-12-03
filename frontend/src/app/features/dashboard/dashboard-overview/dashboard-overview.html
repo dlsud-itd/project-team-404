@@ -128,7 +128,9 @@
                   [attr.aria-expanded]="isExpanded(section.key)"
                   (click)="toggleExpanded(section.key)"
                 >
-                  {{ isExpanded(section.key) ? 'Show less' : 'Show ' + hiddenCount(section) + ' more' }}
+                  {{
+                    isExpanded(section.key) ? 'Show less' : 'Show ' + hiddenCount(section) + ' more'
+                  }}
                 </button>
               }
             } @else {

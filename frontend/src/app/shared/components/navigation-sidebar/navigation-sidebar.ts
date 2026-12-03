@@ -148,7 +148,11 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                   class="row-action"
                   [attr.aria-label]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
                   [title]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
-                  (click)="tasksStore.creating.set({ projectId: item.id === 'tasks' ? openProjectId() : null })"
+                  (click)="
+                    tasksStore.creating.set({
+                      projectId: item.id === 'tasks' ? openProjectId() : null,
+                    })
+                  "
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
                 </button>
@@ -314,9 +318,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             [class.active]="activeSection() === 'archive'"
             [attr.aria-current]="activeSection() === 'archive' ? 'page' : null"
           >
-            <ng-container
-              *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"
-            ></ng-container>
+            <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"></ng-container>
             <span>Archive</span>
           </a>
         </div>
@@ -393,9 +395,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             aria-label="Archive"
             title="Archive"
           >
-            <ng-container
-              *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"
-            ></ng-container>
+            <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"></ng-container>
           </a>
         </div>
       }

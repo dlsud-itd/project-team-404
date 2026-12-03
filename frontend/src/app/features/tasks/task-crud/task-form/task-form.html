@@ -139,22 +139,22 @@
           />
 
           <div class="status-field">
-          <app-choice-menu
-            fieldId="task-status"
-            label="Status"
-            [options]="statusChoices()"
-            [value]="form.controls.statusId.value?.toString() ?? ''"
-            [hint]="statusesLoading() ? 'Loading statuses…' : null"
-            [error]="statusesError() ?? fieldError('statusId')"
-            [disabled]="archived()"
-            (opened)="loadStatuses()"
-            (changed)="setStatus($event)"
-          />
-          @if (statusesError()) {
-            <button type="button" class="retry-status" (click)="loadStatuses()">
-              Try loading statuses again
-            </button>
-          }
+            <app-choice-menu
+              fieldId="task-status"
+              label="Status"
+              [options]="statusChoices()"
+              [value]="form.controls.statusId.value?.toString() ?? ''"
+              [hint]="statusesLoading() ? 'Loading statuses…' : null"
+              [error]="statusesError() ?? fieldError('statusId')"
+              [disabled]="archived()"
+              (opened)="loadStatuses()"
+              (changed)="setStatus($event)"
+            />
+            @if (statusesError()) {
+              <button type="button" class="retry-status" (click)="loadStatuses()">
+                Try loading statuses again
+              </button>
+            }
           </div>
         </div>
 
