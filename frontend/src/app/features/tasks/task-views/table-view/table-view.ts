@@ -16,6 +16,7 @@ import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import type { Task } from '../../shared/types/task.types';
 import { TaskDateLabel } from '../../shared/components/task-date-label/task-date-label';
+import { taskDueDate } from '../../shared/utils/task-due-date.util';
 import { TaskPressDirective } from '../../shared/directives/task-press.directive';
 import { availableOnLabel, occurrenceAvailableOn } from '../../shared/utils/occurrence-due.util';
 import { TaskActionsService } from '../../task-actions/task-actions.service';
@@ -43,6 +44,8 @@ interface TableRow {
   priority: string;
   priorityColor: string;
   checkboxColor: string;
+  /** The due date; a repeating task is due on its occurrence day. */
+  due: string | null;
   recurrence: string | null;
   status: 'Done' | 'Overdue' | 'To do';
   /** "Available on Nov 22" while a repeat can't be completed yet. */
@@ -88,6 +91,7 @@ export class TableView {
     const today = this.today();
     return this.tasks().map((task) => {
       const done = task.completedAt !== null;
+      const due = taskDueDate(task);
       const availableOn = occurrenceAvailableOn(
         { isRecurring: task.isRecurring, done, occurrence: task.dueDate ?? task.scheduledDate },
         today,
@@ -110,7 +114,8 @@ export class TableView {
           undefined,
           task.recurrenceInterval ?? 1,
         ),
-        status: done ? 'Done' : task.dueDate && task.dueDate < today ? 'Overdue' : 'To do',
+        due,
+        status: done ? 'Done' : due && due < today ? 'Overdue' : 'To do',
         notDue: availableOn ? availableOnLabel(availableOn) : null,
       };
     });

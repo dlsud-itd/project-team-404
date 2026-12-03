@@ -1,0 +1,117 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { SessionService } from '../../../auth/session/session.service';
+import { taskMenuItem, taskMenuItems } from '../../shared/testing/task-actions-menu';
+import { TaskActionsService } from '../task-actions.service';
+import type { TaskActionTarget } from '../task-actions.types';
+
+const TARGET: TaskActionTarget = {
+  taskId: 7,
+  projectId: 10,
+  title: 'Book groceries',
+  statusId: null,
+  isDone: false,
+  isRecurring: false,
+  priorityId: 2,
+  labelIds: [3],
+};
+
+describe('TaskActionsMenu', () => {
+  let actions: TaskActionsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SessionService, useValue: { currentUser: () => ({ timezone: 'UTC' }) } },
+      ],
+    });
+    actions = TestBed.inject(TaskActionsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    actions.closeMenu(false);
+    http.verify();
+  });
+
+  /** Opens the menu and lets it render. */
+  function open(target: TaskActionTarget = TARGET, changed?: () => void): void {
+    actions.openMenu(target, { x: 0, y: 0 }, changed ? { changed } : {});
+    TestBed.tick();
+  }
+
+  function choose(label: string): void {
+    taskMenuItem(label)!.click();
+    TestBed.tick();
+  }
+
+  it('shows the current priority and changes it from the Priority panel', () => {
+    const changed = vi.fn();
+    open(TARGET, changed);
+    expect(taskMenuItem('Priority')!.querySelector('.hint')?.textContent?.trim()).toBe('Medium');
+
+    choose('Priority');
+    expect(taskMenuItem('Medium')!.getAttribute('aria-checked')).toBe('true');
+    choose('High');
+
+    const request = http.expectOne((req) => req.url.endsWith('/api/tasks/7'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toMatchObject({ priority: 'high' });
+    request.flush({ id: 7, isDone: false, doneAt: null, position: 0, updatedAt: '' });
+    expect(changed).toHaveBeenCalled();
+    expect(taskMenuItems()).toEqual([]);
+  });
+
+  it('ticks labels on and off from the Labels panel, refreshing the view once on close', () => {
+    const changed = vi.fn();
+    open(TARGET, changed);
+    choose('Labels');
+    http
+      .expectOne((req) => req.url.endsWith('/api/labels'))
+      .flush([
+        { id: 3, name: 'Beta', color: null },
+        { id: 4, name: 'Errands', color: '#2563EB' },
+      ]);
+    TestBed.tick();
+    expect(taskMenuItem('Beta')!.getAttribute('aria-checked')).toBe('true');
+    expect(taskMenuItem('Errands')!.getAttribute('aria-checked')).toBe('false');
+
+    choose('Errands');
+    const add = http.expectOne(
+      (req) => req.url.endsWith('/api/tasks/7/labels') && req.method === 'POST',
+    );
+    expect(add.request.body).toEqual({ labelIds: [4] });
+    add.flush({});
+    http
+      .expectOne((req) => req.url.endsWith('/api/tasks/7/labels') && req.method === 'GET')
+      .flush([
+        { id: 3, name: 'Beta', color: null },
+        { id: 4, name: 'Errands', color: '#2563EB' },
+      ]);
+    TestBed.tick();
+
+    // The menu stays open for more changes; the view refreshes when it closes.
+    expect(taskMenuItem('Errands')!.getAttribute('aria-checked')).toBe('true');
+    expect(changed).not.toHaveBeenCalled();
+    actions.closeMenu(false);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches the task's labels when the view doesn't have them", () => {
+    open({ ...TARGET, labelIds: null });
+    choose('Labels');
+    http.expectOne((req) => req.url.endsWith('/api/labels')).flush([{ id: 3, name: 'Beta' }]);
+    http
+      .expectOne((req) => req.url.endsWith('/api/tasks/7/labels') && req.method === 'GET')
+      .flush([{ id: 3, name: 'Beta', color: null }]);
+    TestBed.tick();
+
+    expect(taskMenuItem('Beta')!.getAttribute('aria-checked')).toBe('true');
+  });
+});

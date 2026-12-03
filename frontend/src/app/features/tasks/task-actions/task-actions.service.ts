@@ -14,6 +14,10 @@ import { SessionService } from '../../auth/session/session.service';
 import type { Project } from '../../projects/shared/types/project.types';
 import { StatusesStore } from '../../settings/state/statuses.store';
 import type { StatusCategory } from '../../settings/types/settings.types';
+import { PrioritiesStore } from '../../settings/state/priorities.store';
+import { LabelService } from '../task-organization/services/label.service';
+import type { TaskLabel } from '../shared/types/task.types';
+import { type Observable, tap } from 'rxjs';
 import { NewTaskDialog } from '../task-crud/components/new-task-dialog/new-task-dialog';
 import { mapTaskError } from '../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../task-crud/services/task.service';
@@ -48,6 +52,8 @@ export class TaskActionsService {
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
+  private readonly priorities = inject(PrioritiesStore);
+  private readonly labels = inject(LabelService);
 
   private menuRef: OverlayRef | null = null;
   private dialogRef: OverlayRef | null = null;
@@ -194,6 +200,43 @@ export class TaskActionsService {
       },
       error: () => this.toast.error("Couldn't load your statuses. Please try again."),
     });
+  }
+
+  setPriority(target: TaskActionTarget, priorityId: number, hooks: TaskActionHooks = {}): void {
+    if (priorityId === target.priorityId) return;
+    this.tasks.update(target.taskId, { priorityId }).subscribe({
+      next: () => {
+        this.toast.neutral(
+          `“${target.title}” set to ${this.priorities.nameOf(priorityId)} priority`,
+        );
+        hooks.changed?.();
+      },
+      error: (error: unknown) =>
+        this.toast.error(
+          `Couldn't change the priority of “${target.title}”. ${mapTaskError(error).message}`,
+        ),
+    });
+  }
+
+  /**
+   * Puts exactly these labels on the task and returns its labels as saved. The menu calls it on
+   * each tick and refreshes the view once when it closes.
+   */
+  setLabels(
+    target: TaskActionTarget,
+    currentLabelIds: readonly number[],
+    labelIds: readonly number[],
+  ): Observable<TaskLabel[]> {
+    return this.labels
+      .syncTaskLabels(target.taskId, [...currentLabelIds], [...labelIds])
+      .pipe(tap((labels) => this.tasksStore.patch(target.taskId, { labels })));
+  }
+
+  /** Shows why a label change failed. */
+  labelsFailed(target: TaskActionTarget, error: unknown): void {
+    this.toast.error(
+      `Couldn't update the labels of “${target.title}”. ${mapTaskError(error).message}`,
+    );
   }
 
   moveToProject(target: TaskActionTarget, project: Project, hooks: TaskActionHooks = {}): void {

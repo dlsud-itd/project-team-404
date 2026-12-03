@@ -15,14 +15,25 @@ describe('taskDateLabel', () => {
     });
   });
 
-  it('names other dates in the current Monday-to-Sunday week', () => {
+  it('names later dates in the current Monday-to-Sunday week', () => {
     expect(taskDateLabel('2026-11-22', today)).toEqual({
       label: 'Sunday',
       tone: 'weekday',
     });
-    expect(taskDateLabel('2026-11-16', today)).toEqual({
-      label: 'Monday',
+    expect(taskDateLabel('2026-11-20', today)).toEqual({
+      label: 'Friday',
       tone: 'weekday',
+    });
+  });
+
+  it('shows the date itself for past days, even earlier this week (overdue tasks)', () => {
+    expect(taskDateLabel('2026-11-16', today)).toEqual({
+      label: 'Nov 16',
+      tone: 'secondary',
+    });
+    expect(taskDateLabel('2026-11-17', today)).toEqual({
+      label: 'Nov 17',
+      tone: 'secondary',
     });
   });
 

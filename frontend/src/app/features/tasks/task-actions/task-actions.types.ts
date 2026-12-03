@@ -9,6 +9,10 @@ export interface TaskActionTarget {
   statusId: number | null;
   isDone: boolean;
   isRecurring: boolean;
+  /** The task's priority level, when the view knows it. */
+  priorityId?: number | null;
+  /** The task's label ids, or null when the view doesn't have them (the menu fetches them). */
+  labelIds?: readonly number[] | null;
 }
 
 /** Callbacks a view passes in so its own list follows an action. */

@@ -5,6 +5,7 @@ import { SessionService } from '../../../../../auth/session/session.service';
 import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../../../settings/state/priorities.store';
 import { TaskDateLabel } from '../../../../shared/components/task-date-label/task-date-label';
+import { taskDueDate } from '../../../../shared/utils/task-due-date.util';
 import { TaskPressDirective } from '../../../../shared/directives/task-press.directive';
 import { TaskActionsService } from '../../../../task-actions/task-actions.service';
 import type {
@@ -108,14 +109,15 @@ export class BoardCard {
     () => `${this.legacyMenu() ? 'Move' : 'Actions for'} ${this.card().title}`,
   );
   protected readonly due = computed(() => {
-    return this.task()?.dueDate ?? null;
+    const task = this.task();
+    return task ? taskDueDate(task) : null;
   });
   protected readonly today = computed(() =>
     instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
   );
   /** An open task due before today, in the user's timezone. */
   protected readonly overdue = computed(() => {
-    const dueDate = this.task()?.dueDate;
+    const dueDate = this.due();
     if (!dueDate || this.card().isDone) return false;
     const today = instantToDate(
       new Date().toISOString(),

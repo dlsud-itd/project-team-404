@@ -17,4 +17,12 @@ export function taskMenuItem(label: string): HTMLButtonElement | undefined {
   );
 }
 
-export const TASK_MENU_LABELS = ['Edit', 'Change status', 'Move to', 'Reschedule', 'Archive'];
+export const TASK_MENU_LABELS = [
+  'Edit',
+  'Change status',
+  'Priority',
+  'Labels',
+  'Move to',
+  'Reschedule',
+  'Archive',
+];

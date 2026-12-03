@@ -101,6 +101,10 @@ export class TimelineBar {
       statusId: bar.statusId ?? null,
       isDone: bar.isDone,
       isRecurring: !!bar.recurrence && bar.recurrence !== 'none',
+      priorityId:
+        this.priorities
+          .allLevels()
+          .find((level) => level.name.toLowerCase() === bar.priority.toLowerCase())?.id ?? null,
     };
   }
 

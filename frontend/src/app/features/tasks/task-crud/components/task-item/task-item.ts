@@ -15,6 +15,7 @@ import { SessionService } from '../../../../auth/session/session.service';
 import { PrioritiesStore } from '../../../../settings/state/priorities.store';
 import type { Task } from '../../../shared/types/task.types';
 import { TaskDateLabel } from '../../../shared/components/task-date-label/task-date-label';
+import { taskDueDate } from '../../../shared/utils/task-due-date.util';
 import { TaskPressDirective } from '../../../shared/directives/task-press.directive';
 import { availableOnLabel, occurrenceAvailableOn } from '../../../shared/utils/occurrence-due.util';
 import { TaskActionsService } from '../../../task-actions/task-actions.service';
@@ -69,16 +70,26 @@ import { TaskService } from '../../services/task.service';
 
         <p class="meta">
           <span class="priority-name" aria-hidden="true">{{ tone().name }}</span>
-          @if (task().scheduledDate; as scheduled) {
-            <span class="scheduled"
-              >Starts <app-task-date-label [date]="scheduled" [today]="today()"
-            /></span>
-          }
-          @if (task().dueDate; as due) {
-            <span class="due"
-              >Ends
-              <app-task-date-label [class.overdue]="isOverdue()" [date]="due" [today]="today()" />
-            </span>
+          @if (task().isRecurring) {
+            <!-- A repeat is one day long: it is due on the day it falls on. -->
+            @if (dueDate(); as due) {
+              <span class="due"
+                >Due
+                <app-task-date-label [class.overdue]="isOverdue()" [date]="due" [today]="today()" />
+              </span>
+            }
+          } @else {
+            @if (task().scheduledDate; as scheduled) {
+              <span class="scheduled"
+                >Starts <app-task-date-label [date]="scheduled" [today]="today()"
+              /></span>
+            }
+            @if (task().dueDate; as due) {
+              <span class="due"
+                >Ends
+                <app-task-date-label [class.overdue]="isOverdue()" [date]="due" [today]="today()" />
+              </span>
+            }
           }
           @if (repeats(); as repeats) {
             <span class="badge">{{ repeats }}</span>
@@ -251,9 +262,12 @@ export class TaskItem {
   protected readonly today = computed(() =>
     instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
   );
+  /** The due date; a repeating task is due on its occurrence day. */
+  protected readonly dueDate = computed(() => taskDueDate(this.task()));
   protected readonly isOverdue = computed(() => {
     const task = this.task();
-    return !task.completedAt && task.dueDate !== null && task.dueDate < this.today();
+    const due = this.dueDate();
+    return !task.completedAt && due !== null && due < this.today();
   });
   private readonly priorities = inject(PrioritiesStore);
   /** The color and name of the task's priority marker. */

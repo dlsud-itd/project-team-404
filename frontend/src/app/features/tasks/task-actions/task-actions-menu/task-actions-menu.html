@@ -42,6 +42,45 @@
           class="item"
           role="menuitem"
           aria-haspopup="menu"
+          data-panel="priority"
+          (click)="go('priority')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.5 14V2.5M3.5 3h8l-1.75 3 1.75 3h-8" />
+          </svg>
+          <span class="label">Priority</span>
+          @if (currentPriority(); as level) {
+            <span class="hint">{{ level.name }}</span>
+          }
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
+          data-panel="labels"
+          (click)="go('labels')"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 2.5h5.25l6 6-5.25 5.25-6-6z" />
+            <circle cx="5.5" cy="5.5" r="0.9" class="fill" />
+          </svg>
+          <span class="label">Labels</span>
+          @if (labelCount()) {
+            <span class="hint">{{ labelCount() }}</span>
+          }
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="item"
+          role="menuitem"
+          aria-haspopup="menu"
           data-panel="move"
           (click)="go('move')"
         >
@@ -113,6 +152,65 @@
           }
         } @empty {
           <p class="empty">{{ statusesLoaded() ? 'No statuses yet.' : 'Loading statuses…' }}</p>
+        }
+      </div>
+    }
+
+    @case ('priority') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Priority' }" />
+      <div class="list" role="menu" aria-label="Priority">
+        @for (level of priorityLevels(); track level.id) {
+          <button
+            type="button"
+            class="item"
+            role="menuitemradio"
+            [attr.aria-checked]="level.id === target().priorityId"
+            (click)="setPriority(level.id)"
+          >
+            <span class="swatch" [style.background]="level.color ?? null" aria-hidden="true"></span>
+            <span class="label">{{ level.name }}</span>
+            @if (level.id === target().priorityId) {
+              <svg class="check" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+            }
+          </button>
+        }
+      </div>
+    }
+
+    @case ('labels') {
+      <ng-container *ngTemplateOutlet="back; context: { $implicit: 'Labels' }" />
+      <div class="list" role="menu" aria-label="Labels" [attr.aria-busy]="labelsSaving() || null">
+        @if (labelsError()) {
+          <p class="empty">Couldn't load labels.</p>
+        } @else if (allLabels(); as labels) {
+          @for (label of labels; track label.labelId) {
+            <button
+              type="button"
+              class="item"
+              role="menuitemcheckbox"
+              [attr.aria-checked]="selectedLabelIds().has(label.labelId)"
+              [attr.aria-disabled]="labelsSaving() || null"
+              (click)="toggleLabel(label.labelId)"
+            >
+              <span class="box" aria-hidden="true">
+                @if (selectedLabelIds().has(label.labelId)) {
+                  <svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                }
+              </span>
+              <span
+                class="swatch"
+                [style.background]="label.color ?? null"
+                aria-hidden="true"
+              ></span>
+              <span class="label">{{ label.name }}</span>
+            </button>
+          } @empty {
+            <p class="empty">No labels yet. Add them in Settings.</p>
+          }
+        } @else {
+          <p class="empty">Loading labels…</p>
         }
       </div>
     }

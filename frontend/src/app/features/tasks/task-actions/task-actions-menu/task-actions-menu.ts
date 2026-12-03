@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -15,20 +16,22 @@ import { ProjectService } from '../../../projects/project-crud/services/project.
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import type { Project } from '../../../projects/shared/types/project.types';
 import { sortDashboardProjects } from '../../../home/sidebar/sort-dashboard-projects.util';
+import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { StatusesStore } from '../../../settings/state/statuses.store';
+import { LabelService, type Label } from '../../task-organization/services/label.service';
 import { STATUS_CATEGORIES } from '../../../settings/types/settings.types';
 import { TaskActionsService } from '../task-actions.service';
 import type { RescheduleChoice, TaskActionHooks, TaskActionTarget } from '../task-actions.types';
 import { rescheduleTarget, shortDayLabel } from '../utils/reschedule-date.util';
 
-type Panel = 'root' | 'status' | 'move' | 'reschedule';
+type Panel = 'root' | 'status' | 'priority' | 'labels' | 'move' | 'reschedule';
 
 /** Shows a search field in "Move to" once the list is longer than this. */
 const PROJECT_SEARCH_THRESHOLD = 8;
 
 /**
- * The task actions menu: Edit, Change status, Move to, Reschedule and Archive, with a panel for
- * each choice list. TaskActionsService opens it as a popover, or a bottom sheet on small screens.
+ * The task actions menu: Edit, Change status, Priority, Labels, Move to, Reschedule and Archive,
+ * with a panel for each choice list. TaskActionsService opens it as a popover, or a bottom sheet on small screens.
  */
 @Component({
   selector: 'app-task-actions-menu',
@@ -51,6 +54,8 @@ export class TaskActionsMenu {
   private readonly projectService = inject(ProjectService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
+  private readonly prioritiesStore = inject(PrioritiesStore);
+  private readonly labelsApi = inject(LabelService);
 
   protected readonly panel = signal<Panel>('root');
   protected readonly projectQuery = signal('');
@@ -65,6 +70,27 @@ export class TaskActionsMenu {
     })).filter((group) => group.statuses.length),
   );
   protected readonly statusesLoaded = this.statusesStore.loaded;
+
+  protected readonly priorityLevels = this.prioritiesStore.levels;
+  protected readonly currentPriority = computed(() => {
+    const id = this.target().priorityId;
+    return id == null ? undefined : this.prioritiesStore.byId(id);
+  });
+
+  /** Every active label, once the Labels panel has loaded them. */
+  protected readonly allLabels = signal<readonly Label[] | null>(null);
+  /** The label ids on the task as last saved; null until known. */
+  private readonly savedLabelIds = signal<readonly number[] | null>(null);
+  /** The ticked labels, ahead of the save while one is in flight. */
+  protected readonly selectedLabelIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly labelsSaving = signal(false);
+  protected readonly labelsError = signal(false);
+  /** Labels changed while the menu was open; the view refreshes once when it closes. */
+  private labelsChanged = false;
+  protected readonly labelCount = computed(() => {
+    const ids = this.savedLabelIds() ?? this.target().labelIds;
+    return ids ? ids.length : null;
+  });
 
   /** Other active projects, most recently opened first. */
   private readonly otherProjects = computed(() =>
@@ -102,6 +128,9 @@ export class TaskActionsMenu {
 
   constructor() {
     afterNextRender(() => this.focusFirst());
+    inject(DestroyRef).onDestroy(() => {
+      if (this.labelsChanged) this.hooks().changed?.();
+    });
   }
 
   /** Escape steps back out of a panel, then closes the menu. */
@@ -119,6 +148,7 @@ export class TaskActionsMenu {
     this.panel.set(panel);
     this.projectQuery.set('');
     if (panel === 'status') this.statusesStore.ensureLoaded().subscribe({ error: () => undefined });
+    if (panel === 'labels') this.loadLabels();
     if (panel === 'move' && !this.projectsStore.loaded() && !this.projectsStore.loading()) {
       this.projectService.refresh().subscribe({ error: () => undefined });
     }
@@ -141,6 +171,62 @@ export class TaskActionsMenu {
   protected setStatus(statusId: number): void {
     this.closed.emit();
     this.actions.setStatus(this.target(), statusId, this.hooks());
+  }
+
+  protected setPriority(priorityId: number): void {
+    this.closed.emit();
+    this.actions.setPriority(this.target(), priorityId, this.hooks());
+  }
+
+  /** Ticks or unticks a label and saves at once; the menu stays open for more changes. */
+  protected toggleLabel(labelId: number): void {
+    const saved = this.savedLabelIds();
+    if (saved === null || this.labelsSaving()) return;
+    const next = new Set(this.selectedLabelIds());
+    if (next.has(labelId)) next.delete(labelId);
+    else next.add(labelId);
+    this.selectedLabelIds.set(next);
+    this.labelsSaving.set(true);
+    this.actions.setLabels(this.target(), saved, [...next]).subscribe({
+      next: (labels) => {
+        const ids = labels.map((label) => label.labelId);
+        this.savedLabelIds.set(ids);
+        this.selectedLabelIds.set(new Set(ids));
+        this.labelsChanged = true;
+        this.labelsSaving.set(false);
+      },
+      error: (error: unknown) => {
+        this.selectedLabelIds.set(new Set(saved));
+        this.labelsSaving.set(false);
+        this.actions.labelsFailed(this.target(), error);
+      },
+    });
+  }
+
+  private loadLabels(): void {
+    this.labelsError.set(false);
+    if (this.allLabels() === null) {
+      this.labelsApi.list().subscribe({
+        next: (labels) => this.allLabels.set(labels),
+        error: () => this.labelsError.set(true),
+      });
+    }
+    if (this.savedLabelIds() !== null) return;
+    const known = this.target().labelIds;
+    if (known) {
+      this.savedLabelIds.set(known);
+      this.selectedLabelIds.set(new Set(known));
+      return;
+    }
+    // Views that don't carry labels (timeline, dashboard): ask for the task's own.
+    this.labelsApi.taskLabels(this.target().taskId).subscribe({
+      next: (labels) => {
+        const ids = labels.map((label) => label.labelId);
+        this.savedLabelIds.set(ids);
+        this.selectedLabelIds.set(new Set(ids));
+      },
+      error: () => this.labelsError.set(true),
+    });
   }
 
   protected moveTo(project: Project): void {

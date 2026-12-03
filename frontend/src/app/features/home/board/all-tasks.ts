@@ -210,6 +210,7 @@ export class AllTasks {
       statusId: null,
       isDone: task.done,
       isRecurring: !!task.isRecurring,
+      priorityId: task.priorityId,
     };
   }
 

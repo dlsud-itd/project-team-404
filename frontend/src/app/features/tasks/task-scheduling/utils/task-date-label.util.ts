@@ -9,7 +9,11 @@ export interface TaskDateLabel {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Labels a task date relative to today, using this Monday-to-Sunday calendar week. */
+/**
+ * Labels a task date relative to today: "Today", "Tomorrow", the weekday name for a later day in
+ * this Monday-to-Sunday week, and otherwise the date itself. Past dates (overdue tasks) always
+ * show the date, since "Monday" would read as the coming Monday.
+ */
 export function taskDateLabel(date: string, today: string): TaskDateLabel {
   const dateDay = dayNumber(date);
   const todayDay = dayNumber(today);
@@ -18,7 +22,7 @@ export function taskDateLabel(date: string, today: string): TaskDateLabel {
 
   const weekday = new Date(todayDay * DAY_MS).getUTCDay();
   const weekStart = todayDay - ((weekday + 6) % 7);
-  if (dateDay >= weekStart && dateDay <= weekStart + 6) {
+  if (dateDay > todayDay && dateDay <= weekStart + 6) {
     const [year, month, day] = date.split('-').map(Number);
     const label = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', {
       weekday: 'long',

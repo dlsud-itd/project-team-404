@@ -29,6 +29,7 @@ import {
 } from '../../tasks/task-organization/components/sort-menu/sort-menu';
 import { LabelService, type Label } from '../../tasks/task-organization/services/label.service';
 import { TaskPressDirective } from '../../tasks/shared/directives/task-press.directive';
+import { taskDueDate } from '../../tasks/shared/utils/task-due-date.util';
 import { TaskActionsService } from '../../tasks/task-actions/task-actions.service';
 import type { TaskMenuOrigin } from '../../tasks/task-actions/task-actions.types';
 import { taskActionTarget } from '../../tasks/task-actions/utils/task-action-target.util';
@@ -125,7 +126,7 @@ export class TasksPage {
           (left, right) =>
             (left.prioritySortOrder ?? left.priorityId) -
               (right.prioritySortOrder ?? right.priorityId) ||
-            (left.dueDate ?? '9999-12-31').localeCompare(right.dueDate ?? '9999-12-31') ||
+            (taskDueDate(left) ?? '9999-12-31').localeCompare(taskDueDate(right) ?? '9999-12-31') ||
             left.taskId - right.taskId,
         );
   });
@@ -500,7 +501,13 @@ export class TasksPage {
   };
 
   protected isOverdue(task: Task): boolean {
-    return !task.completedAt && task.dueDate !== null && task.dueDate < this.today();
+    const due = taskDueDate(task);
+    return !task.completedAt && due !== null && due < this.today();
+  }
+
+  /** The due date shown in the list; a repeating task is due on its occurrence day. */
+  protected dueOf(task: Task): string | null {
+    return taskDueDate(task);
   }
 
   private setBusy(taskId: number, busy: boolean): void {

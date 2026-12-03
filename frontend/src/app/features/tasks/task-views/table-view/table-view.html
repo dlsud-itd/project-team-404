@@ -121,7 +121,7 @@
             }
           </td>
           <td class="col-due" [class.overdue]="row.status === 'Overdue'">
-            @if (row.task.dueDate; as date) {
+            @if (row.due; as date) {
               <app-task-date-label
                 [class.overdue]="row.status === 'Overdue'"
                 [date]="date"

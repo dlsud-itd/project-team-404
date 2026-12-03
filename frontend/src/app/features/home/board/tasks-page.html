@@ -126,7 +126,7 @@
               {{ priorities.nameOf(task.priorityId) }}
             </span>
             <span class="due" [class.overdue]="isOverdue(task)">
-              @if (task.dueDate; as date) {
+              @if (dueOf(task); as date) {
                 <app-task-date-label [date]="date" [today]="today()" />
               } @else {
                 No due date
@@ -232,7 +232,7 @@
             {{ priorities.nameOf(task.priorityId) }}
           </span>
           <span class="due" [class.overdue]="isOverdue(task)">
-            @if (task.dueDate; as date) {
+            @if (dueOf(task); as date) {
               <app-task-date-label
                 [class.overdue]="isOverdue(task)"
                 [date]="date"

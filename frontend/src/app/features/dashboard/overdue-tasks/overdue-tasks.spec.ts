@@ -110,7 +110,8 @@ describe('OverdueTasks', () => {
     respond([task(1, '2026-10-31'), task(2, '2026-11-05')]);
 
     expect(rows().map((row) => text(row.querySelector('.title')))).toEqual(['Task 1', 'Task 2']);
-    expect(rows().map((row) => text(row.querySelector('.due')))).toEqual(['Oct 31', 'Thursday']);
+    // Overdue dates show the date itself, never a weekday name.
+    expect(rows().map((row) => text(row.querySelector('.due')))).toEqual(['Oct 31', 'Nov 5']);
     expect(rows()[1].querySelector('app-task-date-label')?.classList.contains('overdue')).toBe(
       true,
     );
