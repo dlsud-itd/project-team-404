@@ -263,9 +263,15 @@
           <span class="hint">{{ days().tomorrow }}</span>
         </button>
         @if (target().isRecurring) {
-          <button type="button" class="item" role="menuitem" (click)="reschedule('postpone')">
+          <button
+            type="button"
+            class="item"
+            role="menuitem"
+            [disabled]="postpone().state === 'ended'"
+            (click)="reschedule('postpone')"
+          >
             <span class="label">Postpone</span>
-            <span class="hint">Next repeat</span>
+            <span class="hint">{{ postponeHint() }}</span>
           </button>
         }
         <button type="button" class="item" role="menuitem" (click)="reschedule('next-week')">

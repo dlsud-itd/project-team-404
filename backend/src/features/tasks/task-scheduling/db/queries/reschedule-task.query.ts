@@ -58,3 +58,29 @@ export async function rescheduleTask(
     return task ? ({ task } as const) : null;
   });
 }
+
+/**
+ * Where Postpone would move the task, without moving it: the menu shows this date. Uses the same
+ * rule as rescheduleTask, so the label always matches the result.
+ */
+export async function previewPostponeDate(taskId: number, userId: string) {
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, userId, deletedAt: null, archivedAt: null },
+  });
+  if (!task) return null;
+  const timeZone =
+    (
+      await prisma.user.findUnique({
+        where: { id: userId },
+        select: { timezone: true },
+      })
+    )?.timezone ?? 'UTC';
+  const result = rescheduleDates(
+    task,
+    { postpone: true },
+    currentDateInTimeZone(timeZone)
+  );
+  return result.ok
+    ? ({ date: result.scheduledDate! } as const)
+    : ({ error: result.reason } as const);
+}

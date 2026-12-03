@@ -9,7 +9,10 @@ import { createTaskSchedulingController } from './task-scheduling.controller';
 import { TaskSchedulingService } from './task-scheduling.service';
 import type { TaskSchedulingDependencies } from './task-scheduling.service';
 import { updateTaskSchedule } from './db/queries/update-task-schedule.query';
-import { rescheduleTask } from './db/queries/reschedule-task.query';
+import {
+  previewPostponeDate,
+  rescheduleTask,
+} from './db/queries/reschedule-task.query';
 import { rescheduleTaskValidator } from './validators/reschedule-task.validator';
 import { scheduleTaskDateValidator } from './validators/schedule-task-date.validator';
 import { taskDueDateValidator } from './validators/task-due-date.validator';
@@ -20,6 +23,7 @@ export function createTaskSchedulingRouter(
   dependencies: TaskSchedulingDependencies = {
     updateTaskSchedule,
     rescheduleTask,
+    previewPostponeDate,
   }
 ): Router {
   const router = Router();
@@ -72,6 +76,13 @@ export function createTaskSchedulingRouter(
       'Invalid reschedule request'
     ),
     controller.reschedule
+  );
+  router.get(
+    '/:taskId/postpone-date',
+    requireAuth(sessionService),
+    validateTaskId,
+    requireOwnedTask,
+    controller.postponeDate
   );
 
   return router;

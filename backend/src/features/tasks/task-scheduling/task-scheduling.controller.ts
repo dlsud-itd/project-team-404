@@ -20,6 +20,7 @@ export function createTaskSchedulingController(
   setDueDate: RequestHandler;
   setRecurrence: RequestHandler;
   reschedule: RequestHandler;
+  postponeDate: RequestHandler;
 } {
   const respondToError = (
     error: unknown,
@@ -108,6 +109,16 @@ export function createTaskSchedulingController(
           request
         );
         res.status(200).json(result);
+      } catch (error) {
+        respondToError(error, res, next);
+      }
+    },
+    postponeDate: async (req, res, next) => {
+      try {
+        const task = res.locals.ownedTask as TaskRecord;
+        res
+          .status(200)
+          .json(await service.postponeDate(task, req.auth!.userId));
       } catch (error) {
         respondToError(error, res, next);
       }

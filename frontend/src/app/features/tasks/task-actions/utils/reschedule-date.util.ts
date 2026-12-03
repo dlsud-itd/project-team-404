@@ -1,3 +1,4 @@
+import type { TaskRecurrence } from '../../task-scheduling/types/task-scheduling.types';
 import type { RescheduleChoice } from '../task-actions.types';
 
 /** Adds whole days to a YYYY-MM-DD calendar date. */
@@ -32,4 +33,29 @@ export function shortDayLabel(date: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/** A month and day such as "Jan 15". */
+export function monthDayLabel(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/**
+ * How Postpone's date is written, by how the task repeats: a daily task's next repeat is usually
+ * "Tomorrow", a weekly one's names the day ("Mon, Dec 7"), a monthly one's the date ("Jan 15").
+ */
+export function postponeLabel(date: string, recurrence: TaskRecurrence, today: string): string {
+  switch (recurrence) {
+    case 'daily':
+      return date === addDays(today, 1) ? 'Tomorrow' : shortDayLabel(date);
+    case 'monthly':
+      return monthDayLabel(date);
+    default:
+      return shortDayLabel(date);
+  }
 }

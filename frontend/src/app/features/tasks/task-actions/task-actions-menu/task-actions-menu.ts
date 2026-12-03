@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,10 +20,11 @@ import { sortDashboardProjects } from '../../../home/sidebar/sort-dashboard-proj
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { StatusesStore } from '../../../settings/state/statuses.store';
 import { LabelService, type Label } from '../../task-organization/services/label.service';
+import { TaskSchedulingService } from '../../task-scheduling/services/task-scheduling.service';
 import { STATUS_CATEGORIES } from '../../../settings/types/settings.types';
 import { TaskActionsService } from '../task-actions.service';
 import type { RescheduleChoice, TaskActionHooks, TaskActionTarget } from '../task-actions.types';
-import { rescheduleTarget, shortDayLabel } from '../utils/reschedule-date.util';
+import { postponeLabel, rescheduleTarget, shortDayLabel } from '../utils/reschedule-date.util';
 
 type Panel = 'root' | 'status' | 'priority' | 'labels' | 'move' | 'reschedule';
 
@@ -56,6 +58,26 @@ export class TaskActionsMenu {
   private readonly injector = inject(Injector);
   private readonly prioritiesStore = inject(PrioritiesStore);
   private readonly labelsApi = inject(LabelService);
+  private readonly scheduling = inject(TaskSchedulingService);
+
+  /** Where Postpone would move a repeating task, fetched when the Reschedule panel opens. */
+  protected readonly postpone = signal<
+    { state: 'idle' | 'loading' | 'ended' | 'error' } | { state: 'ready'; label: string }
+  >({ state: 'idle' });
+  /** "Tomorrow", "Mon, Dec 7" or "Jan 15" by repeat; the date loads when the panel opens. */
+  protected readonly postponeHint = computed(() => {
+    const postpone = this.postpone();
+    switch (postpone.state) {
+      case 'ready':
+        return postpone.label;
+      case 'ended':
+        return 'No later repeat';
+      case 'loading':
+        return '…';
+      default:
+        return 'Next repeat';
+    }
+  });
 
   protected readonly panel = signal<Panel>('root');
   protected readonly projectQuery = signal('');
@@ -149,6 +171,7 @@ export class TaskActionsMenu {
     this.projectQuery.set('');
     if (panel === 'status') this.statusesStore.ensureLoaded().subscribe({ error: () => undefined });
     if (panel === 'labels') this.loadLabels();
+    if (panel === 'reschedule') this.loadPostponeDate();
     if (panel === 'move' && !this.projectsStore.loaded() && !this.projectsStore.loading()) {
       this.projectService.refresh().subscribe({ error: () => undefined });
     }
@@ -200,6 +223,24 @@ export class TaskActionsMenu {
         this.labelsSaving.set(false);
         this.actions.labelsFailed(this.target(), error);
       },
+    });
+  }
+
+  private loadPostponeDate(): void {
+    const state = this.postpone().state;
+    if (!this.target().isRecurring || state === 'loading' || state === 'ready') return;
+    this.postpone.set({ state: 'loading' });
+    this.scheduling.postponeDate(this.target().taskId).subscribe({
+      next: ({ date }) =>
+        this.postpone.set({
+          state: 'ready',
+          label: postponeLabel(date, this.target().recurrence ?? 'weekly', this.actions.today()),
+        }),
+      // 409: the series ends before another repeat.
+      error: (error: unknown) =>
+        this.postpone.set({
+          state: error instanceof HttpErrorResponse && error.status === 409 ? 'ended' : 'error',
+        }),
     });
   }
 

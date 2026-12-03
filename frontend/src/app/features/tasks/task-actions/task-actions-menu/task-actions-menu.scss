@@ -208,6 +208,15 @@
   cursor: progress;
 }
 
+.item:disabled {
+  color: var(--ink-muted);
+  cursor: default;
+
+  &:hover {
+    background: none;
+  }
+}
+
 .swatch {
   @include chips.swatch;
 

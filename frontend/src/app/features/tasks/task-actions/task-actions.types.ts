@@ -1,4 +1,5 @@
 import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
+import type { TaskRecurrence } from '../task-scheduling/types/task-scheduling.types';
 
 /** What the task actions need to know about a task, whichever view it is shown in. */
 export interface TaskActionTarget {
@@ -9,6 +10,8 @@ export interface TaskActionTarget {
   statusId: number | null;
   isDone: boolean;
   isRecurring: boolean;
+  /** How the task repeats, when the view knows it; picks how Postpone's date is written. */
+  recurrence?: TaskRecurrence;
   /** The task's priority level, when the view knows it. */
   priorityId?: number | null;
   /** The task's label ids, or null when the view doesn't have them (the menu fetches them). */

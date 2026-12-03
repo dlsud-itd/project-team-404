@@ -10,6 +10,7 @@ export function taskActionTarget(task: Task): TaskActionTarget {
     statusId: task.statusId ?? task.status?.id ?? null,
     isDone: task.completedAt !== null,
     isRecurring: task.isRecurring,
+    recurrence: task.recurrence,
     priorityId: task.priorityId,
     labelIds: task.labels.map((label) => label.labelId),
   };

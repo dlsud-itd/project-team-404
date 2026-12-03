@@ -114,4 +114,41 @@ describe('TaskActionsMenu', () => {
 
     expect(taskMenuItem('Beta')!.getAttribute('aria-checked')).toBe('true');
   });
+
+  it('shows the day Postpone would move a repeating task to, like Next week', () => {
+    open({ ...TARGET, isRecurring: true, recurrence: 'weekly' });
+    choose('Reschedule');
+    http
+      .expectOne((req) => req.url.endsWith('/api/tasks/7/postpone-date'))
+      .flush({ date: '2026-12-07' });
+    TestBed.tick();
+
+    expect(taskMenuItem('Postpone')!.querySelector('.hint')?.textContent?.trim()).toBe(
+      'Mon, Dec 7',
+    );
+  });
+
+  it('turns Postpone off when the series has no later repeat', () => {
+    open({ ...TARGET, isRecurring: true });
+    choose('Reschedule');
+    http
+      .expectOne((req) => req.url.endsWith('/api/tasks/7/postpone-date'))
+      .flush(
+        { error: 'This task has no later occurrence' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    TestBed.tick();
+
+    const postpone = taskMenuItem('Postpone')!;
+    expect(postpone.disabled).toBe(true);
+    expect(postpone.querySelector('.hint')?.textContent?.trim()).toBe('No later repeat');
+  });
+
+  it('offers no Postpone (and asks for no date) for a one-off task', () => {
+    open();
+    choose('Reschedule');
+
+    expect(taskMenuItem('Postpone')).toBeUndefined();
+    http.expectNone((req) => req.url.endsWith('/postpone-date'));
+  });
 });
