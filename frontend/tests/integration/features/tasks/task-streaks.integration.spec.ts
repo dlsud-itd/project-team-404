@@ -300,13 +300,17 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       // The list view also loads its Completed section; these specs leave it empty.
       http
         ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
-        .forEach((r) => r.flush([]));
+        .forEach((r) => !r.cancelled && r.flush([]));
       http
         ?.match(
           (r) =>
             r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
+      // The task form loads the statuses to name the task's status; answer any still open.
+      http
+        ?.match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();

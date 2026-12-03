@@ -106,6 +106,16 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   }
 
   function type(selector: string, value: string): void {
+    // A one-off task's dates wait behind "Add start date" and "Add due date".
+    const add = { '#task-scheduled-date': 'Add start date', '#task-due-date': 'Add due date' }[
+      selector
+    ];
+    if (add && !page().querySelector(selector)) {
+      [...page().querySelectorAll<HTMLButtonElement>('.add-date')]
+        .find((button) => button.textContent?.trim() === add)
+        ?.click();
+      harness.detectChanges();
+    }
     const input = el<HTMLInputElement | HTMLTextAreaElement>(selector);
     if (input instanceof HTMLInputElement && input.hasAttribute('data-date-value')) {
       input.click();
@@ -323,6 +333,11 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
             r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      if (http)
+        http
+          .match((r) => r.url.includes('/api/statuses'))
+          .forEach((r) => !r.cancelled && r.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -547,7 +562,12 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await settle();
 
       expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#task-due-date')).toBeTruthy();
+      // A one-off task again: it can be given a due date, which starts as an "Add" button.
+      expect(
+        [...page().querySelectorAll('.add-date')].some(
+          (button) => button.textContent?.trim() === 'Add due date',
+        ),
+      ).toBe(true);
     });
 
     // FE-SCH-10
@@ -561,8 +581,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       };
       await openEdit(nonRecurring);
 
-      expect(el('button[aria-label="Clear start date"]')).toBeNull();
-      click('button[aria-label="Clear end date"]');
+      // A one-off task's start date is optional now, so it can be cleared too; only the due date is.
+      expect(el('#task-scheduled-date')).toBeTruthy();
+      click('button[aria-label="Clear due date"]');
       await submit();
 
       const due = expectPut('due-date');

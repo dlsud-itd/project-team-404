@@ -313,6 +313,10 @@ describe('Archive integration (task list, task form, project switcher, Archive p
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
         });
+      // The task form loads the statuses to name the task's status; answer any still open.
+      http
+        ?.match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       if (http) http.verify({ ignoreCancelled: true });
     } finally {
       TestBed.resetTestingModule();

@@ -31,7 +31,7 @@ const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
 function flushCompletedSection(http: HttpTestingController): void {
   http
     .match((r) => r.url === TASKS_URL && r.params.get('status') === 'completed')
-    .forEach((r) => r.flush([]));
+    .forEach((r) => !r.cancelled && r.flush([]));
 }
 
 const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses?isArchived=false`;
@@ -117,6 +117,10 @@ describe('TasksPage', () => {
   afterEach(() => {
     try {
       flushCompletedSection(http);
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      http
+        .match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -129,10 +133,11 @@ describe('TasksPage', () => {
     expect(element('li.task .title')?.textContent).toContain(TASK.title);
     expect(element('li.task .project')?.textContent).toContain('Design');
     expect(element<HTMLElement>('li.task app-project-icon')?.style.color).toBe('rgb(37, 99, 235)');
-    // No Priority column: the checkbox color, the row's title and screen-reader text carry it.
+    // No Priority column: the checkbox color and screen-reader text carry it.
     expect(element('li.task .priority')).toBeNull();
     expect(element('li.task .visually-hidden')?.textContent).toContain('High priority');
-    expect(element('li.task')?.getAttribute('title')).toBe('Priority: High');
+    // No hover tooltip: the circle color shows the priority.
+    expect(element('li.task')?.hasAttribute('title')).toBe(false);
     expect(element('li.task app-created-updated-timestamps')).toBeNull();
     expect(element('li.task')?.classList).not.toContain('priority-tint');
     const task = element<HTMLElement>('li.task')!;
@@ -272,10 +277,115 @@ describe('TasksPage filters and sort', () => {
   afterEach(() => {
     try {
       flushCompletedSection(http);
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      http
+        .match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       http.verify();
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+
+  it('leaves the Project column out of the Inbox, a quick to-do list', async () => {
+    await router.navigateByUrl('/?tab=inbox');
+    fixture = TestBed.createComponent(TasksPage);
+    fixture.detectChanges();
+    http
+      .expectOne(`${PROJECTS_URL}?isArchived=false`)
+      .flush([apiProject(INBOX), apiProject(DESIGN)]);
+    http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
+    fixture.detectChanges();
+    http
+      .expectOne(
+        (r) =>
+          r.url === TASKS_URL &&
+          r.params.get('status') === 'active' &&
+          r.params.get('projectId') === String(INBOX.projectId),
+      )
+      .flush([asApiTask({ ...TASK, projectId: INBOX.projectId })]);
+    http.match(LABELS_URL).forEach((r) => r.flush([]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('li.task .title')?.textContent).toContain(
+      TASK.title,
+    );
+    expect(fixture.nativeElement.querySelector('.list-header .col-project')).toBeNull();
+    expect(fixture.nativeElement.querySelector('li.task .project')).toBeNull();
+  });
+
+  it('leaves the Project column out of one project’s tasks too', async () => {
+    await router.navigateByUrl(`/?tab=tasks&project=${DESIGN.projectId}`);
+    fixture = TestBed.createComponent(TasksPage);
+    fixture.detectChanges();
+    http
+      .expectOne(`${PROJECTS_URL}?isArchived=false`)
+      .flush([apiProject(INBOX), apiProject(DESIGN)]);
+    http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
+    fixture.detectChanges();
+    http
+      .match(
+        (r) =>
+          r.url === TASKS_URL &&
+          r.params.get('status') === 'active' &&
+          r.params.get('projectId') === String(DESIGN.projectId),
+      )
+      .forEach((r) => !r.cancelled && r.flush([asApiTask(TASK)]));
+    http.match(LABELS_URL).forEach((r) => r.flush([]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('li.task .title')?.textContent).toContain(
+      TASK.title,
+    );
+    expect(fixture.nativeElement.querySelector('.list-header .col-project')).toBeNull();
+    expect(fixture.nativeElement.querySelector('li.task .project')).toBeNull();
+  });
+
+  it('switches sections without showing the last one’s tasks, and shows a seen list at once', async () => {
+    const page = () => fixture.nativeElement as HTMLElement;
+    const titles = () =>
+      [...page().querySelectorAll('ul.list:not(.completed-list) li.task .title')].map((title) =>
+        title.textContent?.trim(),
+      );
+    const activeList = (projectId: number | null) =>
+      http.expectOne(
+        (r) =>
+          r.url === TASKS_URL &&
+          r.params.get('status') === 'active' &&
+          r.params.get('projectId') === (projectId === null ? null : String(projectId)),
+      );
+    const inboxTask = { ...TASK, taskId: 50, title: 'Call mum', projectId: INBOX.projectId };
+
+    await router.navigateByUrl('/?tab=inbox');
+    fixture = TestBed.createComponent(TasksPage);
+    fixture.detectChanges();
+    http
+      .expectOne(`${PROJECTS_URL}?isArchived=false`)
+      .flush([apiProject(INBOX), apiProject(DESIGN)]);
+    http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
+    fixture.detectChanges();
+    activeList(INBOX.projectId).flush([asApiTask(inboxTask)]);
+    http.match(LABELS_URL).forEach((r) => r.flush([]));
+    fixture.detectChanges();
+    expect(titles()).toEqual(['Call mum']);
+
+    // A section not seen yet: the loader, never the Inbox's tasks under the Tasks heading.
+    await router.navigateByUrl('/?tab=tasks');
+    fixture.detectChanges();
+    expect(titles()).toEqual([]);
+    expect(page().querySelector('app-logo.page-loader:not(.small)')).not.toBeNull();
+    activeList(null).flush([asApiTask(TASK)]);
+    fixture.detectChanges();
+    expect(titles()).toEqual([TASK.title]);
+
+    // Back to the Inbox: its list shows straight away while a fresh copy loads.
+    await router.navigateByUrl('/?tab=inbox');
+    fixture.detectChanges();
+    expect(titles()).toEqual(['Call mum']);
+    expect(page().querySelector('app-logo.page-loader:not(.small)')).toBeNull();
+    activeList(INBOX.projectId).flush([asApiTask(inboxTask)]);
+    fixture.detectChanges();
+    expect(titles()).toEqual(['Call mum']);
   });
 
   it('reloads with the picked filters and keeps them in the URL next to the tab', async () => {
@@ -446,6 +556,10 @@ describe('TasksPage board view', () => {
   afterEach(() => {
     try {
       flushCompletedSection(http);
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      http
+        .match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       http.verify();
     } finally {
       TestBed.resetTestingModule();

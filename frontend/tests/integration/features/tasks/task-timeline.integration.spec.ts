@@ -336,6 +336,10 @@ describe('Task timeline integration (Timeline view + API)', () => {
       http
         ?.match((r) => r.url === PROJECTS_API && r.method === 'GET')
         .forEach((req) => req.flush([]));
+      // The task form loads the statuses to name the task's status; answer any still open.
+      http
+        ?.match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();

@@ -126,7 +126,7 @@ describe('Home navigation', () => {
         (candidate) =>
           candidate.url === TASKS_URL && candidate.params.get('status') === 'completed',
       )
-      .forEach((request) => request.flush([]));
+      .forEach((request) => !request.cancelled && request.flush([]));
   }
 
   async function settle(): Promise<void> {
@@ -200,18 +200,23 @@ describe('Home navigation', () => {
     expect(page().textContent).not.toContain('panel-dashboard');
   });
 
-  it('opens tasks filtered to the date picked in the sidebar calendar', async () => {
+  it('starts a task on a day picked in the sidebar calendar that has none', async () => {
     await openHome();
+    const before = router.url;
 
     const date = el<HTMLButtonElement>('.sidebar [data-date]')!.dataset['date']!;
     el<HTMLButtonElement>(`.sidebar [data-date="${date}"]`)!.click();
     await settle();
-    flushTaskList();
 
-    expect(router.url).toContain('tab=tasks');
-    expect(router.url).toContain(`dueFrom=${date}`);
-    expect(router.url).toContain(`dueTo=${date}`);
-    expect(router.url).toContain('due=custom');
+    // No task that day: the new-task form opens with it as the end date, on the same page.
+    expect(router.url).toBe(before);
+    expect(el('#new-task-title')).toBeTruthy();
+    const [year, month, day] = date.split('-');
+    expect(el<HTMLInputElement>('#task-due-date')?.value).toBe(`${month}/${day}/${year}`);
+    expect(el('app-day-tasks-dialog')).toBeNull();
+    http
+      .match((r) => r.url.includes('/api/statuses') || r.url.endsWith('/api/labels'))
+      .forEach((r) => !r.cancelled && r.flush([]));
   });
 
   it('maps old dashboard tab links to the Inbox', async () => {

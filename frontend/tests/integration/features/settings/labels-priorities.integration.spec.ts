@@ -353,6 +353,10 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
         });
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      if (http) http
+        .match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();

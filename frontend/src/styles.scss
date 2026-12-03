@@ -222,9 +222,14 @@ input.task-checkbox[type='checkbox'] {
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
-  border: 2.5px solid var(--priority-accent, var(--priority-none-accent));
+  /* A light line, like the icons beside it; a wash of the same color keeps it easy to see. */
+  border: 1.5px solid var(--priority-accent, var(--priority-none-accent));
   border-radius: 50%;
-  background-color: var(--theme-surface);
+  background-color: color-mix(
+    in srgb,
+    var(--priority-accent, var(--priority-none-accent)) 14%,
+    var(--theme-surface)
+  );
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-out),

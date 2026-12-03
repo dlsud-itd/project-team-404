@@ -75,6 +75,10 @@ describe('NewTaskDialog', () => {
 
   afterEach(() => {
     page.remove();
+    // A new task's form loads the statuses to pick its default; answer any still open.
+    http
+      .match((r) => r.url.includes('/api/statuses'))
+      .forEach((r) => !r.cancelled && r.flush([]));
     http.verify();
   });
 
@@ -154,5 +158,29 @@ describe('NewTaskDialog', () => {
     fixture.destroy();
 
     expect(store.creating()).toBeNull();
+  });
+
+  it("starts a new task in the Todo category's default status", () => {
+    const status = (id: number, name: string, category: string, isDefault: boolean) => ({
+      id,
+      name,
+      color: null,
+      category,
+      isDefault,
+      sortOrder: id,
+      taskCount: 0,
+      isArchived: false,
+      archivedAt: null,
+    });
+    http
+      .expectOne((r) => r.url.includes('/api/statuses'))
+      .flush([
+        status(1, 'Ready', 'todo', false),
+        status(2, 'Not started', 'todo', true),
+        status(3, 'Doing', 'in_progress', true),
+      ]);
+    fixture.detectChanges();
+
+    expect(el('#task-status').textContent).toContain('Not started');
   });
 });

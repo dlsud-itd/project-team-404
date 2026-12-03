@@ -184,6 +184,16 @@ describe('DashboardStore', () => {
     expect(store.byStatus().unscheduled.map((item) => item.title)).toEqual(['Unscheduled']);
   });
 
+  it('puts a one-off task with only a start date on that day, without making it overdue', () => {
+    store.setData(DASHBOARD_PROJECTS, [
+      { ...task(11, 'Task sa Dec 6', 4, 2, null), scheduledDate: '2026-10-01' },
+    ]);
+
+    const [placed] = store.tasksByDay().get('2026-10-01') ?? [];
+    expect(placed?.title).toBe('Task sa Dec 6');
+    expect(placed?.due).toBeNull();
+  });
+
   it('shows actual weekly and monthly task records on their calendar dates', () => {
     const monthly = {
       ...task(20, 'Monthly report', 1, 2, null),

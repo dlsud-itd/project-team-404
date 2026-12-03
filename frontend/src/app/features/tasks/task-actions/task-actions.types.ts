@@ -14,6 +14,8 @@ export interface TaskActionTarget {
   recurrence?: TaskRecurrence;
   /** The task's priority level, when the view knows it. */
   priorityId?: number | null;
+  /** The task's end date (YYYY-MM-DD), when the view knows it; marked in Reschedule's calendar. */
+  dueDate?: string | null;
   /** The task's label ids, or null when the view doesn't have them (the menu fetches them). */
   labelIds?: readonly number[] | null;
 }

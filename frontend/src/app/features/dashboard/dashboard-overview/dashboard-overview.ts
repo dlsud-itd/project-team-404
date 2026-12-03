@@ -15,7 +15,14 @@ import { ProjectIcon } from '../../projects/shared/components/project-icon/proje
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
 import { SettingsStore } from '../../settings/state/settings.store';
+import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
+import { TaskPressDirective } from '../../tasks/shared/directives/task-press.directive';
+import { TasksStore } from '../../tasks/shared/state/tasks.store';
+import { NewTaskDialog } from '../../tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import type { Task } from '../../tasks/shared/types/task.types';
+import { TaskActionsService } from '../../tasks/task-actions/task-actions.service';
+import type { TaskMenuOrigin } from '../../tasks/task-actions/task-actions.types';
+import { taskActionTarget } from '../../tasks/task-actions/utils/task-action-target.util';
 import { mapTaskError } from '../../tasks/task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { instantToDate, userTimeZone } from '../../tasks/task-scheduling/utils/date-format.util';
@@ -75,13 +82,15 @@ export function relativeDay(key: string, today: string): string {
  */
 @Component({
   selector: 'app-dashboard-overview',
-  imports: [RouterLink, ProjectIcon],
+  imports: [RouterLink, ProjectIcon, TaskPressDirective, NewTaskDialog],
   templateUrl: './dashboard-overview.html',
   styleUrl: './dashboard-overview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardOverview implements OnInit {
   private readonly taskService = inject(TaskService);
+  private readonly taskActions = inject(TaskActionsService);
+  protected readonly tasksStore = inject(TasksStore);
   private readonly projectService = inject(ProjectService);
   private readonly projects = inject(ProjectsStore);
   private readonly priorities = inject(PrioritiesStore);
@@ -193,17 +202,6 @@ export class DashboardOverview implements OnInit {
     };
   });
 
-  /** Today's progress: what was done today against what was due or done today. */
-  protected readonly progress = computed(() => {
-    const today = this.today();
-    const done = this.active().filter(
-      (task) => task.completedAt && this.completedDay(task) === today,
-    ).length;
-    const left = this.sections().today.tasks.length;
-    const total = done + left;
-    return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
-  });
-
   ngOnInit(): void {
     if (!this.projects.loaded() && !this.projects.loading()) {
       this.projectService
@@ -288,6 +286,39 @@ export class DashboardOverview implements OnInit {
           this.doneSaving(task.taskId);
         },
       });
+  }
+
+  /** Right-click (or long-press) opens the same task actions menu as the Tasks page. */
+  protected openTaskMenu(task: Task, origin: TaskMenuOrigin): void {
+    if (this.saving().has(task.taskId)) return;
+    this.taskActions.openMenu(taskActionTarget(task), origin, {
+      archive: this.archiveHooks(task),
+      changed: () => this.refresh(),
+    });
+  }
+
+  /** Archive takes the row out at once and puts it back on failure or Undo. */
+  private archiveHooks(task: Task): ArchiveHooks {
+    return {
+      apply: () => this.tasks.update((tasks) => tasks.filter((item) => item.taskId !== task.taskId)),
+      rollback: () =>
+        this.tasks.update((tasks) =>
+          tasks.some((item) => item.taskId === task.taskId) ? tasks : [...tasks, task],
+        ),
+    };
+  }
+
+  /** Opens the new-task popup over the Dashboard, in the default project from Settings. */
+  protected addTask(): void {
+    this.tasksStore.creating.set({ projectId: null });
+  }
+
+  /** Reloads the tasks after a change (an added task, or one from the menu), without the skeleton. */
+  protected refresh(): void {
+    this.taskService
+      .listAll({ status: 'all' })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (tasks) => this.tasks.set(tasks), error: () => {} });
   }
 
   protected editLink(task: Task): (string | number)[] | null {

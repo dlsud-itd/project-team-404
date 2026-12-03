@@ -160,29 +160,62 @@
 
         <section class="schedule" aria-labelledby="task-schedule-heading">
           <h2 id="task-schedule-heading" class="visually-hidden">Dates</h2>
-          <div class="row">
-            <app-date-picker
-              fieldId="task-scheduled-date"
-              [label]="form.controls.recurrence.value === 'none' ? 'Start date' : 'Due date'"
-              [control]="form.controls.scheduledDate"
-              [min]="today"
-              [required]="true"
-              [disabled]="archived()"
-              [error]="fieldError('scheduledDate')"
-              (edited)="clearServerError('scheduledDate')"
-            />
-            @if (form.controls.recurrence.value === 'none') {
+          @if (form.controls.recurrence.value === 'none') {
+            <!-- A to-do's dates are both optional: each is an "Add" button until it's wanted. -->
+            <div class="row dates">
+              @if (startDateShown()) {
+                <app-date-picker
+                  fieldId="task-scheduled-date"
+                  label="Start date"
+                  [control]="form.controls.scheduledDate"
+                  [min]="today"
+                  [disabled]="archived()"
+                  [error]="fieldError('scheduledDate')"
+                  (edited)="clearServerError('scheduledDate')"
+                  (changed)="$event || startDateShown.set(false)"
+                />
+              } @else if (!archived()) {
+                <div class="date-slot">
+                  <button type="button" class="add-date" (click)="showDate('start')">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                    Add start date
+                  </button>
+                </div>
+              }
+              @if (dueDateShown()) {
+                <app-date-picker
+                  fieldId="task-due-date"
+                  label="Due date"
+                  [control]="form.controls.dueDate"
+                  [min]="endDateMin()"
+                  [disabled]="archived()"
+                  [error]="fieldError('dueDate')"
+                  (edited)="clearServerError('dueDate')"
+                  (changed)="$event || dueDateShown.set(false)"
+                />
+              } @else if (!archived()) {
+                <div class="date-slot">
+                  <button type="button" class="add-date" (click)="showDate('due')">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                    Add due date
+                  </button>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="row">
               <app-date-picker
-                fieldId="task-due-date"
-                label="End date"
-                [control]="form.controls.dueDate"
-                [min]="endDateMin()"
+                fieldId="task-scheduled-date"
+                label="Starts"
+                [control]="form.controls.scheduledDate"
+                [min]="today"
+                [required]="true"
                 [disabled]="archived()"
-                [error]="fieldError('dueDate')"
-                (edited)="clearServerError('dueDate')"
+                [error]="fieldError('scheduledDate')"
+                (edited)="clearServerError('scheduledDate')"
               />
-            }
-          </div>
+            </div>
+          }
           <app-recurrence-picker
             [control]="form.controls.recurrence"
             [days]="form.controls.recurrenceDays"

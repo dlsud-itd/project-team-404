@@ -6,30 +6,15 @@
       <p class="description">Here's what needs your attention.</p>
     </div>
 
-    @if (loadState() === 'ready' && progress().total) {
-      <div
-        class="progress"
-        role="img"
-        [attr.aria-label]="progress().done + ' of ' + progress().total + ' tasks done today'"
-      >
-        <svg viewBox="0 0 36 36" aria-hidden="true">
-          <circle class="track" cx="18" cy="18" r="15.5" />
-          <circle
-            class="fill"
-            cx="18"
-            cy="18"
-            r="15.5"
-            [attr.stroke-dasharray]="progress().percent + ' 100'"
-            pathLength="100"
-          />
-        </svg>
-        <div>
-          <strong>{{ progress().done }}/{{ progress().total }}</strong>
-          <span>done today</span>
-        </div>
-      </div>
-    }
+    <button type="button" class="add-task" (click)="addTask()">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      Add task
+    </button>
   </header>
+
+  @if (tasksStore.creating()) {
+    <app-new-task-dialog animate.leave="dialog-host-leave" (created)="refresh()" />
+  }
 
   @switch (loadState()) {
     @case ('error') {
@@ -73,6 +58,8 @@
                   }
                   <li
                     class="row"
+                    appTaskPress
+                    (taskMenu)="openTaskMenu(task, $event)"
                     [class.done]="task.completedAt !== null"
                     [style.--priority-color]="priorityColor(task)"
                   >

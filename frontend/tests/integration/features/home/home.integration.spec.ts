@@ -96,7 +96,7 @@ describe('Home integration', () => {
       // The list view also loads its Completed section; these specs leave it empty.
       http
         ?.match((r) => r.url === TASKS_API && r.params.get('status') === 'completed')
-        .forEach((r) => r.flush([]));
+        .forEach((r) => !r.cancelled && r.flush([]));
       http?.verify();
     } finally {
       TestBed.resetTestingModule();

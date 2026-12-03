@@ -247,6 +247,10 @@ describe('TaskList', () => {
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
         });
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      http
+        .match((r) => r.url.includes('/api/statuses'))
+        .forEach((r) => !r.cancelled && r.flush([]));
       http.verify({ ignoreCancelled: true });
     } finally {
       TestBed.resetTestingModule();

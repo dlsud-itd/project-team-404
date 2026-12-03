@@ -129,7 +129,18 @@ describe('TaskForm', () => {
     return host.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)?.disabled ?? true;
   }
 
+  /** A one-off task's dates wait behind "Add start date" and "Add due date". */
+  function showDate(id: string): void {
+    const label = id === 'task-scheduled-date' ? 'Add start date' : 'Add due date';
+    const add = [...page().querySelectorAll<HTMLButtonElement>('.add-date')].find(
+      (button) => button.textContent?.trim() === label,
+    );
+    add?.click();
+    harness.detectChanges();
+  }
+
   function type(id: string, input: string): void {
+    if (/^task-(scheduled|due)-date$/.test(id) && !page().querySelector(`#${id}`)) showDate(id);
     const field = el<HTMLInputElement | HTMLTextAreaElement>(`#${id}`);
     if (field instanceof HTMLInputElement && field.closest('app-date-picker')) {
       setDate(id, input);
@@ -257,6 +268,8 @@ describe('TaskForm', () => {
   afterEach(() => {
     // Repeating tasks also load their streak; streak-detail.spec.ts covers that view.
     http.match((req) => req.url.endsWith('/streak'));
+    // A new task's form loads the statuses to pick its default; answer any still open.
+    http.match((r) => r.url.includes('/api/statuses')).forEach((r) => !r.cancelled && r.flush([]));
     http.verify();
     vi.useRealTimers();
   });
@@ -296,20 +309,22 @@ describe('TaskForm', () => {
 
     it('shows labelled fields, with the default priority and this project picked', () => {
       expect(text('#new-task-title')).toBe('New task');
-      for (const id of [
-        'task-title',
-        'task-description',
-        'task-priority',
-        'task-project',
-        'task-scheduled-date',
-        'task-due-date',
-      ]) {
+      for (const id of ['task-title', 'task-description', 'task-priority', 'task-project']) {
         expect(el(`#${id}`)).toBeTruthy();
         expect(el(`label[for="${id}"]`)).toBeTruthy();
       }
       expect(text('.schedule h2')).toBe('Dates');
+      // Both dates are optional: each waits behind an "Add" button, start first.
+      expect(el('#task-scheduled-date')).toBeNull();
+      expect(el('#task-due-date')).toBeNull();
+      expect([...page().querySelectorAll('.add-date')].map((b) => b.textContent?.trim())).toEqual([
+        'Add start date',
+        'Add due date',
+      ]);
+      showDate('task-scheduled-date');
+      showDate('task-due-date');
       expect(text('label[for="task-scheduled-date"]')).toContain('Start date');
-      expect(text('label[for="task-due-date"]')).toContain('End date');
+      expect(text('label[for="task-due-date"]')).toContain('Due date');
       expect(isCalendarDayDisabled('task-scheduled-date', '2026-09-29')).toBe(true);
       expect(isCalendarDayDisabled('task-due-date', '2026-09-29')).toBe(true);
       expect(text('legend')).toBe('Repeat');
@@ -318,6 +333,26 @@ describe('TaskForm', () => {
       choose('task-project', 'Capstone');
       expect(page().querySelectorAll('#task-project-options input[type="radio"]')).toHaveLength(3);
       expect(saveButton().textContent).toContain('Add task');
+    });
+
+    it("starts a new task in the Todo category's default status, not its first", () => {
+      const status = (id: number, name: string, isDefault: boolean) => ({
+        id,
+        name,
+        color: null,
+        category: 'todo',
+        isDefault,
+        sortOrder: id,
+        taskCount: 0,
+        isArchived: false,
+        archivedAt: null,
+      });
+      http
+        .expectOne(`${STATUSES_URL}?isArchived=false`)
+        .flush([status(1, 'Ready', false), status(2, 'Not Started', true)]);
+      harness.detectChanges();
+
+      expect(el<HTMLButtonElement>('#task-status').textContent).toContain('Not Started');
     });
 
     it('groups configured task statuses by workflow category', () => {
@@ -365,8 +400,14 @@ describe('TaskForm', () => {
         [...page().querySelectorAll('#task-status-options fieldset legend')].map((legend) =>
           legend.textContent?.trim(),
         ),
-      ).toEqual(['Status', 'Todo', 'In progress', 'Complete']);
+      ).toEqual(['Todo', 'In progress', 'Complete']);
       expect(page().querySelector('#task-status-options')?.textContent).toContain('Doing');
+      // Every status is offered, with no "Use default status" choice.
+      expect(page().querySelector('#task-status-options')?.textContent).not.toContain(
+        'Use default status',
+      );
+      // A new task starts in the Todo category's default status.
+      expect(el<HTMLButtonElement>('#task-status').textContent).toContain('Not started');
     });
 
     it('creates, searches, selects, and removes labels from the task form', () => {
@@ -418,7 +459,8 @@ describe('TaskForm', () => {
       type('task-scheduled-date', '2026-09-29');
 
       expect(isCalendarDayDisabled('task-scheduled-date', '2026-09-29')).toBe(true);
-      expect(value('task-scheduled-date')).toBe('2026-09-30');
+      // The past day is refused, so the optional start date stays empty.
+      expect(value('task-scheduled-date')).toBe('');
       expect(saveButton().disabled).toBe(false);
       http.expectNone(URL);
     });
@@ -433,11 +475,9 @@ describe('TaskForm', () => {
       http.expectNone(URL);
     });
 
-    it('sends a trimmed title with today as start date and empty optional fields as null', () => {
-      expect(value('task-scheduled-date')).toBe('2026-09-30');
-      expect(text('label[for="task-scheduled-date"]')).not.toContain('(optional)');
-      expect(el('button[aria-label="Clear start date"]')).toBeNull();
-      expect(text('label[for="task-due-date"]')).toContain('(optional)');
+    it('sends a trimmed title with no dates and empty optional fields as null', () => {
+      expect(el('#task-scheduled-date')).toBeNull();
+      expect(el('#task-due-date')).toBeNull();
 
       type('task-title', '  Study ILT Module 4  ');
       submit();
@@ -449,7 +489,7 @@ describe('TaskForm', () => {
         priority: 'medium',
         title: 'Study ILT Module 4',
         description: null,
-        scheduledDate: '2026-09-30',
+        scheduledDate: null,
         dueDate: null,
         recurrence: 'none',
         recurrenceDays: [],
@@ -459,11 +499,14 @@ describe('TaskForm', () => {
       req.flush(TASK_REPLY);
     });
 
-    it('requires a start date and blocks submit when cleared', () => {
+    it('requires a start date for a repeating task and blocks submit when cleared', () => {
       type('task-title', 'Study ILT Module 4');
+      repeat('Weekly');
+      expect(text('label[for="task-scheduled-date"]')).toContain('Starts');
+      expect(value('task-scheduled-date')).toBe('2026-09-30');
       type('task-scheduled-date', '');
 
-      expect(messageFor('task-scheduled-date')).toBe('Start date is required.');
+      expect(messageFor('task-scheduled-date')).toBe('A repeating task needs a start date.');
       expect(saveButton().disabled).toBe(true);
       submit();
       http.expectNone(URL);
@@ -477,7 +520,7 @@ describe('TaskForm', () => {
       type('task-scheduled-date', '2026-10-01');
       type('task-due-date', '2026-10-02');
       repeat('Weekly');
-      expect(text('label[for="task-scheduled-date"]')).toContain('Due date');
+      expect(text('label[for="task-scheduled-date"]')).toContain('Starts');
       submit();
 
       expect(http.expectOne(URL).request.body).toEqual({
@@ -818,7 +861,8 @@ describe('TaskForm', () => {
       expect(el<HTMLTextAreaElement>('#task-description').value).toBe('Read all lessons');
       expect(selected('task-priority')).toBe('Medium');
       expect(selected('task-project')).toBe('Capstone');
-      expect(value('task-scheduled-date')).toBe('');
+      // No start date: only the due date shows, with the link to add one.
+      expect(el('#task-scheduled-date')).toBeNull();
       expect(value('task-due-date')).toBe('2026-10-02');
     });
 
@@ -1072,7 +1116,7 @@ describe('TaskForm', () => {
 
     it('clears a date with its Clear button', async () => {
       await open();
-      el<HTMLButtonElement>('button[aria-label="Clear end date"]').click();
+      el<HTMLButtonElement>('button[aria-label="Clear due date"]').click();
       harness.detectChanges();
       submit();
 

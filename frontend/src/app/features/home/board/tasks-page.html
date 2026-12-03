@@ -66,8 +66,8 @@
     <p class="error" role="alert">{{ message }}</p>
   }
 
-  @if (loading()) {
-    <p class="status" role="status">Loading your tasks…</p>
+  @if (loading() || switching()) {
+    <app-logo class="page-loader" [loading]="true" label="Loading your tasks…" />
   } @else if (view() === 'board') {
     @if (loadError(); as message) {
       <div class="load-error" role="alert">
@@ -102,7 +102,7 @@
     </div>
   } @else if (section() === 'completed') {
     @if (refreshing() && tasks().length === 0) {
-      <p class="status" role="status">Loading completed tasks…</p>
+      <app-logo class="page-loader" [loading]="true" label="Loading completed tasks…" />
     } @else if (tasks().length > 0) {
       <div class="list-header completed-header" aria-hidden="true">
         <span>Task</span>
@@ -184,14 +184,16 @@
     }
   } @else {
     @if (tasks().length > 0) {
-      <div class="list-header" aria-hidden="true">
+      <div class="list-header" [class.no-project]="oneProject()" aria-hidden="true">
         <span class="col-title">Task Title</span>
-        <span class="col-project">Project</span>
-        <span class="col-due">Due Date</span>
+        <!-- Every Inbox task is in the Inbox, so the quick list leaves the column out. -->
+        @if (!oneProject()) {
+          <span class="col-project">Project</span>
+        }
         <span class="col-actions"></span>
       </div>
     }
-    <ul class="list" [attr.aria-busy]="refreshing()">
+    <ul class="list" [class.no-project]="oneProject()" [attr.aria-busy]="refreshing()">
       @for (task of visibleTasks(); track task.taskId) {
         <li
           class="task"
@@ -199,7 +201,6 @@
           (taskMenu)="openTaskMenu(task, $event)"
           (taskHold)="startTask(task)"
           [class.done]="task.completedAt !== null"
-          [attr.title]="'Priority: ' + tone(task.priorityId).name"
           [animate.enter]="rowEnter()"
           [animate.leave]="rowLeave()"
         >
@@ -228,30 +229,31 @@
                   <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
                 }
               </label>
+              <!-- The date sits under the title: the due date, or the start date when there is none. -->
+              @if (dueOf(task) ?? task.scheduledDate; as date) {
+                <app-task-date-label
+                  class="row-date"
+                  [icon]="true"
+                  [class.overdue]="isOverdue(task)"
+                  [date]="date"
+                  [today]="today()"
+                />
+              }
             </span>
             @if (task.isRecurring) {
               <app-streak-badge class="streak" [task]="task" />
             }
           </span>
           <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
-          <span class="project" title="">
-            <app-project-icon
-              [icon]="projectIcon(task.projectId)"
-              [color]="projectColor(task.projectId)"
-            />
-            <span class="project-label">{{ projectName(task.projectId) }}</span>
-          </span>
-          <span class="due" [class.overdue]="isOverdue(task)">
-            @if (dueOf(task); as date) {
-              <app-task-date-label
-                [class.overdue]="isOverdue(task)"
-                [date]="date"
-                [today]="today()"
+          @if (!oneProject()) {
+            <span class="project" title="">
+              <app-project-icon
+                [icon]="projectIcon(task.projectId)"
+                [color]="projectColor(task.projectId)"
               />
-            } @else {
-              No due date
-            }
-          </span>
+              <span class="project-label">{{ projectName(task.projectId) }}</span>
+            </span>
+          }
           <div class="row-actions">
             <button
               #more
@@ -329,11 +331,19 @@
             @if (completedError(); as message) {
               <p class="completed-note" role="alert">{{ message }}</p>
             } @else if (completedLoading() && !completedTasks().length) {
-              <p class="completed-note" role="status">Loading completed tasks…</p>
+              <app-logo
+                class="page-loader small"
+                [loading]="true"
+                label="Loading completed tasks…"
+              />
             } @else if (!completedTasks().length) {
               <p class="completed-note">Tasks you complete show up here.</p>
             } @else {
-              <ul class="list completed-list" [attr.aria-busy]="completedLoading()">
+              <ul
+                class="list completed-list"
+                [class.no-project]="oneProject()"
+                [attr.aria-busy]="completedLoading()"
+              >
                 @for (task of visibleCompleted(); track task.taskId) {
                   <li class="task done" [animate.enter]="rowEnter()" [animate.leave]="rowLeave()">
                     <span class="name">
@@ -356,13 +366,15 @@
                         <span class="title strike-sweep">{{ task.title }}</span>
                       </label>
                     </span>
-                    <span class="project" title="">
-                      <app-project-icon
-                        [icon]="projectIcon(task.projectId)"
-                        [color]="projectColor(task.projectId)"
-                      />
-                      <span class="project-label">{{ projectName(task.projectId) }}</span>
-                    </span>
+                    @if (!oneProject()) {
+                      <span class="project" title="">
+                        <app-project-icon
+                          [icon]="projectIcon(task.projectId)"
+                          [color]="projectColor(task.projectId)"
+                        />
+                        <span class="project-label">{{ projectName(task.projectId) }}</span>
+                      </span>
+                    }
                     <span class="due completed-on">
                       @if (completionDate(task); as date) {
                         <app-task-date-label [date]="date" [today]="today()" />

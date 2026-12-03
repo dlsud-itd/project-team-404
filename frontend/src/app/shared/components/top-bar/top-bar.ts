@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Logo } from '../logo/logo';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, finalize, map } from 'rxjs';
@@ -12,7 +13,7 @@ import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
 /** The bar above every signed-in page: search and account actions. */
 @Component({
   selector: 'app-top-bar',
-  imports: [RouterLink, NewTaskDialog, SearchBox, ThemeSwitcher],
+  imports: [RouterLink, Logo, NewTaskDialog, SearchBox, ThemeSwitcher],
   templateUrl: './top-bar.html',
   styleUrl: './top-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +33,7 @@ export class TopBar {
     ),
     { initialValue: this.router.url },
   );
-  private readonly path = computed(() => this.url().split(/[?#]/)[0]);
+  protected readonly path = computed(() => this.url().split(/[?#]/)[0]);
 
   protected readonly onHome = computed(() => this.path() === '/home');
   protected readonly onTaskPage = computed(() => {
