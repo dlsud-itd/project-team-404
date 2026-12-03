@@ -21,7 +21,6 @@ import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { NewTaskDialog } from '../../tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { ViewAllLink } from '../../../shared/components/view-all-link/view-all-link';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
-import { PriorityLegend } from '../../settings/components/priority-legend/priority-legend';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { DashboardStore, type Task } from '../dashboard.store';
 import { DashboardWidgetsStore } from '../dashboard-widgets.store';
@@ -53,7 +52,6 @@ const TASK_MENU_POSITIONS: ConnectedPosition[] = [
     CdkOverlayOrigin,
     ReactiveFormsModule,
     NewTaskDialog,
-    PriorityLegend,
     ViewAllLink,
     StreakBadge,
     TaskDateLabel,

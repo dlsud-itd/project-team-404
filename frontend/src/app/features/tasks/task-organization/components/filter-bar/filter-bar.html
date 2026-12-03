@@ -255,34 +255,22 @@
   @if (query().due === 'custom') {
     <fieldset class="range">
       <legend class="sr-only">Custom due date range</legend>
-      <label>
-        From
-        <input
-          #dueFrom
-          type="date"
-          [value]="query().dueFrom ?? ''"
-          [max]="query().dueTo ?? ''"
-          [attr.aria-invalid]="invalidRange()"
-          [attr.aria-describedby]="invalidRange() ? 'task-filter-range-error' : null"
-          (change)="setRange('dueFrom', $event)"
-        />
-      </label>
-      <label>
-        To
-        <input
-          type="date"
-          [value]="query().dueTo ?? ''"
-          [min]="query().dueFrom ?? ''"
-          [attr.aria-invalid]="invalidRange()"
-          [attr.aria-describedby]="invalidRange() ? 'task-filter-range-error' : null"
-          (change)="setRange('dueTo', $event)"
-        />
-      </label>
-      @if (invalidRange()) {
-        <p id="task-filter-range-error" class="range-error" role="alert">
-          “From” must be on or before “To”.
-        </p>
-      }
+      <app-date-picker
+        #dueFrom
+        fieldId="task-filter-due-from"
+        label="From"
+        [value]="query().dueFrom ?? ''"
+        [max]="invalidRange() ? null : query().dueTo"
+        [error]="invalidRange() ? '“From” must be on or before “To”.' : null"
+        (changed)="setRange('dueFrom', $event)"
+      />
+      <app-date-picker
+        fieldId="task-filter-due-to"
+        label="To"
+        [value]="query().dueTo ?? ''"
+        [min]="invalidRange() ? null : query().dueFrom"
+        (changed)="setRange('dueTo', $event)"
+      />
     </fieldset>
   }
 

@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { environment } from '../../../../environments/environment';
 import { AppShell } from './app-shell';
 
 @Component({ template: '<p class="page-content">Page</p>' })
@@ -12,16 +13,33 @@ class Blank {}
 describe('AppShell', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
-  let router: Router;
 
   const page = () => harness.routeNativeElement as HTMLElement;
   const el = <T extends HTMLElement>(selector: string) =>
     page().querySelector(selector) as T | null;
-  const tab = (id: string) => el<HTMLButtonElement>(`#tab-${id}`)!;
+  const projectUrl = `${environment.apiBaseUrl}/api/projects`;
+  const taskUrl = `${environment.apiBaseUrl}/api/tasks`;
 
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
     harness.detectChanges();
+  }
+
+  function flushProjects(): void {
+    http.match((request) => request.url === projectUrl).forEach((request) => request.flush([]));
+  }
+
+  function flushCalendarTasks(): void {
+    http
+      .expectOne((request) => request.url === taskUrl && request.params.get('status') === 'all')
+      .flush([]);
+  }
+
+  async function open(url: string): Promise<void> {
+    await harness.navigateByUrl(url);
+    flushProjects();
+    if (!url.startsWith('/settings')) flushCalendarTasks();
+    await settle();
   }
 
   beforeEach(async () => {
@@ -44,65 +62,66 @@ describe('AppShell', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    router = TestBed.inject(Router);
     harness = await RouterTestingHarness.create();
   });
 
   afterEach(() => http.verify());
 
-  it.each(['/projects/10/tasks', '/projects/10/edit', '/settings/profile'])(
-    'shows the top bar above the page at %s',
+  it.each(['/projects/10/tasks', '/projects/10/edit'])(
+    'shows the sidebar and top bar above the page at %s',
     async (url) => {
-      await harness.navigateByUrl(url);
+      await open(url);
 
       expect(el('header.topbar')).toBeTruthy();
+      expect(el('app-navigation-sidebar')).toBeTruthy();
       expect(el('.page-content')).toBeTruthy();
+      expect(el('a.home-icon')?.getAttribute('href')).toBe('/dashboard');
     },
   );
 
-  it.each(['/projects/10/tasks', '/projects/10/edit'])(
-    'marks the Projects tab at %s',
-    async (url) => {
-      await harness.navigateByUrl(url);
+  it('hides the global sidebar on settings pages', async () => {
+    await open('/settings/profile');
 
-      expect(tab('projects').getAttribute('aria-selected')).toBe('true');
-      expect(el('[role="tablist"]')?.style.getPropertyValue('--tab-index')).toBe('2');
-    },
-  );
-
-  it('marks no tab on a page outside them, and can still be reached by keyboard', async () => {
-    await harness.navigateByUrl('/settings/profile');
-
-    expect(el('.tab.active')).toBeNull();
-    expect(el('.indicator')).toBeNull();
-    expect(tab('dashboard').tabIndex).toBe(0);
+    expect(el('header.topbar')).toBeTruthy();
+    expect(el('app-navigation-sidebar')).toBeNull();
+    expect(el('.layout')?.classList).toContain('no-sidebar');
+    expect(el('.page-content')).toBeTruthy();
   });
 
-  it('follows the address when the page changes', async () => {
-    await harness.navigateByUrl('/settings/profile');
+  it('keeps focus views in the top bar and management destinations in the sidebar', async () => {
+    await open('/projects/10/tasks');
 
-    await harness.navigateByUrl('/projects/10/tasks');
+    expect(el('[role="tablist"]')).toBeNull();
+    expect(
+      [...page().querySelectorAll('.sidebar a')].map((link) => link.textContent?.trim()),
+    ).toEqual(['Inbox', 'Tasks', 'Projects', 'Priorities', 'Labels', 'Statuses']);
 
-    expect(tab('projects').classList).toContain('active');
+    el<HTMLButtonElement>('.focus-trigger')!.click();
+    await settle();
+    expect(
+      [...page().querySelectorAll('.focus-card strong')].map((label) => label.textContent),
+    ).toEqual(['Today', 'Upcoming', 'Overdue', 'Completed']);
   });
 
-  it.each([
-    ['dashboard', '/home'],
-    ['tasks', '/home?tab=tasks'],
-    ['projects', '/home?tab=projects'],
-  ])('goes back to the %s tab from a project page', async (id, url) => {
-    await harness.navigateByUrl('/projects/10/tasks');
+  it('can collapse and expand the persistent navigation', async () => {
+    await open('/projects/10/tasks');
 
-    tab(id).click();
+    el<HTMLButtonElement>('.collapse-toggle')!.click();
     await settle();
 
-    expect(router.url).toBe(url);
+    expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(true);
+    expect(el('button[aria-label="Expand sidebar"]')).toBeTruthy();
+
+    el<HTMLButtonElement>('.collapse-toggle')!.click();
+    await settle();
+
+    expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(false);
   });
 
   it.each(['/projects/10/tasks', '/projects/10/edit', '/settings/profile'])(
     'does not show a global task action on %s',
     async (url) => {
-      await harness.navigateByUrl(url);
+      await open(url);
 
       expect(el('button.new-task')).toBeNull();
     },

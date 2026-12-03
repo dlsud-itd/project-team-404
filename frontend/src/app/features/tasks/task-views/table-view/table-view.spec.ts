@@ -42,7 +42,12 @@ const CHAPTER: Task = {
   ],
 };
 const LATE: Task = { ...base, taskId: 2, title: 'Late essay', dueDate: '2020-01-10' };
-const DONE: Task = { ...base, taskId: 3, title: 'Proposal', completedAt: '2026-10-01T10:00:00Z' };
+const DONE: Task = {
+  ...base,
+  taskId: 3,
+  title: 'Proposal',
+  completedAt: new Date().toISOString(),
+};
 /** A weekly repeat whose next occurrence is far ahead, so it can't be completed yet. */
 const LATER_REPEAT: Task = {
   ...base,

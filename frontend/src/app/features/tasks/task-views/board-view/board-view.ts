@@ -28,6 +28,10 @@ import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { mapTaskError, notDueAvailableOn } from '../../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../task-crud/services/task.service';
 import type { TaskLabel } from '../../shared/types/task.types';
+import {
+  ChoiceMenu,
+  type ChoiceOption,
+} from '../../task-organization/components/choice-menu/choice-menu';
 import { BoardColumn } from './components/board-column/board-column';
 import { TaskBoardService } from './services/task-board.service';
 import type {
@@ -86,7 +90,7 @@ function boardColumnForCategory(category: BoardStatus['category']): BoardColumnK
  */
 @Component({
   selector: 'app-board-view',
-  imports: [CdkDropListGroup, CdkScrollable, BoardColumn],
+  imports: [CdkDropListGroup, CdkScrollable, ChoiceMenu, BoardColumn],
   templateUrl: './board-view.html',
   styleUrl: './board-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -137,6 +141,16 @@ export class BoardView {
       ? GROUP_BY_OPTIONS
       : GROUP_BY_OPTIONS.filter((option) => option.value !== 'project'),
   );
+  protected readonly groupByChoices = computed<ChoiceOption[]>(() =>
+    this.groupByOptions().map((option) => ({ value: option.value, label: option.label })),
+  );
+  protected readonly projectChoices = computed<ChoiceOption[]>(() => [
+    { value: '', label: 'All Projects' },
+    ...this.projectsStore.active().map((project) => ({
+      value: String(project.projectId),
+      label: project.name,
+    })),
+  ]);
 
   protected readonly isEmpty = computed(() => {
     const board = this.board();
@@ -200,16 +214,14 @@ export class BoardView {
     this.loads.next({ silent });
   }
 
-  protected chooseGroup(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  protected chooseGroup(value: string): void {
     if (isBoardGroupByOption(value) && (value !== 'project' || this.projectId() === null)) {
       this.groupBySelection.set(value);
       this.groupBy.set(value);
     }
   }
 
-  protected chooseProject(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  protected chooseProject(value: string): void {
     if (value === '') {
       this.projectSelected.emit(null);
       return;
@@ -413,8 +425,8 @@ export class BoardView {
       taskId: card.taskId,
       completedAt: completed ? new Date().toISOString() : null,
     });
-    // Completing a repeating task makes its next occurrence, which the server puts in To Do.
-    if (completed && (card.task?.isRecurring ?? true)) this.reload(true);
+    // Completed tasks leave this board; repeating tasks may also have a new open occurrence.
+    this.reload(true);
   }
 
   private moveFailed(error: unknown, card: BoardCard, before: BoardState, after: BoardState): void {

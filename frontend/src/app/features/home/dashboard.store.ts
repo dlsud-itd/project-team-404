@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import type { Project as ApiProject } from '../projects/shared/types/project.types';
 import type { Task as ApiTask } from '../tasks/shared/types/task.types';
+import type { Task as AppTask } from '../tasks/shared/types/task.types';
 import type { TaskRecurrence } from '../tasks/task-scheduling/types/task-scheduling.types';
 
 export type TaskStatus = 'current' | 'upcoming' | 'overdue' | 'done' | 'unscheduled';
@@ -179,6 +180,35 @@ export class DashboardStore {
 
   setTasks(tasks: readonly ApiTask[]): void {
     this.taskList.set(tasks.map(fromApiTask));
+  }
+
+  setAppTasks(tasks: readonly AppTask[]): void {
+    this.taskList.set(
+      tasks
+        .filter((task) => !task.isArchived)
+        .map((task) => ({
+          id: task.taskId,
+          title: task.title,
+          projectId: task.projectId || null,
+          priorityId: task.priorityId,
+          ...(task.prioritySortOrder === undefined
+            ? {}
+            : { prioritySortOrder: task.prioritySortOrder }),
+          due:
+            task.dueDate ??
+            (task.recurrence !== 'none' ? (task.scheduledDate ?? this.today()) : null),
+          scheduledDate: task.scheduledDate,
+          done: task.completedAt !== null,
+          isRecurring: task.recurrence !== 'none',
+          recurrence: task.recurrence,
+          recurrenceDays: task.recurrenceDays,
+          recurrenceEndDate: task.recurrenceEndDate,
+          doneOn: completionDate(task.completedAt),
+        })),
+    );
+    this.loading.set(false);
+    this.loaded.set(true);
+    this.error.set(null);
   }
 
   fail(message: string): void {

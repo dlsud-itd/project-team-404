@@ -84,6 +84,10 @@ describe('taskQueryFromParams', () => {
     expect(fromUrl({ due: 'today', dueFrom: '2026-11-10' })).toEqual(query({ due: 'today' }));
   });
 
+  it('reads the after-today due preset', () => {
+    expect(fromUrl({ due: 'after-today' })).toEqual(query({ due: 'after-today' }));
+  });
+
   it('lets the status win over overdue, which the server refuses with completed', () => {
     expect(fromUrl({ due: 'overdue', status: 'completed' })).toEqual(
       query({ status: 'completed' }),
@@ -211,10 +215,17 @@ describe('toTaskListFilter', () => {
     ['today', { dueFrom: '2026-11-28', dueTo: '2026-11-28' }],
     // Crosses into December.
     ['next7', { dueFrom: '2026-11-28', dueTo: '2026-12-04' }],
+    ['after-today', { dueFrom: '2026-11-29' }],
     ['overdue', { overdue: true }],
     ['none', { hasDueDate: false }],
   ] as const)('resolves the %s due preset against today', (due, expected) => {
     expect(toTaskListFilter(query({ due }), today)).toEqual(expected);
+  });
+
+  it('starts the after-today range tomorrow, including across a year boundary', () => {
+    expect(toTaskListFilter(query({ due: 'after-today' }), '2026-12-31')).toEqual({
+      dueFrom: '2027-01-01',
+    });
   });
 
   it('sends a custom range only when it is valid', () => {

@@ -102,97 +102,146 @@
         </div>
 
         <div class="row">
-          <div class="field">
-            <label for="task-priority">Priority</label>
-            <select
-              id="task-priority"
-              formControlName="priorityId"
-              [attr.aria-invalid]="!!fieldError('priorityId')"
-              aria-describedby="task-priority-status"
-              (change)="clearServerError('priorityId')"
-            >
-              @for (priority of priorities(); track priority.priorityId) {
-                <option [ngValue]="priority.priorityId">{{ priority.label }}</option>
-              }
-            </select>
-            <p id="task-priority-status" class="field-message" aria-live="polite">
-              {{ fieldError('priorityId') }}
-            </p>
-          </div>
+          <app-choice-menu
+            fieldId="task-priority"
+            label="Priority"
+            [options]="priorityChoices()"
+            [value]="form.controls.priorityId.value.toString()"
+            [error]="fieldError('priorityId')"
+            [disabled]="archived()"
+            (changed)="setPriority($event)"
+          />
 
-          <div class="field">
-            <label for="task-project">Project</label>
-            <select
-              id="task-project"
-              formControlName="projectId"
-              [attr.aria-invalid]="!!fieldError('projectId')"
-              aria-describedby="task-project-status"
-              (change)="clearServerError('projectId')"
-            >
-              @for (project of projectOptions(); track project.projectId) {
-                <option [ngValue]="project.projectId">{{ project.name }}</option>
-              }
-            </select>
-            <p id="task-project-status" class="field-message" aria-live="polite">
-              {{ fieldError('projectId') }}
-            </p>
-          </div>
+          <app-choice-menu
+            fieldId="task-project"
+            label="Project"
+            [options]="projectChoices()"
+            [value]="form.controls.projectId.value.toString()"
+            [error]="fieldError('projectId')"
+            [disabled]="archived()"
+            (changed)="setProject($event)"
+          />
         </div>
 
         <div class="field">
-          <label for="task-status">Status</label>
-          <select
-            id="task-status"
-            formControlName="statusId"
-            [attr.aria-invalid]="!!fieldError('statusId')"
-            aria-describedby="task-status-status"
-            (focus)="loadStatuses()"
-            (change)="clearServerError('statusId')"
-          >
-            <option [ngValue]="null">Use default status</option>
-            @for (category of statusCategories; track category.value) {
-              <optgroup [label]="category.label">
-                @for (status of statusesForCategory(category.value); track status.id) {
-                  <option [ngValue]="status.id">{{ status.name }}</option>
-                }
-              </optgroup>
-            }
-          </select>
-          @if (statusesError(); as message) {
-            <p id="task-status-status" class="field-message" role="alert">{{ message }}</p>
+          <app-choice-menu
+            fieldId="task-status"
+            label="Status"
+            [options]="statusChoices()"
+            [value]="form.controls.statusId.value?.toString() ?? ''"
+            [hint]="statusesLoading() ? 'Loading statuses…' : null"
+            [error]="statusesError() ?? fieldError('statusId')"
+            [disabled]="archived()"
+            (opened)="loadStatuses()"
+            (changed)="setStatus($event)"
+          />
+          @if (statusesError()) {
+            <button type="button" class="retry-status" (click)="loadStatuses()">
+              Try loading statuses again
+            </button>
           }
         </div>
 
         <section class="field" aria-labelledby="task-labels-heading">
           <div class="label-row">
             <h2 id="task-labels-heading">Labels</h2>
-            <a routerLink="/settings/labels">Manage labels</a>
+            <a routerLink="/labels">Manage labels</a>
           </div>
           @if (labelsError(); as message) {
-            <p class="field-message" role="alert">{{ message }}</p>
-          } @else if (labels().length || archivedLabels().length) {
-            <div class="label-options">
-              @for (label of labels(); track label.labelId) {
-                <label class="label-option">
-                  <input
-                    type="checkbox"
-                    [checked]="form.controls.labelIds.value.includes(label.labelId)"
-                    [disabled]="archived()"
-                    (change)="toggleLabel(label.labelId, $event)"
-                  />
+            <p class="field-message" role="alert">
+              {{ message }}
+              <button type="button" class="retry-labels" (click)="loadLabels()">Try again</button>
+            </p>
+          } @else {
+            <div class="selected-labels" aria-label="Selected labels">
+              @for (label of selectedLabels(); track label.labelId) {
+                <span class="selected-label">
                   {{ label.name }}
-                </label>
+                  <button
+                    type="button"
+                    [disabled]="archived() || submitting()"
+                    [attr.aria-label]="'Remove label ' + label.name"
+                    (click)="removeLabel(label.labelId)"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                </span>
               }
               @for (label of archivedLabels(); track label.labelId) {
-                <label class="label-option archived" [attr.title]="label.name + ' is archived'">
-                  <input type="checkbox" checked disabled />
-                  {{ label.name }}
-                  <span class="visually-hidden">(archived)</span>
-                </label>
+                <span class="selected-label archived" [attr.title]="label.name + ' is archived'">
+                  {{ label.name }} <span class="visually-hidden">(archived)</span>
+                </span>
+              }
+              @if (selectedLabels().length === 0 && archivedLabels().length === 0) {
+                <span class="empty-labels">No labels selected</span>
               }
             </div>
-          } @else {
-            <p class="field-message">No labels yet.</p>
+
+            <div #labelPickerWrap class="label-picker-wrap">
+              <button
+                type="button"
+                class="label-picker-trigger"
+                [attr.aria-expanded]="labelPickerOpen()"
+                aria-controls="task-label-picker"
+                [disabled]="archived() || submitting()"
+                (click)="toggleLabelPicker()"
+              >
+                + Add labels
+              </button>
+              @if (labelPickerOpen()) {
+                <div
+                  id="task-label-picker"
+                  class="label-picker"
+                  role="dialog"
+                  aria-label="Add labels"
+                >
+                  <input
+                    id="task-label-search"
+                    type="search"
+                    autocomplete="off"
+                    placeholder="Type a label"
+                    aria-label="Search labels"
+                    [value]="labelSearch()"
+                    (input)="searchLabels($event)"
+                  />
+                  <div class="label-picker-results" role="group" aria-label="Available labels">
+                    @for (label of filteredLabels(); track label.labelId) {
+                      <label class="label-option">
+                        <input
+                          type="checkbox"
+                          [checked]="isLabelSelected(label.labelId)"
+                          [disabled]="archived() || submitting()"
+                          (change)="toggleLabel(label.labelId, $event)"
+                        />
+                        <span class="tag-icon" aria-hidden="true"></span>
+                        <span>{{ label.name }}</span>
+                      </label>
+                    } @empty {
+                      @if (labelSearch().trim()) {
+                        <p class="empty-labels">Label not found</p>
+                      } @else {
+                        <p class="empty-labels">No labels yet</p>
+                      }
+                    }
+                  </div>
+                  @if (canCreateLabel()) {
+                    <button
+                      type="button"
+                      class="create-label"
+                      [disabled]="creatingLabel()"
+                      (click)="createLabel()"
+                    >
+                      {{
+                        creatingLabel() ? 'Creating…' : '+ Create "' + labelSearch().trim() + '"'
+                      }}
+                    </button>
+                  }
+                  @if (labelCreateError(); as message) {
+                    <p class="field-message" role="alert">{{ message }}</p>
+                  }
+                </div>
+              }
+            </div>
           }
         </section>
 
@@ -205,6 +254,7 @@
               [control]="form.controls.scheduledDate"
               [min]="today"
               [required]="true"
+              [disabled]="archived()"
               [error]="fieldError('scheduledDate')"
               (edited)="clearServerError('scheduledDate')"
             />
@@ -214,6 +264,7 @@
                 label="End date"
                 [control]="form.controls.dueDate"
                 [min]="endDateMin()"
+                [disabled]="archived()"
                 [error]="fieldError('dueDate')"
                 (edited)="clearServerError('dueDate')"
               />
@@ -227,6 +278,7 @@
             [ends]="form.controls.recurrenceEnds"
             [endDate]="form.controls.recurrenceEndDate"
             [startDate]="form.controls.scheduledDate.value"
+            [disabled]="archived()"
             [error]="fieldError('recurrence')"
             [daysError]="fieldError('recurrenceDays')"
             [intervalError]="fieldError('recurrenceInterval')"

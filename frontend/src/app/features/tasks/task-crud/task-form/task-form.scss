@@ -1,3 +1,5 @@
+@use '../../task-organization/components/filter-chips' as chips;
+
 :host {
   display: block;
 }
@@ -112,7 +114,6 @@ legend {
 }
 
 input[type='text'],
-select,
 textarea {
   width: 100%;
   padding: 0.625rem 0.75rem;
@@ -179,10 +180,6 @@ textarea {
   color: var(--ink);
 }
 
-select {
-  background: var(--theme-surface);
-}
-
 .row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
@@ -240,31 +237,181 @@ select {
   }
 }
 
-/* Label checkboxes in three columns; two on narrow screens. */
-.label-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.375rem 0.75rem;
+.label-row h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
 
-  @media (max-width: 480px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.label-row a {
+  color: var(--theme-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
   }
 }
 
-.label-option {
+.selected-labels {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
+  min-height: 2rem;
+  margin-bottom: 0.25rem;
+}
+
+.selected-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.625rem;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--hover-bg);
+  color: var(--ink);
+  font-size: var(--text-sm);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-muted);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--active-bg);
+      color: var(--ink);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--theme-primary);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+}
+
+.selected-label.archived {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.empty-labels {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.label-picker-wrap {
+  position: relative;
+}
+
+.label-picker-trigger {
+  @include chips.chip;
+
+  min-height: 2rem;
+  padding: 0 0.625rem;
+  color: var(--theme-primary);
+  font-size: var(--text-sm);
+}
+
+.label-picker {
+  @include chips.panel;
+
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  width: min(22rem, calc(100vw - 2rem));
+}
+
+.label-picker input[type='search'] {
+  min-height: 2.5rem;
+  margin-bottom: 0.375rem;
+}
+
+.label-picker-results {
+  max-height: min(16rem, 45vh);
+  overflow: auto;
+}
+
+.label-option {
+  @include chips.option;
+
   min-width: 0;
   overflow-wrap: anywhere;
 
   input {
-    flex: none;
-    margin: 0;
+    accent-color: var(--theme-primary);
   }
 }
 
-.label-option.archived {
-  color: var(--ink-muted);
-  opacity: 0.6;
+.tag-icon {
+  position: relative;
+  width: 0.875rem;
+  height: 0.75rem;
+  flex: none;
+  transform: rotate(45deg);
+  border: 1.5px solid currentColor;
+  border-radius: 0.125rem;
+
+  &::after {
+    position: absolute;
+    top: 0.125rem;
+    left: 0.125rem;
+    width: 0.125rem;
+    height: 0.125rem;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
+  }
+}
+
+.create-label {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-top: 1px solid chips.$line;
+  background: transparent;
+  color: var(--theme-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hover-bg);
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+}
+
+.retry-labels,
+.retry-status {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--theme-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }

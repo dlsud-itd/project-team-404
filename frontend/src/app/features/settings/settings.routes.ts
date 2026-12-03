@@ -27,22 +27,9 @@ export const SETTINGS_ROUTES: Routes = [
         title: 'Productivity · HabitFlow',
         loadComponent: () => import('./config/config-settings').then((m) => m.ConfigSettings),
       },
-      {
-        path: 'labels',
-        title: 'Labels · HabitFlow',
-        loadComponent: () => import('./labels/label-settings').then((m) => m.LabelSettings),
-      },
-      {
-        path: 'priorities',
-        title: 'Priorities · HabitFlow',
-        loadComponent: () =>
-          import('./priorities/priority-settings').then((m) => m.PrioritySettings),
-      },
-      {
-        path: 'statuses',
-        title: 'Statuses · HabitFlow',
-        loadComponent: () => import('./statuses/status-settings').then((m) => m.StatusSettings),
-      },
+      { path: 'labels', pathMatch: 'full', redirectTo: '/labels' },
+      { path: 'priorities', pathMatch: 'full', redirectTo: '/priorities' },
+      { path: 'statuses', pathMatch: 'full', redirectTo: '/statuses' },
     ],
   },
 ];

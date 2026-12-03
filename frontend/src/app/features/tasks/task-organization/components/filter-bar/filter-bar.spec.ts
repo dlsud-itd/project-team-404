@@ -54,6 +54,11 @@ describe('TaskFilterBar', () => {
     )!;
   const options = () => [...host.querySelectorAll<HTMLLabelElement>('.panel .option')];
   const option = (text: string) => options().find((o) => clean(o.textContent) === text)!;
+  const dateInCurrentMonth = (day: number) => {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(day)}`;
+  };
 
   function render(query: Partial<TaskQuery> = {}): void {
     fixture.componentRef.setInput('query', { ...DEFAULT_TASK_QUERY, ...query });
@@ -175,6 +180,12 @@ describe('TaskFilterBar', () => {
     ]);
   });
 
+  it('labels the after-today due preset', () => {
+    render({ due: 'after-today' });
+
+    expect(clean(chip('Due').textContent)).toBe('Due: After today');
+  });
+
   it('checks only selected statuses and emits the selected IDs when changed', () => {
     render({ statusIds: [21] });
     openChip('Status');
@@ -194,20 +205,30 @@ describe('TaskFilterBar', () => {
     render({ due: 'custom' });
     await fixture.whenStable();
 
-    const from = el<HTMLInputElement>('.range input')!;
-    expect(clean(from.closest('label')?.textContent)).toBe('From');
+    const from = el<HTMLInputElement>('.range app-date-picker input')!;
+    expect(clean(el('label[for="task-filter-due-from"]')?.textContent)).toContain('From');
     expect(document.activeElement).toBe(from);
 
-    from.value = '2026-11-10';
-    from.dispatchEvent(new Event('change'));
-    expect(changes.at(-1)).toEqual({ due: 'custom', dueFrom: '2026-11-10' });
+    from.click();
+    fixture.detectChanges();
+    const date = dateInCurrentMonth(10);
+    el<HTMLButtonElement>(`.range [data-date="${date}"]`)!.click();
+    fixture.detectChanges();
+    expect(changes.at(-1)).toEqual({ due: 'custom', dueFrom: date });
   });
 
   it('flags a range that ends before it starts', () => {
     render({ due: 'custom', dueFrom: '2026-11-30', dueTo: '2026-11-01' });
 
-    expect(el('[role="alert"]')?.textContent).toContain('“From” must be on or before “To”.');
-    expect(el('.range input')!.getAttribute('aria-invalid')).toBe('true');
+    expect(el('#task-filter-due-from-status')?.textContent).toContain(
+      '“From” must be on or before “To”.',
+    );
+    expect(el<HTMLInputElement>('.range app-date-picker input')!.getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    el<HTMLInputElement>('.range app-date-picker input')!.click();
+    fixture.detectChanges();
+    expect(el<HTMLButtonElement>('.range [data-date="2026-11-15"]')?.disabled).toBe(false);
   });
 
   it('shows the filter count with Clear all and announces it', () => {

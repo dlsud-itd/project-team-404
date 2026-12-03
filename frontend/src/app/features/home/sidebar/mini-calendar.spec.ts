@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { DashboardStore } from '../dashboard.store';
 import { DASHBOARD_PROJECTS, DASHBOARD_TASKS } from '../testing/dashboard-fixture';
+import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { MiniCalendar, taskCount } from './mini-calendar';
 
 describe('MiniCalendar', () => {
@@ -34,7 +36,10 @@ describe('MiniCalendar', () => {
 
     await TestBed.configureTestingModule({
       imports: [MiniCalendar],
-      providers: [DashboardStore],
+      providers: [
+        DashboardStore,
+        { provide: TaskService, useValue: { listAll: () => NEVER, completions: NEVER } },
+      ],
     }).compileComponents();
     store = TestBed.inject(DashboardStore);
     store.setData(DASHBOARD_PROJECTS, DASHBOARD_TASKS);
@@ -115,20 +120,26 @@ describe('MiniCalendar', () => {
     expect(text('.summary p')).toBe('Fri, Oct 30 · 2 tasks to do, 1 done');
   });
 
-  it('shows all tasks again when the same day is picked twice or Clear is pressed', () => {
+  it('keeps the selected date active until Clear is pressed', () => {
     day('2026-10-30').click();
     day('2026-10-30').click();
     fixture.detectChanges();
-    expect(store.filter()).toEqual({});
-    expect(el('.summary')).toBeNull();
-
-    day('2026-10-31').click();
-    fixture.detectChanges();
-    expect(text('.summary p')).toBe('Sat, Oct 31 · Nothing due');
+    expect(store.filter()).toEqual({ due: '2026-10-30' });
+    expect(text('.summary p')).toBe('Fri, Oct 30 · 2 tasks to do, 1 done');
 
     el<HTMLButtonElement>('.clear')!.click();
     fixture.detectChanges();
     expect(store.filter()).toEqual({});
+  });
+
+  it('emits selected dates for task-page navigation', () => {
+    let selected: string | undefined;
+    fixture.componentInstance.dateSelected.subscribe((key) => (selected = key));
+
+    day('2026-11-02').click();
+    fixture.detectChanges();
+
+    expect(selected).toBe('2026-11-02');
   });
 
   it('asks for a new task on the picked day', () => {

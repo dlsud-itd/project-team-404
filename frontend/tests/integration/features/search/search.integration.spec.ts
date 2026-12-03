@@ -308,7 +308,15 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
-      if (http) http.verify();
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
+        )
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      if (http) http.verify({ ignoreCancelled: true });
     } finally {
       TestBed.resetTestingModule();
     }

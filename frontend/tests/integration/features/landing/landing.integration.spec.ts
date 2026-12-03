@@ -20,6 +20,7 @@ import { environment } from '../../../../src/environments/environment';
 
 const AUTH_API = `${environment.apiBaseUrl}/api/auth`;
 const PROJECTS_API = `${environment.apiBaseUrl}/api/projects`;
+const LABELS_API = `${environment.apiBaseUrl}/api/labels`;
 const TASKS_API = `${environment.apiBaseUrl}/api/tasks`;
 const PRIORITIES_API = `${environment.apiBaseUrl}/api/priorities`;
 const SETTINGS_API = `${environment.apiBaseUrl}/api/settings`;
@@ -50,6 +51,9 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     http.match((request) => request.url === PROJECTS_API).forEach((request) => request.flush([]));
     http
       .match((request) => request.url === TASKS_API && request.method === 'GET')
+      .forEach((request) => request.flush([]));
+    http
+      .match((request) => request.url === LABELS_API && request.method === 'GET')
       .forEach((request) => request.flush([]));
     // Signing in loads the user's priority levels and settings; a Sprint 3 server has neither.
     http
@@ -88,7 +92,13 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     sessionStorage.clear();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   // Case 1
   it('shows a guest the landing page, titled HabitFlow, without any request', async () => {

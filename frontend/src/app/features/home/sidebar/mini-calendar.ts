@@ -1,14 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
   computed,
   inject,
+  type OnInit,
   output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { mapTaskError } from '../../tasks/task-crud/mappers/task-error.mapper';
+import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { DashboardStore, toDateKey } from '../dashboard.store';
 
 const WEEKDAYS = [
@@ -143,6 +148,9 @@ export function taskCount(count: number): string {
             <button type="button" class="link clear" (click)="clear()">Clear</button>
           </div>
         </div>
+      }
+      @if (store.error(); as error) {
+        <p class="calendar-error" role="alert">{{ error }}</p>
       }
     </section>
   `,
@@ -288,6 +296,11 @@ export function taskCount(count: number): string {
       display: flex;
       gap: 0.75rem;
     }
+    .calendar-error {
+      margin: 0.5rem 0 0;
+      color: var(--error);
+      font-size: var(--text-xs);
+    }
     .link {
       padding: 0;
       border: 0;
@@ -334,13 +347,17 @@ export function taskCount(count: number): string {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MiniCalendar {
-  private readonly store = inject(DashboardStore);
+export class MiniCalendar implements OnInit {
+  protected readonly store = inject(DashboardStore);
+  private readonly tasks = inject(TaskService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
   /** "+ Add task" for the selected day; emits its date, YYYY-MM-DD. */
   readonly addTask = output<string>();
+  /** The selected date, YYYY-MM-DD. */
+  readonly dateSelected = output<string>();
 
   protected readonly weekdays = WEEKDAYS;
   /** First day of the shown month. */
@@ -349,6 +366,20 @@ export class MiniCalendar {
   private readonly focusKey = signal<string | null>(null);
   /** Which side a new month slides in from; null until the month first changes. */
   protected readonly slideFrom = signal<'left' | 'right' | null>(null);
+
+  ngOnInit(): void {
+    this.store.startLoading();
+    this.tasks
+      .listAll({ status: 'all' })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tasks) => this.store.setAppTasks(tasks),
+        error: (error: unknown) => this.store.fail(mapTaskError(error).message),
+      });
+    this.tasks.completions
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ taskId, completedAt }) => this.store.setTaskCompletion(taskId, completedAt));
+  }
 
   private readonly selectedKey = computed(() => this.store.filter().due ?? null);
   protected readonly monthKey = computed(() => toDateKey(this.month()).slice(0, 7));
@@ -418,15 +449,12 @@ export class MiniCalendar {
     };
   });
 
-  /** Shows only that day's tasks on the board; picking the same day again shows all. */
+  /** Shows the selected day and opens it in the Tasks page. */
   protected select(key: string): void {
     this.focusKey.set(key);
-    if (this.selectedKey() === key) {
-      this.clear();
-      return;
-    }
     this.store.filter.set({ due: key });
     this.showMonthOf(key);
+    this.dateSelected.emit(key);
   }
 
   protected clear(): void {

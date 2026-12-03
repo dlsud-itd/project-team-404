@@ -231,18 +231,9 @@ legend {
   }
 }
 
-.end-date {
+app-date-picker {
   flex: 1 1 10rem;
   max-width: 14rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--field-border);
-  border-radius: 0.5rem;
-  font: inherit;
-  font-size: var(--text-md);
-
-  &[aria-invalid='true'] {
-    border-color: var(--error);
-  }
 }
 
 .summary {

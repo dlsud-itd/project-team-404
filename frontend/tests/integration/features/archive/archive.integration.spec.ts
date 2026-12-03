@@ -234,6 +234,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
   async function openTaskList(tasks: ApiTask[] = [REPORT, SLIDES, NOTES]): Promise<void> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
     await settle();
+    answerProjects();
     http.expectOne(LABELS_API).flush(ACTIVE_LABELS);
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
     http
@@ -301,7 +302,15 @@ describe('Archive integration (task list, task form, project switcher, Archive p
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
-      if (http) http.verify();
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
+        )
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      if (http) http.verify({ ignoreCancelled: true });
     } finally {
       TestBed.resetTestingModule();
     }
@@ -480,9 +489,9 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await settle();
       answerProjects([INBOX, CAPSTONE, { ...OLD_CLASS, isArchived: false, archivedAt: null }], []);
       await settle();
-      const active = all('section[aria-labelledby="projects-heading"] .item .tasks-link').map((n) =>
-        clean(n.textContent),
-      );
+      const active = all(
+        'section[aria-labelledby="projects-heading"] .item app-project-card .name',
+      ).map((n) => clean(n.textContent));
       expect(active).toContain('Old class');
     });
 
@@ -551,10 +560,11 @@ describe('Archive integration (task list, task form, project switcher, Archive p
 
   // FE-ARC-02
   describe('Archiving a label', () => {
-    it('takes it off Settings > Labels (archived labels live on the Archive page), and Undo restores it', async () => {
+    it('takes it off the Labels page (archived labels live on the Archive page), and Undo restores it', async () => {
       await startSignedIn();
-      await harness.navigateByUrl('/settings/labels');
+      await harness.navigateByUrl('/labels');
       await settle();
+      answerProjects();
       const list = (archivedList: boolean) =>
         expectAuthorized(
           http.expectOne(
@@ -644,6 +654,8 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       answerProjects();
       http.match(LABELS_API).forEach((req) => req.flush(ACTIVE_LABELS));
       await settle();
+      await press(el('app-task-form .label-picker-trigger'));
+      await settle();
       const picker = all('[role="dialog"] .label-option').map((option) =>
         clean(option.textContent),
       );
@@ -653,18 +665,12 @@ describe('Archive integration (task list, task form, project switcher, Archive p
 
       // On the task's own form: active labels to pick from, and Ideas greyed, checked and locked.
       await openEdit(SLIDES);
+      await press(el('app-task-form .label-picker-trigger'));
       const options = all('app-task-form .label-option');
-      expect(options.map((option) => clean(option.textContent))).toEqual([
-        'Planning',
-        'Follow-up',
-        'Ideas (archived)',
-      ]);
-      const ideas = options[2];
-      expect(ideas.classList).toContain('archived');
+      expect(options.map((option) => clean(option.textContent))).toEqual(['Planning', 'Follow-up']);
+      const ideas = all('app-task-form .selected-label.archived')[0];
+      expect(clean(ideas.textContent)).toContain('Ideas');
       expect(ideas.title).toBe('Ideas is archived');
-      const ideasBox = ideas.querySelector('input') as HTMLInputElement;
-      expect(ideasBox.checked).toBe(true);
-      expect(ideasBox.disabled).toBe(true);
       expect((options[0].querySelector('input') as HTMLInputElement).disabled).toBe(false);
     });
   });
@@ -689,7 +695,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
         return items;
       };
 
-      expect(all('app-project-card a.tasks-link').map((link) => clean(link.textContent))).toContain(
+      expect(all('app-project-card .name').map((name) => clean(name.textContent))).toContain(
         'Inbox',
       );
       expect(await menuItems('Inbox')).not.toContain('Archive');
@@ -723,6 +729,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
     it('shows the server message on a 409, keeping the form as it was', async () => {
       await startSignedIn();
       await openEdit(REPORT);
+      await press(el('app-task-form .label-picker-trigger'));
 
       // Follow-up was archived in another tab after this page loaded its labels.
       const followUp = all('app-task-form .label-option').find(

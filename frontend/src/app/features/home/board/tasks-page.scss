@@ -9,10 +9,6 @@
   box-shadow: var(--elevation-1);
 }
 
-.legend {
-  margin: 0 0 0.75rem;
-}
-
 .heading-row {
   display: flex;
   flex-wrap: wrap;
@@ -24,12 +20,24 @@
 
 .heading {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-title);
 
   /* Focused by "Back to top", not by the user, so no ring. */
   &:focus {
     outline: none;
   }
+}
+
+.description {
+  margin: 0.25rem 0 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.completed-note {
+  margin: -0.25rem 0 0.75rem;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
 }
 
 // Sits beside the heading; the New task button stays at the end.
@@ -213,6 +221,21 @@ button:disabled {
   white-space: nowrap;
 }
 
+.completion-date {
+  color: var(--ink-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.completed-task.historical {
+  color: var(--ink-muted);
+}
+
+.completed-task .title {
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-muted);
+}
+
 .overdue {
   color: var(--error);
   font-weight: 600;
@@ -257,6 +280,19 @@ button:disabled {
   }
 
   .due {
+    text-align: left;
+  }
+
+  .completed-task {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .completed-task .name {
+    grid-column: 1 / -1;
+  }
+
+  .completed-task .completion-date {
+    grid-column: 1 / -1;
     text-align: left;
   }
 }

@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { CreatedUpdatedTimestamps } from '../../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
@@ -31,23 +31,14 @@ import { projectPermissions } from '../../utils/project-permissions.util';
  */
 @Component({
   selector: 'app-project-card',
-  imports: [
-    RouterLink,
-    CdkMenuTrigger,
-    CdkMenu,
-    CdkMenuItem,
-    ConfirmDialog,
-    CreatedUpdatedTimestamps,
-  ],
+  imports: [CdkMenuTrigger, CdkMenu, CdkMenuItem, ConfirmDialog, CreatedUpdatedTimestamps],
   template: `
     <article class="card" [class.inbox]="project().isInbox" [class.default-entry]="defaultEntry()">
       <span class="dot" [style.background]="project().color ?? null" aria-hidden="true"></span>
 
       <div class="body">
         <h3 class="name">
-          <a class="tasks-link" [routerLink]="['/projects', project().projectId, 'tasks']">{{
-            project().name
-          }}</a>
+          {{ project().name }}
         </h3>
         @if (project().description; as description) {
           <p class="description">{{ description }}</p>
@@ -188,18 +179,6 @@ import { projectPermissions } from '../../utils/project-permissions.util';
       font-size: var(--text-md);
       font-weight: 600;
       overflow-wrap: anywhere;
-    }
-    .tasks-link {
-      color: inherit;
-      text-decoration: none;
-      &:hover {
-        text-decoration: underline;
-        text-underline-offset: 0.15em;
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 2px;
-      }
     }
     .description {
       margin: 0.25rem 0 0;

@@ -9,26 +9,16 @@ import { SearchBox } from '../../../features/search/components/search-box/search
 import { NewTaskDialog } from '../../../features/tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
 
-export type HomeTab = 'dashboard' | 'tasks' | 'projects';
-
-/** The tabs in the top bar, in the order they are shown. */
-export const HOME_TABS: readonly { id: HomeTab; label: string }[] = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'projects', label: 'Projects' },
-];
-
-/** Reads the `tab` query parameter; anything unknown means the dashboard. */
-export function asTab(value: string | null | undefined): HomeTab {
-  return HOME_TABS.find((t) => t.id === value)?.id ?? 'dashboard';
-}
-
-/** The bar above every signed-in page: tabs and the account menu. */
+/** The bar above every signed-in page: search and account actions. */
 @Component({
   selector: 'app-top-bar',
   imports: [RouterLink, NewTaskDialog, SearchBox, ThemeSwitcher],
   templateUrl: './top-bar.html',
   styleUrl: './top-bar.scss',
+  host: {
+    '(document:click)': 'closeFocusMenuOnOutside($event)',
+    '(document:keydown.escape)': 'closeFocusMenu()',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TopBar {
@@ -38,7 +28,33 @@ export class TopBar {
 
   protected readonly loggingOut = signal(false);
   protected readonly menuOpen = signal(false);
-  protected readonly tabs = HOME_TABS;
+  protected readonly focusMenuOpen = signal(false);
+  protected readonly focusViews = [
+    {
+      id: 'today',
+      label: 'Today',
+      description: 'What needs attention now',
+      query: { tab: 'today', due: 'today' },
+    },
+    {
+      id: 'upcoming',
+      label: 'Upcoming',
+      description: 'Plan what comes next',
+      query: { tab: 'upcoming', taskView: 'list', due: 'after-today' },
+    },
+    {
+      id: 'overdue',
+      label: 'Overdue',
+      description: 'Catch up on past-due tasks',
+      query: { tab: 'overdue', due: 'overdue' },
+    },
+    {
+      id: 'completed',
+      label: 'Completed',
+      description: 'Celebrate today’s wins',
+      query: { tab: 'completed', taskView: 'list' },
+    },
+  ] as const;
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -49,54 +65,44 @@ export class TopBar {
   );
   private readonly path = computed(() => this.url().split(/[?#]/)[0]);
 
-  /** Whether the tab panels are on screen, which only the home page has. */
   protected readonly onHome = computed(() => this.path() === '/home');
-  /** The tab this page belongs to; null on pages outside the tabs, such as Profile. */
-  protected readonly tab = computed<HomeTab | null>(() => {
-    if (this.onHome()) {
-      const tab: unknown = this.router.parseUrl(this.url()).queryParams['tab'];
-      return asTab(typeof tab === 'string' ? tab : null);
-    }
-    return this.path().startsWith('/projects') ? 'projects' : null;
+  protected readonly activeFocus = computed(() => {
+    if (!this.onHome()) return null;
+    const tab: unknown = this.router.parseUrl(this.url()).queryParams['tab'];
+    return typeof tab === 'string' && this.focusViews.some((view) => view.id === tab) ? tab : null;
   });
-  protected readonly tabIndex = computed(() => HOME_TABS.findIndex((t) => t.id === this.tab()));
-  /** The tab Tab-key focus lands on: the current one, or the first when there is none. */
-  protected readonly focusableTab = computed(() => this.tab() ?? HOME_TABS[0].id);
+  protected readonly onTaskPage = computed(() => {
+    if (!this.onHome()) return false;
+    const tab: unknown = this.router.parseUrl(this.url()).queryParams['tab'];
+    return tab !== 'projects';
+  });
 
   protected readonly initial = computed(
     () => this.session.currentUser()?.username?.charAt(0).toUpperCase() ?? '',
   );
 
-  protected select(tab: HomeTab): void {
+  protected showTask(task: Task): void {
+    if (this.path().startsWith('/projects/')) {
+      void this.router.navigate(['/projects', task.projectId, 'tasks']);
+      return;
+    }
+
     void this.router.navigate(['/home'], {
-      queryParams: tab === 'dashboard' ? {} : { tab },
+      queryParams: { tab: 'tasks', project: task.projectId },
     });
   }
 
-  /** Arrow keys, Home and End move between tabs, as in the ARIA tabs pattern. */
-  protected onTabKey(event: KeyboardEvent): void {
-    const last = HOME_TABS.length - 1;
-    const current = Math.max(this.tabIndex(), 0);
-    const next =
-      event.key === 'ArrowRight'
-        ? (current + 1) % HOME_TABS.length
-        : event.key === 'ArrowLeft'
-          ? (current + last) % HOME_TABS.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    this.select(HOME_TABS[next].id);
-    const tablist = event.currentTarget as HTMLElement | null;
-    tablist?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  protected toggleFocusMenu(): void {
+    this.focusMenuOpen.update((open) => !open);
   }
 
-  /** The dashboard still shows sample data, so go to where the saved task appears. */
-  protected showTask(task: Task): void {
-    void this.router.navigate(['/projects', task.projectId, 'tasks']);
+  protected closeFocusMenu(): void {
+    this.focusMenuOpen.set(false);
+  }
+
+  protected closeFocusMenuOnOutside(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('.focus-nav')) this.closeFocusMenu();
   }
 
   protected logout(): void {

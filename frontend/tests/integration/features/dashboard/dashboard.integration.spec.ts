@@ -16,10 +16,10 @@ import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/ta
 import { environment } from '../../../../src/environments/environment';
 
 /**
- * Dashboard frontend integration tests (Sprint 4: FE-CUR rows, and FE-OVD where the two
+ * Streak page integration tests (Sprint 4: FE-CUR rows, and FE-OVD where the two
  * sections meet).
  *
- * The app runs through its real /dashboard route behind authGuard: the dashboard page, the
+ * The app runs through its real /streak route behind authGuard: the Streak page, the
  * Current & Upcoming section with its task groups and group-by-day util, the Overdue section,
  * DashboardService, SessionService and authInterceptor. The user is signed in by restoring a
  * stored token and answering GET /api/auth/me, whose timezone decides "today". Only the network
@@ -81,7 +81,7 @@ const OVERDUE = [apiTask(20, 'Pay rent', { dueDate: '2026-11-01' })];
 
 const status = (code: number, statusText = 'Error') => ({ status: code, statusText });
 
-describe('Dashboard integration (Current & Upcoming + API)', () => {
+describe('Streak page integration (Current & Upcoming + API)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let router: Router;
@@ -134,16 +134,24 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     http.match((req) => req.url === PROJECTS_API).forEach((req) => req.flush([]));
   }
 
-  /** Opens /dashboard; its two sections send their requests straight away. */
-  async function openDashboard(): Promise<void> {
-    await harness.navigateByUrl('/dashboard');
+  /** Opens /streak; its two task sections send their requests straight away. */
+  async function openStreak(): Promise<void> {
+    await harness.navigateByUrl('/streak');
     await settle();
     answerProjects();
+    http
+      .match(
+        (req) =>
+          req.url.endsWith('/api/tasks') &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
   }
 
-  /** Opens /dashboard and answers both sections. */
+  /** Opens /streak and answers both task sections. */
   async function openWith(upcoming: ApiTask[], overdue: ApiTask[] = OVERDUE): Promise<void> {
-    await openDashboard();
+    await openStreak();
     expectCurrent().flush({ tasks: upcoming });
     expectOverdue().flush({ tasks: overdue });
     await settle();
@@ -178,6 +186,38 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     }
   });
 
+  it('opens the restored Dashboard with separate Today, Upcoming, and Overdue widgets', async () => {
+    await startSignedIn();
+    await harness.navigateByUrl('/dashboard');
+    await settle();
+
+    http.expectOne(`${CURRENT_API}?days=1`).flush({
+      tasks: [apiTask(1, 'Due today', { dueDate: '2026-11-07' })],
+    });
+    http.expectOne(`${CURRENT_API}?days=7`).flush({
+      tasks: [apiTask(2, 'Due tomorrow', { dueDate: '2026-11-08' })],
+    });
+    http.expectOne(OVERDUE_API).flush({
+      tasks: [apiTask(3, 'Past due', { dueDate: '2026-11-01' })],
+    });
+    http.match((req) => req.url === PROJECTS_API).forEach((req) => req.flush([]));
+    http
+      .expectOne((req) => req.url.endsWith('/api/tasks') && req.params.get('status') === 'all')
+      .flush([]);
+    await settle();
+
+    expect(text('h1')).toBe('Dashboard');
+    expect(
+      all('app-current-upcoming-tasks #current-upcoming-heading').map((h) => h.textContent?.trim()),
+    ).toEqual(['Today', 'Upcoming']);
+    expect(text('app-overdue-tasks h2')).toContain('Overdue');
+    expect(
+      all('app-current-upcoming-tasks .task .title').map((title) => title.textContent?.trim()),
+    ).toEqual(['Due today', 'Due tomorrow']);
+    expect(text('app-overdue-tasks')).toContain('Past due');
+    expect(el<HTMLAnchorElement>('a.home-icon').getAttribute('href')).toBe('/dashboard');
+  });
+
   // Case 1
   describe('Access', () => {
     // FE-CUR-10
@@ -186,7 +226,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
       router = TestBed.inject(Router);
       harness = await RouterTestingHarness.create();
 
-      await harness.navigateByUrl('/dashboard');
+      await harness.navigateByUrl('/streak');
       await settle();
 
       expect(router.url).toBe('/login');
@@ -200,7 +240,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-01, FE-CUR-07
     it('requests the next 7 days and groups the tasks into Today, Tomorrow and Later', async () => {
       await startSignedIn();
-      await openDashboard();
+      await openStreak();
 
       const req = expectCurrent();
       expect(req.request.params.get('days')).toBe('7');
@@ -276,7 +316,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-08
     it('shows a loading state until the tasks arrive, then the groups', async () => {
       await startSignedIn();
-      await openDashboard();
+      await openStreak();
 
       expect(text('app-current-upcoming-tasks [role="status"]')).toBe('Loading your tasks…');
       expect(all('app-task-group')).toHaveLength(0);
@@ -307,7 +347,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-09
     it('shows an error on a 500 and loads again from Try again', async () => {
       await startSignedIn();
-      await openDashboard();
+      await openStreak();
       expectCurrent().flush({ error: 'Internal server error' }, status(500));
       expectOverdue().flush({ tasks: [] });
       await settle();
@@ -334,7 +374,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-07, FE-CUR-09
     it('works out "today" again when retrying after midnight', async () => {
       await startSignedIn({ ...USER, timezone: 'Europe/London' });
-      await openDashboard();
+      await openStreak();
       expectCurrent().flush({ error: 'Internal server error' }, status(500));
       expectOverdue().flush({ tasks: [] });
       await settle();
@@ -355,7 +395,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-09, FE-OVD-05
     it('keeps the Overdue section when Current & Upcoming fails', async () => {
       await startSignedIn();
-      await openDashboard();
+      await openStreak();
       expectCurrent().flush({ error: 'Internal server error' }, status(500));
       expectOverdue().flush({ tasks: OVERDUE });
       await settle();
@@ -368,7 +408,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-09, FE-OVD-05
     it('keeps Current & Upcoming when the Overdue section fails', async () => {
       await startSignedIn();
-      await openDashboard();
+      await openStreak();
       expectCurrent().flush({ tasks: UPCOMING });
       expectOverdue().flush({ error: 'Internal server error' }, status(500));
       await settle();
@@ -394,7 +434,7 @@ describe('Dashboard integration (Current & Upcoming + API)', () => {
     // FE-CUR-11
     it('clears the session and redirects to /login on a 401', async () => {
       await startSignedIn();
-      await openDashboard();
+      await openStreak();
 
       const overdue = expectOverdue();
       expectCurrent().flush({ error: 'Token invalid or expired' }, status(401, 'Unauthorized'));

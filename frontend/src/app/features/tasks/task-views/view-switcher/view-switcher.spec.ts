@@ -63,13 +63,13 @@ describe('ViewSwitcher', () => {
     ]);
   });
 
-  it('reads a view without a table from a parameter', () => {
+  it('reads the selected view from a parameter', () => {
     expect([null, 'list', 'board', 'timeline', 'table', 'x'].map(toTaskView)).toEqual([
       'list',
       'list',
       'board',
       'timeline',
-      'list',
+      'table',
       'list',
     ]);
   });

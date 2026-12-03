@@ -49,7 +49,9 @@
                 class="check task-checkbox"
                 [style.--priority-accent]="row.checkboxColor"
                 [checked]="row.done"
-                [disabled]="isBusy(row.task) || row.notDue !== null"
+                [disabled]="
+                  isBusy(row.task) || row.completionReadOnly || (!row.done && row.notDue !== null)
+                "
                 [attr.title]="row.notDue"
                 [attr.aria-describedby]="row.notDue ? 'table-not-due-' + row.task.taskId : null"
                 [attr.aria-label]="

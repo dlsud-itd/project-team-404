@@ -4,10 +4,7 @@ import { OverdueTasks } from '../overdue-tasks/overdue-tasks';
 import { StreakPet } from '../streak-pet/streak-pet';
 import { StreaksSection } from '../streaks/streaks-section';
 
-/**
- * The signed-in user's dashboard at /dashboard. Hosts the Current & Upcoming, Streaks and Overdue
- * sections.
- */
+/** The signed-in user's Streak page at /streak. */
 @Component({
   selector: 'app-dashboard-page',
   imports: [StreakPet, CurrentUpcomingTasks, StreaksSection, OverdueTasks],

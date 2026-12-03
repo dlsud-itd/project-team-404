@@ -1,13 +1,22 @@
 <section class="panel" aria-labelledby="all-tasks-heading">
   <header class="heading-row">
-    <h2 id="all-tasks-heading" class="heading" tabindex="-1">All Tasks</h2>
-    <app-view-switcher class="views" [view]="view()" [param]="viewParam" [views]="views" />
-    <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
-      + New task
-    </button>
+    <div class="page-title">
+      <h1 id="all-tasks-heading" class="heading" tabindex="-1">{{ heading() }}</h1>
+      <p class="description">{{ description() }}</p>
+    </div>
+    @if (section() !== 'completed') {
+      <app-view-switcher class="views" [view]="view()" [param]="viewParam" [views]="views" />
+      <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
+        + New task
+      </button>
+    }
   </header>
 
-  <app-priority-legend class="legend" />
+  @if (section() === 'completed') {
+    <p class="completed-note">
+      Completed today can be undone. Earlier completions are read-only history.
+    </p>
+  }
 
   <section class="toolbar" aria-label="Filter and sort tasks">
     <app-task-filter-bar
@@ -17,8 +26,8 @@
       (changed)="query.set($event)"
       (cleared)="query.clear()"
     />
-    <!-- The board keeps its own order and the timeline goes by date, so sorting is list-only. -->
-    @if (view() === 'list') {
+    <!-- The board and timeline have their own ordering; this sort menu is for the list. -->
+    @if (view() === 'list' && section() !== 'completed') {
       <app-sort-menu
         class="sort"
         label="Sort tasks"
@@ -60,6 +69,7 @@
   } @else if (view() === 'timeline') {
     <!-- Every project's dated tasks, grouped by project. -->
     <app-timeline-view
+      [projectId]="projectId()"
       [filter]="boardFilter()"
       [filtersActive]="query.count() > 0"
       [viewParam]="viewParam"
@@ -70,6 +80,93 @@
       <p>Couldn't load your projects and tasks. {{ message }}</p>
       <button type="button" class="retry" (click)="load()">Try again</button>
     </div>
+  } @else if (section() === 'completed') {
+    @if (refreshing() && tasks().length === 0) {
+      <p class="status" role="status">Loading completed tasks…</p>
+    } @else if (tasks().length > 0) {
+      <div class="list-header completed-header" aria-hidden="true">
+        <span>Task</span>
+        <span>Project</span>
+        <span>Priority</span>
+        <span>Due Date</span>
+        <span>Completed</span>
+      </div>
+      <ul class="list" [attr.aria-busy]="refreshing()">
+        @for (task of visibleTasks(); track task.taskId) {
+          <li
+            class="task completed-task"
+            [class.historical]="!isCompletedToday(task)"
+            [class.done]="task.completedAt !== null"
+            [attr.title]="!isCompletedToday(task) ? 'Earlier completion — read only' : null"
+          >
+            <span class="name">
+              <label class="check">
+                <input
+                  #completion
+                  type="checkbox"
+                  class="task-checkbox"
+                  checked
+                  [disabled]="!canToggleCompleted(task)"
+                  [attr.aria-label]="'Mark ' + task.title + ' incomplete'"
+                  (change)="toggleCompleted(task, completion)"
+                />
+                <span class="title strike-sweep">{{ task.title }}</span>
+              </label>
+            </span>
+            <span class="project">
+              <span class="swatch" [style.background]="projectColor(task.projectId)"></span>
+              <span class="project-name">{{ projectName(task.projectId) }}</span>
+            </span>
+            <span class="priority">
+              <span
+                class="priority-dot"
+                [style.background]="priorities.checkboxColorOf(task.priorityId)"
+                aria-hidden="true"
+              ></span>
+              {{ priorities.nameOf(task.priorityId) }}
+            </span>
+            <span class="due" [class.overdue]="isOverdue(task)">
+              @if (task.dueDate; as date) {
+                <app-task-date-label [date]="date" [today]="today()" />
+              } @else {
+                No due date
+              }
+            </span>
+            <time class="completion-date" [attr.datetime]="task.completedAt">
+              {{ completionDate(task) }}
+            </time>
+          </li>
+        }
+      </ul>
+      <app-show-more
+        [shown]="listShown()"
+        [total]="tasks().length"
+        [step]="listLimit()"
+        (more)="showMoreTasks()"
+      />
+    } @else if (query.count() > 0) {
+      <div class="empty">
+        <p class="empty-title">No completed tasks match these filters.</p>
+        <button type="button" class="clear-filters" (click)="query.clear()">Clear filters</button>
+      </div>
+    } @else {
+      <p class="empty">No completed tasks yet.</p>
+    }
+  } @else if (view() === 'table') {
+    @if (tasks().length > 0) {
+      <app-table-view
+        [tasks]="tasks()"
+        [sort]="query.query()"
+        (sortChange)="setTableSort($event)"
+      />
+    } @else if (query.count() > 0) {
+      <div class="empty">
+        <p class="empty-title">No tasks match these filters.</p>
+        <button type="button" class="clear-filters" (click)="query.clear()">Clear filters</button>
+      </div>
+    } @else {
+      <p class="empty">No tasks yet. Create one to see it here.</p>
+    }
   } @else {
     @if (tasks().length > 0) {
       <div class="list-header" aria-hidden="true">
@@ -98,14 +195,15 @@
                   class="task-checkbox"
                   [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
                   [checked]="task.completedAt !== null"
-                  [disabled]="isBusy(task) || notDueLabel(task) !== null"
+                  #completion
+                  [disabled]="!canToggleCompleted(task)"
                   [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.taskId : null"
                   [attr.aria-label]="
                     task.completedAt !== null
                       ? 'Mark ' + task.title + ' incomplete'
                       : 'Mark ' + task.title + ' complete'
                   "
-                  (change)="toggleCompleted(task)"
+                  (change)="toggleCompleted(task, completion)"
                 />
                 <span class="title strike-sweep">{{ task.title }}</span>
                 <span class="visually-hidden">, {{ tone(task.priorityId).name }} priority</span>

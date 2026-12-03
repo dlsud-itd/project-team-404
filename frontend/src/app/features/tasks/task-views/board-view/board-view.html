@@ -2,24 +2,21 @@
 
 <div class="board-controls">
   @if (showProjectSelector()) {
-    <div class="control">
-      <label for="board-project">Project</label>
-      <select id="board-project" [value]="projectId() ?? ''" (change)="chooseProject($event)">
-        <option value="">All Projects</option>
-        @for (project of projectsStore.active(); track project.projectId) {
-          <option [value]="project.projectId">{{ project.name }}</option>
-        }
-      </select>
-    </div>
+    <app-choice-menu
+      fieldId="board-project"
+      label="Project"
+      [options]="projectChoices()"
+      [value]="projectId()?.toString() ?? ''"
+      (changed)="chooseProject($event)"
+    />
   }
-  <div class="control">
-    <label for="board-group-by">Group by</label>
-    <select id="board-group-by" [value]="groupBySelection()" (change)="chooseGroup($event)">
-      @for (option of groupByOptions(); track option.value) {
-        <option [value]="option.value">{{ option.label }}</option>
-      }
-    </select>
-  </div>
+  <app-choice-menu
+    fieldId="board-group-by"
+    label="Group by"
+    [options]="groupByChoices()"
+    [value]="groupBySelection()"
+    (changed)="chooseGroup($event)"
+  />
 </div>
 
 @if (error(); as message) {

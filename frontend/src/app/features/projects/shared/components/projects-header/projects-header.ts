@@ -10,9 +10,14 @@ import { ProjectsStore } from '../../state/projects.store';
   imports: [RouterLink, NewProjectDialog],
   template: `
     <header>
-      <a class="back" routerLink="/home">← Dashboard</a>
+      <a class="back" routerLink="/home">← Home</a>
       <div class="title-row">
-        <h1>Projects</h1>
+        <div class="page-copy">
+          <h1>Projects</h1>
+          <p class="description">
+            Organize related tasks into projects and pin favorites for quick access.
+          </p>
+        </div>
         <div class="actions">
           @if (store.loaded()) {
             <p id="project-limit-hint" class="limit" [class.full]="store.atProjectLimit()">
@@ -64,6 +69,11 @@ import { ProjectsStore } from '../../state/projects.store';
       margin: 0;
       font-size: var(--text-title);
       font-weight: 600;
+    }
+    .description {
+      margin: 0.25rem 0 0;
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
     }
     .new {
       display: inline-flex;

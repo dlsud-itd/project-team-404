@@ -32,7 +32,7 @@ const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'name', label: 'Name' },
 ];
 /**
- * /settings/priorities: the user's priority levels, their order, colors and default. Levels are
+ * /priorities: the user's priority levels, their order, colors and default. Levels are
  * archived here; they are deleted for good from the Archive page.
  */
 @Component({

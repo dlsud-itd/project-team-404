@@ -111,10 +111,27 @@ describe('BoardView', () => {
   }
 
   function chooseGroup(groupBy: string): void {
-    const select = el<HTMLSelectElement>('#board-group-by')!;
-    select.value = groupBy;
-    select.dispatchEvent(new Event('change'));
+    el<HTMLButtonElement>('#board-group-by')!.click();
     fixture.detectChanges();
+    host
+      .querySelector<HTMLInputElement>(`#board-group-by-options input[value="${groupBy}"]`)!
+      .click();
+    fixture.detectChanges();
+  }
+
+  function groupByLabel(): string {
+    return text('#board-group-by-value');
+  }
+
+  function groupByOptions(): string[] {
+    el<HTMLButtonElement>('#board-group-by')!.click();
+    fixture.detectChanges();
+    const options = [
+      ...host.querySelectorAll<HTMLLabelElement>('#board-group-by-options .option'),
+    ].map((option) => option.textContent?.trim() ?? '');
+    el<HTMLButtonElement>('#board-group-by')!.click();
+    fixture.detectChanges();
+    return options;
   }
 
   beforeEach(() => {
@@ -137,14 +154,8 @@ describe('BoardView', () => {
   it('shows a placeholder, then the three columns with counts', () => {
     render();
     expect(el('.skeleton')?.getAttribute('aria-label')).toBe('Loading board');
-    expect(el<HTMLSelectElement>('#board-group-by')!.selectedOptions[0].textContent?.trim()).toBe(
-      'Status',
-    );
-    expect(
-      [...el<HTMLSelectElement>('#board-group-by')!.options].map((option) =>
-        option.textContent?.trim(),
-      ),
-    ).toEqual(['Status', 'Priority', 'Labels']);
+    expect(groupByLabel()).toBe('Status');
+    expect(groupByOptions()).toEqual(['Status', 'Priority', 'Labels']);
 
     flushLoad({ todo: [OUTLINE, DRAFT], done: [REVIEW] });
 
@@ -369,11 +380,7 @@ describe('BoardView', () => {
   it('groups by priority and project without losing tasks', () => {
     const designTask = boardTask(7, 'Design mockup', { projectId: 12, priorityId: 2 });
     render({}, false, null);
-    expect(
-      [...el<HTMLSelectElement>('#board-group-by')!.options].map((option) =>
-        option.textContent?.trim(),
-      ),
-    ).toContain('Project');
+    expect(groupByOptions()).toContain('Project');
     flushLoad({ todo: [OUTLINE, designTask] });
 
     chooseGroup('priority');
@@ -392,17 +399,13 @@ describe('BoardView', () => {
     render({}, false, null);
     flushLoad({ todo: [OUTLINE] });
     chooseGroup('project');
-    expect(el<HTMLSelectElement>('#board-group-by')!.value).toBe('project');
+    expect(groupByLabel()).toBe('Project');
 
     fixture.componentRef.setInput('projectId', 10);
     fixture.detectChanges();
 
-    expect(
-      [...el<HTMLSelectElement>('#board-group-by')!.options].map((option) =>
-        option.textContent?.trim(),
-      ),
-    ).not.toContain('Project');
-    expect(el<HTMLSelectElement>('#board-group-by')!.value).toBe('status');
+    expect(groupByOptions()).not.toContain('Project');
+    expect(groupByLabel()).toBe('Status');
 
     http
       .expectOne((request) => request.url.startsWith(BOARD_URL))

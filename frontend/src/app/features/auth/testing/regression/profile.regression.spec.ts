@@ -51,7 +51,7 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
     // The dashboard shows the new name without asking the server again.
     const requests = api.log.length;
     await app.click('a.back');
-    expect(app.text('.greeting')).toMatch(/, james\.r$/);
+    expect(app.text('app-tasks-page h1')).toBe('Inbox');
     expect(api.log.slice(requests)).not.toContain('GET /me');
 
     await app.restart();
@@ -66,7 +66,7 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
     app.type('password', USER.password);
     await app.submit();
     expect(app.url).toBe('/home');
-    expect(app.text('.greeting')).toMatch(/, james\.r$/);
+    expect(app.text('app-tasks-page h1')).toBe('Inbox');
   });
 
   it('changes only the timezone and the new session sees it', async () => {

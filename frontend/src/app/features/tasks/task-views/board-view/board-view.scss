@@ -16,32 +16,8 @@
   margin: 0 0 0.875rem;
 }
 
-.control {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--text-base);
-  font-weight: 600;
-
-  select {
-    min-height: 2.5rem;
-    min-width: 10rem;
-    max-width: 100%;
-    padding: 0 2rem 0 0.75rem;
-    border: 1px solid var(--field-border);
-    border-radius: 0.5rem;
-    background: var(--theme-surface);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: 2px solid var(--theme-primary);
-      outline-offset: 2px;
-    }
-  }
+app-choice-menu {
+  flex: 0 1 14rem;
 }
 
 /* Keep every group in one row; additional columns scroll horizontally. */

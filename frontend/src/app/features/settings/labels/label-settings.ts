@@ -36,7 +36,7 @@ const SORT_OPTIONS: readonly SortOption[] = [
 ];
 
 /**
- * /settings/labels: the user's labels, in their order. Labels are archived here, with Undo;
+ * /labels: the user's labels, in their order. Labels are archived here, with Undo;
  * archived labels are restored or deleted for good from the Archive page.
  */
 @Component({

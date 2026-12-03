@@ -217,7 +217,7 @@ const ALL_TASKS = [REPORT, SLIDES, NOTES];
  */
 const BASE_PARAMS = {
   projectId: `${CAPSTONE.id}`,
-  status: 'all',
+  status: 'active',
   pageSize: '100',
   orderBy: 'position',
   orderDirection: 'asc',
@@ -249,7 +249,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   const clean = (value: string | null | undefined) => value?.trim().replace(/\s+/g, ' ') ?? '';
   const text = (selector: string) => clean(el(selector)?.textContent);
   const titles = () => all('app-task-item .title').map((t) => clean(t.textContent));
-  const cardNames = () => all('app-project-card .tasks-link').map((a) => clean(a.textContent));
+  const cardNames = () => all('app-project-card .name').map((name) => clean(name.textContent));
 
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
@@ -302,6 +302,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   /** Like pressing F5 on `url`: a fresh app, signed in again from the stored token. */
   async function reload(url: string): Promise<void> {
     http.match((r) => r.url.endsWith('/access'));
+    answerCalendarTasks();
+    answerSidebarProjects();
     http.verify();
     TestBed.resetTestingModule();
     configure();
@@ -323,13 +325,41 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   }
 
   function pendingTaskLists(): TestRequest[] {
-    return http.match((r) => r.method === 'GET' && r.url === TASKS_API);
+    return http.match(
+      (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
+    );
+  }
+
+  function answerCalendarTasks(): void {
+    http
+      .match(
+        (req) =>
+          req.method === 'GET' &&
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
+  }
+
+  function answerSidebarProjects(): void {
+    http
+      .match((req) => req.method === 'GET' && req.url === PROJECTS_API)
+      .forEach((req) =>
+        req.flush(req.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
   }
 
   /** Answers the labels and project requests the task list sends when it opens. */
   function answerListPage(): void {
+    http
+      .match((r) => r.method === 'GET' && r.url === PROJECTS_API)
+      .forEach((r) =>
+        r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
     http.expectOne(LABELS_API).flush(LABELS);
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
+    answerCalendarTasks();
   }
 
   /** Opens a task-list URL and returns its first GET /api/tasks, not yet answered. */
@@ -395,11 +425,31 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   }
 
   async function setRange(bound: 'From' | 'To', value: string): Promise<void> {
-    const field = all('app-task-filter-bar .range label')
-      .find((l) => clean(l.textContent).startsWith(bound))!
-      .querySelector('input')!;
-    field.value = value;
-    field.dispatchEvent(new Event('change'));
+    const picker = all('app-task-filter-bar .range app-date-picker').find((item) =>
+      clean(item.textContent).startsWith(bound),
+    )!;
+    picker.querySelector<HTMLInputElement>('input')!.click();
+    harness.detectChanges();
+    const targetMonth = new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
+      month: 'long',
+      year: 'numeric',
+    });
+    for (
+      let attempts = 0;
+      picker.querySelector('h2')?.textContent?.trim() !== targetMonth;
+      attempts++
+    ) {
+      if (attempts > 24) throw new Error(`Could not navigate the date picker to ${targetMonth}`);
+      const currentMonth = new Date(`${picker.querySelector('h2')!.textContent} 1`);
+      const target = new Date(`${targetMonth} 1`);
+      picker
+        .querySelector<HTMLButtonElement>(
+          `button[aria-label="${target < currentMonth ? 'Previous' : 'Next'} month"]`,
+        )!
+        .click();
+      harness.detectChanges();
+    }
+    picker.querySelector<HTMLButtonElement>(`[data-date="${value}"]`)!.click();
     await settle();
   }
 
@@ -430,6 +480,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      if (http) answerCalendarTasks();
+      if (http) answerSidebarProjects();
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -541,7 +593,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     });
 
     // FE-SF-05
-    it('reports a range that ends before it starts and does not send the bounds', async () => {
+    it('does not allow the To date to precede the From date', async () => {
       await startSignedIn();
       await openTaskList();
 
@@ -549,15 +601,26 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         await openChip('Due');
         await pick('task-filter-due', 'Custom range…');
         await setRange('From', '2026-11-22');
-        await setRange('To', '2026-11-16');
       });
 
-      expect(text('#task-filter-range-error')).toBe('“From” must be on or before “To”.');
-      // The server would refuse dueFrom > dueTo, so the list asks without the range.
-      const req = expectTaskList();
-      expect(paramsOf(req)).toEqual(BASE_PARAMS);
-      req.flush(ALL_TASKS);
+      const request = expectTaskList();
+      expect(request.request.params.get('dueFrom')).toBe('2026-11-22');
+      expect(request.request.params.has('dueTo')).toBe(false);
+      request.flush(ALL_TASKS);
       await settle();
+
+      await changeFilters(() => setRange('To', '2026-11-16'));
+
+      const toInput = el<HTMLInputElement>('#task-filter-due-to');
+      expect(toInput.dataset['dateValue']).toBe('');
+      expect(
+        toInput
+          .closest('app-date-picker')!
+          .querySelector<HTMLButtonElement>('[data-date="2026-11-16"]')!.disabled,
+      ).toBe(true);
+      http.expectNone(
+        (req) => req.url === TASKS_API && req.params.get('projectId') === `${CAPSTONE.id}`,
+      );
     });
   });
 
@@ -637,7 +700,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       );
       expect(paramsOf(first)).toEqual({
         ...BASE_PARAMS,
-        status: 'completed',
+        status: 'active',
         priority: 'high',
         labelIds: '21,22',
         labelMatch: 'all',
@@ -869,8 +932,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
     /** Project names in one section of the Projects page. */
     const sectionNames = (heading: 'favorites-heading' | 'projects-heading') =>
-      all(`section[aria-labelledby="${heading}"] app-project-card .tasks-link`).map((a) =>
-        clean(a.textContent),
+      all(`section[aria-labelledby="${heading}"] app-project-card .name`).map((name) =>
+        clean(name.textContent),
       );
 
     // FE-SF-06

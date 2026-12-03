@@ -218,17 +218,38 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       );
     http.match(LABELS_API).forEach((req) => req.flush([]));
     http.expectOne(`${TASKS_API}/${task.id}`).flush(task);
+    http
+      .match(
+        (req) =>
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
   }
 
   /** Opens the project's task list and answers everything but the streaks. */
   async function openProjectList(tasks: ApiTask[]): Promise<void> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
     await settle();
+    http
+      .match((req) => req.url === PROJECTS_API)
+      .forEach((req) =>
+        req.flush(req.request.params.get('isArchived') === 'true' ? [] : [CAPSTONE]),
+      );
     http.expectOne(LABELS_API).flush([]);
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
     http
       .expectOne((r) => r.url === TASKS_API && r.params.get('projectId') === `${CAPSTONE.id}`)
       .flush(tasks);
+    http
+      .match(
+        (req) =>
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
     await settle();
   }
 
@@ -239,6 +260,14 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
     http.expectOne((r) => r.url === `${DASHBOARD_API}/current-upcoming-tasks`).flush({ tasks: [] });
     http.expectOne(`${DASHBOARD_API}/overdue-tasks`).flush({ tasks: [] });
     http.match((req) => req.url === PROJECTS_API).forEach((req) => req.flush([]));
+    http
+      .match(
+        (req) =>
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
   }
 
   async function answerStreaks(streaks: DashboardStreak[], tasks: ApiTask[]): Promise<void> {
@@ -266,6 +295,12 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
+        )
+        .forEach((req) => req.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -384,6 +419,9 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       await startSignedIn();
       await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
       await settle();
+      http
+        .match((r) => r.url === PROJECTS_API)
+        .forEach((r) => r.flush(r.request.params.get('isArchived') === 'true' ? [] : [CAPSTONE]));
       http.expectOne(LABELS_API).flush([]);
       http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
       http
@@ -580,18 +618,19 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       expect(text('app-streak-detail .current')).toBe('3 days');
       expect(text('app-streak-detail .last')).toBe('Nov 19');
       expect(text('app-streak-detail .next')).toBe('Nov 20');
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-11-20');
+      expect(el<HTMLInputElement>('#task-scheduled-date').dataset['dateValue']).toBe('2026-11-20');
       expect(el('#task-due-date')).toBeNull();
     });
 
     it('completes from the home task list and requests the streak again', async () => {
       await startSignedIn();
-      await harness.navigateByUrl('/home');
+      await harness.navigateByUrl('/home?tab=tasks');
       await settle();
       http.expectOne(`${PROJECTS_API}?isArchived=false`).flush([CAPSTONE]);
       http.expectOne(`${PROJECTS_API}?isArchived=true`).flush([]);
+      http.expectOne(LABELS_API).flush([]);
       http
-        .expectOne((r) => r.url === TASKS_API && !r.params.has('recurring'))
+        .expectOne((r) => r.url === TASKS_API && r.params.get('status') === 'active')
         .flush([MORNING_REVIEW]);
       await settle();
       expectTaskStreak(41).flush(
@@ -599,7 +638,7 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       );
       await settle();
 
-      const row = all('app-all-tasks .task').find((item) =>
+      const row = all('app-tasks-page .task').find((item) =>
         item.textContent?.includes('Morning review'),
       )!;
       expect(row.querySelector('app-streak-badge .count')?.textContent?.trim()).toBe('4 days');
@@ -609,29 +648,12 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
         .flush({ id: 41, isDone: true, doneAt: NOW, position: 1 });
       await settle();
 
-      http.expectOne(`${TASKS_API}?status=all&pageSize=100&page=1`).flush([
-        apiTask(41, 'Morning review', { isDone: true, doneAt: NOW }),
-        apiTask(42, 'Morning review', {
-          scheduledDate: '2026-11-20',
-          dueDate: null,
-          recurrenceInterval: 1,
-        }),
-      ]);
-      await settle();
-
       expectTaskStreak(41).flush(taskStreak(41, { currentStreak: 5, lastCompletedOn: TODAY }));
-      expectTaskStreak(42).flush(
-        taskStreak(42, {
-          currentStreak: 5,
-          lastCompletedOn: TODAY,
-          nextOccurrenceOn: '2026-11-21',
-        }),
-      );
       await settle();
 
-      const badge = row.querySelector<HTMLElement>('app-streak-badge .badge')!;
-      expect(badge.querySelector('.count')?.textContent?.trim()).toBe('5 days');
-      expect(badge.classList).not.toContain('at-risk');
+      expect(
+        all('app-tasks-page .task .title').map((title) => title.textContent?.trim()),
+      ).not.toContain('Morning review');
     });
   });
 
