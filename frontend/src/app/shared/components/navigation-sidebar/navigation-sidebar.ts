@@ -14,10 +14,8 @@ import { ProjectService } from '../../../features/projects/project-crud/services
 import { mapProjectError } from '../../../features/projects/project-crud/mappers/project-error.mapper';
 import { ProjectsStore } from '../../../features/projects/shared/state/projects.store';
 import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
-import {
-  ChoiceMenu,
-  type ChoiceOption,
-} from '../../../features/tasks/task-organization/components/choice-menu/choice-menu';
+import type { ChoiceOption } from '../../../features/tasks/task-organization/components/choice-menu/choice-menu';
+import { SortMenu } from '../../../features/tasks/task-organization/components/sort-menu/sort-menu';
 import { MiniCalendar } from '../../../features/home/sidebar/mini-calendar';
 import { DashboardStore } from '../../../features/home/dashboard.store';
 import {
@@ -41,7 +39,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
-    ChoiceMenu,
+    SortMenu,
     MiniCalendar,
   ],
   template: `
@@ -79,14 +77,14 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             </svg>
             <h2>Main</h2>
           </button>
-          <app-choice-menu
+          <app-sort-menu
             class="sort-controls"
-            fieldId="sidebar-sort-main"
             label="Sort Main"
             [compact]="true"
+            [directional]="false"
             [options]="sortOptions"
             [value]="sortMode('main')"
-            (changed)="setSortMode('main', $event)"
+            (changed)="setSortMode('main', $event.value)"
           />
         </div>
         @if (sidebarState.expandedSections().main) {
@@ -149,14 +147,14 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             </svg>
             <h2>Filters</h2>
           </button>
-          <app-choice-menu
+          <app-sort-menu
             class="sort-controls"
-            fieldId="sidebar-sort-filters"
             label="Sort Filters"
             [compact]="true"
+            [directional]="false"
             [options]="sortOptions"
             [value]="sortMode('filters')"
-            (changed)="setSortMode('filters', $event)"
+            (changed)="setSortMode('filters', $event.value)"
           />
         </div>
         @if (sidebarState.expandedSections().filters) {
@@ -206,11 +204,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
           </div>
         }
 
-        <app-mini-calendar
-          (dateSelected)="openTasksForDate($event)"
-          (addTask)="addTaskForDate($event)"
-        />
-
         <div class="section-heading favorites-heading">
           <button
             type="button"
@@ -223,14 +216,14 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             </svg>
             <h2>Favorite projects</h2>
           </button>
-          <app-choice-menu
+          <app-sort-menu
             class="sort-controls"
-            fieldId="sidebar-sort-favorites"
             label="Sort Favorite projects"
             [compact]="true"
+            [directional]="false"
             [options]="sortOptions"
             [value]="sortMode('favorites')"
-            (changed)="setSortMode('favorites', $event)"
+            (changed)="setSortMode('favorites', $event.value)"
           />
         </div>
         @if (sidebarState.expandedSections().favorites) {
@@ -285,6 +278,13 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             </div>
           }
         }
+
+        <!-- Below Favorite projects, with room between them. -->
+        <app-mini-calendar
+          class="sidebar-calendar"
+          (dateSelected)="openTasksForDate($event)"
+          (addTask)="addTaskForDate($event)"
+        />
       </nav>
     </aside>
     <ng-template #navIcon let-icon="icon">
@@ -523,6 +523,10 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     }
     .favorites-heading {
       margin-top: 1rem;
+    }
+    .sidebar-calendar {
+      display: block;
+      margin-top: 1.5rem;
     }
     .favorite {
       overflow: hidden;

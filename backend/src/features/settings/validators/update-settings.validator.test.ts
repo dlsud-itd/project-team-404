@@ -100,3 +100,39 @@ describe('updateSettingsValidator default project and dashboard sort', () => {
     ).toBe(true);
   });
 });
+
+describe('updateSettingsValidator task limits', () => {
+  it('accepts each dashboard widget limit and the Table view limit', () => {
+    expect(
+      updateSettingsValidator.safeParse({
+        todayTaskLimit: 20,
+        upcomingTaskLimit: 20,
+        overdueTaskLimit: 20,
+        tableTaskLimit: 50,
+      }).success
+    ).toBe(true);
+  });
+
+  it('has no upper cap on task limits', () => {
+    expect(
+      updateSettingsValidator.safeParse({
+        todayTaskLimit: 500,
+        upcomingTaskLimit: 500,
+        overdueTaskLimit: 500,
+        listTaskLimit: 1000,
+        tableTaskLimit: 1000,
+        boardTaskLimit: 250,
+        timelineTaskLimit: 400,
+      }).success
+    ).toBe(true);
+  });
+
+  it('still needs at least one task, as a whole number', () => {
+    expect(
+      updateSettingsValidator.safeParse({ todayTaskLimit: 0 }).success
+    ).toBe(false);
+    expect(
+      updateSettingsValidator.safeParse({ tableTaskLimit: 2.5 }).success
+    ).toBe(false);
+  });
+});

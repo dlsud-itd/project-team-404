@@ -108,7 +108,11 @@ describe('SettingsStore', () => {
       SETTINGS_CACHE_KEY,
       JSON.stringify({ dashboardTaskLimit: 500, fontSize: 'huge', fontFamily: 'serif' }),
     );
-    expect(createStore().settings()).toEqual({ ...DEFAULT_SETTINGS, fontFamily: 'serif' });
+    expect(createStore().settings()).toEqual({
+      ...DEFAULT_SETTINGS,
+      dashboardTaskLimit: 500,
+      fontFamily: 'serif',
+    });
   });
 
   it('sanitizes cached days off and vacation mode', () => {

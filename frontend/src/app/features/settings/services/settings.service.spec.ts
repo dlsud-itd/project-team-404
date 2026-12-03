@@ -44,13 +44,29 @@ describe('SettingsService', () => {
   it('patches only the given fields and returns every setting', () => {
     let result: UserSettings | undefined;
     service
-      .update({ dashboardTaskLimit: 8, fontSize: 'large', fontFamily: 'serif' })
+      .update({
+        todayTaskLimit: 1000,
+        upcomingTaskLimit: 1000,
+        overdueTaskLimit: 1000,
+        listTaskLimit: 1000,
+        tableTaskLimit: 1000,
+        boardTaskLimit: 1000,
+        timelineTaskLimit: 1000,
+        fontSize: 'large',
+        fontFamily: 'serif',
+      })
       .subscribe((settings) => (result = settings));
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
-      dashboardTaskLimit: 8,
+      todayTaskLimit: 1000,
+      upcomingTaskLimit: 1000,
+      overdueTaskLimit: 1000,
+      listTaskLimit: 1000,
+      tableTaskLimit: 1000,
+      boardTaskLimit: 1000,
+      timelineTaskLimit: 1000,
       fontSize: 'large',
       fontFamily: 'serif',
     });
@@ -60,10 +76,13 @@ describe('SettingsService', () => {
 
   it('passes errors through', () => {
     let failure: unknown;
-    service.update({ dashboardTaskLimit: 99 }).subscribe({ error: (e: unknown) => (failure = e) });
+    service.update({ todayTaskLimit: 0 }).subscribe({ error: (e: unknown) => (failure = e) });
     http
       .expectOne(URL)
-      .flush({ error: 'Limit outside 1-50' }, { status: 400, statusText: 'Bad Request' });
+      .flush(
+        { error: 'Task limit must be at least one' },
+        { status: 400, statusText: 'Bad Request' },
+      );
     expect(failure).toBeInstanceOf(HttpErrorResponse);
     expect((failure as HttpErrorResponse).status).toBe(400);
   });

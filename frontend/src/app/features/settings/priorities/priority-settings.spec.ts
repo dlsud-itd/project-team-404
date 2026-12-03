@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PrioritiesStore, REORDER_FAILED_MESSAGE } from '../state/priorities.store';
 import { PrioritySettings } from './priority-settings';
+import { optionsInput, saveOptionsDialog } from '../../../shared/testing/options-dialog';
 
 const URL = `${environment.apiBaseUrl}/api/priorities`;
 
@@ -49,14 +50,16 @@ describe('PrioritySettings', () => {
     render();
   }
 
-  async function sortBy(label: string): Promise<void> {
-    el<HTMLButtonElement>('app-sort-menu .trigger')!.click();
+  /** Opens the sort dialog, picks a field (and a direction) and saves. */
+  async function sortBy(label: string, direction?: 'Ascending' | 'Descending'): Promise<void> {
+    el<HTMLButtonElement>('app-sort-menu .icon-trigger')!.click();
     render();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
-      (option) => option.textContent?.trim() === label,
-    );
-    expect(item, `sort option ${label}`).toBeTruthy();
-    item!.click();
+    const input = optionsInput(label);
+    expect(input, `sort option ${label}`).toBeTruthy();
+    input!.click();
+    render();
+    if (direction) optionsInput(direction)!.click();
+    saveOptionsDialog();
     await fixture.whenStable();
     render();
   }
@@ -201,8 +204,7 @@ describe('PrioritySettings', () => {
     expect(el('li[data-priority-id="11"] .handle')).toBeNull();
     http.expectNone(`${URL}/reorder`);
 
-    el<HTMLButtonElement>('app-sort-menu .direction')!.click();
-    render();
+    await sortBy('Name', 'Descending');
     expect(names()).toEqual(['Medium', 'Low', 'High']);
 
     await sortBy('Custom');

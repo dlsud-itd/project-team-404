@@ -161,7 +161,7 @@ test.afterEach(async () => {
   }
 });
 
-test('Config limits cap every dashboard widget without overlap at desktop and mobile widths', async ({
+test('Config sets separate dashboard widget limits without overlap at desktop and mobile widths', async ({
   page,
 }) => {
   const projects = await serviceRoleRows<{ project_id: number }>(
@@ -177,12 +177,9 @@ test('Config limits cap every dashboard widget without overlap at desktop and mo
 
   await logIn(page, harvey.email, harvey.password);
   await page.goto(`${baseUrl}/settings/config`);
-  await page
-    .getByLabel('Tasks per dashboard widget', { exact: true })
-    .fill('3');
-  await page
-    .getByLabel('Projects in the dashboard project list', { exact: true })
-    .fill('4');
+  await page.getByLabel('Tasks shown in Today', { exact: true }).fill('3');
+  await page.getByLabel('Tasks shown in Upcoming', { exact: true }).fill('3');
+  await page.getByLabel('Tasks shown in Overdue', { exact: true }).fill('3');
   const patched = page.waitForResponse(
     (response) =>
       response.request().method() === 'PATCH' &&
@@ -192,15 +189,23 @@ test('Config limits cap every dashboard widget without overlap at desktop and mo
   const response = await patched;
   expect(response.status()).toBe(200);
   expect(response.request().postDataJSON()).toEqual({
-    dashboardTaskLimit: 3,
-    dashboardProjectLimit: 4,
+    todayTaskLimit: 3,
+    upcomingTaskLimit: 3,
+    overdueTaskLimit: 3,
+    listTaskLimit: 50,
+    tableTaskLimit: 50,
+    boardTaskLimit: 20,
+    timelineTaskLimit: 10,
+    vacationMode: false,
+    daysOff: [],
   });
   await expect(
-    page.getByRole('status').filter({ hasText: 'Dashboard limits saved.' })
+    page.getByRole('status').filter({ hasText: 'Productivity settings saved.' })
   ).toBeVisible();
   expect(await settingsRow()).toMatchObject({
-    dashboard_task_limit: 3,
-    dashboard_project_limit: 4,
+    today_task_limit: 3,
+    upcoming_task_limit: 3,
+    overdue_task_limit: 3,
   });
 
   for (const viewport of VIEWPORTS) {
@@ -210,39 +215,33 @@ test('Config limits cap every dashboard widget without overlap at desktop and mo
         height: viewport.height,
       });
 
-      // The home dashboard: three status columns, All Tasks and the sidebar project list.
+      // The home dashboard: three status columns and the sidebar project list.
       await page.goto(`${baseUrl}/home`);
       const columns = page.locator('app-status-columns section.column');
       await expect(columns).toHaveCount(3);
-      const allTasks = page.locator('app-all-tasks section.panel');
-      await expect(allTasks.locator('li.task').first()).toBeVisible();
       for (const column of await columns.all()) {
         await expectCapped(column, column.locator('li.task'), 3);
       }
-      const taskTotal = await expectCapped(
-        allTasks,
-        allTasks.locator('li.task'),
-        3
-      );
-      // Harvey has far more than three tasks, so All Tasks must offer View all.
-      expect(taskTotal).toBeGreaterThan(3);
 
       const projectList = page.locator('app-project-list section.card');
-      await expect(projectList.locator('li.project')).toHaveCount(4);
+      await expect(projectList.locator('li.project')).toHaveCount(5);
       await expect(projectList.locator('a.view-all')).toHaveText(
         `View all (${projects.length})`
       );
-      await expectNoOverlap([...(await columns.all()), allTasks, projectList]);
+      await expectNoOverlap([...(await columns.all()), projectList]);
 
-      // The Dashboard page: Current & Upcoming and Overdue.
+      // The Dashboard page: Today, Upcoming and Overdue.
       await page.goto(`${baseUrl}/dashboard`);
-      const current = page.locator('app-current-upcoming-tasks');
+      const current = page.locator('app-current-upcoming-tasks').nth(0);
+      const upcoming = page.locator('app-current-upcoming-tasks').nth(1);
       const overdue = page.locator('app-overdue-tasks');
       await expect(current.locator('[role="status"]')).toHaveCount(0);
+      await expect(upcoming.locator('[role="status"]')).toHaveCount(0);
       await expect(overdue.locator('li').first()).toBeVisible();
       await expectCapped(current, current.locator('li.task'), 3);
+      await expectCapped(upcoming, upcoming.locator('li.task'), 3);
       await expectCapped(overdue, overdue.locator('li.task'), 3);
-      await expectNoOverlap([current, overdue]);
+      await expectNoOverlap([current, upcoming, overdue]);
     });
   }
 });

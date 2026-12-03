@@ -14,9 +14,6 @@
 }
 
 /* List / Board switch, between the title and the filters. */
-.views {
-  margin: 0 0 1rem;
-}
 
 .back {
   color: var(--orange);
@@ -120,20 +117,11 @@ h1 {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0 0 1.25rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--orange-light);
-
-  app-task-filter-bar {
-    flex: 1 1 20rem;
-  }
-
-  .sort {
-    flex: none;
-  }
 }
 
 .status {

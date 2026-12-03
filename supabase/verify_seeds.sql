@@ -801,6 +801,13 @@ select
         where user_profile.email = 'james@example.com'
           and settings.dashboard_task_limit = 3
           and settings.dashboard_project_limit = 4
+          and settings.today_task_limit = 3
+          and settings.upcoming_task_limit = 3
+          and settings.overdue_task_limit = 3
+          and settings.list_task_limit = 50
+          and settings.table_task_limit = 50
+          and settings.board_task_limit = 20
+          and settings.timeline_task_limit = 10
           and settings.font_size = 'large'
           and settings.font_family = 'serif'
           and settings.theme = '{}'::jsonb

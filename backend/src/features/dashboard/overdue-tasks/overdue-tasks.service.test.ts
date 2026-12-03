@@ -75,4 +75,27 @@ describe('OverdueTasksService', () => {
       new Date('2026-11-05T00:00:00.000Z')
     );
   });
+
+  it('lists repeating tasks by their occurrence day, oldest first', async () => {
+    const repeat: TaskRecord = {
+      ...task,
+      id: 22,
+      title: 'Daily review',
+      recurrence: 'daily',
+      dueDate: null,
+      scheduledDate: new Date('2026-11-01T00:00:00.000Z'),
+    };
+    const dependencies = {
+      findUserTimezone: vi.fn().mockResolvedValue('UTC'),
+      listOverdueTasks: vi.fn().mockResolvedValue([task, repeat]),
+    };
+    const service = new OverdueTasksService(
+      dependencies,
+      () => new Date('2026-11-05T12:00:00.000Z')
+    );
+
+    const result = await service.list('owner-1');
+
+    expect(result.map((item) => item.id)).toEqual([22, 21]);
+  });
 });

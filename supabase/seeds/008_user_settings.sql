@@ -7,7 +7,14 @@ insert into public.tbl_user_setting (
   theme,
   theme_saved,
   default_project_id,
-  dashboard_project_sort
+  dashboard_project_sort,
+  today_task_limit,
+  upcoming_task_limit,
+  overdue_task_limit,
+  list_task_limit,
+  table_task_limit,
+  board_task_limit,
+  timeline_task_limit
 )
 select
   user_profile.user_id,
@@ -26,7 +33,14 @@ select
     order by project.project_id
     limit 1
   ),
-  'custom'
+  'custom',
+  3,
+  3,
+  3,
+  50,
+  50,
+  20,
+  10
 from public.tbl_user as user_profile
 where user_profile.email = 'james@example.com'
 on conflict (user_id) do update
@@ -39,6 +53,13 @@ set
   theme_saved = excluded.theme_saved,
   default_project_id = excluded.default_project_id,
   dashboard_project_sort = excluded.dashboard_project_sort,
+  today_task_limit = excluded.today_task_limit,
+  upcoming_task_limit = excluded.upcoming_task_limit,
+  overdue_task_limit = excluded.overdue_task_limit,
+  list_task_limit = excluded.list_task_limit,
+  table_task_limit = excluded.table_task_limit,
+  board_task_limit = excluded.board_task_limit,
+  timeline_task_limit = excluded.timeline_task_limit,
   updated_at = now();
 
 insert into public.tbl_user_setting (
@@ -50,7 +71,14 @@ insert into public.tbl_user_setting (
   theme,
   theme_saved,
   default_project_id,
-  dashboard_project_sort
+  dashboard_project_sort,
+  today_task_limit,
+  upcoming_task_limit,
+  overdue_task_limit,
+  list_task_limit,
+  table_task_limit,
+  board_task_limit,
+  timeline_task_limit
 )
 select
   user_profile.user_id,
@@ -69,7 +97,14 @@ select
     order by project.project_id
     limit 1
   ),
-  'custom'
+  'custom',
+  5,
+  5,
+  5,
+  50,
+  50,
+  20,
+  10
 from public.tbl_user as user_profile
 where user_profile.email = 'harvey@example.com'
 on conflict (user_id) do update
@@ -82,4 +117,11 @@ set
   theme_saved = excluded.theme_saved,
   default_project_id = excluded.default_project_id,
   dashboard_project_sort = excluded.dashboard_project_sort,
+  today_task_limit = excluded.today_task_limit,
+  upcoming_task_limit = excluded.upcoming_task_limit,
+  overdue_task_limit = excluded.overdue_task_limit,
+  list_task_limit = excluded.list_task_limit,
+  table_task_limit = excluded.table_task_limit,
+  board_task_limit = excluded.board_task_limit,
+  timeline_task_limit = excluded.timeline_task_limit,
   updated_at = now();

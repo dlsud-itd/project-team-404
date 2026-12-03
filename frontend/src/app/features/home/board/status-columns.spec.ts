@@ -111,7 +111,11 @@ describe('StatusColumns with a dashboard task limit', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 30, 9, 0, 0));
-    seedSettings({ dashboardTaskLimit: 2 });
+    seedSettings({
+      todayTaskLimit: 2,
+      upcomingTaskLimit: 2,
+      overdueTaskLimit: 2,
+    });
     await TestBed.configureTestingModule({
       imports: [StatusColumns],
       providers: [DashboardStore, provideRouter([])],

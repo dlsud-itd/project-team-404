@@ -1,13 +1,26 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  chooseOption,
+  optionsChoices,
+  optionsDialog,
+  saveOptionsDialog,
+} from '../../../../shared/testing/options-dialog';
 import { ViewSwitcher, toTaskView } from './view-switcher';
 
 describe('ViewSwitcher', () => {
   let fixture: ComponentFixture<ViewSwitcher>;
 
-  const links = () => [
-    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
-  ];
+  const trigger = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.icon-trigger')!;
+  const viewNames = () => optionsChoices().map((choice) => choice.textContent?.trim());
+
+  function open(): void {
+    trigger().click();
+    fixture.detectChanges();
+  }
 
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -15,52 +28,57 @@ describe('ViewSwitcher', () => {
     fixture = TestBed.createComponent(ViewSwitcher);
   });
 
-  afterEach(() => fixture.destroy());
-
-  it('links to List, Table, Board and Timeline, keeping the other parameters', () => {
-    fixture.componentRef.setInput('view', 'table');
-    fixture.detectChanges();
-
-    expect(links().map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
-      ['List', '/?tab=tasks&status=active&view=list'],
-      ['Table', '/?tab=tasks&status=active&view=table'],
-      ['Board', '/?tab=tasks&status=active&view=board'],
-      ['Timeline', '/?tab=tasks&status=active&view=timeline'],
-    ]);
-    expect(fixture.nativeElement.querySelector('nav').getAttribute('aria-label')).toBe(
-      'Task views',
-    );
+  afterEach(() => {
+    if (optionsDialog()) cancelOptionsDialog();
+    fixture.destroy();
   });
 
-  it('marks the current view', () => {
+  it('is an icon naming the current view, which opens a dialog of views', () => {
     fixture.componentRef.setInput('view', 'board');
     fixture.detectChanges();
+    expect(trigger().getAttribute('aria-label')).toBe('View: Board');
 
-    expect(links().map((a) => a.getAttribute('aria-current'))).toEqual([null, null, 'page', null]);
+    open();
+    expect(viewNames()).toEqual(['List', 'Table', 'Board', 'Timeline']);
+    expect(checkedChoices()).toEqual(['Board']);
   });
 
-  it('navigates when a view is picked', async () => {
+  it('switches view on Save, keeping the other parameters', async () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
-
-    links()[1].click();
+    open();
+    chooseOption('Table');
+    saveOptionsDialog();
     await fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/?tab=tasks&status=active&view=table');
+    expect(optionsDialog()).toBeNull();
   });
 
-  it('can use another parameter name and offer fewer views', () => {
+  it('stays on the same view on Cancel', async () => {
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    open();
+    chooseOption('Board');
+    cancelOptionsDialog();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/?tab=tasks&status=active');
+  });
+
+  it('can use another parameter name and offer fewer views', async () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.componentRef.setInput('param', 'taskView');
     fixture.componentRef.setInput('views', ['timeline', 'list', 'board']);
     fixture.detectChanges();
+    open();
 
     // Always in the usual order, whatever order the page lists them in.
-    expect(links().map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
-      ['List', '/?tab=tasks&status=active&taskView=list'],
-      ['Board', '/?tab=tasks&status=active&taskView=board'],
-      ['Timeline', '/?tab=tasks&status=active&taskView=timeline'],
-    ]);
+    expect(viewNames()).toEqual(['List', 'Board', 'Timeline']);
+    chooseOption('Timeline');
+    saveOptionsDialog();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/?tab=tasks&status=active&taskView=timeline');
   });
 
   it('reads the selected view from a parameter', () => {

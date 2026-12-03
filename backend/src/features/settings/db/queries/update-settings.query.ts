@@ -15,7 +15,11 @@ export async function updateSettings(
       userId,
       dashboardTaskLimit: input.dashboardTaskLimit ?? 5,
       dashboardProjectLimit: input.dashboardProjectLimit ?? 5,
+      todayTaskLimit: input.todayTaskLimit ?? 20,
+      upcomingTaskLimit: input.upcomingTaskLimit ?? 20,
+      overdueTaskLimit: input.overdueTaskLimit ?? 20,
       listTaskLimit: input.listTaskLimit ?? 50,
+      tableTaskLimit: input.tableTaskLimit ?? 50,
       boardTaskLimit: input.boardTaskLimit ?? 20,
       timelineTaskLimit: input.timelineTaskLimit ?? 10,
       fontSize: input.fontSize ?? 'medium',
@@ -34,8 +38,20 @@ export async function updateSettings(
       ...(input.dashboardProjectLimit !== undefined
         ? { dashboardProjectLimit: input.dashboardProjectLimit }
         : {}),
+      ...(input.todayTaskLimit !== undefined
+        ? { todayTaskLimit: input.todayTaskLimit }
+        : {}),
+      ...(input.upcomingTaskLimit !== undefined
+        ? { upcomingTaskLimit: input.upcomingTaskLimit }
+        : {}),
+      ...(input.overdueTaskLimit !== undefined
+        ? { overdueTaskLimit: input.overdueTaskLimit }
+        : {}),
       ...(input.listTaskLimit !== undefined
         ? { listTaskLimit: input.listTaskLimit }
+        : {}),
+      ...(input.tableTaskLimit !== undefined
+        ? { tableTaskLimit: input.tableTaskLimit }
         : {}),
       ...(input.boardTaskLimit !== undefined
         ? { boardTaskLimit: input.boardTaskLimit }

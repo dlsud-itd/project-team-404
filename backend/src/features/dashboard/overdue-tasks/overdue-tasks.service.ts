@@ -23,6 +23,14 @@ export class OverdueTasksService {
       userId,
       new Date(`${today}T00:00:00.000Z`)
     );
-    return tasks.map(toDashboardTask);
+    // Oldest first by the day each task was due: its end date, or a repeat's occurrence day.
+    // The sort is stable, so the query's tie-breakers (newest created, then id) still hold.
+    return [...tasks]
+      .sort((left, right) => dueTime(left) - dueTime(right))
+      .map(toDashboardTask);
   }
+}
+
+function dueTime(task: TaskRecord): number {
+  return (task.dueDate ?? task.scheduledDate)?.getTime() ?? 0;
 }

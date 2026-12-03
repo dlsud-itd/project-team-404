@@ -5,7 +5,6 @@
       <p class="description">{{ description() }}</p>
     </div>
     @if (section() !== 'completed') {
-      <app-view-switcher class="views" [view]="view()" [param]="viewParam" [views]="views" />
       <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
         + New task
       </button>
@@ -18,7 +17,11 @@
     </p>
   }
 
-  <section class="toolbar" aria-label="Filter and sort tasks">
+  <!-- View, filter and sort: icons that each open a dialog. -->
+  <section class="toolbar" aria-label="View, filter and sort tasks">
+    @if (section() !== 'completed') {
+      <app-view-switcher [view]="view()" [param]="viewParam" [views]="views" />
+    }
     <app-task-filter-bar
       [query]="query.query()"
       [levels]="priorities.levels()"

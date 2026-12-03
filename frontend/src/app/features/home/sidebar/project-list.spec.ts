@@ -13,6 +13,12 @@ import { DashboardStore } from '../dashboard.store';
 import { DASHBOARD_PROJECTS, DASHBOARD_TASKS } from '../testing/dashboard-fixture';
 import { ProjectList } from './project-list';
 import { sortDashboardProjects } from './sort-dashboard-projects.util';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  chooseOption,
+  saveOptionsDialog,
+} from '../../../shared/testing/options-dialog';
 
 const SETTINGS_URL = `${environment.apiBaseUrl}/api/settings`;
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
@@ -40,19 +46,27 @@ describe('ProjectList (sidebar)', () => {
     )!;
   const names = () => [...page.querySelectorAll('.project .name')].map((node) => node.textContent);
   const render = () => fixture.detectChanges();
-  const sortTrigger = () => page.querySelector<HTMLButtonElement>('.sort .trigger')!;
-  const sortDirection = () => page.querySelector<HTMLButtonElement>('.sort .direction')!;
-  const sortItems = () => [
-    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
-  ];
+  const sortTrigger = () => page.querySelector<HTMLButtonElement>('.sort .icon-trigger')!;
 
-  function chooseSort(label: string): void {
+  /** Opens the sort dialog, picks a field and/or direction, and saves. */
+  function chooseSort(label?: string, direction?: 'Ascending' | 'Descending'): void {
     sortTrigger().click();
     fixture.detectChanges();
-    sortItems()
-      .find((item) => item.textContent?.trim() === label)
-      ?.click();
+    if (label) chooseOption(label);
     fixture.detectChanges();
+    if (direction) chooseOption(direction);
+    saveOptionsDialog();
+    fixture.detectChanges();
+  }
+
+  /** The picked direction in the sort dialog, which is then cancelled. */
+  function pickedDirection(): string | undefined {
+    sortTrigger().click();
+    fixture.detectChanges();
+    const direction = checkedChoices().find((c) => c === 'Ascending' || c === 'Descending');
+    cancelOptionsDialog();
+    fixture.detectChanges();
+    return direction;
   }
 
   function open(list: Project[] = STARRED): void {
@@ -118,12 +132,11 @@ describe('ProjectList (sidebar)', () => {
   it('starts on the saved sort and saves the opposite direction with the arrow toggle', () => {
     seedSettings({ dashboardProjectSort: 'name-asc' });
     open();
-    expect(sortTrigger().textContent).toContain('Name');
-    expect(sortDirection().getAttribute('aria-pressed')).toBe('false');
+    expect(sortTrigger().getAttribute('aria-label')).toContain('Name');
+    expect(pickedDirection()).toBe('Ascending');
     expect(names()).toEqual(['Personal', 'School', 'Work']);
 
-    sortDirection().click();
-    render();
+    chooseSort(undefined, 'Descending');
     // Shown at once, before the server answers.
     expect(names()).toEqual(['Work', 'School', 'Personal']);
 
@@ -139,7 +152,7 @@ describe('ProjectList (sidebar)', () => {
   it('goes back to the previous sort with a toast when saving fails', () => {
     seedSettings({ dashboardProjectSort: 'name-asc' });
     open();
-    sortDirection().click();
+    chooseSort(undefined, 'Descending');
     http.expectOne(SETTINGS_URL).flush(null, { status: 500, statusText: 'Server Error' });
     render();
 
@@ -153,16 +166,15 @@ describe('ProjectList (sidebar)', () => {
     open();
     chooseSort('Recently accessed');
     expect(names()).toEqual(['School', 'Work', 'Personal']);
-    expect(sortDirection().getAttribute('aria-pressed')).toBe('false');
+    expect(pickedDirection()).toBe('Ascending');
 
     const ascending = http.expectOne(SETTINGS_URL);
     expect(ascending.request.body).toEqual({ dashboardProjectSort: 'recent-asc' });
     ascending.flush({ ...DEFAULT_SETTINGS, dashboardProjectSort: 'recent-asc' });
 
-    sortDirection().click();
-    render();
+    chooseSort(undefined, 'Descending');
     expect(names()).toEqual(['Work', 'School', 'Personal']);
-    expect(sortDirection().getAttribute('aria-pressed')).toBe('true');
+    expect(pickedDirection()).toBe('Descending');
 
     const descending = http.expectOne(SETTINGS_URL);
     expect(descending.request.body).toEqual({ dashboardProjectSort: 'recent' });

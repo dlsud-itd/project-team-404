@@ -37,14 +37,23 @@ const theme = z
     { message: 'Theme preset must match its color mode' }
   );
 
+/** A task limit: at least 1, with no cap beyond what the column can hold. */
+const taskLimit = z.coerce.number().int().min(1).max(2_147_483_647).optional();
+
 export const updateSettingsValidator = z
   .object({
-    dashboardTaskLimit: z.coerce.number().int().min(1).max(50).optional(),
+    /** Legacy single dashboard limit; kept so older clients can still save. */
+    dashboardTaskLimit: taskLimit,
     dashboardProjectLimit: z.coerce.number().int().min(1).max(50).optional(),
-    /** Tasks shown before "Show more" in the List, Board (per column) and Timeline views. */
-    listTaskLimit: z.coerce.number().int().min(1).max(200).optional(),
-    boardTaskLimit: z.coerce.number().int().min(1).max(200).optional(),
-    timelineTaskLimit: z.coerce.number().int().min(1).max(200).optional(),
+    /** Tasks shown in each Dashboard widget before "View all". */
+    todayTaskLimit: taskLimit,
+    upcomingTaskLimit: taskLimit,
+    overdueTaskLimit: taskLimit,
+    /** Tasks shown before "Show more" in the List, Table, Board (per column) and Timeline views. */
+    listTaskLimit: taskLimit,
+    tableTaskLimit: taskLimit,
+    boardTaskLimit: taskLimit,
+    timelineTaskLimit: taskLimit,
     fontSize: z.enum(['small', 'medium', 'large', 'x-large']).optional(),
     fontFamily: z
       .enum([

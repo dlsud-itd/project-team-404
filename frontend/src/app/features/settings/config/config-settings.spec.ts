@@ -11,6 +11,9 @@ const URL = `${environment.apiBaseUrl}/api/settings`;
 const SAVED: UserSettings = {
   ...DEFAULT_SETTINGS,
   dashboardTaskLimit: 8,
+  todayTaskLimit: 3,
+  upcomingTaskLimit: 4,
+  overdueTaskLimit: 5,
   dashboardProjectLimit: 3,
 };
 
@@ -25,7 +28,7 @@ describe('ConfigSettings', () => {
     [...page.querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
     )!;
-  const tasks = () => el<HTMLInputElement>('#dashboard-task-limit')!;
+  const tasks = () => el<HTMLInputElement>('#today-task-limit')!;
 
   function render(): void {
     fixture.detectChanges();
@@ -62,21 +65,25 @@ describe('ConfigSettings', () => {
     clearSettingsCache();
   });
 
-  it('shows task limits without project-limit or default-project controls', () => {
+  it('shows split dashboard and all task-view limits without project-limit controls', () => {
     open();
 
     expect(text('h2')).toBe('Productivity');
-    expect(text('label[for="dashboard-task-limit"]')).toBe('Tasks per dashboard widget');
+    expect(text('label[for="today-task-limit"]')).toBe('Tasks shown in Today');
+    expect(text('label[for="upcoming-task-limit"]')).toBe('Tasks shown in Upcoming');
+    expect(text('label[for="overdue-task-limit"]')).toBe('Tasks shown in Overdue');
+    expect(text('label[for="table-task-limit"]')).toBe('Tasks shown in the Table view');
     expect(tasks().type).toBe('number');
     expect(tasks().min).toBe('1');
-    expect(tasks().max).toBe('50');
-    expect(tasks().value).toBe('8');
+    expect(tasks().hasAttribute('max')).toBe(false);
+    expect(tasks().value).toBe('3');
     expect(el('#dashboard-project-limit')).toBeNull();
     expect(el('#default-project')).toBeNull();
     expect(tasks().getAttribute('aria-describedby')).toBe(
-      'dashboard-task-limit-hint dashboard-task-limit-error',
+      'today-task-limit-hint today-task-limit-error',
     );
-    expect(text('#dashboard-task-limit-hint')).toContain('1–50');
+    expect(text('#today-task-limit-hint')).not.toMatch(/1\s*[–-]\s*\d|default/i);
+    expect(el('#dashboard-task-limit')).toBeNull();
   });
 
   it('lets the user configure Vacation Mode and weekly days off', () => {
@@ -116,78 +123,78 @@ describe('ConfigSettings', () => {
     expect(TestBed.inject(SettingsStore).settings().daysOff).toEqual([7]);
   });
 
-  it('explains where the limits apply', () => {
+  it('explains where dashboard and task-view limits apply', () => {
     open();
-    expect(text('.note')).toContain('Dashboard page and the Home dashboard');
+    expect(text('.note')).toContain('each Dashboard widget');
+    expect(text('.limit-group:nth-of-type(2) .note')).toContain('Table');
   });
 
-  it('steps a value with the − and + buttons, staying within 1–50', () => {
-    open({ ...SAVED, dashboardTaskLimit: 2 });
+  it('steps a value with the − and + buttons, with no upper bound', () => {
+    open({ ...SAVED, todayTaskLimit: 2 });
 
-    button('Decrease tasks per dashboard widget').click();
+    button('Decrease tasks shown in today').click();
     render();
     expect(tasks().value).toBe('1');
-    expect(button('Decrease tasks per dashboard widget').disabled).toBe(true);
+    expect(button('Decrease tasks shown in today').disabled).toBe(true);
 
-    button('Increase tasks per dashboard widget').click();
+    button('Increase tasks shown in today').click();
     render();
     expect(tasks().value).toBe('2');
-    expect(button('Increase tasks per dashboard widget').disabled).toBe(false);
+    expect(button('Increase tasks shown in today').disabled).toBe(false);
   });
 
-  it('shows validation messages and blocks Save for out-of-range or missing values', () => {
+  it('requires a whole number of at least one but allows values above 200', () => {
     open();
     const save = () => button('Save');
 
     type(tasks(), '0');
-    expect(text('#dashboard-task-limit-error')).toBe('Choose a number from 1 to 50.');
+    expect(text('#today-task-limit-error')).toBe('Choose a number of at least 1.');
     expect(tasks().getAttribute('aria-invalid')).toBe('true');
     expect(save().disabled).toBe(true);
 
-    type(tasks(), '51');
-    expect(text('#dashboard-task-limit-error')).toBe('Choose a number from 1 to 50.');
-
     type(tasks(), '');
-    expect(text('#dashboard-task-limit-error')).toBe('Enter a number.');
+    expect(text('#today-task-limit-error')).toBe('Enter a number.');
 
     type(tasks(), '2.5');
-    expect(text('#dashboard-task-limit-error')).toBe('Use a whole number.');
+    expect(text('#today-task-limit-error')).toBe('Use a whole number.');
 
-    type(tasks(), '12');
-    expect(text('#dashboard-task-limit-error')).toBe('');
+    type(tasks(), '1000');
+    expect(text('#today-task-limit-error')).toBe('');
     expect(save().disabled).toBe(false);
   });
 
   it('keeps Save off until a value changes', () => {
     open();
     expect(button('Save').disabled).toBe(true);
-    type(tasks(), '8');
+    type(tasks(), '3');
     expect(button('Save').disabled).toBe(true);
   });
 
   it('saves the limits and confirms', () => {
     open();
-    type(tasks(), '12');
+    type(tasks(), '1000');
     el<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     render();
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
-      dashboardTaskLimit: 12,
-      // The task view limits are saved too; these are their defaults.
+      todayTaskLimit: 1000,
+      upcomingTaskLimit: 4,
+      overdueTaskLimit: 5,
       listTaskLimit: 50,
+      tableTaskLimit: 50,
       boardTaskLimit: 20,
       timelineTaskLimit: 10,
       vacationMode: false,
       daysOff: [],
     });
     expect(button('Saving…').disabled).toBe(true);
-    req.flush({ ...SAVED, dashboardTaskLimit: 12 });
+    req.flush({ ...SAVED, todayTaskLimit: 1000 });
     render();
 
     expect(text('[role="status"]')).toBe('Productivity settings saved.');
-    expect(TestBed.inject(SettingsStore).taskLimit()).toBe(12);
+    expect(TestBed.inject(SettingsStore).todayLimit()).toBe(1000);
     expect(TestBed.inject(SettingsStore).settings().dashboardProjectLimit).toBe(3);
     expect(button('Save').disabled).toBe(true);
   });
@@ -203,7 +210,7 @@ describe('ConfigSettings', () => {
       "Couldn't save your productivity settings. Please try again.",
     );
     expect(tasks().value).toBe('12');
-    expect(TestBed.inject(SettingsStore).taskLimit()).toBe(8);
+    expect(TestBed.inject(SettingsStore).todayLimit()).toBe(3);
   });
 
   it('resets Productivity limits and preferences to the defaults', () => {
@@ -214,9 +221,12 @@ describe('ConfigSettings', () => {
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
       dashboardTaskLimit: 5,
+      todayTaskLimit: 20,
+      upcomingTaskLimit: 20,
+      overdueTaskLimit: 20,
       dashboardProjectLimit: 5,
-      // The task view limits are saved too; these are their defaults.
       listTaskLimit: 50,
+      tableTaskLimit: 50,
       boardTaskLimit: 20,
       timelineTaskLimit: 10,
       vacationMode: false,
@@ -225,7 +235,7 @@ describe('ConfigSettings', () => {
     req.flush(DEFAULT_SETTINGS);
     render();
 
-    expect(tasks().value).toBe('5');
+    expect(tasks().value).toBe('20');
     expect(text('[role="status"]')).toBe('Productivity settings reset to the defaults.');
     expect(button('Reset to defaults').disabled).toBe(true);
   });

@@ -22,10 +22,9 @@ import {
 } from '../../../shared/utils/theme.util';
 import { SettingsService } from '../services/settings.service';
 import {
-  DASHBOARD_LIMIT_MAX,
-  DASHBOARD_LIMIT_MIN,
-  VIEW_LIMIT_MAX,
-  VIEW_LIMIT_MIN,
+  DASHBOARD_PROJECT_LIMIT_MAX,
+  DASHBOARD_PROJECT_LIMIT_MIN,
+  TASK_LIMIT_MIN,
   DEFAULT_SETTINGS,
   FONT_FAMILIES,
   FONT_SIZES,
@@ -69,10 +68,16 @@ export class SettingsStore {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
+  /** Legacy single dashboard limit, still read by the unused All Tasks widget. */
   readonly taskLimit = computed(() => this.current().dashboardTaskLimit);
+  /** Tasks the Today, Upcoming and Overdue dashboard widgets show before "View all". */
+  readonly todayLimit = computed(() => this.current().todayTaskLimit);
+  readonly upcomingLimit = computed(() => this.current().upcomingTaskLimit);
+  readonly overdueLimit = computed(() => this.current().overdueTaskLimit);
   readonly projectLimit = computed(() => this.current().dashboardProjectLimit);
   /** Tasks shown before "Show more" in the List view, each Board column, and the Timeline. */
   readonly listLimit = computed(() => this.current().listTaskLimit);
+  readonly tableLimit = computed(() => this.current().tableTaskLimit);
   readonly boardLimit = computed(() => this.current().boardTaskLimit);
   readonly timelineLimit = computed(() => this.current().timelineTaskLimit);
   /** The chosen default project; ProjectsStore falls back to the Inbox when it can't be used. */
@@ -207,17 +212,13 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
   const limit = (raw: unknown, fallback: number) =>
     typeof raw === 'number' &&
     Number.isInteger(raw) &&
-    raw >= DASHBOARD_LIMIT_MIN &&
-    raw <= DASHBOARD_LIMIT_MAX
+    raw >= DASHBOARD_PROJECT_LIMIT_MIN &&
+    raw <= DASHBOARD_PROJECT_LIMIT_MAX
       ? raw
       : fallback;
-  const viewLimit = (raw: unknown, fallback: number) =>
-    typeof raw === 'number' &&
-    Number.isInteger(raw) &&
-    raw >= VIEW_LIMIT_MIN &&
-    raw <= VIEW_LIMIT_MAX
-      ? raw
-      : fallback;
+  /** Task limits have no upper cap. */
+  const taskLimit = (raw: unknown, fallback: number) =>
+    typeof raw === 'number' && Number.isInteger(raw) && raw >= TASK_LIMIT_MIN ? raw : fallback;
   const rawTheme = value.theme as Partial<UserSettings['theme']> | undefined;
   const preset = THEME_PRESETS.find((item) => item.id === rawTheme?.preset);
   const mode = isThemeMode(rawTheme?.mode) ? rawTheme.mode : DEFAULT_SETTINGS.theme.mode;
@@ -236,14 +237,18 @@ function sanitize(value: Partial<UserSettings>): UserSettings {
     ) as UserSettings['theme']['colors'],
   };
   return {
-    dashboardTaskLimit: limit(value.dashboardTaskLimit, DEFAULT_SETTINGS.dashboardTaskLimit),
+    dashboardTaskLimit: taskLimit(value.dashboardTaskLimit, DEFAULT_SETTINGS.dashboardTaskLimit),
+    todayTaskLimit: taskLimit(value.todayTaskLimit, DEFAULT_SETTINGS.todayTaskLimit),
+    upcomingTaskLimit: taskLimit(value.upcomingTaskLimit, DEFAULT_SETTINGS.upcomingTaskLimit),
+    overdueTaskLimit: taskLimit(value.overdueTaskLimit, DEFAULT_SETTINGS.overdueTaskLimit),
     dashboardProjectLimit: limit(
       value.dashboardProjectLimit,
       DEFAULT_SETTINGS.dashboardProjectLimit,
     ),
-    listTaskLimit: viewLimit(value.listTaskLimit, DEFAULT_SETTINGS.listTaskLimit),
-    boardTaskLimit: viewLimit(value.boardTaskLimit, DEFAULT_SETTINGS.boardTaskLimit),
-    timelineTaskLimit: viewLimit(value.timelineTaskLimit, DEFAULT_SETTINGS.timelineTaskLimit),
+    listTaskLimit: taskLimit(value.listTaskLimit, DEFAULT_SETTINGS.listTaskLimit),
+    tableTaskLimit: taskLimit(value.tableTaskLimit, DEFAULT_SETTINGS.tableTaskLimit),
+    boardTaskLimit: taskLimit(value.boardTaskLimit, DEFAULT_SETTINGS.boardTaskLimit),
+    timelineTaskLimit: taskLimit(value.timelineTaskLimit, DEFAULT_SETTINGS.timelineTaskLimit),
     fontSize: isFontSize(value.fontSize) ? value.fontSize : DEFAULT_SETTINGS.fontSize,
     fontFamily: isFontFamily(value.fontFamily) ? value.fontFamily : DEFAULT_SETTINGS.fontFamily,
     theme,

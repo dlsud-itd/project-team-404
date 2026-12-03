@@ -6,6 +6,16 @@ import { BUILT_IN_PRIORITIES } from '../../../../settings/state/priorities.store
 import type { StatusSetting } from '../../../../settings/types/settings.types';
 import type { Label } from '../../services/label.service';
 import { DEFAULT_TASK_QUERY, type TaskQuery } from '../../types/task-query.types';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  chooseOption,
+  optionsDialog,
+  optionsDialogTitle,
+  optionsInput,
+  saveButton,
+  saveOptionsDialog,
+} from '../../../../../shared/testing/options-dialog';
 import { TaskFilterBar } from './filter-bar';
 
 const LABELS: Label[] = [
@@ -44,16 +54,9 @@ describe('TaskFilterBar', () => {
   let http: HttpTestingController;
   let changes: Partial<TaskQuery>[];
   let cleared: number;
-  let statusesLoaded: boolean;
 
-  const el = <T extends HTMLElement>(selector: string) => host.querySelector(selector) as T | null;
-  const clean = (value: string | null | undefined) => value?.trim().replace(/\s+/g, ' ') ?? '';
-  const chip = (name: string) =>
-    [...host.querySelectorAll<HTMLButtonElement>('.chip')].find((c) =>
-      clean(c.textContent).startsWith(name),
-    )!;
-  const options = () => [...host.querySelectorAll<HTMLLabelElement>('.panel .option')];
-  const option = (text: string) => options().find((o) => clean(o.textContent) === text)!;
+  const trigger = () => host.querySelector<HTMLButtonElement>('.icon-trigger')!;
+  const badge = () => host.querySelector('.icon-trigger-badge')?.textContent?.trim() ?? null;
   const dateInCurrentMonth = (day: number) => {
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, '0');
@@ -65,14 +68,19 @@ describe('TaskFilterBar', () => {
     fixture.detectChanges();
   }
 
-  function openChip(name: string): void {
-    chip(name).click();
+  /** Opens the dialog, answering the statuses it loads the first time. */
+  function open(): void {
+    trigger().click();
     fixture.detectChanges();
-    if (name === 'Status' && !statusesLoaded) {
-      http.expectOne(`${environment.apiBaseUrl}/api/statuses?isArchived=false`).flush(STATUSES);
-      statusesLoaded = true;
-      fixture.detectChanges();
-    }
+    http
+      .match(`${environment.apiBaseUrl}/api/statuses?isArchived=false`)
+      .forEach((request) => request.flush(STATUSES));
+    fixture.detectChanges();
+  }
+
+  function choose(text: string, section: string): void {
+    chooseOption(text, section);
+    fixture.detectChanges();
   }
 
   beforeEach(() => {
@@ -86,182 +94,133 @@ describe('TaskFilterBar', () => {
     fixture.componentRef.setInput('labels', LABELS);
     changes = [];
     cleared = 0;
-    statusesLoaded = false;
     fixture.componentInstance.changed.subscribe((change) => changes.push(change));
     fixture.componentInstance.cleared.subscribe(() => cleared++);
     render();
   });
 
-  it('names each chip and says what it is filtering by', () => {
-    expect([...host.querySelectorAll('.chip')].map((c) => clean(c.textContent))).toEqual([
-      'Priority',
-      'Labels',
-      'Due',
-      'Repeat',
-      'Status',
+  afterEach(() => {
+    if (optionsDialog()) cancelOptionsDialog();
+    http.verify();
+  });
+
+  it('is a filter icon with a count of the filters in effect', () => {
+    expect(trigger().getAttribute('aria-label')).toBe('Filter tasks');
+    expect(trigger().getAttribute('aria-haspopup')).toBe('dialog');
+    expect(badge()).toBeNull();
+
+    render({ priorities: ['high'], labelIds: [4], recurring: true });
+    expect(trigger().getAttribute('aria-label')).toBe('Filter tasks, 3 applied');
+    expect(trigger().classList).toContain('active');
+    expect(badge()).toBe('3');
+    expect(host.querySelector('[aria-live]')?.textContent?.trim()).toBe('3 filters applied');
+  });
+
+  it('opens a dialog of every filter, showing the filters in effect', () => {
+    render({ priorities: ['high'], labelIds: [9], due: 'overdue', recurring: false });
+    open();
+
+    expect(optionsDialogTitle()).toBe('Filter tasks');
+    expect(checkedChoices('#task-filter-priority')).toEqual(['High']);
+    expect(checkedChoices('#task-filter-labels')).toEqual(['Study']);
+    expect(checkedChoices('#task-filter-due')).toEqual(['Overdue']);
+    expect(checkedChoices('#task-filter-repeat')).toEqual(['One-time']);
+    expect(checkedChoices('#task-filter-status')).toEqual([]);
+  });
+
+  it('applies every change at once on Save', () => {
+    open();
+    choose('High', '#task-filter-priority');
+    choose('Low', '#task-filter-priority');
+    choose('Planning', '#task-filter-labels');
+    choose('Study', '#task-filter-labels');
+    choose('All of these labels', '#task-filter-labels');
+    choose('After today', '#task-filter-due');
+    choose('Repeating', '#task-filter-repeat');
+    choose('Review', '#task-filter-status');
+    expect(changes).toEqual([]);
+
+    saveOptionsDialog();
+    fixture.detectChanges();
+
+    expect(changes).toEqual([
+      {
+        priorities: ['high', 'low'],
+        labelIds: [4, 9],
+        labelMatch: 'all',
+        statusIds: [22],
+        due: 'after-today',
+        dueFrom: null,
+        dueTo: null,
+        recurring: true,
+        status: 'all',
+      },
     ]);
-
-    render({
-      priorities: ['high', 'medium', 'low'],
-      labelIds: [4, 9],
-      labelMatch: 'all',
-      due: 'next7',
-      recurring: false,
-      statusIds: [21, 22],
-    });
-
-    expect(clean(chip('Priority').textContent)).toBe('Priority: High +2');
-    expect(clean(chip('Labels').textContent)).toBe('Labels (all): Planning, Study');
-    expect(clean(chip('Due').textContent)).toBe('Due: Next 7 days');
-    expect(clean(chip('One-time').textContent)).toBe('One-time');
-    openChip('Status');
-    expect(clean(chip('Status').textContent)).toBe('Status: Not started, Review');
-    expect(host.querySelectorAll('.chip.active')).toHaveLength(5);
+    expect(optionsDialog()).toBeNull();
   });
 
-  it('opens a chip as a disclosure and closes it on a second press', () => {
-    const priority = chip('Priority');
-    expect(priority.getAttribute('aria-expanded')).toBe('false');
-    expect(priority.getAttribute('aria-controls')).toBe('task-filter-priority');
+  it('discards the changes on Cancel', () => {
+    open();
+    choose('High', '#task-filter-priority');
+    cancelOptionsDialog();
+    fixture.detectChanges();
 
-    openChip('Priority');
-    expect(priority.getAttribute('aria-expanded')).toBe('true');
-    expect(el('#task-filter-priority legend')?.textContent).toBe('Priority');
-    expect(options().map((o) => clean(o.textContent))).toEqual(['High', 'Medium', 'Low']);
-
-    openChip('Priority');
-    expect(el('#task-filter-priority')).toBeNull();
-  });
-
-  it('only keeps one panel open at a time', () => {
-    openChip('Priority');
-    openChip('Status');
-
-    expect(el('#task-filter-priority')).toBeNull();
-    expect(el('#task-filter-status')).toBeTruthy();
-  });
-
-  it('adds and removes priorities with checkboxes', () => {
-    render({ priorities: ['high'] });
-    openChip('Priority');
-
-    expect(option('High').querySelector('input')!.checked).toBe(true);
-    option('Low').querySelector('input')!.click();
-    option('High').querySelector('input')!.click();
-
-    expect(changes).toEqual([{ priorities: ['high', 'low'] }, { priorities: [] }]);
+    expect(changes).toEqual([]);
+    expect(optionsDialog()).toBeNull();
   });
 
   it('offers Any / All matching once two labels are picked', () => {
-    openChip('Labels');
-    expect(el('.match')).toBeNull();
+    open();
+    choose('Planning', '#task-filter-labels');
+    expect(optionsInput('All of these labels')).toBeUndefined();
 
-    render({ labelIds: [4, 9] });
-    expect(clean(el('.match legend')?.textContent)).toBe('Show tasks with');
-
-    option('All of these labels').querySelector('input')!.click();
-    option('Home').querySelector('input')!.click();
-
-    expect(changes).toEqual([{ labelMatch: 'all' }, { labelIds: [4, 9, 12] }]);
-  });
-
-  it('picks a due preset, repeat and configured statuses', () => {
-    openChip('Due');
-    option('Overdue').querySelector('input')!.click();
-    openChip('Repeat');
-    option('Repeating').querySelector('input')!.click();
-    openChip('Status');
-    option('Not started').querySelector('input')!.click();
-
-    expect(changes).toEqual([
-      { due: 'overdue' },
-      { recurring: true },
-      { status: 'all', statusIds: [21] },
+    choose('Home', '#task-filter-labels');
+    expect(checkedChoices('#task-filter-labels')).toEqual([
+      'Planning',
+      'Home',
+      'Any of these labels',
     ]);
   });
 
-  it('labels the after-today due preset', () => {
-    render({ due: 'after-today' });
-
-    expect(clean(chip('Due').textContent)).toBe('Due: After today');
-  });
-
-  it('checks only selected statuses and emits the selected IDs when changed', () => {
-    render({ statusIds: [21] });
-    openChip('Status');
-
-    expect(option('Not started').querySelector<HTMLInputElement>('input')!.checked).toBe(true);
-    expect(option('Review').querySelector<HTMLInputElement>('input')!.checked).toBe(false);
-    option('Review').querySelector<HTMLInputElement>('input')!.click();
-
-    expect(changes).toEqual([{ status: 'all', statusIds: [21, 22] }]);
-  });
-
   it('shows labelled date fields for a custom range and moves focus to the first', async () => {
-    openChip('Due');
-    option('Custom range…').querySelector('input')!.click();
-    expect(changes).toEqual([{ due: 'custom' }]);
-
-    render({ due: 'custom' });
+    open();
+    choose('Custom range…', '#task-filter-due');
     await fixture.whenStable();
 
-    const from = el<HTMLInputElement>('.range app-date-picker input')!;
-    expect(clean(el('label[for="task-filter-due-from"]')?.textContent)).toContain('From');
+    const from = document.querySelector<HTMLInputElement>('#task-filter-due-from');
+    expect(from).not.toBeNull();
+    expect(document.querySelector('#task-filter-due-to')).not.toBeNull();
     expect(document.activeElement).toBe(from);
-
-    from.click();
-    fixture.detectChanges();
-    const date = dateInCurrentMonth(10);
-    el<HTMLButtonElement>(`.range [data-date="${date}"]`)!.click();
-    fixture.detectChanges();
-    expect(changes.at(-1)).toEqual({ due: 'custom', dueFrom: date });
   });
 
-  it('flags a range that ends before it starts', () => {
-    render({ due: 'custom', dueFrom: '2026-11-30', dueTo: '2026-11-01' });
+  it('turns Save off for a range that ends before it starts', () => {
+    render({ due: 'custom', dueFrom: dateInCurrentMonth(20), dueTo: dateInCurrentMonth(10) });
+    open();
 
-    expect(el('#task-filter-due-from-status')?.textContent).toContain(
-      '“From” must be on or before “To”.',
-    );
-    expect(el<HTMLInputElement>('.range app-date-picker input')!.getAttribute('aria-invalid')).toBe(
-      'true',
-    );
-    el<HTMLInputElement>('.range app-date-picker input')!.click();
-    fixture.detectChanges();
-    expect(el<HTMLButtonElement>('.range [data-date="2026-11-15"]')?.disabled).toBe(false);
+    expect(saveButton()!.disabled).toBe(true);
+    expect(optionsDialog()!.textContent).toContain('“From” must be on or before “To”.');
   });
 
-  it('shows the filter count with Clear all and announces it', () => {
-    const live = el('[aria-live="polite"]')!;
-    expect(el('.clear')).toBeNull();
-    expect(live.textContent).toBe('No filters applied');
+  it('clears every filter with Clear all and Save', () => {
+    render({ priorities: ['high'], recurring: true });
+    open();
+    const clearAll = [...optionsDialog()!.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Clear all',
+    )!;
+    clearAll.click();
+    fixture.detectChanges();
+    expect(checkedChoices('#task-filter-priority')).toEqual([]);
 
-    render({ statusIds: [21], recurring: true });
-    expect(clean(el('.count')?.textContent)).toBe('2 filters');
-    expect(live.textContent).toBe('2 filters applied');
-
-    el<HTMLButtonElement>('.clear')!.click();
+    saveOptionsDialog();
     expect(cleared).toBe(1);
+    expect(changes).toEqual([]);
   });
 
-  it('closes with Escape, returning focus to the chip', () => {
-    openChip('Status');
-    const checkbox = el<HTMLInputElement>('#task-filter-status input')!;
-    checkbox.focus();
+  it('caps how many statuses can be picked', () => {
+    render({ statusIds: Array.from({ length: 50 }, (_, index) => index + 100) });
+    open();
 
-    checkbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(el('#task-filter-status')).toBeNull();
-    expect(document.activeElement).toBe(chip('Status'));
-  });
-
-  it('closes when the user clicks elsewhere on the page', () => {
-    openChip('Status');
-
-    document.body.click();
-    fixture.detectChanges();
-
-    expect(el('#task-filter-status')).toBeNull();
+    expect(optionsInput('Not started', '#task-filter-status')!.disabled).toBe(true);
+    expect(optionsDialog()!.textContent).toContain('You can select up to 50 statuses.');
   });
 });

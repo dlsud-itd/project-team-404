@@ -152,3 +152,5 @@
     </tbody>
   </table>
 </div>
+
+<app-show-more [shown]="shown()" [total]="tasks().length" [step]="rowLimit()" (more)="showMore()" />

@@ -13,6 +13,16 @@ import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-fo
 import { taskViewStorageKey } from '../../task-views/task-views.store';
 import { TaskList } from './task-list';
 import { taskMenuItem, taskMenuLabels } from '../../shared/testing/task-actions-menu';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  currentView,
+  offeredViews,
+  optionsDialog,
+  optionsInput,
+  saveButton,
+  switchView,
+} from '../../../../shared/testing/options-dialog';
 
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
@@ -118,39 +128,73 @@ describe('TaskList', () => {
     harness.detectChanges();
   }
 
-  /** The filter chip whose text starts with `name`, e.g. "Priority". */
-  const chip = (name: string) =>
-    [...page().querySelectorAll<HTMLButtonElement>('app-task-filter-bar .chip')].find((c) =>
-      c.textContent?.trim().startsWith(name),
-    )!;
-  const chipText = (name: string) => chip(name).textContent?.trim().replace(/\s+/g, ' ');
+  const SECTIONS: Record<string, string> = {
+    Priority: '#task-filter-priority',
+    Labels: '#task-filter-labels',
+    Due: '#task-filter-due',
+    Repeat: '#task-filter-repeat',
+    Status: '#task-filter-status',
+  };
 
-  /** Opens a chip's panel and clicks the option with this text. */
-  async function pick(chipName: string, option: string): Promise<void> {
-    if (chip(chipName).getAttribute('aria-expanded') !== 'true') chip(chipName).click();
-    harness.detectChanges();
-    if (chipName === 'Status') http.expectOne(STATUSES_URL).flush(STATUSES);
-    harness.detectChanges();
-    const input = [...page().querySelectorAll('.panel .option')]
-      .find((o) => o.textContent?.trim() === option)
-      ?.querySelector('input');
-    expect(input, `option ${option}`).toBeTruthy();
-    input!.click();
+  async function settleHarness(): Promise<void> {
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
 
-  /** Opens the sort menu and picks a field; the menu renders in the CDK overlay. */
+  /** Opens the filter dialog, answering the statuses it loads the first time. */
+  async function openFilters(): Promise<void> {
+    el<HTMLButtonElement>('app-task-filter-bar .icon-trigger')!.click();
+    harness.detectChanges();
+    http.match(STATUSES_URL).forEach((request) => request.flush(STATUSES));
+    await settleHarness();
+  }
+
+  /** Picks one option in the filter dialog's `section` and saves. */
+  async function pick(section: string, option: string): Promise<void> {
+    await openFilters();
+    const input = optionsInput(option, SECTIONS[section]);
+    expect(input, `option ${option}`).toBeTruthy();
+    input!.click();
+    harness.detectChanges();
+    saveButton()!.click();
+    await settleHarness();
+  }
+
+  /** The ticked options of a filter section, read from the dialog, which is then cancelled. */
+  async function picked(section: string): Promise<string[]> {
+    await openFilters();
+    const choices = checkedChoices(SECTIONS[section]);
+    cancelOptionsDialog();
+    await settleHarness();
+    return choices;
+  }
+
+  /** The filter icon's count badge, or null with no filters. */
+  const filterCount = () =>
+    el('app-task-filter-bar .icon-trigger-badge')?.textContent?.trim() ?? null;
+  const sortLabel = () =>
+    el('app-task-list app-sort-menu .icon-trigger')?.getAttribute('aria-label') ?? '';
+
+  /** Opens the sort dialog, picks a field and saves. */
   async function sortBy(label: string): Promise<void> {
-    el<HTMLButtonElement>('app-sort-menu .trigger')!.click();
+    el<HTMLButtonElement>('app-task-list app-sort-menu .icon-trigger')!.click();
     harness.detectChanges();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
-      (i) => i.textContent?.trim() === label,
-    );
-    expect(item, `sort option ${label}`).toBeTruthy();
-    item!.click();
-    await harness.fixture.whenStable();
+    const input = optionsInput(label);
+    expect(input, `sort option ${label}`).toBeTruthy();
+    input!.click();
     harness.detectChanges();
+    saveButton()!.click();
+    await settleHarness();
+  }
+
+  /** The sort dialog's picked field and direction; the dialog is then cancelled. */
+  async function sortPicked(): Promise<string[]> {
+    el<HTMLButtonElement>('app-task-list app-sort-menu .icon-trigger')!.click();
+    harness.detectChanges();
+    const choices = checkedChoices();
+    cancelOptionsDialog();
+    await settleHarness();
+    return choices;
   }
 
   /**
@@ -246,7 +290,7 @@ describe('TaskList', () => {
     http.expectOne(listUrl('priority=high')).flush([asApiTask(CHAPTER)]);
     await pick('Priority', 'Medium');
     http.expectOne(listUrl('priorities=high,medium')).flush([asApiTask(CHAPTER)]);
-    expect(chipText('Priority')).toBe('Priority: High, Medium');
+    expect(await picked('Priority')).toEqual(['High', 'Medium']);
 
     await pick('Labels', 'Study');
     http
@@ -261,8 +305,8 @@ describe('TaskList', () => {
     harness.detectChanges();
 
     expect(titles()).toEqual(['A task', 'Write chapter 1']);
-    expect(text('app-sort-menu .trigger')).toContain('Title');
-    expect(text('app-task-filter-bar .count')).toBe('2 filters');
+    expect(sortLabel()).toBe('Sort tasks: Title');
+    expect(filterCount()).toBe('2');
     const url = TestBed.inject(Router).url;
     expect(url).toContain('priorities=high,medium');
     expect(url).toContain('labelIds=7');
@@ -280,10 +324,10 @@ describe('TaskList', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(chipText('Priority')).toBe('Priority: High');
-    expect(chipText('Labels')).toBe('Labels: Study');
-    expect(text('app-sort-menu .trigger')).toContain('Title');
-    expect(el('app-sort-menu .direction')!.getAttribute('aria-pressed')).toBe('true');
+    expect(await picked('Priority')).toEqual(['High']);
+    expect(await picked('Labels')).toEqual(['Study']);
+    expect(sortLabel()).toBe('Sort tasks: Title');
+    expect(await sortPicked()).toEqual(['Title', 'Descending']);
   });
 
   it('filters by due date, repeat and configured status', async () => {
@@ -300,7 +344,7 @@ describe('TaskList', () => {
 
     await pick('Status', 'Done');
     http.expectOne(listUrl('statusIds=103&overdue=true&recurring=true')).flush([]);
-    expect(chipText('Due')).toBe('Due: Overdue');
+    expect(await picked('Due')).toEqual(['Overdue']);
   });
 
   it('offers to clear the filters when nothing matches them', async () => {
@@ -310,7 +354,7 @@ describe('TaskList', () => {
     harness.detectChanges();
 
     expect(text('.empty-title')).toBe('No tasks match these filters.');
-    expect(text('app-task-filter-bar .count')).toBe('1 filter');
+    expect(filterCount()).toBe('1');
     expect(text('app-task-filter-bar [aria-live]')).toBe('1 filter applied');
 
     el<HTMLButtonElement>('.empty button.new')!.click();
@@ -319,28 +363,32 @@ describe('TaskList', () => {
     harness.detectChanges();
 
     expect(titles()).toEqual(['Write chapter 1']);
-    expect(el('app-task-filter-bar .count')).toBeNull();
+    expect(filterCount()).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/projects/10/tasks');
   });
 
-  it('closes a filter panel with Escape and returns focus to its chip', async () => {
+  it('closes the filter dialog with Escape, changing nothing and returning focus to the icon', async () => {
     await open();
     loadWith([CHAPTER]);
+    const trigger = el<HTMLButtonElement>('app-task-filter-bar .icon-trigger')!;
+    trigger.focus();
 
-    chip('Status').click();
-    harness.detectChanges();
-    http.expectOne(STATUSES_URL).flush(STATUSES);
-    harness.detectChanges();
-    expect(chip('Status').getAttribute('aria-expanded')).toBe('true');
-    const option = el<HTMLInputElement>('#task-filter-status input')!;
-    option.focus();
+    await openFilters();
+    const option = optionsInput('Done', '#task-filter-status')!;
+    option.click();
+    // The CDK dialog reads keyCode.
+    option.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        keyCode: 27,
+        bubbles: true,
+      } as KeyboardEventInit),
+    );
+    await settleHarness();
 
-    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    harness.detectChanges();
-
-    expect(el('#task-filter-status')).toBeNull();
-    expect(chip('Status').getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(chip('Status'));
+    expect(optionsDialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    http.expectNone(LIST_URL);
   });
 
   describe('new task popup', () => {
@@ -501,23 +549,21 @@ describe('TaskList', () => {
       http.expectOne(listUrl('recurring=true')).flush([asApiTask(CHAPTER)]);
       harness.detectChanges();
 
-      const views = () => [
-        ...page().querySelectorAll<HTMLAnchorElement>('app-view-switcher .view'),
-      ];
-      expect(views().map((v) => [v.textContent?.trim(), v.getAttribute('aria-current')])).toEqual([
-        ['List', 'page'],
-        ['Table', null],
-        ['Board', null],
-        ['Timeline', null],
+      expect(currentView(page())).toBe('List');
+      expect(offeredViews(page(), () => harness.detectChanges())).toEqual([
+        'List',
+        'Table',
+        'Board',
+        'Timeline',
       ]);
-      expect(el('app-sort-menu')).not.toBeNull();
+      expect(el('app-task-list app-sort-menu')).not.toBeNull();
 
-      views()[2].click();
+      switchView('Board', page(), () => harness.detectChanges());
       await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(TestBed.inject(Router).url).toBe('/projects/10/tasks?recurring=true&view=board');
-      expect(el('app-sort-menu')).toBeNull();
+      expect(el('app-task-list app-sort-menu')).toBeNull();
       expect(el('app-task-filter-bar')).not.toBeNull();
       // The board loads itself with the same filters; the list is not asked again.
       http.expectOne(`${BOARD_URL}?projectId=10&status=active&recurring=true`).flush({
@@ -598,7 +644,7 @@ describe('TaskList', () => {
       harness.detectChanges();
 
       expect(el('.page')!.classList).toContain('wide');
-      expect(el('app-sort-menu')).toBeNull();
+      expect(el('app-task-list app-sort-menu')).toBeNull();
       expect(el('app-timeline-bar .title')?.textContent?.trim()).toBe('Write chapter 1');
       expect(el('app-timeline-bar .check')?.getAttribute('role')).toBe('checkbox');
       expect(el('app-task-item')).toBeNull();
@@ -617,7 +663,7 @@ describe('TaskList', () => {
         .flush([asApiTask(CHAPTER), asApiTask(OUTLINE)]);
       harness.detectChanges();
 
-      el<HTMLAnchorElement>('app-view-switcher a[href*="view=table"]')!.click();
+      switchView('Table', page(), () => harness.detectChanges());
       await harness.fixture.whenStable();
       harness.detectChanges();
 
@@ -626,7 +672,7 @@ describe('TaskList', () => {
       expect(el('app-task-item')).toBeNull();
       // The filter bar and sort stay above the table.
       expect(el('app-task-filter-bar')).not.toBeNull();
-      expect(el('app-sort-menu')).not.toBeNull();
+      expect(el('app-task-list app-sort-menu')).not.toBeNull();
       expect(el('.page')!.classList).toContain('wide');
     });
 
@@ -662,8 +708,7 @@ describe('TaskList', () => {
 
       expect(TestBed.inject(Router).url).toBe('/projects/10/tasks');
       expect(rowTitles()).toEqual(['Write chapter 1']);
-      const current = el('app-view-switcher [aria-current="page"]');
-      expect(current?.textContent?.trim()).toBe('Table');
+      expect(currentView(page())).toBe('Table');
     });
 
     it('shows the same empty state as the list', async () => {

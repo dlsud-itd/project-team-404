@@ -19,6 +19,7 @@ import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/ta
 import { TASK_QUERY_DEBOUNCE_MS } from '../../../../src/app/features/tasks/task-organization/state/task-query.store';
 import { environment } from '../../../../src/environments/environment';
 import { ToastService } from '../../../../src/app/shared/services/toast.service';
+import { optionsChoices, saveButton } from '../../../../src/app/shared/testing/options-dialog';
 
 /**
  * Labels and Priorities frontend integration tests (Sprint 5: FE-LPM rows).
@@ -744,11 +745,11 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openList(TASKS);
 
-      const chip = all('app-task-filter-bar .chip').find((c) =>
-        clean(c.textContent).startsWith('Priority'),
-      )!;
-      await press(chip);
-      const options = all('#task-filter-priority .option');
+      await press(el('app-task-filter-bar .icon-trigger'));
+      // The dialog also loads the statuses; they don't matter here.
+      http.match((r) => r.url.endsWith('/api/statuses')).forEach((r) => r.flush([]));
+      await settle();
+      const options = optionsChoices('#task-filter-priority');
       expect(options.map((o) => clean(o.textContent))).toEqual(['Urgent', 'Normal', 'Someday']);
       // No tags: each task is tinted by its level. Urgent and Normal use the shared palette;
       // the custom Someday level tints with its own color.
@@ -766,7 +767,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       ]);
 
       options[0].querySelector('input')!.click();
-      await settle();
+      await press(saveButton()!);
       // Custom level names go in the Sprint 5 `priorities` parameter.
       expectTaskList({ priorities: 'urgent' }).flush([TASKS[0]]);
       await settle();

@@ -17,6 +17,7 @@ import { ProjectsStore } from '../../projects/shared/state/projects.store';
 import type { Task } from '../../tasks/shared/types/task.types';
 import { instantToDate, userTimeZone } from '../../tasks/task-scheduling/utils/date-format.util';
 import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
+import { taskDueDate } from '../../tasks/shared/utils/task-due-date.util';
 import {
   DASHBOARD_NOW,
   DashboardService,
@@ -52,8 +53,8 @@ export class OverdueTasks implements OnInit {
   private readonly allTasks = signal<Task[]>([]);
   /** Every overdue task according to the server, including ones it left out. */
   protected readonly total = signal(0);
-  /** The tasks shown, capped at the user's "tasks per dashboard widget" setting. */
-  protected readonly tasks = computed(() => this.allTasks().slice(0, this.settings.taskLimit()));
+  /** The tasks shown, capped at the Overdue widget's limit from Settings. */
+  protected readonly tasks = computed(() => this.allTasks().slice(0, this.settings.overdueLimit()));
   /** When the tasks were last requested; lateness is measured from here. */
   protected readonly loadedAt = signal(new Date(0));
 
@@ -89,6 +90,11 @@ export class OverdueTasks implements OnInit {
           this.loadState.set('error');
         },
       });
+  }
+
+  /** The day the task was due: its end date, or a repeating task's occurrence day. */
+  protected dueOf(task: Task): string | null {
+    return taskDueDate(task);
   }
 
   protected dotColor(task: Task): string {

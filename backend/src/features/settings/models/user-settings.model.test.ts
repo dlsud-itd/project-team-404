@@ -7,6 +7,10 @@ const record: UserSettingsRecord = {
   userId: 'user-1',
   dashboardTaskLimit: 5,
   dashboardProjectLimit: 5,
+  todayTaskLimit: 20,
+  upcomingTaskLimit: 20,
+  overdueTaskLimit: 20,
+  tableTaskLimit: 50,
   fontSize: 'medium',
   fontFamily: 'system',
   theme: DEFAULT_THEME_SETTINGS,
@@ -30,9 +34,13 @@ describe('toUserSettingsModel', () => {
     ).toBe(true);
   });
 
-  it('passes the task view limits through', () => {
+  it('passes the dashboard and task view limits through', () => {
     expect(toUserSettingsModel(record)).toMatchObject({
+      todayTaskLimit: 20,
+      upcomingTaskLimit: 20,
+      overdueTaskLimit: 20,
       listTaskLimit: 50,
+      tableTaskLimit: 50,
       boardTaskLimit: 20,
       timelineTaskLimit: 10,
     });

@@ -190,8 +190,14 @@ export class StatusColumns {
     { status: 'overdue', label: 'Overdue' },
   ];
 
-  /** A column's tasks, capped at the user's "tasks per dashboard widget" setting. */
+  /** A column's tasks, capped at its widget's limit (Current follows Today's). */
   protected visible(status: TaskStatus): Task[] {
-    return this.store.byStatus()[status].slice(0, this.settings.taskLimit());
+    const limit =
+      status === 'overdue'
+        ? this.settings.overdueLimit()
+        : status === 'upcoming'
+          ? this.settings.upcomingLimit()
+          : this.settings.todayLimit();
+    return this.store.byStatus()[status].slice(0, limit);
   }
 }

@@ -697,7 +697,7 @@ describe('Task Streaks integration (streak badge, detail and dashboard + API)', 
       expect(text('app-dashboard-streaks [role="alert"] p')).toBe(
         "We couldn't load your streaks. Please try again.",
       );
-      expect(text('app-overdue-tasks .empty')).toBe('Nothing here');
+      expect(text('app-overdue-tasks .empty')).toBe('Nothing overdue.');
 
       await click('app-dashboard-streaks .retry');
       await answerStreaks([dashboardStreak(10, 'Read')], series(10, 'Read'));
