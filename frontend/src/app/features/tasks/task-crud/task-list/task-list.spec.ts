@@ -131,7 +131,7 @@ describe('TaskList', () => {
   const SECTIONS: Record<string, string> = {
     Priority: '#task-filter-priority',
     Labels: '#task-filter-labels',
-    Due: '#task-filter-due',
+    Due: '#task-filter-end-date',
     Repeat: '#task-filter-repeat',
     Status: '#task-filter-status',
   };
@@ -337,14 +337,14 @@ describe('TaskList', () => {
 
     await pick('Due', 'Today');
     http.expectOne(listUrl(`dueFrom=${today}&dueTo=${today}`)).flush([]);
-    await pick('Due', 'Overdue');
-    http.expectOne(listUrl('overdue=true')).flush([]);
     await pick('Repeat', 'Repeating');
-    http.expectOne(listUrl('overdue=true&recurring=true')).flush([]);
+    http.expectOne(listUrl(`dueFrom=${today}&dueTo=${today}&recurring=true`)).flush([]);
 
     await pick('Status', 'Done');
-    http.expectOne(listUrl('statusIds=103&overdue=true&recurring=true')).flush([]);
-    expect(await picked('Due')).toEqual(['Overdue']);
+    http
+      .expectOne(listUrl(`statusIds=103&dueFrom=${today}&dueTo=${today}&recurring=true`))
+      .flush([]);
+    expect(await picked('Due')).toEqual(['Today']);
   });
 
   it('offers to clear the filters when nothing matches them', async () => {
