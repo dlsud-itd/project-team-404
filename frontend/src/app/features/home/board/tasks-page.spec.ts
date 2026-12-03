@@ -13,6 +13,7 @@ import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import type { Task } from '../../tasks/shared/types/task.types';
 import { TASK_QUERY_DEBOUNCE_MS } from '../../tasks/task-organization/state/task-query.store';
 import { TasksPage } from './tasks-page';
+import { taskMenuItem } from '../../tasks/shared/testing/task-actions-menu';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -166,7 +167,9 @@ describe('TasksPage', () => {
   it('archives a task instead of deleting it', () => {
     load();
     expect(element('.delete')).toBeNull();
-    element<HTMLButtonElement>(`button[aria-label="Archive task ${TASK.title}"]`)!.click();
+    element<HTMLButtonElement>(`button[aria-label="Actions for ${TASK.title}"]`)!.click();
+    fixture.detectChanges();
+    taskMenuItem('Archive')!.click();
     fixture.detectChanges();
 
     const request = http.expectOne(`${TASKS_URL}/${TASK.taskId}/archive`);

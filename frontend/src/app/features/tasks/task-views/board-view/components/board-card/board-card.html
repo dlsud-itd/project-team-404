@@ -1,5 +1,8 @@
 <article
   class="card"
+  appTaskPress
+  (taskMenu)="openMenu($event)"
+  (taskHold)="start()"
   [class.done]="card().isDone"
   [attr.title]="tone() ? 'Priority: ' + tone()!.name : null"
 >
@@ -11,12 +14,15 @@
       </span>
     }
     <button
+      #more
       type="button"
-      class="move"
+      class="move task-more"
+      aria-haspopup="menu"
       [id]="menuButtonId()"
       [attr.aria-label]="menuLabel()"
-      [title]="allowMove() ? 'Move' : 'Actions'"
-      [cdkMenuTriggerFor]="menu"
+      [title]="legacyMenu() ? 'Move' : 'Actions'"
+      [cdkMenuTriggerFor]="legacyMenu() ? menu : null"
+      (click)="legacyMenu() || openMenu(more)"
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="3.5" cy="8" r="1.25" />
@@ -76,6 +82,7 @@
   }
 </article>
 
+<!-- Only for servers without configurable statuses; otherwise the shared task actions menu opens. -->
 <ng-template #menu>
   <div class="menu" cdkMenu [attr.aria-label]="menuLabel()">
     @if (allowMove()) {

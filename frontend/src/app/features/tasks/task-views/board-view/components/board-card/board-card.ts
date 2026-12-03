@@ -5,6 +5,14 @@ import { SessionService } from '../../../../../auth/session/session.service';
 import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../../../settings/state/priorities.store';
 import { TaskDateLabel } from '../../../../shared/components/task-date-label/task-date-label';
+import { TaskPressDirective } from '../../../../shared/directives/task-press.directive';
+import { TaskActionsService } from '../../../../task-actions/task-actions.service';
+import type {
+  TaskActionHooks,
+  TaskActionTarget,
+  TaskMenuOrigin,
+} from '../../../../task-actions/task-actions.types';
+import { taskActionTarget } from '../../../../task-actions/utils/task-action-target.util';
 import { instantToDate, userTimeZone } from '../../../../task-scheduling/utils/date-format.util';
 import { StreakBadge } from '../../../../task-streaks/components/streak-badge/streak-badge';
 import type {
@@ -23,7 +31,15 @@ const MAX_LABELS = 3;
  */
 @Component({
   selector: 'app-board-card',
-  imports: [RouterLink, CdkMenuTrigger, CdkMenu, CdkMenuItem, StreakBadge, TaskDateLabel],
+  imports: [
+    RouterLink,
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
+    StreakBadge,
+    TaskDateLabel,
+    TaskPressDirective,
+  ],
   templateUrl: './board-card.html',
   styleUrl: './board-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,10 +67,13 @@ export class BoardCard {
   readonly moveBy = output<-1 | 1>();
   /** The menu's "Archive"; the board takes the card off and shows the Undo toast. */
   readonly archive = output<void>();
+  /** A task actions menu change the board should reload for (project, dates, an edit). */
+  readonly changed = output<void>();
 
   private readonly priorities = inject(PrioritiesStore);
   private readonly projects = inject(ProjectsStore);
   private readonly session = inject(SessionService);
+  private readonly actions = inject(TaskActionsService);
 
   protected readonly columns = BOARD_COLUMNS;
   protected readonly columnNames = BOARD_COLUMN_NAMES;
@@ -83,8 +102,10 @@ export class BoardCard {
   protected readonly hiddenLabels = computed(() =>
     Math.max(0, (this.task()?.labels.length ?? 0) - MAX_LABELS),
   );
+  /** Servers without configurable statuses keep the old column menu (Move to, Move up/down). */
+  protected readonly legacyMenu = computed(() => this.allowMove() && this.statusTargets() === null);
   protected readonly menuLabel = computed(
-    () => `${this.allowMove() ? 'Move' : 'Actions for'} ${this.card().title}`,
+    () => `${this.legacyMenu() ? 'Move' : 'Actions for'} ${this.card().title}`,
   );
   protected readonly due = computed(() => {
     return this.task()?.dueDate ?? null;
@@ -102,4 +123,40 @@ export class BoardCard {
     );
     return dueDate < today;
   });
+
+  protected openMenu(origin: TaskMenuOrigin): void {
+    this.actions.openMenu(this.target(), origin, this.hooks());
+  }
+
+  /** Holding the card moves it to the default In progress status. */
+  protected start(): void {
+    if (this.disabled() || this.task()?.status?.category === 'in_progress') return;
+    this.actions.setDefaultStatus(this.target(), 'in_progress', this.hooks());
+  }
+
+  private target(): TaskActionTarget {
+    const card = this.card();
+    return card.task
+      ? { ...taskActionTarget(card.task), isDone: card.isDone }
+      : {
+          taskId: card.taskId,
+          projectId: this.taskProjectId(),
+          title: card.title,
+          statusId: null,
+          isDone: card.isDone,
+          isRecurring: false,
+        };
+  }
+
+  /** Status changes and archiving go through the board, which keeps its own saving state. */
+  private hooks(): TaskActionHooks {
+    const statusMoves = this.allowMove() && this.statusTargets() !== null;
+    return {
+      overrideArchive: () => this.archive.emit(),
+      ...(statusMoves
+        ? { overrideStatus: (statusId: number) => this.moveToStatus.emit(statusId) }
+        : {}),
+      changed: () => this.changed.emit(),
+    };
+  }
 }

@@ -146,31 +146,15 @@
   font-size: var(--text-base);
 }
 
-/* The Edit / Archive menu, as on a board card. */
-.menu {
-  @include chips.panel;
+/* The "..." actions button, sized to the bar. */
+.bar .task-more {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: -0.25rem;
 
-  min-width: 10rem;
-}
-
-.item {
-  @include chips.option;
-
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--text-base);
-  text-align: left;
-
-  &:focus-visible,
-  &.cdk-keyboard-focused {
-    outline: 2px solid var(--ink);
-    outline-offset: -2px;
-  }
-
-  &:focus {
-    background: var(--cream);
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
   }
 }
 

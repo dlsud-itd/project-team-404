@@ -31,6 +31,7 @@ export async function listTimelineTasks(
       scheduledDate: true,
       dueDate: true,
       isDone: true,
+      statusId: true,
       recurrence: true,
       recurrenceDays: true,
       recurrenceInterval: true,

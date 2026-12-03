@@ -10,6 +10,7 @@ import { asApiTask } from '../../tasks/shared/testing/api-task';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { clearSettingsCache, seedSettings } from '../../settings/testing/settings-cache';
 import { AllTasks } from './all-tasks';
+import { taskMenuItem } from '../../tasks/shared/testing/task-actions-menu';
 
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
@@ -23,8 +24,10 @@ describe('AllTasks', () => {
   let page: HTMLElement;
 
   const el = <T extends HTMLElement>(selector: string) => page.querySelector(selector) as T | null;
-  const taskMenu = () =>
-    document.querySelector<HTMLElement>('.cdk-overlay-container [role="menu"]');
+  /** The open task actions menu, which renders in the CDK overlay. */
+  const taskMenu = () => document.querySelector<HTMLElement>('app-task-actions-menu');
+  /** The edit popup, which also renders in the overlay. */
+  const doc = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector);
   const titles = () =>
     [...page.querySelectorAll('.task .title')].map((node) => node.textContent?.trim());
   const heading = () => page.querySelector('h2')?.textContent?.trim();
@@ -164,7 +167,7 @@ describe('AllTasks', () => {
 
   it('renders the last task menu outside the scrollable list', () => {
     const lastTask = page.querySelector<HTMLElement>('.task:last-child')!;
-    lastTask.querySelector<HTMLButtonElement>('.task-actions-trigger')!.click();
+    lastTask.querySelector<HTMLButtonElement>('.task-more')!.click();
     render();
 
     expect(taskMenu()).not.toBeNull();
@@ -254,7 +257,7 @@ describe('AllTasks', () => {
     expect(menu.textContent).not.toContain('Delete');
   });
 
-  it('opens the edit dialog from the task context menu', () => {
+  it('opens the edit dialog from the task context menu', async () => {
     const listedTask = store.tasks()[0];
     const row = [...page.querySelectorAll<HTMLElement>('.task')].find((item) =>
       item.textContent?.includes(listedTask.title),
@@ -263,11 +266,11 @@ describe('AllTasks', () => {
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     render();
     expect(taskMenu()).toBeTruthy();
-    taskMenu()!.querySelector<HTMLButtonElement>('.task-menu-item')!.click();
+    taskMenuItem('Edit')!.click();
     render();
 
     http.expectOne(LABELS_URL).flush([]);
-    expect(el('[role="dialog"] #new-task-title')?.textContent?.trim()).toBe('Edit task');
+    expect(doc('[role="dialog"] #new-task-title')?.textContent?.trim()).toBe('Edit task');
     http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush([]);
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
     const taskToEdit = task(
@@ -280,20 +283,32 @@ describe('AllTasks', () => {
     );
     http.expectOne(`${TASKS_URL}/${listedTask.id}`).flush(asApiTask(taskToEdit));
     render();
-    expect(el<HTMLInputElement>('#task-title')?.value).toBe(listedTask.title);
+    const titleInput = doc<HTMLInputElement>('[role="dialog"] #task-title')!;
+    expect(titleInput.value).toBe(listedTask.title);
 
     const updatedTitle = `Updated ${listedTask.title}`;
-    type('#task-title', updatedTitle);
-    el<HTMLFormElement>('[role="dialog"] form')!.dispatchEvent(new Event('submit'));
+    titleInput.value = updatedTitle;
+    titleInput.dispatchEvent(new Event('input'));
+    doc<HTMLFormElement>('[role="dialog"] form')!.dispatchEvent(new Event('submit'));
     render();
-    const update = http.expectOne(`${TASKS_URL}/${listedTask.id}`);
-    expect(update.request.method).toBe('PUT');
+    const update = http.expectOne(
+      (request) => request.method === 'PUT' && request.url === `${TASKS_URL}/${listedTask.id}`,
+    );
     expect(update.request.body).toEqual({ title: updatedTitle });
     update.flush({ taskId: listedTask.id, message: 'Task updated successfully' });
     render();
+    // After an edit the dashboard fetches the task again.
+    http
+      .expectOne(
+        (request) => request.method === 'GET' && request.url === `${TASKS_URL}/${listedTask.id}`,
+      )
+      .flush(asApiTask({ ...taskToEdit, title: updatedTitle }));
+    render();
 
     expect(titles()).toContain(updatedTitle);
-    expect(el('[role="dialog"]')).toBeNull();
+    // The popup is torn down a tick after it closes.
+    await Promise.resolve();
+    expect(doc('[role="dialog"]')).toBeNull();
   });
 
   it('says so when no task matches the filter', () => {

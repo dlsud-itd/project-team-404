@@ -13,6 +13,7 @@ import { provideSessionRestore } from '../../../../src/app/features/auth/session
 import { authInterceptor } from '../../../../src/app/features/auth/session/auth.interceptor';
 import { TOKEN_STORAGE_KEY } from '../../../../src/app/features/auth/session/token-storage.service';
 import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/task.types';
+import { taskMenuItem } from '../../../../src/app/features/tasks/shared/testing/task-actions-menu';
 import { ToastOutlet } from '../../../../src/app/shared/components/toast-outlet/toast-outlet';
 import { environment } from '../../../../src/environments/environment';
 
@@ -324,7 +325,8 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await openTaskList();
       expect(titles()).toEqual(['Write report', 'Make slides', 'Read notes']);
 
-      await press(byLabel('Archive task Write report'));
+      await press(byLabel('Actions for Write report'));
+      await press(taskMenuItem('Archive')!);
       // Optimistic: gone before the server answers.
       expect(titles()).toEqual(['Make slides', 'Read notes']);
       expectArchivePut(`tasks/${REPORT.id}`, true).flush(archived(REPORT));
@@ -355,7 +357,8 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await startSignedIn();
       await openTaskList();
 
-      await press(byLabel('Archive task Make slides'));
+      await press(byLabel('Actions for Make slides'));
+      await press(taskMenuItem('Archive')!);
       expect(titles()).toEqual(['Write report', 'Read notes']);
       expectArchivePut(`tasks/${SLIDES.id}`, true).flush(
         SERVER_ERROR,

@@ -43,6 +43,15 @@ export class TaskSchedulingService {
     return this.put(taskId, 'recurrence', { recurrence, ...details });
   }
 
+  /**
+   * PUT /api/tasks/{id}/reschedule. A one-off task's end date moves to `date` (its start is
+   * pulled back when needed); a repeating task's occurrence moves to `date`, or with
+   * `{ postpone: true }` to its next occurrence. The rest of a series is left alone.
+   */
+  reschedule(taskId: number, request: { date: string } | { postpone: true }): Observable<Task> {
+    return this.put(taskId, 'reschedule', request);
+  }
+
   /** Sends each change in turn. If one fails the rest are not sent; earlier ones stay saved. */
   save(taskId: number, changes: TaskScheduleChanges): Observable<void> {
     const requests: Observable<Task>[] = [];

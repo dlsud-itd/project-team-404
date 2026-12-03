@@ -20,6 +20,12 @@ import { apiTimeline, pointer, timelineBar } from './testing/timeline-fixtures';
 import { TIMELINE_LAYOUT_KEY } from './utils/timeline-layout.util';
 import type { ApiTimelineBar, TimelineFilter } from './types/task-timeline.types';
 import { TIMELINE_PROJECT_GONE, TimelineView } from './timeline-view';
+import { TaskActionsService } from '../../task-actions/task-actions.service';
+import {
+  TASK_MENU_LABELS,
+  taskMenuItem,
+  taskMenuLabels,
+} from '../../shared/testing/task-actions-menu';
 
 const URL = `${environment.apiBaseUrl}/api/tasks/timeline`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -419,9 +425,8 @@ describe('TimelineView', () => {
         .querySelector('.bar')!
         .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       fixture.detectChanges();
-      const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-      expect(items.map((item) => item.textContent?.trim())).toEqual(['Edit', 'Archive']);
-      items[1].click();
+      expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
+      taskMenuItem('Archive')!.click();
       fixture.detectChanges();
 
       expect(archive).toHaveBeenCalledWith(
@@ -438,14 +443,17 @@ describe('TimelineView', () => {
     });
 
     it("opens the edit popup from the task's menu", () => {
+      const edit = vi
+        .spyOn(TestBed.inject(TaskActionsService), 'edit')
+        .mockImplementation(() => undefined);
       barFor('Draft recap')
         .querySelector('.bar')!
         .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       fixture.detectChanges();
-      document.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+      taskMenuItem('Edit')!.click();
       fixture.detectChanges();
 
-      expect((dialog().componentInstance as EditDialogStub).taskId()).toBe(1);
+      expect(edit).toHaveBeenCalledWith(expect.objectContaining({ taskId: 1 }), expect.any(Object));
     });
 
     it('starts a new task on the day clicked, in that row’s project', () => {

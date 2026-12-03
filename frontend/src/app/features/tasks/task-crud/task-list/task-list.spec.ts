@@ -12,6 +12,7 @@ import { TASK_QUERY_DEBOUNCE_MS } from '../../task-organization/state/task-query
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { taskViewStorageKey } from '../../task-views/task-views.store';
 import { TaskList } from './task-list';
+import { taskMenuItem, taskMenuLabels } from '../../shared/testing/task-actions-menu';
 
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
@@ -469,13 +470,18 @@ describe('TaskList', () => {
       access[0].flush({ projectId: 10, lastAccessedAt: '2026-11-27T00:00:00Z' });
     });
 
-    it('has no Delete buttons, only Archive', () => {
+    it('has no Delete buttons; Archive is in the task actions menu', () => {
       expect(el('button[aria-label^="Delete"]')).toBeNull();
-      expect(el('button[aria-label="Archive task Outline"]')).toBeTruthy();
+      el<HTMLButtonElement>('button[aria-label="Actions for Outline"]')!.click();
+      harness.detectChanges();
+      expect(taskMenuLabels()).toContain('Archive');
+      expect(taskMenuLabels()).not.toContain('Delete');
     });
 
-    it('archives a task, hiding it at once', () => {
-      el<HTMLButtonElement>('button[aria-label="Archive task Outline"]')!.click();
+    it('archives a task from its actions menu, hiding it at once', () => {
+      el<HTMLButtonElement>('button[aria-label="Actions for Outline"]')!.click();
+      harness.detectChanges();
+      taskMenuItem('Archive')!.click();
       harness.detectChanges();
 
       const req = http.expectOne(`${TASKS_URL}/2/archive`);

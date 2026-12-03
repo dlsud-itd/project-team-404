@@ -3,6 +3,11 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
+import {
+  TASK_MENU_LABELS,
+  taskMenuItem,
+  taskMenuLabels,
+} from '../../../../shared/testing/task-actions-menu';
 import { boardTask, card } from '../../testing/board-fixtures';
 import type { BoardCard as BoardCardModel, BoardColumnKey } from '../../types/task-board.types';
 import { BoardCard } from './board-card';
@@ -138,14 +143,18 @@ describe('BoardCard', () => {
     ]);
   });
 
-  it('keeps archive available while hiding workflow moves in alternate groups', () => {
+  it('opens the shared task actions menu in alternate groups, archiving through the board', () => {
+    let archived = 0;
+    fixture.componentInstance.archive.subscribe(() => archived++);
     fixture.componentRef.setInput('allowMove', false);
     render(card(boardTask(7, 'Write')));
 
     expect(menuButton().getAttribute('aria-label')).toBe('Actions for Write');
     openMenu();
 
-    expect(items().map((item) => item.textContent?.trim())).toEqual(['Archive']);
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
+    taskMenuItem('Archive')!.click();
+    expect(archived).toBe(1);
   });
 
   it('asks to archive the card from its menu', () => {

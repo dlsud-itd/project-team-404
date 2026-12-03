@@ -16,6 +16,7 @@ export type TimelineTaskRecord = TaskSpanSource &
     updatedAt: Date;
     projectId: number | null;
     isDone: boolean;
+    statusId?: number | null;
     project: { name: string; color: string | null } | null;
     priorityLevel: { name: string };
   };
@@ -31,6 +32,8 @@ export type TimelineTask = {
   start: string;
   end: string;
   isDone: boolean;
+  /** The task's configured status, for the task actions menu. */
+  statusId: number | null;
   isOverdue: boolean;
   priority: string;
   recurrence: TaskRecurrence;
@@ -72,6 +75,7 @@ export function toTimelineTaskModel(
     start: span.start,
     end: span.end,
     isDone: task.isDone,
+    statusId: task.statusId ?? null,
     isOverdue: !task.isDone && (next ?? span.end) < today,
     priority: task.priorityLevel.name.toLowerCase(),
     recurrence: repeating ? task.recurrence! : 'none',

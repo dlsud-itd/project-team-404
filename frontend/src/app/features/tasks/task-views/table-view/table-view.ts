@@ -16,7 +16,11 @@ import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import type { Task } from '../../shared/types/task.types';
 import { TaskDateLabel } from '../../shared/components/task-date-label/task-date-label';
+import { TaskPressDirective } from '../../shared/directives/task-press.directive';
 import { availableOnLabel, occurrenceAvailableOn } from '../../shared/utils/occurrence-due.util';
+import { TaskActionsService } from '../../task-actions/task-actions.service';
+import type { TaskMenuOrigin } from '../../task-actions/task-actions.types';
+import { taskActionTarget } from '../../task-actions/utils/task-action-target.util';
 import { mapTaskError } from '../../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../task-crud/services/task.service';
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
@@ -55,7 +59,7 @@ const INTERACTIVE = 'a, button, input, label, select, textarea, [tabindex]';
  */
 @Component({
   selector: 'app-table-view',
-  imports: [RouterLink, StreakBadge, TaskDateLabel],
+  imports: [RouterLink, StreakBadge, TaskDateLabel, TaskPressDirective],
   templateUrl: './table-view.html',
   styleUrl: './table-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +75,7 @@ export class TableView {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly actions = inject(TaskActionsService);
 
   protected readonly columns = TABLE_COLUMNS;
   protected readonly busy = signal<ReadonlySet<number>>(new Set());
@@ -135,6 +140,16 @@ export class TableView {
     // Selecting text in a cell shouldn't open the task.
     if (window.getSelection()?.toString()) return;
     void this.router.navigate(this.editLink(task));
+  }
+
+  protected openMenu(task: Task, origin: TaskMenuOrigin): void {
+    this.actions.openMenu(taskActionTarget(task), origin);
+  }
+
+  /** Holding a row moves the task to the default In progress status. */
+  protected start(task: Task): void {
+    if (task.status?.category === 'in_progress') return;
+    this.actions.setDefaultStatus(taskActionTarget(task), 'in_progress');
   }
 
   protected isBusy(task: Task): boolean {

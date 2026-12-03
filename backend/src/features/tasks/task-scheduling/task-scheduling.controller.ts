@@ -2,7 +2,11 @@ import type { RequestHandler } from 'express';
 import { TaskNotFoundError } from '../task-crud/errors/task-not-found.error';
 import { TaskArchivedError } from '../shared/errors/task-archived.error';
 import type { TaskRecord } from '../shared/models/task.model';
-import { type TaskSchedulingService } from './task-scheduling.service';
+import {
+  TaskCannotBePostponedError,
+  type TaskSchedulingService,
+} from './task-scheduling.service';
+import type { RescheduleRequest } from './utils/reschedule-dates.util';
 import type {
   RecurrenceRuleInput,
   ScheduleTaskDateInput,
@@ -15,6 +19,7 @@ export function createTaskSchedulingController(
   setScheduledDate: RequestHandler;
   setDueDate: RequestHandler;
   setRecurrence: RequestHandler;
+  reschedule: RequestHandler;
 } {
   const respondToError = (
     error: unknown,
@@ -23,6 +28,12 @@ export function createTaskSchedulingController(
   ) => {
     if (error instanceof TaskNotFoundError) {
       res.status(404).json({ error: error.message });
+      return;
+    }
+    if (error instanceof TaskCannotBePostponedError) {
+      res
+        .status(error.reason === 'series-ended' ? 409 : 400)
+        .json({ error: error.message });
       return;
     }
     if (error instanceof TaskArchivedError) {
@@ -81,6 +92,20 @@ export function createTaskSchedulingController(
             ...(recurrenceEndDate !== undefined ? { recurrenceEndDate } : {}),
             ...(scheduledDate !== undefined ? { scheduledDate } : {}),
           }
+        );
+        res.status(200).json(result);
+      } catch (error) {
+        respondToError(error, res, next);
+      }
+    },
+    reschedule: async (req, res, next) => {
+      try {
+        const task = res.locals.ownedTask as TaskRecord;
+        const request = res.locals.validated as RescheduleRequest;
+        const result = await service.reschedule(
+          task,
+          req.auth!.userId,
+          request
         );
         res.status(200).json(result);
       } catch (error) {

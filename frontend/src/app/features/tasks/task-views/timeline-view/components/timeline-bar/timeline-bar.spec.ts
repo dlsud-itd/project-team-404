@@ -1,5 +1,10 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { SessionService } from '../../../../../auth/session/session.service';
+import {
+  TASK_MENU_LABELS,
+  taskMenuItem,
+  taskMenuLabels,
+} from '../../../../shared/testing/task-actions-menu';
 import { timelineBar } from '../../testing/timeline-fixtures';
 import type { ApiTimelineBar } from '../../types/task-timeline.types';
 import { TimelineBar } from './timeline-bar';
@@ -14,7 +19,6 @@ describe('TimelineBar', () => {
   const bar = () => host.querySelector<HTMLElement>('.bar')!;
   const check = () => host.querySelector<HTMLButtonElement>('.check')!;
   const title = () => host.querySelector<HTMLButtonElement>('.title')!;
-  const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 
   function render(value: ApiTimelineBar, busy = false): void {
     fixture.componentRef.setInput('bar', value);
@@ -94,19 +98,23 @@ describe('TimelineBar', () => {
     expect(bar().style.getPropertyValue('--project-color')).toBe('#2f7d6d');
   });
 
-  it('offers Edit and Archive on right-click', () => {
+  it('opens the task actions menu on right-click; Archive goes through the timeline', () => {
     render(timelineBar(1, 'Draft', '2026-11-24'));
     rightClick();
-    expect(menuItems().map((item) => item.textContent?.trim())).toEqual(['Edit', 'Archive']);
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
 
-    menuItems()[0].click();
+    taskMenuItem('Archive')!.click();
     fixture.detectChanges();
-    expect(events).toEqual(['open']);
+    expect(events).toEqual(['archive']);
+  });
 
-    rightClick();
-    menuItems()[1].click();
+  it('has a "..." button that opens the same menu without opening the task', () => {
+    render(timelineBar(1, 'Draft', '2026-11-24'));
+    bar().querySelector<HTMLButtonElement>('.task-more')!.click();
     fixture.detectChanges();
-    expect(events).toEqual(['open', 'archive']);
+
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
+    expect(events).toEqual([]);
   });
 
   it('shows and says when a task is overdue or completed', () => {

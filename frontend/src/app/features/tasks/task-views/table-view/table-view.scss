@@ -165,7 +165,13 @@ tbody th {
 
 .title-text {
   display: grid;
+  flex: 1;
   min-width: 0;
+}
+
+/* The row's "..." menu button sits at the end of the sticky title cell, so it never scrolls away. */
+.title-cell .task-more {
+  margin: -0.125rem 0 -0.125rem auto;
 }
 
 .title {
