@@ -40,6 +40,7 @@ import {
             min="1"
             [max]="pages()"
             [value]="page() + 1"
+            [style.width]="numberWidth()"
             [attr.aria-label]="'Go to page, 1 to ' + pages()"
             (keydown.enter)="go(pageInput.value, true)"
             (keydown.escape)="cancel($event)"
@@ -49,6 +50,7 @@ import {
           <button
             type="button"
             class="current"
+            [style.width]="numberWidth()"
             title="Go to page…"
             [attr.aria-label]="'Page ' + (page() + 1) + ' of ' + pages() + '. Go to page'"
             (click)="edit()"
@@ -102,10 +104,10 @@ import {
       color: var(--ink);
       font: inherit;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       text-align: center;
     }
     .current {
-      min-width: 1.5rem;
       cursor: text;
       &:hover {
         border-color: var(--divider);
@@ -117,8 +119,6 @@ import {
       }
     }
     .page-input {
-      width: 2.75rem;
-      margin-right: 0.25rem;
       border-color: var(--theme-primary);
       background: var(--theme-surface);
       outline: none;
@@ -226,6 +226,14 @@ export class Pager {
       injector: this.injector,
     });
   }
+
+  /**
+   * The page number and its box share one width, room for the last page's digits, so clicking
+   * the number doesn't move anything.
+   */
+  protected readonly numberWidth = computed(
+    () => `max(1.5rem, calc(${String(this.pages()).length}ch + 0.6rem + 2px))`,
+  );
 
   protected readonly pages = computed(() =>
     Math.max(Math.ceil(this.total() / Math.max(this.pageSize(), 1)), 1),
