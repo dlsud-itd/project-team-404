@@ -93,9 +93,7 @@ describe('AllTasks', () => {
 
   afterEach(() => {
     // A new task's form loads the statuses to pick its default; answer any still open.
-    http
-      .match((r) => r.url.includes('/api/statuses'))
-      .forEach((r) => !r.cancelled && r.flush([]));
+    http.match((r) => r.url.includes('/api/statuses')).forEach((r) => !r.cancelled && r.flush([]));
     http.verify();
     vi.useRealTimers();
     clearSettingsCache();

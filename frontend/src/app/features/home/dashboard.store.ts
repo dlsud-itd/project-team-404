@@ -128,8 +128,7 @@ export class DashboardStore {
   readonly tasksByDay = computed(() => {
     const days = new Map<string, Task[]>();
     for (const task of this.taskList()) {
-      const start =
-        task.due ?? task.scheduledDate ?? (task.isRecurring ? this.today() : null);
+      const start = task.due ?? task.scheduledDate ?? (task.isRecurring ? this.today() : null);
       // A one-off task placed by its start date keeps no due date, so it never reads as overdue.
       const due = task.due ?? (task.isRecurring ? start : null);
       if (start) days.set(start, [...(days.get(start) ?? []), { ...task, due }]);

@@ -307,10 +307,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         }
 
         <div class="calendar-block">
-          <app-mini-calendar
-            (dateSelected)="openDay($event)"
-            (addTask)="addTaskForDate($event)"
-          />
+          <app-mini-calendar (dateSelected)="openDay($event)" (addTask)="addTaskForDate($event)" />
         </div>
 
         <!-- Archive is pinned to the foot of the sidebar: always in view, however long the list. -->

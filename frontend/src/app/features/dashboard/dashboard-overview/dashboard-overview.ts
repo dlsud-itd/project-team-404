@@ -300,7 +300,8 @@ export class DashboardOverview implements OnInit {
   /** Archive takes the row out at once and puts it back on failure or Undo. */
   private archiveHooks(task: Task): ArchiveHooks {
     return {
-      apply: () => this.tasks.update((tasks) => tasks.filter((item) => item.taskId !== task.taskId)),
+      apply: () =>
+        this.tasks.update((tasks) => tasks.filter((item) => item.taskId !== task.taskId)),
       rollback: () =>
         this.tasks.update((tasks) =>
           tasks.some((item) => item.taskId === task.taskId) ? tasks : [...tasks, task],
