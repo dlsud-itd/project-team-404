@@ -63,7 +63,9 @@
                 <span>{{ label.name }}</span>
               </label>
             } @empty {
-              <p class="empty-labels">{{ search().trim() ? 'Label not found' : 'No labels yet' }}</p>
+              <p class="empty-labels">
+                {{ search().trim() ? 'Label not found' : 'No labels yet' }}
+              </p>
             }
           </div>
           @if (canCreate()) {
