@@ -1,88 +1,13 @@
-<div class="dashboard">
-  <app-top-bar />
-
-  <div class="viewport">
-    @switch (tab()) {
-      @case ('tasks') {
-        <section
-          id="panel-tasks"
-          class="panel solo"
-          role="tabpanel"
-          aria-labelledby="tab-tasks"
-          [attr.data-slide]="slideFrom()"
-        >
-          <app-tasks-page />
-        </section>
+<div class="layout" [class.collapsed]="sidebarState.collapsed()">
+  <app-navigation-sidebar />
+  <div class="content">
+    <app-top-bar />
+    <main class="viewport">
+      @if (section() === 'projects') {
+        <app-projects-page />
+      } @else {
+        <app-tasks-page />
       }
-      @case ('projects') {
-        <section
-          id="panel-projects"
-          class="panel"
-          role="tabpanel"
-          aria-labelledby="tab-projects"
-          [attr.data-slide]="slideFrom()"
-        >
-          <app-projects-page />
-        </section>
-      }
-      @default {
-        <div
-          id="panel-dashboard"
-          class="layout panel"
-          role="tabpanel"
-          aria-labelledby="tab-dashboard"
-          [attr.data-slide]="slideFrom()"
-        >
-          <aside class="sidebar" aria-label="Filters">
-            <app-project-list id="projects" />
-            <app-priority-list />
-            <app-mini-calendar (addTask)="composing.set(true)" />
-          </aside>
-
-          <main class="main">
-            @if (store.loading()) {
-              <p class="dashboard-status" role="status">Loading your dashboard…</p>
-            } @else if (store.error(); as message) {
-              <div class="dashboard-error" role="alert">
-                <p>Couldn't load your dashboard. {{ message }}</p>
-                <button type="button" class="retry" (click)="loadDashboard()">Try again</button>
-              </div>
-            } @else {
-              <div class="intro">
-                <div>
-                  <h1 class="greeting">{{ greeting() }}, {{ session.currentUser()?.username }}</h1>
-                  <p class="overdue-note">
-                    @switch (store.overdueCount()) {
-                      @case (0) {
-                        You're all caught up.
-                      }
-                      @case (1) {
-                        You have 1 overdue task.
-                      }
-                      @default {
-                        You have {{ store.overdueCount() }} overdue tasks.
-                      }
-                    }
-                  </p>
-                </div>
-                <dl class="stats">
-                  <div class="stat">
-                    <dd>{{ store.openTasks().length }}</dd>
-                    <dt>Open tasks</dt>
-                  </div>
-                  <div class="stat">
-                    <dd>{{ store.doneToday() }}</dd>
-                    <dt>Done today</dt>
-                  </div>
-                </dl>
-              </div>
-
-              <app-status-columns />
-              <app-all-tasks id="all-tasks" [(composing)]="composing" />
-            }
-          </main>
-        </div>
-      }
-    }
+    </main>
   </div>
 </div>

@@ -21,6 +21,7 @@ import type {
 } from '../../../../settings/types/settings.types';
 import { STATUS_CATEGORIES } from '../../../../settings/types/settings.types';
 import { StatusesService } from '../../../../settings/services/statuses.service';
+import { DatePicker } from '../../../task-scheduling/components/date-picker/date-picker';
 import { formatDate } from '../../../task-scheduling/utils/date-format.util';
 import type { Label } from '../../services/label.service';
 import type { DuePreset, TaskQuery } from '../../types/task-query.types';
@@ -32,6 +33,7 @@ export const DUE_OPTIONS: readonly { value: DuePreset | null; label: string }[] 
   { value: null, label: 'Any date' },
   { value: 'today', label: 'Today' },
   { value: 'next7', label: 'Next 7 days' },
+  { value: 'after-today', label: 'After today' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'none', label: 'No date' },
   { value: 'custom', label: 'Custom range…' },
@@ -50,6 +52,7 @@ const MAX_STATUS_FILTER_SELECTIONS = 50;
 @Component({
   selector: 'app-task-filter-bar',
   templateUrl: './filter-bar.html',
+  imports: [DatePicker],
   styleUrl: './filter-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -67,7 +70,7 @@ export class TaskFilterBar {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly statusesApi = inject(StatusesService);
-  private readonly dueFrom = viewChild<ElementRef<HTMLInputElement>>('dueFrom');
+  private readonly dueFrom = viewChild(DatePicker);
 
   protected readonly dueOptions = DUE_OPTIONS;
   protected readonly repeatOptions = REPEAT_OPTIONS;
@@ -218,14 +221,12 @@ export class TaskFilterBar {
     if (due === 'custom') {
       // The range fields sit under the chips; move straight to the first one.
       this.open.set(null);
-      afterNextRender(() => this.dueFrom()?.nativeElement.focus(), { injector: this.injector });
+      afterNextRender(() => this.dueFrom()?.focus(), { injector: this.injector });
     }
   }
 
-  protected setRange(bound: 'dueFrom' | 'dueTo', event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    this.changed.emit({ due: 'custom', [bound]: target.value || null });
+  protected setRange(bound: 'dueFrom' | 'dueTo', value: string): void {
+    this.changed.emit({ due: 'custom', [bound]: value || null });
   }
 
   protected setRecurring(recurring: boolean | null): void {

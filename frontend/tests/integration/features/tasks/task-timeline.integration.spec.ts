@@ -261,8 +261,19 @@ describe('Task timeline integration (Timeline view + API)', () => {
   async function openTimeline(query = ''): Promise<TestRequest> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks?view=timeline${query}`);
     await settle();
+    http
+      .match((r) => r.method === 'GET' && r.url === PROJECTS_API)
+      .forEach((r) => r.flush(r.request.params.get('isArchived') === 'true' ? [] : [CAPSTONE]));
     http.match(LABELS_API).forEach((req) => req.flush([]));
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
+    http
+      .match(
+        (req) =>
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
     await settle();
     return expectTimeline();
   }
@@ -283,7 +294,11 @@ describe('Task timeline integration (Timeline view + API)', () => {
   ): Promise<TestRequest> {
     await press(control);
     const req = expectTimeline();
-    expect(paramsOf(req)).toEqual({ ...window, projectId: `${CAPSTONE.id}` });
+    expect(paramsOf(req)).toEqual({
+      ...window,
+      projectId: `${CAPSTONE.id}`,
+      status: 'active',
+    });
     req.flush(timeline(window, bars));
     await settle();
     return req;
@@ -312,6 +327,17 @@ describe('Task timeline integration (Timeline view + API)', () => {
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API &&
+            r.params.get('status') === 'all' &&
+            !r.params.has('recurring'),
+        )
+        .forEach((req) => req.flush([]));
+      http
+        ?.match((r) => r.url === PROJECTS_API && r.method === 'GET')
+        .forEach((req) => req.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -324,7 +350,11 @@ describe('Task timeline integration (Timeline view + API)', () => {
       await startSignedIn();
       const req = await openTimeline();
 
-      expect(paramsOf(req)).toEqual({ ...WEEK, projectId: `${CAPSTONE.id}` });
+      expect(paramsOf(req)).toEqual({
+        ...WEEK,
+        projectId: `${CAPSTONE.id}`,
+        status: 'active',
+      });
       // A skeleton until the answer arrives.
       expect(el('.skeleton').getAttribute('aria-label')).toBe('Loading timeline');
       req.flush(timeline(WEEK, WEEK_BARS));
@@ -499,6 +529,7 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(paramsOf(withDone)).toEqual({
         ...WEEK,
         projectId: `${CAPSTONE.id}`,
+        status: 'active',
         includeCompleted: 'true',
       });
       const done = bar(57, 'Book room', '2026-11-17', '2026-11-17', { isDone: true });
@@ -519,6 +550,7 @@ describe('Task timeline integration (Timeline view + API)', () => {
         from: '2026-11-23',
         to: '2026-11-29',
         projectId: `${CAPSTONE.id}`,
+        status: 'active',
       });
       without.flush(timeline({ from: '2026-11-23', to: '2026-11-29' }, []));
       await settle();
@@ -662,7 +694,11 @@ describe('Task timeline integration (Timeline view + API)', () => {
       await press(el('.load-error .retry'));
       expect(text('.load-error .retry')).toBe('Retrying…');
       const retry = expectTimeline();
-      expect(paramsOf(retry)).toEqual({ ...WEEK, projectId: `${CAPSTONE.id}` });
+      expect(paramsOf(retry)).toEqual({
+        ...WEEK,
+        projectId: `${CAPSTONE.id}`,
+        status: 'active',
+      });
       retry.flush(timeline(WEEK, WEEK_BARS));
       await settle();
 

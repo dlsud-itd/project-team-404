@@ -21,10 +21,10 @@ import { environment } from '../../../../src/environments/environment';
 import { ToastService } from '../../../../src/app/shared/services/toast.service';
 
 /**
- * Settings > Labels and Settings > Priorities frontend integration tests (Sprint 5: FE-LPM rows).
+ * Labels and Priorities frontend integration tests (Sprint 5: FE-LPM rows).
  *
- * The app runs through its real /settings/labels and /settings/priorities routes behind authGuard
- * and the settings layout, and through the real task list and task form, with the real
+ * The app runs through its real /labels and /priorities routes behind authGuard and the app shell,
+ * and through the real task list and task form, with the real
  * LabelsService, PrioritiesService, PrioritiesStore, SettingsStore, TaskService, TasksStore and
  * authInterceptor. providePriorityLevels() and provideUserSettings() are registered as in
  * app.config.ts, so signing in loads the user's levels and settings. The user is signed in by
@@ -255,9 +255,18 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     return expectAuthorized(req, 'GET');
   }
 
+  function flushSidebarProjects(): void {
+    http
+      .match((request) => request.url === PROJECTS_API)
+      .forEach((request) =>
+        request.flush(request.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
+  }
+
   async function openLabels(active: ApiLabel[] = LABELS, archived: ApiLabel[] = []): Promise<void> {
-    await harness.navigateByUrl('/settings/labels');
+    await harness.navigateByUrl('/labels');
     await settle();
+    flushSidebarProjects();
     expectLabelList(false).flush(active);
     expectLabelList(true).flush(archived);
     await settle();
@@ -268,8 +277,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
   }
 
   async function openPriorities(levels: ApiPriority[] = PRIORITIES): Promise<void> {
-    await harness.navigateByUrl('/settings/priorities');
+    await harness.navigateByUrl('/priorities');
     await settle();
+    flushSidebarProjects();
     // The page asks again on open, for fresh task counts.
     answerPriorities(levels);
     await settle();
@@ -329,6 +339,21 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API &&
+            r.params.get('status') === 'all' &&
+            !r.params.has('recurring'),
+        )
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      http
+        ?.match((r) => r.url === PROJECTS_API && r.method === 'GET')
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -343,6 +368,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
 
       await harness.navigateByUrl('/settings');
       await settle();
+      flushSidebarProjects();
       http.expectOne(`${AUTH_API}/profile`).flush({
         id: USER.id,
         username: USER.username,
@@ -357,30 +383,29 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Profile',
         'Preferences',
         'Productivity',
-        'Labels',
-        'Priorities',
-        'Statuses',
       ]);
       expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
         '/settings/profile',
         '/settings/preferences',
         '/settings/config',
-        '/settings/labels',
-        '/settings/priorities',
-        '/settings/statuses',
       ]);
       expect(tabs[0].getAttribute('aria-current')).toBe('page');
       expect(el('app-profile-settings')).toBeTruthy();
+    });
+  });
 
-      await press(tabs[3]);
-      expect(router.url).toBe('/settings/labels');
-      expectLabelList(false).flush(LABELS);
-      expectLabelList(true).flush([]);
+  describe('Standalone management pages', () => {
+    it('opens Labels outside Settings and redirects its legacy Settings URL', async () => {
+      await startSignedIn();
+      await openLabels();
+
+      expect(router.url).toBe('/labels');
+      expect(el('app-settings-layout')).toBeNull();
+      expect(el('app-label-settings h1')?.textContent).toBe('Labels');
+
+      await harness.navigateByUrl('/settings/labels');
       await settle();
-      expect(all('nav[aria-label="Settings sections"] a')[3].getAttribute('aria-current')).toBe(
-        'page',
-      );
-      expect(el('app-label-settings h2').textContent).toBe('Labels');
+      expect(router.url).toBe('/labels');
     });
   });
 
@@ -703,6 +728,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     async function openList(tasks: ApiTask[]): Promise<void> {
       await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
       await settle();
+      flushSidebarProjects();
       http.expectOne(LABELS_API).flush(LABELS);
       http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
       expectTaskList().flush(tasks);
@@ -765,13 +791,13 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       http.match(LABELS_API).forEach((r) => r.flush(LABELS));
       await settle();
 
-      const picker = el<HTMLSelectElement>('#task-priority');
-      expect([...picker.options].map((o) => clean(o.textContent))).toEqual([
+      await press(el('#task-priority'));
+      expect(all('#task-priority-options .option').map((option) => clean(option.textContent))).toEqual([
         'Urgent',
         'Normal',
         'Someday',
       ]);
-      expect(clean(picker.selectedOptions[0]?.textContent)).toBe('Normal');
+      expect(clean(el('#task-priority-value').textContent)).toBe('Normal');
 
       type('#task-title', 'Plan sprint');
       await submit('app-task-form');
@@ -794,8 +820,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     it('shows Try again when the labels or priorities fail to load with 500', async () => {
       await startSignedIn();
 
-      await harness.navigateByUrl('/settings/labels');
+      await harness.navigateByUrl('/labels');
       await settle();
+      flushSidebarProjects();
       expectLabelList(false).flush({ error: 'Internal server error' }, status(500));
       dropArchivedLabelRequest();
       await settle();
@@ -813,8 +840,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       expect(el('app-label-settings [role="alert"]')).toBeNull();
       expect(rows('Labels')).toHaveLength(3);
 
-      await harness.navigateByUrl('/settings/priorities');
+      await harness.navigateByUrl('/priorities');
       await settle();
+      flushSidebarProjects();
       http.expectOne(PRIORITIES_API).flush({ error: 'Internal server error' }, status(500));
       await settle();
       // A failed refresh keeps the levels loaded at sign-in, still editable, without an alert.
@@ -840,8 +868,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       http.match(SETTINGS_API).forEach((req) => req.flush(SETTINGS));
       await settle();
 
-      await harness.navigateByUrl('/settings/priorities');
+      await harness.navigateByUrl('/priorities');
       await settle();
+      flushSidebarProjects();
       http.expectOne(PRIORITIES_API).flush({ error: 'Internal server error' }, status(500));
       await settle();
 
@@ -866,8 +895,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     it('sends the user to /login when a request returns 401', async () => {
       await startSignedIn();
 
-      await harness.navigateByUrl('/settings/labels');
+      await harness.navigateByUrl('/labels');
       await settle();
+      flushSidebarProjects();
       expectLabelList(false).flush({ error: 'Unauthorized' }, status(401, 'Unauthorized'));
       dropArchivedLabelRequest();
       await settle();

@@ -45,9 +45,10 @@ describe('CurrentUpcomingTasks', () => {
       n.textContent?.trim(),
     );
 
-  function create(days?: number): void {
+  function create(days?: number, mode?: 'today' | 'upcoming'): void {
     fixture = TestBed.createComponent(CurrentUpcomingTasks);
     if (days !== undefined) fixture.componentRef.setInput('days', days);
+    if (mode !== undefined) fixture.componentRef.setInput('mode', mode);
     fixture.detectChanges();
   }
 
@@ -121,6 +122,30 @@ describe('CurrentUpcomingTasks', () => {
   it('asks for the bound number of days', () => {
     create(14);
     respond([], `${URL}?days=14`);
+  });
+
+  it('shows only today and links to the due-today filter in Today mode', () => {
+    limitTo(1);
+    create(1, 'today');
+    respond([task(1, '2026-11-06'), task(4, '2026-11-06'), task(2, '2026-11-07')], `${URL}?days=1`);
+
+    expect(el().querySelector('#current-upcoming-heading')?.textContent?.trim()).toBe('Today');
+    expect(el().querySelectorAll('.task')).toHaveLength(1);
+    const viewAll = el().querySelector<HTMLAnchorElement>('a.view-all')!;
+    expect(viewAll.getAttribute('href')).toBe('/home?tab=today&due=today');
+    expect(viewAll.getAttribute('aria-label')).toBe('View all 2 tasks due today');
+  });
+
+  it('excludes today and links to the future-date filter in Upcoming mode', () => {
+    limitTo(1);
+    create(undefined, 'upcoming');
+    respond([task(1, '2026-11-06'), task(2, '2026-11-07'), task(3, '2026-11-09')]);
+
+    expect(el().querySelector('#current-upcoming-heading')?.textContent?.trim()).toBe('Upcoming');
+    expect(el().querySelectorAll('.task')).toHaveLength(1);
+    const viewAll = el().querySelector<HTMLAnchorElement>('a.view-all')!;
+    expect(viewAll.getAttribute('href')).toBe('/home?tab=upcoming&due=after-today');
+    expect(viewAll.getAttribute('aria-label')).toBe('View all 2 upcoming tasks');
   });
 
   it('shows an error with a retry that loads again', () => {

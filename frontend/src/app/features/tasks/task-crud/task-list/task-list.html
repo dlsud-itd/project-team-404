@@ -100,17 +100,17 @@
       @if (firstLoad()) {
         <p class="status" role="status">Loading tasks…</p>
       } @else if (store.loaded()) {
-        @if (store.tasks().length) {
+        @if (store.open().length) {
           @if (view() === 'table') {
             <app-table-view
-              [tasks]="store.tasks()"
+              [tasks]="store.open()"
               [sort]="query.query()"
               (sortChange)="changeQuery($event)"
             />
           } @else {
             <app-list-view
               [open]="store.open()"
-              [completed]="store.completed()"
+              [completed]="[]"
               [canReorder]="canReorder()"
               [reorderBlocked]="reorderBlocked()"
               [announcement]="announcement()"

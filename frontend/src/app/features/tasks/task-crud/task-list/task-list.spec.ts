@@ -45,7 +45,7 @@ const STATUSES = [
 /** Projects as the API sends them: `id` instead of `projectId`. */
 const asApi = ({ projectId, ...rest }: Project): ApiProject => ({ id: projectId, ...rest });
 const POSITION_ORDER = 'orderBy=position&orderDirection=asc';
-const LIST_URL = `${TASKS_URL}?projectId=10&status=all&pageSize=100&${POSITION_ORDER}`;
+const LIST_URL = `${TASKS_URL}?projectId=10&status=active&pageSize=100&${POSITION_ORDER}`;
 
 const CAPSTONE: Project = {
   projectId: 10,
@@ -102,7 +102,15 @@ describe('TaskList', () => {
   ): Promise<void> {
     await harness.navigateByUrl(url);
     await harness.fixture.whenStable();
+    http
+      .match((req) => req.url.startsWith(PROJECTS_URL) && req.params.has('isArchived'))
+      .forEach((req) => req.flush([]));
     http.match(LABELS_URL).forEach((req) => req.flush(labels));
+    http
+      .match(
+        (req) => req.url === TASKS_URL && req.params.get('status') === 'all',
+      )
+      .forEach((req) => req.flush([]));
   }
 
   function loadWith(tasks: Task[], project: Project | null = CAPSTONE): void {
@@ -151,7 +159,7 @@ describe('TaskList', () => {
    * paged detail requests (`page=`) keep their own order, so they don't.
    */
   const listUrl = (params = '') =>
-    `${TASKS_URL}?projectId=10&status=all&pageSize=100${params ? `&${params}` : ''}${
+    `${TASKS_URL}?projectId=10&status=active&pageSize=100${params ? `&${params}` : ''}${
       params.includes('orderBy=') || params.includes('page=') ? '' : `&${POSITION_ORDER}`
     }`;
 
@@ -185,6 +193,9 @@ describe('TaskList', () => {
 
   afterEach(() => {
     flushAccess();
+    http
+      ?.match((req) => req.url === TASKS_URL && req.params.get('status') === 'all')
+      .forEach((req) => req.flush([]));
     http.verify();
   });
 
@@ -204,15 +215,15 @@ describe('TaskList', () => {
     expect(text('h1')).toBe('Capstone');
     expect(text('.subtitle')).toBe('Final requirements');
     expect(el('app-created-updated-timestamps')).not.toBeNull();
-    expect(el('a[routerLink="/settings/labels"]')).toBeNull();
+    expect(el('a[routerLink="/labels"]')).toBeNull();
   });
 
-  it('lists open tasks in the project order the server sends, with completed tasks in their own section', async () => {
+  it('lists open tasks in server order and keeps completed tasks off the project page', async () => {
     await open();
     loadWith([OUTLINE, PROPOSAL, CHAPTER]);
 
     expect(titles('[aria-labelledby="open-heading"]')).toEqual(['Outline', 'Write chapter 1']);
-    expect(titles('[aria-labelledby="completed-heading"]')).toEqual(['Proposal']);
+    expect(titles('[aria-labelledby="completed-heading"]')).toEqual([]);
     expect(text('#open-heading')).toBe('To do · 2');
   });
 
@@ -285,9 +296,7 @@ describe('TaskList', () => {
   it('offers to clear the filters when nothing matches them', async () => {
     await open('/projects/10/tasks?status=completed');
     http.expectOne(`${PROJECTS_URL}/10`).flush(asApi(CAPSTONE));
-    http
-      .expectOne(`${TASKS_URL}?projectId=10&status=completed&pageSize=100&${POSITION_ORDER}`)
-      .flush([]);
+    http.expectOne(LIST_URL).flush([]);
     harness.detectChanges();
 
     expect(text('.empty-title')).toBe('No tasks match these filters.');
@@ -328,9 +337,7 @@ describe('TaskList', () => {
     async function openPopup(selector = '.title-row button.new'): Promise<void> {
       el<HTMLButtonElement>(selector)!.click();
       harness.detectChanges();
-      // The form's project picker loads the projects.
-      http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush([asApi(CAPSTONE)]);
-      http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
+      // The shell sidebar has already populated the project store.
       http.expectOne(LABELS_URL).flush([]);
       await harness.fixture.whenStable();
       harness.detectChanges();
@@ -382,7 +389,7 @@ describe('TaskList', () => {
       await harness.fixture.whenStable();
       http.expectOne(`${PROJECTS_URL}/11`).flush(asApi(GYM));
       http
-        .expectOne(`${TASKS_URL}?projectId=11&status=all&pageSize=100&${POSITION_ORDER}`)
+        .expectOne(`${TASKS_URL}?projectId=11&status=active&pageSize=100&${POSITION_ORDER}`)
         .flush([asApiTask({ ...OUTLINE, projectId: 11 })]);
       harness.detectChanges();
 
@@ -399,8 +406,6 @@ describe('TaskList', () => {
 
     el<HTMLButtonElement>('.empty button.new')!.click();
     harness.detectChanges();
-    http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush([asApi(CAPSTONE)]);
-    http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
     http.expectOne(LABELS_URL).flush([]);
 
     expect(el('[role="dialog"]')).toBeTruthy();
@@ -427,7 +432,9 @@ describe('TaskList', () => {
     http
       .expectOne(`${PROJECTS_URL}/99`)
       .flush({ error: 'Project not found' }, { status: 404, statusText: 'Not Found' });
-    http.expectOne(`${TASKS_URL}?projectId=99&status=all&pageSize=100&${POSITION_ORDER}`).flush([]);
+    http
+      .expectOne(`${TASKS_URL}?projectId=99&status=active&pageSize=100&${POSITION_ORDER}`)
+      .flush([]);
     harness.detectChanges();
 
     expect(text('.message p')).toBe('Project not found.');
@@ -500,7 +507,7 @@ describe('TaskList', () => {
       expect(el('app-sort-menu')).toBeNull();
       expect(el('app-task-filter-bar')).not.toBeNull();
       // The board loads itself with the same filters; the list is not asked again.
-      http.expectOne(`${BOARD_URL}?projectId=10&recurring=true`).flush({
+      http.expectOne(`${BOARD_URL}?projectId=10&status=active&recurring=true`).flush({
         projectId: 10,
         columns: { todo: [], inProgress: [], done: [] },
         counts: { todo: 0, inProgress: 0, done: 0 },
@@ -513,7 +520,7 @@ describe('TaskList', () => {
     it('opens on the board from a link', async () => {
       await open('/projects/10/tasks?view=board');
       http.expectOne(`${PROJECTS_URL}/10`).flush(asApi(CAPSTONE));
-      http.expectOne(`${BOARD_URL}?projectId=10`).flush({
+      http.expectOne(`${BOARD_URL}?projectId=10&status=active`).flush({
         projectId: 10,
         columns: {
           todo: [
@@ -649,9 +656,7 @@ describe('TaskList', () => {
     it('shows the same empty state as the list', async () => {
       await open('/projects/10/tasks?view=table&status=completed');
       http.expectOne(`${PROJECTS_URL}/10`).flush(asApi(CAPSTONE));
-      http
-        .expectOne(`${TASKS_URL}?projectId=10&status=completed&pageSize=100&${POSITION_ORDER}`)
-        .flush([]);
+      http.expectOne(LIST_URL).flush([]);
       harness.detectChanges();
 
       expect(el('app-table-view')).toBeNull();

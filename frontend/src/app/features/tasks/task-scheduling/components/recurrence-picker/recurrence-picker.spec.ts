@@ -287,10 +287,15 @@ describe('RecurrencePicker', () => {
 
       expect(ends.value).toBe('date');
       const input = page.querySelector<HTMLInputElement>('#task-recurrence-end-date')!;
-      expect(input.min).toBe('2026-11-05');
-
-      input.value = '2026-12-31';
-      input.dispatchEvent(new Event('input'));
+      const picker = input.closest('app-date-picker')!;
+      input.click();
+      fixture.detectChanges();
+      expect(picker.querySelector<HTMLButtonElement>('[data-date="2026-11-04"]')!.disabled).toBe(
+        true,
+      );
+      picker.querySelector<HTMLButtonElement>('button[aria-label="Next month"]')!.click();
+      fixture.detectChanges();
+      picker.querySelector<HTMLButtonElement>('[data-date="2026-12-31"]')!.click();
       fixture.detectChanges();
 
       expect(endDate.value).toBe('2026-12-31');

@@ -1,5 +1,5 @@
 /** The quick due-date choices in the filter bar; 'custom' uses dueFrom and dueTo. */
-export type DuePreset = 'today' | 'next7' | 'overdue' | 'none' | 'custom';
+export type DuePreset = 'today' | 'next7' | 'after-today' | 'overdue' | 'none' | 'custom';
 
 export type TaskStatusFilter = 'all' | 'active' | 'completed';
 

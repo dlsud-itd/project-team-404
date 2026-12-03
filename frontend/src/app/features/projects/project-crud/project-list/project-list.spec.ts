@@ -91,6 +91,7 @@ describe('ProjectList', () => {
     loadWith([INBOX]);
 
     expect(el('[role="status"]')).toBeNull();
+    expect(text('.description')).toContain('Organize related tasks into projects');
   });
 
   it('shows the fallback Inbox as the Default project, then Favorites and My projects', () => {
@@ -222,7 +223,6 @@ describe('ProjectList', () => {
       loadWith([INBOX, CAPSTONE, NOTES]);
 
       expect(el('nav.tabs')).toBeNull();
-      expect(page.textContent).not.toContain('Organize');
       expect(el('button[aria-label^="Delete"]')).toBeNull();
     });
 

@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
   type OnInit,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -38,7 +40,6 @@ import { TaskStreaksService } from '../../task-streaks/services/task-streaks.ser
 import { mapTaskError } from '../mappers/task-error.mapper';
 import { TaskService } from '../services/task.service';
 import { taskTitleValidator } from '../validators/task-title.validator';
-import { LabelService, type Label } from '../../task-organization/services/label.service';
 import { ArchiveAction } from '../../../archive/components/archive-action/archive-action';
 import { ConfirmDialog } from '../../../archive/components/confirm-dialog/confirm-dialog';
 import { CreatedUpdatedTimestamps } from '../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
@@ -47,6 +48,11 @@ import {
   ArchiveUndoService,
 } from '../../../archive/services/archive-undo.service';
 import { StatusesService } from '../../../settings/services/statuses.service';
+import {
+  ChoiceMenu,
+  type ChoiceOption,
+} from '../../task-organization/components/choice-menu/choice-menu';
+import { LabelService, type Label } from '../../task-organization/services/label.service';
 import {
   STATUS_CATEGORIES,
   type StatusCategory,
@@ -69,6 +75,7 @@ function dateKey(date: Date): string {
     RouterLink,
     DatePicker,
     RecurrencePicker,
+    ChoiceMenu,
     StreakDetail,
     ArchiveAction,
     ConfirmDialog,
@@ -78,7 +85,8 @@ function dateKey(date: Date): string {
   styleUrl: './task-form.scss',
   host: {
     '[class.in-dialog]': 'dialog',
-    '(document:keydown.escape)': 'dialog && pendingStreakLoss() === null && cancel()',
+    '(document:keydown.escape)': 'handleEscape()',
+    '(document:click)': 'closeLabelPickerIfOutside($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -104,6 +112,7 @@ export class TaskForm implements OnInit {
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly streaks = inject(TaskStreaksService);
+  private readonly labelPickerWrap = viewChild<ElementRef<HTMLElement>>('labelPickerWrap');
 
   /** What the new-task popup asked for; null on the edit page. */
   private readonly popup = this.tasksStore.creating();
@@ -129,6 +138,22 @@ export class TaskForm implements OnInit {
     }
     return options;
   });
+  protected readonly projectChoices = computed<ChoiceOption[]>(() =>
+    this.projectOptions().map((project) => ({
+      value: String(project.projectId),
+      label: project.name,
+    })),
+  );
+  protected readonly statusChoices = computed<ChoiceOption[]>(() => [
+    { value: '', label: 'Use default status' },
+    ...this.statusCategories.flatMap((category) =>
+      this.statusesForCategory(category.value).map((status) => ({
+        value: String(status.id),
+        label: status.name,
+        group: category.label,
+      })),
+    ),
+  ]);
 
   /** The task being edited, as last saved. */
   protected readonly task = computed(() =>
@@ -144,6 +169,12 @@ export class TaskForm implements OnInit {
       (label) => label.isArchived && !active.has(label.labelId),
     );
   });
+  protected readonly priorityChoices = computed<ChoiceOption[]>(() =>
+    this.priorities().map((priority) => ({
+      value: String(priority.priorityId),
+      label: priority.label,
+    })),
+  );
   protected readonly restoring = signal(false);
 
   /** Archiving from the form closes it; the Undo toast brings the task back. */
@@ -174,6 +205,21 @@ export class TaskForm implements OnInit {
   protected readonly serverErrors = signal<Partial<Record<TaskField, string>>>({});
   protected readonly labels = signal<Label[]>([]);
   protected readonly labelsError = signal<string | null>(null);
+  protected readonly labelPickerOpen = signal(false);
+  protected readonly labelSearch = signal('');
+  protected readonly labelCreateError = signal<string | null>(null);
+  protected readonly creatingLabel = signal(false);
+  protected readonly filteredLabels = computed(() => {
+    const query = this.labelSearch().trim().toLocaleLowerCase();
+    return this.labels().filter((label) => label.name.toLocaleLowerCase().includes(query));
+  });
+  protected readonly canCreateLabel = computed(() => {
+    const name = this.labelSearch().trim();
+    return (
+      name.length > 0 &&
+      !this.labels().some((label) => label.name.toLocaleLowerCase() === name.toLocaleLowerCase())
+    );
+  });
   protected readonly statusCategories = STATUS_CATEGORIES;
   protected readonly statuses = signal<StatusSetting[]>([]);
   protected readonly statusesError = signal<string | null>(null);
@@ -295,7 +341,8 @@ export class TaskForm implements OnInit {
     return this.statuses().filter((status) => status.category === category);
   }
 
-  private loadLabels(): void {
+  protected loadLabels(): void {
+    this.labelsError.set(null);
     this.labelsApi
       .list()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -466,10 +513,115 @@ export class TaskForm implements OnInit {
     if (this.archived()) return;
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
+    this.setLabelSelected(labelId, target.checked);
+  }
+
+  protected selectedLabels(): Label[] {
     const selected = new Set(this.form.controls.labelIds.value);
-    if (target.checked) selected.add(labelId);
+    return this.labels().filter((label) => selected.has(label.labelId));
+  }
+
+  protected isLabelSelected(labelId: number): boolean {
+    return this.form.controls.labelIds.value.includes(labelId);
+  }
+
+  protected removeLabel(labelId: number): void {
+    this.setLabelSelected(labelId, false);
+  }
+
+  protected searchLabels(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    this.labelSearch.set(target.value);
+    this.labelCreateError.set(null);
+  }
+
+  protected toggleLabelPicker(): void {
+    const opening = !this.labelPickerOpen();
+    this.labelPickerOpen.set(opening);
+    this.labelCreateError.set(null);
+    if (!opening) this.labelSearch.set('');
+  }
+
+  protected createLabel(): void {
+    const name = this.labelSearch().trim();
+    if (!name || !this.canCreateLabel() || this.creatingLabel()) return;
+    this.creatingLabel.set(true);
+    this.labelCreateError.set(null);
+    this.labelsApi
+      .create({ name, color: null })
+      .pipe(
+        finalize(() => this.creatingLabel.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (label) => {
+          this.labels.update((labels) =>
+            labels.some((existing) => existing.labelId === label.labelId)
+              ? labels
+              : [...labels, label],
+          );
+          this.setLabelSelected(label.labelId, true);
+          this.labelSearch.set('');
+        },
+        error: () => this.labelCreateError.set('Could not create label. Please try again.'),
+      });
+  }
+
+  protected setPriority(value: string): void {
+    const priorityId = Number(value);
+    if (!this.priorities().some((priority) => priority.priorityId === priorityId)) return;
+    this.form.controls.priorityId.setValue(priorityId);
+    this.form.controls.priorityId.markAsDirty();
+    this.clearServerError('priorityId');
+  }
+
+  protected setProject(value: string): void {
+    const projectId = Number(value);
+    if (!this.projectOptions().some((project) => project.projectId === projectId)) return;
+    this.form.controls.projectId.setValue(projectId);
+    this.form.controls.projectId.markAsDirty();
+    this.clearServerError('projectId');
+  }
+
+  protected setStatus(value: string): void {
+    if (!value) {
+      this.form.controls.statusId.setValue(null);
+    } else {
+      const statusId = Number(value);
+      if (!this.statuses().some((status) => status.id === statusId)) return;
+      this.form.controls.statusId.setValue(statusId);
+    }
+    this.form.controls.statusId.markAsDirty();
+    this.clearServerError('statusId');
+  }
+
+  protected handleEscape(): void {
+    if (this.labelPickerOpen()) {
+      this.labelPickerOpen.set(false);
+      this.labelSearch.set('');
+    } else if (this.dialog && this.pendingStreakLoss() === null) {
+      this.cancel();
+    }
+  }
+
+  protected closeLabelPickerIfOutside(event: Event): void {
+    if (!this.labelPickerOpen()) return;
+    const wrap = this.labelPickerWrap()?.nativeElement;
+    const target = event.target;
+    if (wrap && target instanceof Node && !wrap.contains(target)) {
+      this.labelPickerOpen.set(false);
+      this.labelSearch.set('');
+    }
+  }
+
+  private setLabelSelected(labelId: number, checked: boolean): void {
+    if (this.archived() || this.submitting()) return;
+    const selected = new Set(this.form.controls.labelIds.value);
+    if (checked) selected.add(labelId);
     else selected.delete(labelId);
     this.form.controls.labelIds.setValue([...selected]);
+    this.form.controls.labelIds.markAsDirty();
   }
 
   /** Message for a field, or null. Length and schedule errors show at once; required after leaving. */

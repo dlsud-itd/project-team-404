@@ -131,21 +131,18 @@
           </label>
         }
         @if (ends().value === 'date') {
-          <input
-            id="task-recurrence-end-date"
-            class="end-date"
-            type="date"
-            aria-label="Repeat until"
-            [formControl]="endDate()"
+          <app-date-picker
+            fieldId="task-recurrence-end-date"
+            label="Repeat until"
+            [control]="endDate()"
             [min]="startDate() || null"
-            [attr.aria-invalid]="!!endDateError()"
-            (input)="edited.emit()"
+            [disabled]="disabled()"
+            [required]="true"
+            [error]="endDateError()"
+            (edited)="edited.emit()"
           />
         }
       </div>
-      <p id="task-recurrence-end-date-status" class="field-message" aria-live="polite">
-        {{ endDateError() }}
-      </p>
     </fieldset>
   }
 

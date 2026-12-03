@@ -27,7 +27,34 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
       },
-      { path: 'dashboard', pathMatch: 'full', redirectTo: 'streak' },
+      {
+        path: 'dashboard',
+        title: 'Dashboard · HabitFlow',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard-overview/dashboard-overview').then(
+            (m) => m.DashboardOverview,
+          ),
+      },
+      {
+        path: 'priorities',
+        title: 'Priorities · HabitFlow',
+        loadComponent: () =>
+          import('./features/settings/priorities/priority-settings').then(
+            (m) => m.PrioritySettings,
+          ),
+      },
+      {
+        path: 'labels',
+        title: 'Labels · HabitFlow',
+        loadComponent: () =>
+          import('./features/settings/labels/label-settings').then((m) => m.LabelSettings),
+      },
+      {
+        path: 'statuses',
+        title: 'Statuses · HabitFlow',
+        loadComponent: () =>
+          import('./features/settings/statuses/status-settings').then((m) => m.StatusSettings),
+      },
       {
         // Before 'projects' so the projects routes don't claim these URLs.
         path: 'projects/:projectId/tasks',
@@ -40,14 +67,15 @@ export const routes: Routes = [
       },
       {
         path: 'archive',
-        loadChildren: () => import('./features/archive/archive.routes').then((m) => m.ARCHIVE_ROUTES),
+        loadChildren: () =>
+          import('./features/archive/archive.routes').then((m) => m.ARCHIVE_ROUTES),
       },
       {
         path: 'search',
         loadChildren: () => import('./features/search/search.routes').then((m) => m.SEARCH_ROUTES),
       },
       {
-        // Profile, Preferences, Config, Labels and Priorities tabs; /settings/profile is unchanged.
+        // Profile, Preferences, and Productivity tabs; /settings/profile is unchanged.
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),

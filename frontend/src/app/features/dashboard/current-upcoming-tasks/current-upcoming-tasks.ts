@@ -24,6 +24,7 @@ import { TaskGroup } from './components/task-group/task-group';
 import { groupByDay, limitGroups } from './utils/group-by-day.util';
 
 type LoadState = 'loading' | 'ready' | 'error';
+type TaskWindow = 'all' | 'today' | 'upcoming';
 
 /** Open tasks due today, tomorrow and later this week, on the dashboard. */
 @Component({
@@ -36,6 +37,8 @@ type LoadState = 'loading' | 'ready' | 'error';
 export class CurrentUpcomingTasks implements OnInit {
   /** How many days after today to include. */
   readonly days = input(DEFAULT_UPCOMING_DAYS);
+  /** The dashboard can show today and future tasks in separate widgets. */
+  readonly mode = input<TaskWindow>('all');
 
   private readonly dashboard = inject(DashboardService);
   private readonly session = inject(SessionService);
@@ -58,16 +61,56 @@ export class CurrentUpcomingTasks implements OnInit {
       userTimeZone(this.session.currentUser()?.timezone),
     ),
   );
-  private readonly allGroups = computed(() => groupByDay(this.tasks(), this.today()));
+  private readonly selectedGroups = computed(() => {
+    const groups = groupByDay(this.tasks(), this.today());
+    switch (this.mode()) {
+      case 'today':
+        return groups.filter((group) => group.key === 'today');
+      case 'upcoming':
+        return groups.filter((group) => group.key !== 'today');
+      default:
+        return groups;
+    }
+  });
   /** The groups capped at the user's "tasks per dashboard widget" setting. */
   protected readonly groups = computed(() =>
-    limitGroups(this.allGroups(), this.settings.taskLimit()),
+    limitGroups(this.selectedGroups(), this.settings.taskLimit()),
   );
   protected readonly shown = computed(() => countTasks(this.groups()));
   /** All tasks in the window: the server's total, less any it sent that fall outside the groups. */
   protected readonly total = computed(() => {
-    const grouped = countTasks(this.allGroups());
+    const grouped = countTasks(this.selectedGroups());
     return Math.max(grouped, this.serverTotal() - (this.tasks().length - grouped));
+  });
+  protected readonly heading = computed(() => {
+    switch (this.mode()) {
+      case 'today':
+        return 'Today';
+      case 'upcoming':
+        return 'Upcoming';
+      default:
+        return 'Current & Upcoming';
+    }
+  });
+  protected readonly viewAllQuery = computed(() => {
+    switch (this.mode()) {
+      case 'today':
+        return { tab: 'today', due: 'today' };
+      case 'upcoming':
+        return { tab: 'upcoming', due: 'after-today' };
+      default:
+        return { tab: 'tasks' };
+    }
+  });
+  protected readonly viewAllNoun = computed(() => {
+    switch (this.mode()) {
+      case 'today':
+        return 'tasks due today';
+      case 'upcoming':
+        return 'upcoming tasks';
+      default:
+        return 'current and upcoming tasks';
+    }
   });
 
   ngOnInit(): void {

@@ -105,6 +105,7 @@ const CAPSTONE = {
   sortOrder: 1,
   ...STAMPS,
 };
+const INBOX = { ...CAPSTONE, id: 1, name: 'Inbox', color: null, isInbox: true, sortOrder: 0 };
 const THESIS = { ...CAPSTONE, id: 11, name: 'Thesis', sortOrder: 2 };
 
 /** A task as toTaskModel sends it. */
@@ -148,12 +149,12 @@ const SLIDES = apiTask(32, 'Make slides', LOW, { dueDate: '2030-01-10' });
 const NOTES = apiTask(33, 'Read notes', MEDIUM);
 const PROPOSAL = apiTask(34, 'Send proposal', MEDIUM, { isDone: true, doneAt: NOW });
 const TASKS = [REPORT, SLIDES, NOTES, PROPOSAL];
-const TITLES = ['Write report', 'Make slides', 'Read notes', 'Send proposal'];
+const TITLES = ['Write report', 'Make slides', 'Read notes'];
 
 /** What TaskService sends for the project with no filter or sort: the project's own order. */
 const BASE_PARAMS = {
   projectId: `${CAPSTONE.id}`,
-  status: 'all',
+  status: 'active',
   pageSize: '100',
   orderBy: 'position',
   orderDirection: 'asc',
@@ -220,6 +221,23 @@ describe('Task views integration (List & Table views + API)', () => {
     });
   }
 
+  function answerSidebarRequests(): void {
+    http
+      .match((req) => req.url === PROJECTS_API)
+      .forEach((req) =>
+        req.flush(req.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
+    http
+      .match(
+        (req) =>
+          req.method === 'GET' &&
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
+  }
+
   /** Signs in the way a page load does: a stored token that GET /api/auth/me accepts. */
   async function startSignedIn(): Promise<void> {
     localStorage.setItem(TOKEN_STORAGE_KEY, TOKEN);
@@ -237,6 +255,7 @@ describe('Task views integration (List & Table views + API)', () => {
   async function reload(url: string): Promise<void> {
     // Opening a project stamps it for the dashboard's "Recently accessed" sort.
     http.match((r) => r.url.endsWith('/access'));
+    answerSidebarRequests();
     http.verify();
     TestBed.resetTestingModule();
     configure();
@@ -257,8 +276,22 @@ describe('Task views integration (List & Table views + API)', () => {
 
   /** Answers the labels and project requests the page sends when it opens a project. */
   function answerProject(project = CAPSTONE): void {
+    http
+      .match((req) => req.method === 'GET' && req.url === PROJECTS_API)
+      .forEach((req) =>
+        req.flush(req.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
     http.match(LABELS_API).forEach((req) => req.flush([PLANNING]));
     http.expectOne(`${PROJECTS_API}/${project.id}`).flush(project);
+    http
+      .match(
+        (req) =>
+          req.method === 'GET' &&
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
   }
 
   /** Opens a task-page URL and returns its GET /api/tasks, not yet answered. */
@@ -314,6 +347,7 @@ describe('Task views integration (List & Table views + API)', () => {
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      if (http) answerSidebarRequests();
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -322,7 +356,7 @@ describe('Task views integration (List & Table views + API)', () => {
 
   // Case 1 — FE-LTV-01, FE-LTV-02
   describe('Switching views', () => {
-    it('opens on the List in position order, with open tasks before completed ones', async () => {
+    it('opens on the List in position order without completed tasks', async () => {
       await startSignedIn();
       const req = await openWith();
 
@@ -335,11 +369,7 @@ describe('Task views integration (List & Table views + API)', () => {
           clean(t.textContent),
         ),
       ).toEqual(['Write report', 'Make slides', 'Read notes']);
-      expect(
-        all('[aria-labelledby="completed-heading"] app-task-item .title').map((t) =>
-          clean(t.textContent),
-        ),
-      ).toEqual(['Send proposal']);
+      expect(all('[aria-labelledby="completed-heading"] app-task-item .title')).toEqual([]);
     });
 
     it('switches to Table with ?view=table and the same tasks, without asking the server again', async () => {
@@ -354,12 +384,16 @@ describe('Task views integration (List & Table views + API)', () => {
       // The same tasks, in the order the server sent them.
       expect(tableTitles()).toEqual(TITLES);
       // List and table share one load, so no new GET /api/tasks (http.verify() checks it).
-      http.expectNone((r) => r.method === 'GET' && r.url === TASKS_API);
+      http.expectNone(
+        (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
+      );
 
       await press(viewLink('List'));
       expect(urlParams()).toEqual({ view: 'list' });
       expect(listTitles()).toEqual(TITLES);
-      http.expectNone((r) => r.method === 'GET' && r.url === TASKS_API);
+      http.expectNone(
+        (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
+      );
     });
 
     it('shows title, project, priority, labels, due date and status in the table', async () => {
@@ -378,11 +412,11 @@ describe('Task views integration (List & Table views + API)', () => {
         'Status',
       ]);
       expect(column('title')).toEqual(TITLES);
-      expect(column('project')).toEqual(['Capstone', 'Capstone', 'Capstone', 'Capstone']);
-      expect(column('priority')).toEqual(['High', 'Low', 'Medium', 'Medium']);
-      expect(column('labels')).toEqual(['Planning', '—', '—', '—']);
-      expect(column('due')).toEqual(['Jan 15, 2030', 'Jan 10, 2030', '—', '—']);
-      expect(column('status')).toEqual(['To do', 'To do', 'To do', 'Done']);
+      expect(column('project')).toEqual(['Capstone', 'Capstone', 'Capstone']);
+      expect(column('priority')).toEqual(['High', 'Low', 'Medium']);
+      expect(column('labels')).toEqual(['Planning', '—', '—']);
+      expect(column('due')).toEqual(['Jan 15, 2030', 'Jan 10, 2030', '—']);
+      expect(column('status')).toEqual(['To do', 'To do', 'To do']);
     });
   });
 
@@ -501,7 +535,9 @@ describe('Task views integration (List & Table views + API)', () => {
       expect(urlParams()).toEqual({ priorities: 'high,low', orderBy: 'dueDate', view: 'list' });
       expect(listTitles()).toEqual(['Make slides', 'Write report']);
       expect(chips()).toContain('Priority: High, Low');
-      http.expectNone((r) => r.method === 'GET' && r.url === TASKS_API);
+      http.expectNone(
+        (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
+      );
     });
 
     it('keeps the filter and the table after a reload', async () => {
@@ -533,24 +569,14 @@ describe('Task views integration (List & Table views + API)', () => {
       expect(headerButton('title').getAttribute('aria-label')).toBe('Sort by Title, ascending');
 
       const cases: [string, string, ApiTask[], string[]][] = [
-        [
-          'title',
-          'title',
-          [SLIDES, NOTES, PROPOSAL, REPORT],
-          ['Make slides', 'Read notes', 'Send proposal', 'Write report'],
-        ],
+        ['title', 'title', [SLIDES, NOTES, REPORT], ['Make slides', 'Read notes', 'Write report']],
         [
           'priority',
           'priority',
-          [REPORT, NOTES, PROPOSAL, SLIDES],
-          ['Write report', 'Read notes', 'Send proposal', 'Make slides'],
+          [REPORT, NOTES, SLIDES],
+          ['Write report', 'Read notes', 'Make slides'],
         ],
-        [
-          'due',
-          'dueDate',
-          [SLIDES, REPORT, NOTES, PROPOSAL],
-          ['Make slides', 'Write report', 'Read notes', 'Send proposal'],
-        ],
+        ['due', 'dueDate', [SLIDES, REPORT, NOTES], ['Make slides', 'Write report', 'Read notes']],
       ];
       for (const [key, orderBy, ascending, ascendingTitles] of cases) {
         const asc = await clickHeader(key);
@@ -628,25 +654,22 @@ describe('Task views integration (List & Table views + API)', () => {
       tablePut.flush({ id: NOTES.id, isDone: true, doneAt: NOW, position: NOTES.position });
       await settle();
 
-      expect(column('status')).toEqual(['To do', 'To do', 'Done', 'Done']);
-      expect(
-        el<HTMLInputElement>('app-table-view input[aria-label="Mark Read notes incomplete"]')
-          .checked,
-      ).toBe(true);
+      expect(tableTitles()).toEqual(['Write report', 'Make slides']);
       expect(el('app-table-view .error')).toBeNull();
 
       // The Home task list's checkbox, for the same kind of task.
-      await harness.navigateByUrl('/home');
+      await harness.navigateByUrl('/home?tab=tasks');
       await settle();
+      http.match(LABELS_API).forEach((request) => request.flush([PLANNING]));
       http
         .match((r) => r.url === PROJECTS_API)
         .forEach((r) => r.flush(r.request.params.get('isArchived') === 'true' ? [] : [CAPSTONE]));
       http
-        .match((r) => r.method === 'GET' && r.url === TASKS_API)
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all')
         .forEach((r) => r.flush([SLIDES]));
       await settle();
 
-      const homeRow = all('app-all-tasks .task').find((row) =>
+      const homeRow = all('app-tasks-page .task').find((row) =>
         row.textContent?.includes('Make slides'),
       );
       const homeBox = homeRow!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -657,19 +680,39 @@ describe('Task views integration (List & Table views + API)', () => {
       await settle();
     });
 
-    it('reopens a done task with isDone false', async () => {
+    it('keeps already-completed tasks out of the project task page', async () => {
       await startSignedIn();
       await openWith('?view=table');
 
-      await tick(
-        el<HTMLInputElement>('app-table-view input[aria-label="Mark Send proposal incomplete"]'),
+      expect(tableTitles()).not.toContain('Send proposal');
+      expect(el('app-table-view input[aria-label="Mark Send proposal incomplete"]')).toBeNull();
+    });
+
+    it('lets the user undo a completion from the Completed page', async () => {
+      await startSignedIn();
+      await harness.navigateByUrl('/home?tab=completed');
+      await settle();
+      http.expectOne(`${PROJECTS_API}?isArchived=false`).flush([INBOX, CAPSTONE]);
+      http.expectOne(`${PROJECTS_API}?isArchived=true`).flush([]);
+      http.expectOne(LABELS_API).flush([PLANNING]);
+      const request = http.expectOne(
+        (r) => r.url === TASKS_API && r.params.get('status') === 'completed',
       );
-      const put = http.expectOne({ method: 'PUT', url: `${TASKS_API}/${PROPOSAL.id}` });
-      expect(put.request.body).toEqual({ isDone: false, doneAt: null });
-      put.flush({ id: PROPOSAL.id, isDone: false, doneAt: null, position: PROPOSAL.position });
+      request.flush([{ ...PROPOSAL, doneAt: new Date().toISOString() }]);
       await settle();
 
-      expect(column('status')).toEqual(['To do', 'To do', 'To do', 'To do']);
+      expect(
+        all('app-tasks-page .completed-task .title').map((title) => clean(title.textContent)),
+      ).toEqual(['Send proposal']);
+      el<HTMLInputElement>(
+        '.completed-task input[aria-label="Mark Send proposal incomplete"]',
+      ).click();
+      const update = http.expectOne({ method: 'PUT', url: `${TASKS_API}/${PROPOSAL.id}` });
+      expect(update.request.body).toEqual({ isDone: false, doneAt: null });
+      update.flush({ id: PROPOSAL.id, isDone: false, doneAt: null, position: PROPOSAL.position });
+      await settle();
+
+      expect(all('app-tasks-page .completed-task')).toEqual([]);
     });
 
     it('unticks the box and shows the error when the save fails', async () => {
@@ -686,7 +729,7 @@ describe('Task views integration (List & Table views + API)', () => {
       await settle();
 
       expect(box.checked).toBe(false);
-      expect(column('status')).toEqual(['To do', 'To do', 'To do', 'Done']);
+      expect(column('status')).toEqual(['To do', 'To do', 'To do']);
       expect(text('app-table-view .error')).toBe('Something went wrong. Please try again.');
       expect(el('app-table-view .error').getAttribute('role')).toBe('alert');
     });
@@ -748,7 +791,7 @@ describe('Task views integration (List & Table views + API)', () => {
       await settle();
 
       expect(el('.load-error')).toBeNull();
-      expect(tableTitles()).toEqual(['Make slides', 'Read notes', 'Send proposal', 'Write report']);
+      expect(tableTitles()).toEqual(['Make slides', 'Read notes', 'Write report']);
     });
 
     it('shows the error with Try again when the first load fails', async () => {

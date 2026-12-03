@@ -101,12 +101,14 @@ describe('ProjectCard', () => {
     expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
-  it("links the name to the project's tasks, Inbox included", () => {
+  it('shows the project name without opening a separate task page', () => {
     render(CAPSTONE);
-    expect(el('a.tasks-link')?.getAttribute('href')).toBe('/projects/10/tasks');
+    expect(el('a.tasks-link')).toBeNull();
+    expect(el('.name')?.textContent?.trim()).toBe('Capstone');
 
     render(INBOX);
-    expect(el('a.tasks-link')?.getAttribute('href')).toBe('/projects/1/tasks');
+    expect(el('a.tasks-link')).toBeNull();
+    expect(el('.name')?.textContent?.trim()).toBe('Inbox');
   });
 
   it('offers Edit, Set as default and Archive in its menu, and never Delete', () => {

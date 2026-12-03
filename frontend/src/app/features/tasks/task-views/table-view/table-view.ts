@@ -34,6 +34,7 @@ import {
 interface TableRow {
   task: Task;
   done: boolean;
+  completionReadOnly: boolean;
   project: string;
   priority: string;
   priorityColor: string;
@@ -89,6 +90,10 @@ export class TableView {
       return {
         task,
         done,
+        completionReadOnly:
+          done &&
+          instantToDate(task.completedAt!, userTimeZone(this.session.currentUser()?.timezone)) !==
+            today,
         project: this.projects.byId(task.projectId)?.name ?? 'Inbox',
         priority: this.priorities.nameOf(task.priorityId),
         priorityColor: this.priorities.checkboxColorOf(task.priorityId),
@@ -140,7 +145,7 @@ export class TableView {
     const { task } = row;
     // The box ticks itself on click; it should only change once the save succeeds.
     const restore = () => (checkbox.checked = row.done);
-    if (this.isBusy(task) || row.notDue) {
+    if (this.isBusy(task) || row.completionReadOnly || (!row.done && row.notDue)) {
       restore();
       return;
     }

@@ -126,6 +126,14 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     http.expectOne(`${API}?isArchived=true`).flush(archived);
   }
 
+  function answerSidebarProjects(): void {
+    http
+      .match((request) => request.method === 'GET' && request.url === API)
+      .forEach((request) =>
+        request.flush(request.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
+  }
+
   function storedToken(): string | null {
     return sessionStorage.getItem(TOKEN_STORAGE_KEY) ?? localStorage.getItem(TOKEN_STORAGE_KEY);
   }
@@ -183,6 +191,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
   /** Opens the edit page for a project and answers its GET /api/projects/:id. */
   async function openEdit(project: { id: number } = CAPSTONE): Promise<void> {
     await open(`/projects/${project.id}/edit`);
+    answerSidebarProjects();
     const req = http.expectOne(`${API}/${project.id}`);
     expect(req.request.method).toBe('GET');
     req.flush(project);
@@ -206,6 +215,16 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url.endsWith('/api/tasks') &&
+            r.params.get('status') === 'all' &&
+            !r.params.has('recurring'),
+        )
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -214,17 +233,14 @@ describe('Projects integration (Project CRUD screens + API)', () => {
 
   // The top bar stays on every signed-in page.
   describe('Top bar', () => {
-    it('stays when a project is opened', async () => {
+    it('keeps project names from opening a separate task page', async () => {
       await startSignedIn();
       await openList();
 
-      el<HTMLAnchorElement>('a.tasks-link').click();
-      await settle();
-
-      expect(router.url).toMatch(/^\/projects\/\d+\/tasks$/);
+      expect(router.url).toBe('/home?tab=projects');
+      expect(all('app-project-card a.tasks-link')).toHaveLength(0);
       expect(el('header.topbar')).toBeTruthy();
-      expect(el('#tab-projects').getAttribute('aria-selected')).toBe('true');
-      http.match(() => true).forEach((req) => req.flush([]));
+      expect(el('app-navigation-sidebar')).toBeTruthy();
     });
 
     it('stays on the edit project page', async () => {
@@ -582,6 +598,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     it('shows "Project not found" when the edit URL names a project that does not exist', async () => {
       await startSignedIn();
       await open('/projects/99/edit');
+      answerSidebarProjects();
       http.expectOne(`${API}/99`).flush(NOT_FOUND, status(404, 'Not Found'));
       await settle();
 
@@ -650,7 +667,10 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       ],
       [
         'loading a project to edit',
-        async () => open('/projects/10/edit'),
+        async () => {
+          await open('/projects/10/edit');
+          answerSidebarProjects();
+        },
         () => http.expectOne(`${API}/10`),
       ],
     ])('clears the session and goes to /login on a 401 when %s', async (_, go, request) => {
@@ -719,7 +739,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
 
     const button = (label: string) => el<HTMLButtonElement>(`button[aria-label="${label}"]`);
     const names = (scope: string) =>
-      all(`${scope} .item .tasks-link`).map((n) => n.textContent?.trim() ?? '');
+      all(`${scope} .item app-project-card .name`).map((n) => n.textContent?.trim() ?? '');
     const favorites = () => names('section[aria-labelledby="favorites-heading"]');
     const active = () => names('section[aria-labelledby="projects-heading"]');
 
@@ -738,7 +758,9 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       previousIndex: number,
       currentIndex: number,
     ) {
-      const lists = harness.routeDebugElement!.queryAll(By.directive(CdkDropList));
+      const lists = harness
+        .routeDebugElement!.queryAll(By.directive(CdkDropList))
+        .filter((list) => list.nativeElement.closest('app-projects-page'));
       const list = lists[group === 'favorites' ? 0 : 1].injector.get(CdkDropList);
       list.dropped.emit({ previousIndex, currentIndex } as CdkDragDrop<unknown>);
       await settle();
@@ -748,7 +770,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await startSignedIn();
       await openPage([OLD, THESIS, CAPSTONE, GYM, INBOX]);
 
-      expect(card('Inbox').querySelector('.tasks-link')?.textContent?.trim()).toBe('Inbox');
+      expect(card('Inbox').querySelector('.name')?.textContent?.trim()).toBe('Inbox');
       expect(favorites()).toEqual(['Gym']);
       expect(active()).toEqual(['Capstone', 'Thesis']);
       expect(page().textContent).not.toContain('Old class');

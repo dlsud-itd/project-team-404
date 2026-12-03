@@ -16,7 +16,7 @@ import { TasksPage } from './tasks-page';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
-const LIST_URL = `${TASKS_URL}?status=all&pageSize=100&page=1`;
+const LIST_URL = `${TASKS_URL}?status=active&pageSize=100&page=1`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
 const STATUSES_URL = `${environment.apiBaseUrl}/api/statuses?isArchived=false`;
 const STATUSES = [
@@ -118,7 +118,7 @@ describe('TasksPage', () => {
     expect(
       element<HTMLInputElement>('.task-checkbox')?.style.getPropertyValue('--priority-accent'),
     ).toBe('#D84A4A');
-    expect(element('app-priority-legend')).toBeTruthy();
+    expect(element('app-priority-legend')).toBeNull();
   });
 
   it('completes a task through the task update API', () => {
@@ -136,8 +136,7 @@ describe('TasksPage', () => {
     request.flush({ taskId: TASK.taskId, message: 'Task updated successfully' });
     fixture.detectChanges();
 
-    expect(element<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
-    expect(element('li.task')?.classList.contains('done')).toBe(true);
+    expect(element('li.task')).toBeNull();
   });
 
   it('opens the new-task dialog for the Inbox project', () => {
@@ -186,8 +185,8 @@ describe('TasksPage filters and sort', () => {
     page().querySelector(selector) as T | null;
   const titles = () =>
     [...page().querySelectorAll('.task .title')].map((t) => t.textContent?.trim());
-  const listUrl = (params = '') =>
-    `${TASKS_URL}?status=all&pageSize=100${params ? `&${params}` : ''}&page=1`;
+  const listUrl = (params = '', status = 'active') =>
+    `${TASKS_URL}?status=${status}&pageSize=100${params ? `&${params}` : ''}&page=1`;
 
   /** Opens the tab at this URL and answers its first requests. */
   async function open(url: string, list: string, tasks: Task[] = [TASK]): Promise<void> {
@@ -273,11 +272,7 @@ describe('TasksPage filters and sort', () => {
   });
 
   it('offers to clear the filters when nothing matches them', async () => {
-    await open(
-      '/?tab=tasks&status=completed',
-      listUrl().replace('status=all', 'status=completed'),
-      [],
-    );
+    await open('/?tab=tasks&status=completed', listUrl(), []);
 
     expect(el('.empty-title')?.textContent?.trim()).toBe('No tasks match these filters.');
 
@@ -288,6 +283,38 @@ describe('TasksPage filters and sort', () => {
 
     expect(router.url).toBe('/?tab=tasks');
     expect(titles()).toEqual(['Review actual project work']);
+  });
+
+  it('shows completion history, allowing only today’s tasks to be reopened', async () => {
+    const completedToday: Task = { ...TASK, completedAt: new Date().toISOString() };
+    const oldCompletion: Task = {
+      ...TASK,
+      taskId: 11,
+      title: 'Earlier completed work',
+      completedAt: '2000-01-01T12:00:00.000Z',
+    };
+    await open('/?tab=completed', listUrl('', 'completed'), [completedToday, oldCompletion]);
+
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Completed');
+    expect(titles()).toEqual([completedToday.title, oldCompletion.title]);
+    const rows = [...page().querySelectorAll<HTMLLIElement>('li.completed-task')];
+    expect(rows[0].querySelector<HTMLInputElement>('input')?.disabled).toBe(false);
+    expect(rows[1].querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+    expect(rows[1].querySelector('a')).toBeNull();
+    expect(rows[1].querySelector('.completion-date')?.textContent?.trim()).toBe('2000-01-01');
+
+    rows[0].querySelector<HTMLInputElement>('input')!.click();
+    const request = http.expectOne(`${TASKS_URL}/${completedToday.taskId}`);
+    expect(request.request.body).toMatchObject({ isDone: false, doneAt: null });
+    request.flush({
+      id: completedToday.taskId,
+      isDone: false,
+      doneAt: null,
+      position: 0,
+    });
+    fixture.detectChanges();
+
+    expect(titles()).toEqual([oldCompletion.title]);
   });
 });
 
@@ -311,15 +338,29 @@ describe('TasksPage board view', () => {
       .expectOne(`${PROJECTS_URL}?isArchived=false`)
       .flush([apiProject(INBOX), apiProject(DESIGN)]);
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
-    http.expectOne(LIST_URL).flush([asApiTask(TASK)]);
+    http.match(LIST_URL).forEach((request) => request.flush([asApiTask(TASK)]));
     http.expectOne(LABELS_URL).flush([]);
+    fixture.detectChanges();
+    http
+      .match(
+        (request) =>
+          request.url === TASKS_URL &&
+          request.params.get('status') === 'active' &&
+          request.params.get('page') === '1',
+      )
+      .forEach((request) => request.flush([asApiTask(TASK)]));
     fixture.detectChanges();
   }
 
   /** Answers the board's requests for one project, or for every project when null. */
-  function flushBoard(projectId: number | null, tasks: Task[]): void {
-    const boardUrl = projectId === null ? BOARD_URL : `${BOARD_URL}?projectId=${projectId}`;
-    http.expectOne(boardUrl).flush({
+  function flushBoard(projectId: number | null, tasks: Task[], includeDetails = false): void {
+    const boardRequest = http.expectOne(
+      (r) =>
+        r.url === BOARD_URL &&
+        r.params.get('projectId') === (projectId === null ? null : String(projectId)) &&
+        r.params.get('status') === 'active',
+    );
+    boardRequest.flush({
       projectId,
       columns: {
         todo: tasks.map((t, position) => ({
@@ -335,11 +376,16 @@ describe('TasksPage board view', () => {
       },
       counts: { todo: tasks.length, inProgress: 0, done: 0 },
     });
-    const detailsUrl =
-      projectId === null
-        ? `${TASKS_URL}?status=all&pageSize=100&page=1`
-        : `${TASKS_URL}?projectId=${projectId}&status=all&pageSize=100&page=1`;
-    http.expectOne(detailsUrl).flush(tasks.map(asApiTask));
+    if (includeDetails) {
+      const request = http.expectOne(
+        (r) =>
+          r.url === TASKS_URL &&
+          r.params.get('projectId') === (projectId === null ? null : String(projectId)) &&
+          r.params.get('status') === 'active' &&
+          r.params.get('page') === '1',
+      );
+      request.flush(tasks.map(asApiTask));
+    }
     fixture.detectChanges();
   }
 
@@ -359,17 +405,39 @@ describe('TasksPage board view', () => {
 
   afterEach(() => http.verify());
 
-  it('offers a List, Board and Timeline switch that keeps the tab', async () => {
+  it('offers List, Table, Board and Timeline views and keeps the tab', async () => {
     await open('/?tab=tasks');
 
     expect(views().map((v) => [v.textContent?.trim(), v.getAttribute('aria-current')])).toEqual([
       ['List', 'page'],
+      ['Table', null],
       ['Board', null],
       ['Timeline', null],
     ]);
-    expect(views()[1].getAttribute('href')).toBe('/?tab=tasks&taskView=board');
-    expect(views()[2].getAttribute('href')).toBe('/?tab=tasks&taskView=timeline');
+    expect(views()[1].getAttribute('href')).toBe('/?tab=tasks&taskView=table');
+    expect(views()[2].getAttribute('href')).toBe('/?tab=tasks&taskView=board');
+    expect(views()[3].getAttribute('href')).toBe('/?tab=tasks&taskView=timeline');
     expect(el('app-board-view')).toBeNull();
+  });
+
+  it('renders the Table view and reloads in the order selected from its header', async () => {
+    await open('/?tab=tasks&taskView=table');
+
+    expect(el('app-table-view .title')?.textContent?.trim()).toBe(TASK.title);
+    expect(el('app-sort-menu')).toBeNull();
+
+    el<HTMLButtonElement>('app-table-view button[aria-label^="Sort by Title"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/?tab=tasks&taskView=table&orderBy=title');
+    const request = http.expectOne(
+      (r) => r.url === TASKS_URL && r.params.get('orderBy') === 'title',
+    );
+    expect(request.request.params.get('orderDirection')).toBe('asc');
+    request.flush([asApiTask(TASK)]);
+    fixture.detectChanges();
+    expect(el('app-table-view table')).toBeTruthy();
   });
 
   it("shows every project's timeline and hides the sort", async () => {
@@ -395,9 +463,14 @@ describe('TasksPage board view', () => {
     await open('/?tab=tasks&taskView=board');
     flushBoard(null, [TASK]);
 
-    const select = el<HTMLSelectElement>('#board-project')!;
-    expect(select.value).toBe('');
-    expect(select.options[0].textContent?.trim()).toBe('All Projects');
+    expect(el('#board-project-value')?.textContent?.trim()).toBe('All Projects');
+    el<HTMLButtonElement>('#board-project')!.click();
+    fixture.detectChanges();
+    expect(
+      [...page().querySelectorAll('#board-project-options .option')].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toContain('All Projects');
     expect(el('app-board-column .open')?.textContent?.trim()).toBe(TASK.title);
     // Each card shows its project on the all-projects board, and links through it.
     expect(el('app-board-card .project')?.textContent?.trim()).toBe('Design');
@@ -419,14 +492,17 @@ describe('TasksPage board view', () => {
     await open('/?tab=tasks&taskView=board');
     flushBoard(null, [TASK]);
 
-    const select = el<HTMLSelectElement>('#board-project')!;
-    select.value = String(INBOX.projectId);
-    select.dispatchEvent(new Event('change'));
+    el<HTMLButtonElement>('#board-project')!.click();
+    fixture.detectChanges();
+    const inboxOption = [
+      ...page().querySelectorAll<HTMLElement>('#board-project-options .option'),
+    ].find((option) => option.textContent?.trim() === INBOX.name)!;
+    inboxOption.querySelector<HTMLInputElement>('input')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(router.url).toBe(`/?tab=tasks&taskView=board&boardProject=${INBOX.projectId}`);
-    flushBoard(INBOX.projectId, []);
+    flushBoard(INBOX.projectId, [], true);
     expect(el('app-board-view .empty-title')?.textContent?.trim()).toBe('No tasks here yet.');
   });
 

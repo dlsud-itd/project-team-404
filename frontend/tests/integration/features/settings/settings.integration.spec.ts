@@ -11,7 +11,6 @@ import { routes } from '../../../../src/app/app.routes';
 import { provideSessionRestore } from '../../../../src/app/features/auth/session/auth.guards';
 import { authInterceptor } from '../../../../src/app/features/auth/session/auth.interceptor';
 import { TOKEN_STORAGE_KEY } from '../../../../src/app/features/auth/session/token-storage.service';
-import { DASHBOARD_NOW } from '../../../../src/app/features/dashboard/shared/services/dashboard.service';
 import { providePriorityLevels } from '../../../../src/app/features/settings/state/priorities.store';
 import {
   FONT_FAMILY_PROPERTY,
@@ -23,22 +22,19 @@ import {
   DEFAULT_SETTINGS,
   FONT_FAMILIES,
 } from '../../../../src/app/features/settings/types/user-settings.types';
-import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/task.types';
 import { environment } from '../../../../src/environments/environment';
 
 /**
- * Settings > Productivity and Settings > Preferences frontend integration tests, with the limited
- * dashboard widgets (Sprint 5: FE-SET rows).
+ * Settings > Productivity and Settings > Preferences frontend integration tests.
  *
  * The app runs through its real app shell, /login, /settings/config, /settings/preferences,
- * /dashboard and /home routes behind authGuard, with the real SettingsService, SettingsStore,
- * SessionService, DashboardService, the dashboard sections, the home project list and
- * authInterceptor. providePriorityLevels() and provideUserSettings() are registered as in
- * app.config.ts, so signing in loads the user's settings and applies the font to <html>.
+ * /dashboard redirect and /home routes behind authGuard, with the real SettingsService,
+ * SettingsStore, SessionService, Home page, and authInterceptor. providePriorityLevels() and
+ * provideUserSettings() are registered as in app.config.ts, so signing in loads the user's
+ * settings and applies the font to <html>.
  *
- * Only the network and the dashboard clock are faked. Bodies follow the backend:
- * toUserSettingsModel (backend/src/features/settings/models), the validate-request middleware's
- * 400 body, the dashboard controllers' `{ tasks }` of toTaskModel tasks, and toProjectModel.
+ * Only the network is faked. Bodies follow the backend's user-settings and project models and
+ * the validate-request middleware's 400 body.
  */
 
 const API = `${environment.apiBaseUrl}/api`;
@@ -47,6 +43,7 @@ const SETTINGS_API = `${API}/settings`;
 const PRIORITIES_API = `${API}/priorities`;
 const PROJECTS_API = `${API}/projects`;
 const TASKS_API = `${API}/tasks`;
+const LABELS_API = `${API}/labels`;
 const CURRENT_API = `${API}/dashboard/current-upcoming-tasks`;
 const OVERDUE_API = `${API}/dashboard/overdue-tasks`;
 const TOKEN = 'session-token';
@@ -107,66 +104,9 @@ const css = (family: string) => FONT_FAMILIES.find((option) => option.value === 
 const DEFAULT_LOOK = { size: '1', family: css('system') };
 const LARGE_SERIF = { size: '1.125', family: css('serif') };
 
-/** A task as toTaskModel sends it. */
-function apiTask(id: number, title: string, overrides: Partial<ApiTask> = {}): ApiTask {
-  return {
-    id,
-    projectId: 10,
-    title,
-    description: null,
-    priority: 'medium',
-    scheduledDate: null,
-    dueDate: null,
-    recurrence: 'none',
-    recurrenceDays: [],
-    recurrenceEndDate: null,
-    isDone: false,
-    doneAt: null,
-    ...STAMPS,
-    labels: [],
-    ...overrides,
-  } as ApiTask;
-}
-
-// Six open tasks due today through Tuesday, and five past their end date.
-const UPCOMING = [
-  apiTask(1, 'Pay bills', { dueDate: '2026-11-14' }),
-  apiTask(2, 'Call mom', { dueDate: '2026-11-14' }),
-  apiTask(3, 'Water plants', { dueDate: '2026-11-15' }),
-  apiTask(4, 'Laundry', { dueDate: '2026-11-15' }),
-  apiTask(5, 'Gym', { dueDate: '2026-11-17' }),
-  apiTask(6, 'Read chapter 5', { dueDate: '2026-11-18' }),
-];
-const OVERDUE = [1, 2, 3, 4, 5].map((day) =>
-  apiTask(20 + day, `Late task ${day}`, {
-    dueDate: `2026-11-0${day}`,
-  }),
-);
-
-/** A project as toProjectModel sends it. */
-function apiProject(id: number, name: string, sortOrder: number, isInbox = false) {
-  return {
-    id,
-    name,
-    description: null,
-    color: '#1F9D3A',
-    isInbox,
-    isFavorite: false,
-    isArchived: false,
-    sortOrder,
-    ...STAMPS,
-  };
-}
-const PROJECTS = [
-  apiProject(1, 'Inbox', -1, true),
-  ...['School', 'Work', 'Personal', 'Health', 'Travel', 'Side project'].map((name, index) =>
-    apiProject(10 + index, name, index),
-  ),
-];
-
 const status = (code: number, statusText = 'Error') => ({ status: code, statusText });
 
-describe('Settings integration (Productivity, Preferences and limited dashboard widgets + API)', () => {
+describe('Settings integration (Productivity and Preferences + API)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let router: Router;
@@ -255,24 +195,33 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
     await settle();
   }
 
-  /** Answers /home's project and task requests. */
-  function answerHome(projects = PROJECTS): void {
-    http
-      .match((r) => r.url === PROJECTS_API && r.method === 'GET')
-      .forEach((r) => r.flush(r.request.params.get('isArchived') === 'true' ? [] : projects));
+  /** Answers the Home page's project, label, and task requests. */
+  function answerHome(): void {
+    http.match((r) => r.url === PROJECTS_API && r.method === 'GET').forEach((r) => r.flush([]));
+    http.match((r) => r.url === LABELS_API && r.method === 'GET').forEach((r) => r.flush([]));
     http.match((r) => r.url === TASKS_API && r.method === 'GET').forEach((r) => r.flush([]));
   }
 
-  async function openDashboard(
-    upcoming: ApiTask[] = UPCOMING,
-    overdue: ApiTask[] = OVERDUE,
-  ): Promise<void> {
-    await harness.navigateByUrl('/dashboard');
+  function answerDashboard(): void {
+    http
+      .match((r) => r.url.startsWith(CURRENT_API) && r.method === 'GET')
+      .forEach((r) => r.flush({ tasks: [], total: 0 }));
+    http
+      .match((r) => r.url === OVERDUE_API && r.method === 'GET')
+      .forEach((r) => r.flush({ tasks: [], total: 0 }));
+    http.match((r) => r.url === PROJECTS_API && r.method === 'GET').forEach((r) => r.flush([]));
+    http
+      .match(
+        (r) =>
+          r.url === TASKS_API && r.method === 'GET' && r.params.get('status') === 'all',
+      )
+      .forEach((r) => r.flush([]));
+  }
+
+  async function openHome(tab: 'today' | 'tasks' = 'today'): Promise<void> {
+    await harness.navigateByUrl(`/home?tab=${tab}`);
     await settle();
-    // The Overdue section loads projects for its dot colors.
-    http.match((r) => r.url === PROJECTS_API).forEach((r) => r.flush(PROJECTS));
-    http.expectOne((r) => r.url === CURRENT_API).flush({ tasks: upcoming });
-    http.expectOne(OVERDUE_API).flush({ tasks: overdue });
+    answerHome();
     await settle();
   }
 
@@ -305,19 +254,12 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
         provideSessionRestore(),
         providePriorityLevels(),
         provideUserSettings(),
-        { provide: DASHBOARD_NOW, useValue: () => new Date(NOW) },
       ],
     }).compileComponents();
   });
 
   afterEach(() => {
     try {
-      // The dashboard's Streaks section has its own specs (dashboard/streaks).
-      http?.match(
-        (r) =>
-          r.url.endsWith('/api/dashboard/streaks') ||
-          (r.url.endsWith('/api/tasks') && r.params.get('recurring') === 'true'),
-      );
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -330,7 +272,7 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
   // Case 1
   describe('Applying the saved font', () => {
     // FE-SET-01
-    it('applies the saved font to <html> after login, before the dashboard renders', async () => {
+    it('applies the saved font to <html> after login, before Home finishes loading', async () => {
       await createApp();
       await harness.navigateByUrl('/login');
       await settle();
@@ -343,7 +285,6 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
       http.expectOne(`${AUTH_API}/login`).flush({ token: TOKEN, user: USER });
       await settle();
       answerPriorities();
-      answerHome();
       expect(router.url).toBe('/home');
 
       expectSettingsGet().flush(settings({ fontSize: 'large', fontFamily: 'serif' }));
@@ -351,14 +292,9 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
       expect(look()).toEqual(LARGE_SERIF);
       expect(cached()).toEqual(expect.objectContaining({ fontSize: 'large', fontFamily: 'serif' }));
 
-      // While /dashboard waits for its tasks, the page already has the saved font.
-      await harness.navigateByUrl('/dashboard');
-      await settle();
-      expect(text('app-current-upcoming-tasks [role="status"]')).toBe('Loading your tasks…');
+      expect(text('app-tasks-page [role="status"]')).toBe('Loading your tasks…');
       expect(look()).toEqual(LARGE_SERIF);
-      http.match((r) => r.url === PROJECTS_API).forEach((r) => r.flush(PROJECTS));
-      http.expectOne((r) => r.url === CURRENT_API).flush({ tasks: [] });
-      http.expectOne(OVERDUE_API).flush({ tasks: [] });
+      answerHome();
       await settle();
       expect(look()).toEqual(LARGE_SERIF);
     });
@@ -519,51 +455,16 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
   });
 
   // Case 4
-  describe('Limited dashboard widgets', () => {
-    const limited = settings({ dashboardTaskLimit: 3, dashboardProjectLimit: 4 });
-
-    // FE-SET-04
-    it('lists 3 tasks in each dashboard task widget with View all (N)', async () => {
-      await startSignedIn(limited);
-      await openDashboard();
-
-      const current = el('app-current-upcoming-tasks');
-      expect(current.querySelectorAll('li.task')).toHaveLength(3);
-      expect(
-        [...current.querySelectorAll('li.task .title')].map((t) => clean(t.textContent)),
-      ).toEqual(['Pay bills', 'Call mom', 'Water plants']);
-      expect(clean(current.querySelector('.summary')?.textContent)).toBe('6 tasks');
-      const currentAll = current.querySelector<HTMLAnchorElement>('a.view-all')!;
-      expect(clean(currentAll.textContent)).toBe('View all (6)');
-      expect(currentAll.getAttribute('href')).toBe('/home?tab=tasks');
-
-      const overdue = el('app-overdue-tasks');
-      expect(overdue.querySelectorAll('li.task')).toHaveLength(3);
-      expect(clean(overdue.querySelector('a.view-all')?.textContent)).toBe('View all (5)');
-    });
-
-    // FE-SET-04
-    it('lists 4 favorite projects on /home, and View all opens the full project list', async () => {
-      // The dashboard shows starred projects only; the Inbox can't be starred.
-      const starred = PROJECTS.map((p) => (p.isInbox ? p : { ...p, isFavorite: true }));
-      await startSignedIn(limited);
-      await harness.navigateByUrl('/home');
+  describe('Home navigation', () => {
+    it('opens the restored Dashboard route', async () => {
+      await startSignedIn();
+      await harness.navigateByUrl('/dashboard');
       await settle();
-      answerHome(starred);
+      answerDashboard();
       await settle();
 
-      const names = all('app-project-list li.project .name').map((n) => clean(n.textContent));
-      // The first four favorites in the user's order.
-      expect(names).toEqual(['School', 'Work', 'Personal', 'Health']);
-      const viewAll = el<HTMLAnchorElement>('app-project-list a.view-all');
-      expect(clean(viewAll.textContent)).toBe(`View all (${starred.length - 1})`);
-
-      await press(viewAll);
-      answerHome();
-      await settle();
-      expect(router.url).toBe('/home?tab=projects');
-      const cards = all('app-projects-page app-project-card');
-      expect(cards.length).toBe(PROJECTS.length);
+      expect(router.url).toBe('/dashboard');
+      expect(el('app-dashboard-overview')).toBeTruthy();
     });
   });
 
@@ -601,7 +502,7 @@ describe('Settings integration (Productivity, Preferences and limited dashboard 
     // FE-SET-01
     it('clears the cached settings and the applied font', async () => {
       await startSignedIn(settings({ fontSize: 'large', fontFamily: 'serif' }));
-      await openDashboard([], []);
+      await openHome('tasks');
       expect(cached()).not.toBeNull();
       expect(look()).toEqual(LARGE_SERIF);
 

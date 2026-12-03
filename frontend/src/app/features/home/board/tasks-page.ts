@@ -9,8 +9,8 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
-import { EMPTY, Subject, catchError, finalize, forkJoin, switchMap } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, convertToParamMap } from '@angular/router';
+import { EMPTY, Subject, catchError, filter, finalize, of, switchMap } from 'rxjs';
 import { SessionService } from '../../auth/session/session.service';
 import { mapProjectError } from '../../projects/project-crud/mappers/project-error.mapper';
 import { ProjectService } from '../../projects/project-crud/services/project.service';
@@ -20,7 +20,6 @@ import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { NewTaskDialog } from '../../tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
-import { PriorityLegend } from '../../settings/components/priority-legend/priority-legend';
 import type { Task } from '../../tasks/shared/types/task.types';
 import type { PriorityTone } from '../../settings/utils/priority-tone.util';
 import { TaskFilterBar } from '../../tasks/task-organization/components/filter-bar/filter-bar';
@@ -37,6 +36,7 @@ import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
 import { TaskQueryStore } from '../../tasks/task-organization/state/task-query.store';
 import {
   ALL_TASKS_SORT_OPTIONS,
+  sameTaskQuery,
   taskSortField,
   toTaskListFilter,
 } from '../../tasks/task-organization/utils/task-query-params.util';
@@ -50,6 +50,8 @@ import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/tas
 import { BoardView } from '../../tasks/task-views/board-view/board-view';
 import { toBoardFilter } from '../../tasks/task-views/board-view/services/task-board.service';
 import type { BoardFilter } from '../../tasks/task-views/board-view/types/task-board.types';
+import { TableView } from '../../tasks/task-views/table-view/table-view';
+import type { TableSort } from '../../tasks/task-views/types/task-view.types';
 import { TimelineView } from '../../tasks/task-views/timeline-view/timeline-view';
 import {
   ViewSwitcher,
@@ -68,12 +70,12 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
   selector: 'app-tasks-page',
   imports: [
     NewTaskDialog,
-    PriorityLegend,
     TaskFilterBar,
     SortMenu,
     StreakBadge,
     TaskDateLabel,
     BoardView,
+    TableView,
     TimelineView,
     ViewSwitcher,
     ArchiveAction,
@@ -102,19 +104,27 @@ export class TasksPage {
   protected readonly labelsError = signal<string | null>(null);
 
   private readonly taskList = signal<Task[]>([]);
-  /** The server's order when a sort is picked; otherwise open first, then by priority, then due date. */
-  protected readonly tasks = computed(() =>
-    this.query.query().orderBy
-      ? this.taskList()
-      : [...this.taskList()].sort(
+  /** Active pages show open tasks; Completed is a reverse-chronological completion log. */
+  protected readonly tasks = computed(() => {
+    const completedPage = this.section() === 'completed';
+    const visible = this.taskList().filter((task) => (task.completedAt !== null) === completedPage);
+    if (completedPage) {
+      return [...visible].sort(
+        (left, right) =>
+          (right.completedAt ?? '').localeCompare(left.completedAt ?? '') ||
+          left.taskId - right.taskId,
+      );
+    }
+    return this.query.query().orderBy
+      ? visible
+      : [...visible].sort(
           (left, right) =>
-            Number(left.completedAt !== null) - Number(right.completedAt !== null) ||
             (left.prioritySortOrder ?? left.priorityId) -
               (right.prioritySortOrder ?? right.priorityId) ||
             (left.dueDate ?? '9999-12-31').localeCompare(right.dueDate ?? '9999-12-31') ||
             left.taskId - right.taskId,
-        ),
-  );
+        );
+  });
   private readonly settings = inject(SettingsStore);
   /** Rows added by "Show more"; a new filter or sort starts again from the limit. */
   private readonly listExtra = signal(0);
@@ -145,18 +155,65 @@ export class TasksPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly viewParam = TASK_VIEW_PARAM;
-  /** Home lists tasks across projects; the table lives on each project's page. */
-  protected readonly views: readonly TaskView[] = ['list', 'board', 'timeline'];
-  /** List of every task, one project's board, or every project's timeline; the URL keeps it. */
+  protected readonly views: readonly TaskView[] = ['list', 'table', 'board', 'timeline'];
+  /** The selected task view; the URL keeps it. */
   protected readonly view = signal<TaskView>('list');
   /** The project named in the URL, if any. */
   private readonly requestedProject = signal<number | null>(null);
+  private readonly requestedBoardProject = signal<number | null>(null);
+  protected readonly section = signal('inbox');
+  private readonly projectScope = computed(() =>
+    this.section() === 'inbox'
+      ? (this.projectsStore.inbox()?.projectId ?? null)
+      : this.requestedProject(),
+  );
+  protected readonly heading = computed(() => {
+    switch (this.section()) {
+      case 'inbox':
+        return 'Inbox';
+      case 'today':
+        return 'Today';
+      case 'upcoming':
+        return 'Upcoming';
+      case 'overdue':
+        return 'Overdue';
+      case 'completed':
+        return 'Completed';
+      default:
+        return this.requestedProject()
+          ? (this.projectsStore.byId(this.requestedProject()!)?.name ?? 'Tasks')
+          : 'Tasks';
+    }
+  });
+  protected readonly description = computed(() => {
+    switch (this.section()) {
+      case 'inbox':
+        return 'Capture quick tasks here before assigning them to a project.';
+      case 'today':
+        return 'Focus on tasks due today across all your projects.';
+      case 'upcoming':
+        return 'Plan ahead with tasks due after today.';
+      case 'overdue':
+        return 'Review tasks whose due dates have passed and decide what to do next.';
+      case 'completed':
+        return 'Your finished tasks, with earlier completions preserved as read-only history.';
+      case 'tasks': {
+        const projectId = this.requestedProject();
+        return projectId
+          ? `Tasks in ${this.projectsStore.byId(projectId)?.name ?? 'this project'}.`
+          : 'All active tasks across your projects. Choose List, Table, Board, or Timeline.';
+      }
+      default:
+        return 'Your active tasks.';
+    }
+  });
+  protected readonly projectId = this.projectScope;
   /**
    * The board's project: the one in the URL if it is still active, otherwise null, which shows
-   * every active project ("All Projects", the default).
+   * the project selected for this page.
    */
   protected readonly boardProjectId = computed(() => {
-    const requested = this.requestedProject();
+    const requested = this.requestedBoardProject() ?? this.projectScope();
     if (requested === null) return null;
     return this.projectsStore.active().some((p) => p.projectId === requested) ? requested : null;
   });
@@ -165,16 +222,19 @@ export class TasksPage {
   protected readonly today = computed(() =>
     instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
   );
+  private previousQuery = this.query.query();
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const view: TaskView = toTaskView(params.get(TASK_VIEW_PARAM));
-      const project = Number(params.get(BOARD_PROJECT_PARAM));
-      this.requestedProject.set(Number.isInteger(project) && project > 0 ? project : null);
-      if (view === this.view()) return;
-      this.view.set(view);
-      this.reloadView();
-    });
+    this.syncRouteState(false);
+    if (this.view() === 'board' || this.view() === 'timeline') {
+      this.boardFilter.set(toBoardFilter(this.filter()));
+    }
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.syncRouteState(true));
     this.reloads
       .pipe(
         switchMap(() => {
@@ -191,7 +251,15 @@ export class TasksPage {
         takeUntilDestroyed(),
       )
       .subscribe((tasks) => this.taskList.set(tasks));
-    this.query.changes$.pipe(takeUntilDestroyed()).subscribe(() => this.reloadView());
+    this.query.changes$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.syncRouteState(false);
+      this.reloadView();
+    });
+    this.tasksApi.completions.pipe(takeUntilDestroyed()).subscribe(({ taskId, completedAt }) => {
+      this.taskList.update((tasks) =>
+        tasks.map((task) => (task.taskId === taskId ? { ...task, completedAt } : task)),
+      );
+    });
     this.labelsApi
       .list()
       .pipe(takeUntilDestroyed())
@@ -205,18 +273,17 @@ export class TasksPage {
   protected load(): void {
     this.loading.set(true);
     this.loadError.set(null);
-    forkJoin({
-      projects: this.projects.refresh(),
-      tasks: this.tasksApi.listAll(this.filter()),
-    })
+    const projects = this.projectsStore.loaded()
+      ? of(this.projectsStore.projects())
+      : this.projects.refresh();
+    projects
+      .pipe(switchMap(() => this.tasksApi.listAll(this.filter())))
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ tasks }) => {
-          this.taskList.set(tasks);
-        },
+        next: (tasks) => this.taskList.set(tasks),
         error: (error: unknown) => {
           const taskError = mapTaskError(error);
           const projectError = mapProjectError(error);
@@ -231,8 +298,47 @@ export class TasksPage {
 
   /** Reloads whichever view is on screen with the current filters. */
   private reloadView(): void {
-    if (this.view() !== 'list') this.boardFilter.set(toBoardFilter(this.filter()));
-    else this.reloads.next();
+    if (this.view() === 'board' || this.view() === 'timeline') {
+      this.boardFilter.set(toBoardFilter(this.filter()));
+    } else {
+      this.reloads.next();
+    }
+  }
+
+  private syncRouteState(reload: boolean): void {
+    const previousProject = this.projectScope();
+    const previousSection = this.section();
+    const params = convertToParamMap(this.router.parseUrl(this.router.url).queryParams);
+    const requestedSection = params.get('tab');
+    const sections = ['inbox', 'today', 'upcoming', 'overdue', 'completed', 'tasks'];
+    const isHome = this.router.url.split(/[?#]/)[0] === '/home';
+    this.section.set(
+      requestedSection === 'dashboard'
+        ? 'inbox'
+        : requestedSection && sections.includes(requestedSection)
+          ? requestedSection
+          : isHome
+            ? 'inbox'
+            : 'tasks',
+    );
+    const project = Number(params.get('project'));
+    this.requestedProject.set(Number.isInteger(project) && project > 0 ? project : null);
+    const view = this.section() === 'completed' ? 'list' : toTaskView(params.get(TASK_VIEW_PARAM));
+    const boardProject = Number(params.get(BOARD_PROJECT_PARAM));
+    this.requestedBoardProject.set(
+      Number.isInteger(boardProject) && boardProject > 0 ? boardProject : null,
+    );
+    const viewChanged = view !== this.view();
+    if (viewChanged) this.view.set(view);
+    const queryChanged = !sameTaskQuery(this.previousQuery, this.query.query());
+    this.previousQuery = this.query.query();
+    if (reload && !queryChanged) {
+      if (previousSection !== this.section() || previousProject !== this.projectScope()) {
+        this.reloadView();
+      } else if (viewChanged && (view === 'board' || view === 'timeline')) {
+        this.reloadView();
+      }
+    }
   }
 
   /** The empty value is All Projects, which drops the parameter. */
@@ -248,13 +354,22 @@ export class TasksPage {
     this.query.set({ orderBy: taskSortField(value), orderDirection: direction });
   }
 
-  /** The API filter for the current query, with "today" in the user's timezone. */
+  protected setTableSort(sort: TableSort): void {
+    this.query.set(sort);
+  }
+
+  /** The API filter for the current query and page scope. */
   private filter() {
     const today = instantToDate(
       new Date().toISOString(),
       userTimeZone(this.session.currentUser()?.timezone),
     );
-    return toTaskListFilter(this.query.query(), today);
+    const filter = {
+      ...toTaskListFilter(this.query.query(), today),
+      status: this.section() === 'completed' ? ('completed' as const) : ('active' as const),
+    };
+    const projectId = this.projectScope();
+    return projectId === null ? filter : { ...filter, projectId };
   }
 
   protected projectName(projectId: number): string {
@@ -291,9 +406,28 @@ export class TasksPage {
     return day ? availableOnLabel(day) : null;
   }
 
-  protected toggleCompleted(task: Task): void {
-    if (this.isBusy(task) || this.notDueLabel(task)) return;
-    const completedAt = task.completedAt === null ? new Date().toISOString() : null;
+  protected isCompletedToday(task: Task): boolean {
+    return task.completedAt !== null && this.completionDate(task) === this.today();
+  }
+
+  protected completionDate(task: Task): string {
+    return task.completedAt
+      ? instantToDate(task.completedAt, userTimeZone(this.session.currentUser()?.timezone))
+      : '';
+  }
+
+  protected canToggleCompleted(task: Task): boolean {
+    if (this.isBusy(task)) return false;
+    if (task.completedAt !== null) {
+      return this.section() === 'completed' && this.isCompletedToday(task);
+    }
+    return this.notDueLabel(task) === null;
+  }
+
+  protected toggleCompleted(task: Task, checkbox: HTMLInputElement): void {
+    if (!this.canToggleCompleted(task)) return;
+    const wasCompleted = task.completedAt !== null;
+    const completedAt = wasCompleted ? null : new Date().toISOString();
     this.setBusy(task.taskId, true);
     this.actionError.set(null);
     this.tasksApi
@@ -303,11 +437,10 @@ export class TasksPage {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () =>
-          this.taskList.update((tasks) =>
-            tasks.map((item) => (item.taskId === task.taskId ? { ...item, completedAt } : item)),
-          ),
-        error: (error: unknown) => this.actionError.set(mapTaskError(error).message),
+        error: (error: unknown) => {
+          checkbox.checked = wasCompleted;
+          this.actionError.set(mapTaskError(error).message);
+        },
       });
   }
 
@@ -317,7 +450,10 @@ export class TasksPage {
    */
   protected openNewTaskDialog(): void {
     const boardProject = this.view() === 'board' ? this.boardProjectId() : null;
-    const projectId = boardProject ?? this.projectsStore.defaultProject()?.projectId ?? null;
+    const projectId =
+      this.section() === 'inbox'
+        ? (this.projectsStore.inbox()?.projectId ?? null)
+        : (boardProject ?? this.projectsStore.defaultProject()?.projectId ?? null);
     this.tasksStore.creating.set({ projectId });
   }
 

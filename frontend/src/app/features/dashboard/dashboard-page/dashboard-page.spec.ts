@@ -16,7 +16,7 @@ const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const STREAKS_URL = `${environment.apiBaseUrl}/api/dashboard/streaks?limit=20`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 
-describe('DashboardPage', () => {
+describe('StreakPage', () => {
   let http: HttpTestingController;
   const user = signal<{ username: string; timezone: string } | null>(null);
 
@@ -24,7 +24,7 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'dashboard', canActivate: [authGuard], loadChildren: () => DASHBOARD_ROUTES },
+          { path: 'streak', canActivate: [authGuard], loadChildren: () => DASHBOARD_ROUTES },
           { path: 'login', children: [] },
         ]),
         provideHttpClient(),
@@ -47,12 +47,12 @@ describe('DashboardPage', () => {
     user.set(null);
   });
 
-  it('renders at /dashboard for a signed-in user with the Current & Upcoming, Streaks and Overdue sections', async () => {
+  it('renders at /streak for a signed-in user with the Current & Upcoming, Streaks and Overdue sections', async () => {
     user.set({ username: 'james', timezone: 'Asia/Manila' });
     setup();
     const harness = await RouterTestingHarness.create();
 
-    const page = await harness.navigateByUrl('/dashboard', DashboardPage);
+    const page = await harness.navigateByUrl('/streak', DashboardPage);
     http.expectOne(URL).flush({ tasks: [] });
     http.expectOne(OVERDUE_URL).flush({ tasks: [] });
     http.expectOne(STREAKS_URL).flush({ streaks: [] });
@@ -78,7 +78,7 @@ describe('DashboardPage', () => {
     setup();
     const harness = await RouterTestingHarness.create();
 
-    await harness.navigateByUrl('/dashboard');
+    await harness.navigateByUrl('/streak');
 
     expect(TestBed.inject(Router).url).toBe('/login');
   });

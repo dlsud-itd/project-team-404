@@ -147,7 +147,10 @@ export class TaskList {
           this.tasks
             .refresh(
               this.projectId(),
-              withPositionOrder(toTaskListFilter(this.query.query(), this.today())),
+              withPositionOrder({
+                ...toTaskListFilter(this.query.query(), this.today()),
+                status: 'active' as const,
+              }),
             )
             // The store records the error for the template.
             .pipe(
@@ -193,7 +196,12 @@ export class TaskList {
   protected load(): void {
     this.loadedSource = sourceOf(this.view());
     if (this.loadedSource !== 'tasks') {
-      this.boardFilter.set(toBoardFilter(toTaskListFilter(this.query.query(), this.today())));
+      this.boardFilter.set(
+        toBoardFilter({
+          ...toTaskListFilter(this.query.query(), this.today()),
+          status: 'active' as const,
+        }),
+      );
     } else {
       this.reloads.next();
     }

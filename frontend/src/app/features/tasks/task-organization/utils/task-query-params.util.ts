@@ -45,7 +45,14 @@ export function taskSortField(value: string): TaskSortField | null {
   return TASK_SORT_FIELDS.find((field) => field === value) ?? null;
 }
 
-const DUE_PRESETS: readonly DuePreset[] = ['today', 'next7', 'overdue', 'none', 'custom'];
+const DUE_PRESETS: readonly DuePreset[] = [
+  'today',
+  'next7',
+  'after-today',
+  'overdue',
+  'none',
+  'custom',
+];
 const STATUSES: readonly TaskStatusFilter[] = ['all', 'active', 'completed'];
 /** The API's limits on how many priorities, labels, and statuses one request may name. */
 const MAX_PRIORITIES = 20;
@@ -178,6 +185,9 @@ export function toTaskListFilter(
     case 'next7':
       filter.dueFrom = today;
       filter.dueTo = addDays(today, 6);
+      break;
+    case 'after-today':
+      filter.dueFrom = addDays(today, 1);
       break;
     case 'overdue':
       filter.overdue = true;

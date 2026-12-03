@@ -1,124 +1,125 @@
-<h2>Labels</h2>
-<p class="intro">
-  Tag tasks across projects. Set a custom order by dragging labels or using Alt+Up and Alt+Down.
-</p>
-
-<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
-
-@if (loadError(); as message) {
-  <div class="alert" role="alert">
-    {{ message }}
-    <button type="button" class="action" (click)="load()">Try again</button>
-  </div>
-}
-
-@if (loading()) {
-  <p class="status" role="status">Loading labels…</p>
-} @else if (!loadError()) {
-  <div class="toolbar">
-    <app-sort-menu
-      label="Sort labels"
-      [options]="sortOptions"
-      [value]="sortBy()"
-      [direction]="sortDirection()"
-      (changed)="setSort($event)"
-    />
-    <button type="button" class="action primary-action" (click)="createOpen.set(true)">
-      + New label
-    </button>
-  </div>
-
-  <ul
-    class="list"
-    aria-label="Labels"
-    cdkDropList
-    cdkDropListLockAxis="y"
-    [cdkDropListData]="sortedLabels()"
-    [cdkDropListDisabled]="reordering() || !customOrder()"
-    (cdkDropListDropped)="drop($event)"
-  >
-    @for (label of sortedLabels(); track label.id; let i = $index) {
-      <li
-        class="row"
-        cdkDrag
-        [cdkDragDisabled]="editingId() !== null || reordering() || !customOrder()"
-        [attr.data-label-id]="label.id"
-        [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"
-        (keydown.alt.arrowup)="moveByKey($event, label, i, i - 1)"
-        (keydown.alt.arrowdown)="moveByKey($event, label, i, i + 1)"
-        animate.enter="row-enter"
-        animate.leave="row-leave"
-      >
-        @if (editingId() === label.id) {
-          <app-name-color-editor
-            [idPrefix]="'label-' + label.id + '-editor'"
-            kind="Label"
-            submitLabel="Save"
-            [autofocus]="true"
-            [showColor]="false"
-            [initialName]="label.name"
-            [takenNames]="takenNames(label.id)"
-            [busy]="saving()"
-            [serverError]="editError()"
-            (saved)="saveEdit(label, $event)"
-            (cancelled)="cancelEdit()"
-          />
-        } @else {
-          @if (customOrder()) {
-            <button
-              type="button"
-              class="handle"
-              cdkDragHandle
-              [id]="'label-' + label.id + '-handle'"
-              [attr.aria-label]="'Reorder ' + label.name"
-              title="Drag to reorder; use Alt+Up or Alt+Down"
-            >
-              ⠿
-            </button>
-          } @else {
-            <span class="handle-space" aria-hidden="true"></span>
-          }
-          <span class="name">{{ label.name }}</span>
-          @if (countLabel(label.taskCount); as count) {
-            <span class="count">{{ count }}</span>
-          }
-          <div class="actions">
-            <button
-              type="button"
-              class="action"
-              [id]="'label-' + label.id + '-edit'"
-              [attr.aria-label]="'Edit ' + label.name"
-              (click)="startEdit(label)"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              class="action"
-              [disabled]="isBusy(label)"
-              [attr.aria-label]="'Archive ' + label.name"
-              (click)="setArchived(label, true)"
-            >
-              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="5" rx="1" />
-                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
-              </svg>
-              Archive
-            </button>
-          </div>
-        }
-      </li>
-    } @empty {
-      <li class="empty">No labels yet. Add one above.</li>
-    }
-  </ul>
-
-  <p class="archive-note">
-    Archived labels are hidden from the label picker and filters. Restore or delete them from the
-    <a routerLink="/archive" [queryParams]="{ tab: 'labels' }">Archive</a>.
+<main class="management-page" aria-labelledby="page-title">
+  <h1 id="page-title">Labels</h1>
+  <p class="intro">
+    Tag tasks across projects. Set a custom order by dragging labels or using Alt+Up and Alt+Down.
   </p>
-}
 
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+  @if (loadError(); as message) {
+    <div class="alert" role="alert">
+      {{ message }}
+      <button type="button" class="action" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="status" role="status">Loading labels…</p>
+  } @else if (!loadError()) {
+    <div class="toolbar">
+      <app-sort-menu
+        label="Sort labels"
+        [options]="sortOptions"
+        [value]="sortBy()"
+        [direction]="sortDirection()"
+        (changed)="setSort($event)"
+      />
+      <button type="button" class="action primary-action" (click)="createOpen.set(true)">
+        + New label
+      </button>
+    </div>
+
+    <ul
+      class="list"
+      aria-label="Labels"
+      cdkDropList
+      cdkDropListLockAxis="y"
+      [cdkDropListData]="sortedLabels()"
+      [cdkDropListDisabled]="reordering() || !customOrder()"
+      (cdkDropListDropped)="drop($event)"
+    >
+      @for (label of sortedLabels(); track label.id; let i = $index) {
+        <li
+          class="row"
+          cdkDrag
+          [cdkDragDisabled]="editingId() !== null || reordering() || !customOrder()"
+          [attr.data-label-id]="label.id"
+          [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"
+          (keydown.alt.arrowup)="moveByKey($event, label, i, i - 1)"
+          (keydown.alt.arrowdown)="moveByKey($event, label, i, i + 1)"
+          animate.enter="row-enter"
+          animate.leave="row-leave"
+        >
+          @if (editingId() === label.id) {
+            <app-name-color-editor
+              [idPrefix]="'label-' + label.id + '-editor'"
+              kind="Label"
+              submitLabel="Save"
+              [autofocus]="true"
+              [showColor]="false"
+              [initialName]="label.name"
+              [takenNames]="takenNames(label.id)"
+              [busy]="saving()"
+              [serverError]="editError()"
+              (saved)="saveEdit(label, $event)"
+              (cancelled)="cancelEdit()"
+            />
+          } @else {
+            @if (customOrder()) {
+              <button
+                type="button"
+                class="handle"
+                cdkDragHandle
+                [id]="'label-' + label.id + '-handle'"
+                [attr.aria-label]="'Reorder ' + label.name"
+                title="Drag to reorder; use Alt+Up or Alt+Down"
+              >
+                ⠿
+              </button>
+            } @else {
+              <span class="handle-space" aria-hidden="true"></span>
+            }
+            <span class="name">{{ label.name }}</span>
+            @if (countLabel(label.taskCount); as count) {
+              <span class="count">{{ count }}</span>
+            }
+            <div class="actions">
+              <button
+                type="button"
+                class="action"
+                [id]="'label-' + label.id + '-edit'"
+                [attr.aria-label]="'Edit ' + label.name"
+                (click)="startEdit(label)"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="action"
+                [disabled]="isBusy(label)"
+                [attr.aria-label]="'Archive ' + label.name"
+                (click)="setArchived(label, true)"
+              >
+                <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="5" rx="1" />
+                  <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+                </svg>
+                Archive
+              </button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="empty">No labels yet. Add one above.</li>
+      }
+    </ul>
+
+    <p class="archive-note">
+      Archived labels are hidden from the label picker and filters. Restore or delete them from the
+      <a routerLink="/archive" [queryParams]="{ tab: 'labels' }">Archive</a>.
+    </p>
+  }
+</main>
 @if (createOpen()) {
   <div class="backdrop" animate.leave="backdrop-leave" (click)="createOpen.set(false)"></div>
   <section

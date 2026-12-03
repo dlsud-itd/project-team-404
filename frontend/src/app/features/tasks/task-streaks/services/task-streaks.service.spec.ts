@@ -6,7 +6,13 @@ import { environment } from '../../../../../environments/environment';
 import { SessionService } from '../../../auth/session/session.service';
 import { TasksStore } from '../../shared/state/tasks.store';
 import { TaskService } from '../../task-crud/services/task.service';
-import { STREAK_NOW, STREAK_TIMEZONE, apiStreak, recurringTask } from '../testing/streak-fixtures';
+import {
+  STREAK_NOW,
+  STREAK_TODAY,
+  STREAK_TIMEZONE,
+  apiStreak,
+  recurringTask,
+} from '../testing/streak-fixtures';
 import { STREAKS_NOW, TaskStreaksService, seriesKey } from './task-streaks.service';
 
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -133,6 +139,28 @@ describe('TaskStreaksService', () => {
     http.expectNone(streakUrl(50));
     expect(service.streak(41)).toMatchObject({ currentStreak: 5, status: 'done' });
     expect(service.streak(30)?.currentStreak).toBe(5);
+  });
+
+  it('recalculates the streak when a completed task is reopened', () => {
+    const task = recurringTask(41, { completedAt: STREAK_NOW.toISOString() });
+    TestBed.inject(TasksStore).setTasks(10, [task]);
+    service.watch(task);
+    http
+      .expectOne(streakUrl(41))
+      .flush(apiStreak(41, { currentStreak: 5, lastCompletedOn: STREAK_TODAY }));
+
+    TestBed.inject(TaskService).update(41, { completedAt: null }).subscribe();
+    const update = http.expectOne({ method: 'PUT', url: `${TASKS_URL}/41` });
+    expect(update.request.body).toEqual({ isDone: false, doneAt: null });
+    update.flush({ id: 41, isDone: false, doneAt: null, position: 1 });
+
+    http
+      .expectOne(streakUrl(41))
+      .flush(apiStreak(41, { currentStreak: 4, lastCompletedOn: '2026-11-18' }));
+    expect(service.streak(41)).toMatchObject({
+      currentStreak: 4,
+      lastCompletedOn: '2026-11-18',
+    });
   });
 
   it('starts watching a completed task it had not loaded yet', () => {

@@ -56,6 +56,7 @@ const CAPSTONE = {
   createdAt: '2026-10-20T00:00:00.000Z',
   updatedAt: '2026-10-20T00:00:00.000Z',
 };
+const INBOX = { ...CAPSTONE, id: 1, name: 'Inbox', isInbox: true, sortOrder: 0 };
 
 function apiTask(id: number, title: string, overrides: Partial<ApiTask> = {}): ApiTask {
   return {
@@ -138,10 +139,23 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
   async function openList(tasks: ApiTask[] = TASKS, query = ''): Promise<TestRequest> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks${query}`);
     await settle();
+    http
+      .match((r) => r.method === 'GET' && r.url === PROJECTS_API)
+      .forEach((r) =>
+        r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
     http.expectOne(LABELS_API).flush([]);
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
     const req = expectTaskList();
     req.flush(tasks);
+    http
+      .match(
+        (request) =>
+          request.url === TASKS_API &&
+          request.params.get('status') === 'all' &&
+          !request.params.has('recurring'),
+      )
+      .forEach((request) => request.flush([]));
     await settle();
     return req;
   }
@@ -149,7 +163,8 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
   /** Drops through the list's real CDK handler, as a finished drag does. */
   async function drop(previousIndex: number, currentIndex: number): Promise<void> {
     const list = harness
-      .routeDebugElement!.query(By.directive(CdkDropList))
+      .routeDebugElement!.query(By.css('app-task-list'))
+      .query(By.directive(CdkDropList))
       .injector.get(CdkDropList);
     list.dropped.emit({ previousIndex, currentIndex } as CdkDragDrop<unknown>);
     await settle();
@@ -180,6 +195,14 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
     try {
       // Opening a project stamps it for the dashboard's "Recently accessed" sort.
       http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API &&
+            r.params.get('status') === 'all' &&
+            !r.params.has('recurring'),
+        )
+        .forEach((req) => req.flush([]));
       if (http) http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -211,7 +234,7 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
 
     expect(openTitles()).toEqual(['Review', 'Outline', 'Draft']);
     // Completed tasks are not part of the order.
-    expect(doneTitles()).toEqual(['Proposal']);
+    expect(doneTitles()).toEqual([]);
     expect(el('.banner-error')).toBeNull();
   });
 
@@ -407,7 +430,7 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
       sortOrder: id,
       ...overrides,
     });
-    const INBOX = project(1, 'Inbox', { isInbox: true, sortOrder: 0 });
+    const inbox = project(1, 'Inbox', { isInbox: true, sortOrder: 0 });
     const GYM = project(12, 'Gym', { isFavorite: true, sortOrder: 0 });
     const THESIS = project(11, 'Thesis', { sortOrder: 2 });
     const OLD = project(13, 'Old class', { isArchived: true, sortOrder: 3 });
@@ -417,16 +440,18 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
     await harness.navigateByUrl('/projects/organize');
     await settle();
     expect(TestBed.inject(Router).url).toBe('/home?tab=projects');
-    http.expectOne(`${PROJECTS_API}?isArchived=false`).flush([INBOX, GYM, CAPSTONE, THESIS]);
+    http.expectOne(`${PROJECTS_API}?isArchived=false`).flush([inbox, GYM, CAPSTONE, THESIS]);
     http.expectOne(`${PROJECTS_API}?isArchived=true`).flush([OLD]);
     await settle();
     const active = () =>
-      all('section[aria-labelledby="projects-heading"] .item .tasks-link').map((n) =>
+      all('section[aria-labelledby="projects-heading"] .item app-project-card .name').map((n) =>
         n.textContent?.trim(),
       );
     expect(active()).toEqual(['Capstone', 'Thesis']);
 
-    const lists = harness.routeDebugElement!.queryAll(By.directive(CdkDropList));
+    const lists = harness
+      .routeDebugElement!.query(By.css('app-projects-page'))
+      .queryAll(By.directive(CdkDropList));
     lists[1].injector
       .get(CdkDropList)
       .dropped.emit({ previousIndex: 1, currentIndex: 0 } as CdkDragDrop<unknown>);

@@ -12,9 +12,6 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { path: 'profile', label: 'Profile' },
   { path: 'preferences', label: 'Preferences' },
   { path: 'config', label: 'Productivity' },
-  { path: 'labels', label: 'Labels' },
-  { path: 'priorities', label: 'Priorities' },
-  { path: 'statuses', label: 'Statuses' },
 ];
 
 /** The /settings frame: side tabs (a select on small screens) around the open settings page. */
@@ -79,10 +76,14 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
       font-weight: 600;
     }
     .tabs {
+      position: sticky;
+      top: 4rem;
       grid-area: tabs;
       display: flex;
       flex-direction: column;
       align-self: start;
+      max-height: calc(100dvh - 5rem);
+      overflow-y: auto;
       gap: 0.25rem;
     }
     .tab {
@@ -170,5 +171,5 @@ export class SettingsLayout {
 
 function tabFromUrl(url: string): string {
   const segment = url.split(/[?#]/)[0].split('/')[2] ?? '';
-  return SETTINGS_TABS.some((tab) => tab.path === segment) ? segment : 'profile';
+  return SETTINGS_TABS.some((tab) => tab.path === segment) ? segment : '';
 }

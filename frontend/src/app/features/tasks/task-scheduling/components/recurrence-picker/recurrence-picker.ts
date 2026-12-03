@@ -18,6 +18,7 @@ import {
   type Weekday,
 } from '../../types/task-scheduling.types';
 import { recurrenceSummary } from '../../utils/recurrence-label.util';
+import { DatePicker } from '../date-picker/date-picker';
 
 /**
  * The task form's Repeat choice, including weekly weekdays or monthly dates. The form owns the
@@ -25,7 +26,7 @@ import { recurrenceSummary } from '../../utils/recurrence-label.util';
  */
 @Component({
   selector: 'app-recurrence-picker',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DatePicker],
   templateUrl: './recurrence-picker.html',
   styleUrl: './recurrence-picker.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +40,7 @@ export class RecurrencePicker {
   readonly endDate = input.required<FormControl<string>>();
   /** YYYY-MM-DD; the first weekday to offer, and the earliest end date. */
   readonly startDate = input<string>('');
+  readonly disabled = input(false);
   readonly error = input<string | null>(null);
   readonly daysError = input<string | null>(null);
   readonly intervalError = input<string | null>(null);

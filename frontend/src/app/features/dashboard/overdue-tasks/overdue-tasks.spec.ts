@@ -218,7 +218,7 @@ describe('OverdueTasks', () => {
     expect(text(el().querySelector('h2 .visually-hidden'))).toBe(', 3 overdue tasks');
     const viewAll = el().querySelector<HTMLAnchorElement>('a.view-all')!;
     expect(text(viewAll)).toBe('View all (3)');
-    expect(viewAll.getAttribute('href')).toBe('/home?tab=tasks');
+    expect(viewAll.getAttribute('href')).toBe('/home?tab=overdue&due=overdue');
     expect(viewAll.getAttribute('aria-label')).toBe('View all 3 overdue tasks');
   });
 

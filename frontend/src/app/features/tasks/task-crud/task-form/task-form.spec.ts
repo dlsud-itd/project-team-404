@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
@@ -11,6 +12,7 @@ import type { ApiProject, Project } from '../../../projects/shared/types/project
 import { TasksStore } from '../../shared/state/tasks.store';
 import { asApiTask } from '../../shared/testing/api-task';
 import type { Task } from '../../shared/types/task.types';
+import { DatePicker } from '../../task-scheduling/components/date-picker/date-picker';
 import { TaskForm } from './task-form';
 
 @Component({ template: '' })
@@ -69,14 +71,70 @@ describe('TaskForm', () => {
   const text = (selector: string) => el(selector)?.textContent?.trim() ?? '';
   const messageFor = (id: string) => text(`#${id}-status`);
   const saveButton = () => el<HTMLButtonElement>('button[type="submit"]');
-  const value = (id: string) => el<HTMLInputElement>(`#${id}`).value;
-  const selected = (id: string) => {
-    const select = el<HTMLSelectElement>(`#${id}`);
-    return select.options[select.selectedIndex]?.textContent?.trim();
+  const datePicker = (id: string) =>
+    harness.fixture.debugElement
+      .queryAll(By.directive(DatePicker))
+      .map((debugElement) => debugElement.componentInstance as DatePicker)
+      .find((picker) => picker.fieldId() === id)!;
+  const datePickerHost = (id: string) =>
+    el<HTMLInputElement>(`#${id}`).closest('app-date-picker') as HTMLElement;
+  const value = (id: string) => {
+    const field = el<HTMLInputElement | HTMLSelectElement>(`#${id}`);
+    if (!field) return '';
+    return field instanceof HTMLInputElement
+      ? (field.getAttribute('data-date-value') ?? field.value)
+      : field.value;
   };
+  const selected = (id: string) => {
+    const field = el<HTMLElement>(`#${id}`);
+    if (field instanceof HTMLSelectElement) {
+      return field.options[field.selectedIndex]?.textContent?.trim();
+    }
+    return text(`#${id}-value`);
+  };
+
+  function setDate(id: string, value: string): void {
+    const host = datePickerHost(id);
+    if (!value) {
+      const clear = host.querySelector<HTMLButtonElement>('.clear');
+      if (clear) clear.click();
+      else datePicker(id).control()?.setValue('');
+    } else {
+      host.querySelector<HTMLInputElement>('input')!.click();
+      harness.detectChanges();
+      let visibleMonth =
+        host.querySelector<HTMLButtonElement>('.day:not(.outside)')?.dataset['date']?.slice(0, 7) ??
+        '';
+      let attempts = 0;
+      while (visibleMonth && visibleMonth !== value.slice(0, 7) && attempts < 24) {
+        const direction = value.slice(0, 7) < visibleMonth ? 'Previous' : 'Next';
+        host.querySelector<HTMLButtonElement>(`[aria-label="${direction} month"]`)!.click();
+        harness.detectChanges();
+        visibleMonth =
+          host
+            .querySelector<HTMLButtonElement>('.day:not(.outside)')
+            ?.dataset['date']?.slice(0, 7) ?? '';
+        attempts++;
+      }
+      const day = host.querySelector<HTMLButtonElement>(`[data-date="${value}"]`);
+      if (day && !day.disabled) day.click();
+    }
+    harness.detectChanges();
+  }
+
+  function isCalendarDayDisabled(id: string, date: string): boolean {
+    const host = datePickerHost(id);
+    host.querySelector<HTMLInputElement>('input')!.click();
+    harness.detectChanges();
+    return host.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)?.disabled ?? true;
+  }
 
   function type(id: string, input: string): void {
     const field = el<HTMLInputElement | HTMLTextAreaElement>(`#${id}`);
+    if (field instanceof HTMLInputElement && field.closest('app-date-picker')) {
+      setDate(id, input);
+      return;
+    }
     field.value = input;
     field.dispatchEvent(new Event('input'));
     field.dispatchEvent(new Event('blur'));
@@ -110,10 +168,19 @@ describe('TaskForm', () => {
   }
 
   function choose(id: string, label: string): void {
-    const select = el<HTMLSelectElement>(`#${id}`);
-    const option = [...select.options].find((o) => o.textContent?.trim() === label);
-    select.value = option!.value;
-    select.dispatchEvent(new Event('change'));
+    const field = el<HTMLElement>(`#${id}`);
+    if (field instanceof HTMLSelectElement) {
+      const option = [...field.options].find((o) => o.textContent?.trim() === label);
+      field.value = option!.value;
+      field.dispatchEvent(new Event('change'));
+    } else {
+      field.click();
+      harness.detectChanges();
+      const option = [...page().querySelectorAll<HTMLLabelElement>(`#${id}-options .option`)].find(
+        (candidate) => candidate.textContent?.trim() === label,
+      );
+      option!.querySelector('input')!.click();
+    }
     harness.detectChanges();
   }
 
@@ -196,8 +263,8 @@ describe('TaskForm', () => {
     });
 
     it('starts on the day that was clicked', () => {
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-11-25');
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('');
+      expect(value('task-scheduled-date')).toBe('2026-11-25');
+      expect(value('task-due-date')).toBe('');
     });
   });
 
@@ -237,20 +304,18 @@ describe('TaskForm', () => {
       expect(text('.schedule h2')).toBe('Dates');
       expect(text('label[for="task-scheduled-date"]')).toContain('Start date');
       expect(text('label[for="task-due-date"]')).toContain('End date');
-      expect(el<HTMLInputElement>('#task-scheduled-date').min).toBeTruthy();
-      expect(el<HTMLInputElement>('#task-due-date').min).toBe(
-        el<HTMLInputElement>('#task-scheduled-date').min,
-      );
+      expect(isCalendarDayDisabled('task-scheduled-date', '2026-09-29')).toBe(true);
+      expect(isCalendarDayDisabled('task-due-date', '2026-09-29')).toBe(true);
       expect(text('legend')).toBe('Repeat');
       expect(selected('task-priority')).toBe('Medium');
       expect(selected('task-project')).toBe('Capstone');
-      expect(el<HTMLSelectElement>('#task-project').options).toHaveLength(3);
+      choose('task-project', 'Capstone');
+      expect(page().querySelectorAll('#task-project-options input[type="radio"]')).toHaveLength(3);
       expect(saveButton().textContent).toContain('Add task');
     });
 
     it('groups configured task statuses by workflow category', () => {
-      const select = el<HTMLSelectElement>('#task-status');
-      select.dispatchEvent(new Event('focus'));
+      el<HTMLButtonElement>('#task-status').click();
       harness.detectChanges();
 
       http.expectOne(`${STATUSES_URL}?isArchived=false`).flush([
@@ -290,12 +355,49 @@ describe('TaskForm', () => {
       ]);
       harness.detectChanges();
 
-      expect([...select.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
-        'Todo',
-        'In progress',
-        'Complete',
-      ]);
-      expect([...select.options].map((option) => option.textContent?.trim())).toContain('Doing');
+      expect(
+        [...page().querySelectorAll('#task-status-options fieldset legend')].map((legend) =>
+          legend.textContent?.trim(),
+        ),
+      ).toEqual(['Status', 'Todo', 'In progress', 'Complete']);
+      expect(page().querySelector('#task-status-options')?.textContent).toContain('Doing');
+    });
+
+    it('creates, searches, selects, and removes labels from the task form', () => {
+      el<HTMLButtonElement>('.label-picker-trigger').click();
+      harness.detectChanges();
+
+      let search = el<HTMLInputElement>('#task-label-search');
+      search.value = '  Planning  ';
+      search.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+
+      el<HTMLButtonElement>('.create-label').click();
+      const request = http.expectOne(LABELS_URL);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ name: 'Planning', color: null });
+      request.flush({ id: 31, name: 'Planning', color: null });
+      harness.detectChanges();
+
+      expect(text('.selected-label')).toContain('Planning');
+      expect(el<HTMLInputElement>('.label-option input').checked).toBe(true);
+
+      el<HTMLButtonElement>('[aria-label="Remove label Planning"]').click();
+      harness.detectChanges();
+      expect(page().querySelector('.selected-label')).toBeNull();
+
+      el<HTMLButtonElement>('.label-picker-trigger').click();
+      harness.detectChanges();
+      search = el<HTMLInputElement>('#task-label-search');
+      search.value = 'planning';
+      search.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      expect(page().querySelectorAll('.label-option')).toHaveLength(1);
+      expect(page().querySelector('.create-label')).toBeNull();
+
+      el<HTMLInputElement>('.label-option input').click();
+      harness.detectChanges();
+      expect(text('.selected-label')).toContain('Planning');
     });
 
     it('requires a title and makes no request when submitted empty', () => {
@@ -305,14 +407,13 @@ describe('TaskForm', () => {
       http.expectNone(URL);
     });
 
-    it('does not allow a start date before today', () => {
+    it('keeps dates before today unavailable when creating a task', () => {
       type('task-title', 'Past task');
       type('task-scheduled-date', '2026-09-29');
 
-      expect(el<HTMLInputElement>('#task-scheduled-date').min).toBe('2026-09-30');
-      expect(messageFor('task-scheduled-date')).toBe("The start date can't be before today.");
-      expect(saveButton().disabled).toBe(true);
-      submit();
+      expect(isCalendarDayDisabled('task-scheduled-date', '2026-09-29')).toBe(true);
+      expect(value('task-scheduled-date')).toBe('2026-09-30');
+      expect(saveButton().disabled).toBe(false);
       http.expectNone(URL);
     });
 
@@ -509,7 +610,7 @@ describe('TaskForm', () => {
       endsRadio('Date').click();
       harness.detectChanges();
 
-      expect(el<HTMLInputElement>('#task-recurrence-end-date').min).toBe('2026-10-02');
+      expect(isCalendarDayDisabled('task-recurrence-end-date', '2026-10-01')).toBe(true);
       type('task-recurrence-end-date', '2026-12-18');
       expect(text('.summary')).toMatch(/^Repeats every week on Fri, until Dec 18(, 2026)?$/);
       submit();
@@ -536,8 +637,10 @@ describe('TaskForm', () => {
       );
 
       type('task-recurrence-end-date', '2026-10-01');
+      expect(isCalendarDayDisabled('task-recurrence-end-date', '2026-10-01')).toBe(true);
+      expect(value('task-recurrence-end-date')).toBe('');
       expect(messageFor('task-recurrence-end-date')).toBe(
-        "Repeating can't stop before the task's start date.",
+        'Pick the date the task stops repeating.',
       );
       submit();
       http.expectNone(URL);
@@ -581,11 +684,8 @@ describe('TaskForm', () => {
       type('task-scheduled-date', '2026-10-05');
       type('task-due-date', '2026-10-01');
 
-      expect(messageFor('task-due-date')).toBe("The end date can't be before the start date.");
-      expect(el<HTMLInputElement>('#task-due-date').min).toBe(
-        el<HTMLInputElement>('#task-scheduled-date').value,
-      );
-      submit();
+      expect(isCalendarDayDisabled('task-due-date', '2026-10-01')).toBe(true);
+      expect(value('task-due-date')).toBe('');
       http.expectNone(URL);
     });
 
@@ -723,15 +823,12 @@ describe('TaskForm', () => {
       expect(saveButton().disabled).toBe(true);
     });
 
-    it('blocks saving when the start date is changed to before today', async () => {
+    it('keeps dates before today unavailable when editing the start date', async () => {
       await open();
-      type('task-title', 'Updated title');
       type('task-scheduled-date', '2026-09-28');
 
-      expect(el<HTMLInputElement>('#task-scheduled-date').min).toBe('2026-09-30');
-      expect(messageFor('task-scheduled-date')).toBe("The start date can't be before today.");
-      expect(saveButton().disabled).toBe(true);
-      submit();
+      expect(isCalendarDayDisabled('task-scheduled-date', '2026-09-28')).toBe(true);
+      expect(value('task-scheduled-date')).toBe('');
       http.expectNone(`${URL}/1`);
     });
 

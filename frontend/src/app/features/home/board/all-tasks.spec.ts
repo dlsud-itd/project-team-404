@@ -175,9 +175,9 @@ describe('AllTasks', () => {
     expect(el('[role="dialog"]')).toBeNull();
     compose();
 
-    expect(dueInput()?.value).toBe('2026-10-30');
+    expect(dueInput()?.dataset['dateValue']).toBe('2026-10-30');
     expect(
-      el<HTMLSelectElement>('select#task-priority')!.selectedOptions[0].textContent?.trim(),
+      el('#task-priority-value')?.textContent?.trim(),
     ).toBe('Medium');
   });
 
@@ -188,7 +188,7 @@ describe('AllTasks', () => {
     render();
 
     expect(el('[role="dialog"]')).toBeTruthy();
-    expect(dueInput()?.value).toBe('2026-10-30');
+    expect(dueInput()?.dataset['dateValue']).toBe('2026-10-30');
   });
 
   it.each([
@@ -314,7 +314,7 @@ describe('AllTasks', () => {
     render();
 
     expect(heading()).toBe('Due Nov 2');
-    expect(dueInput()?.value).toBe('2026-11-02');
+    expect(dueInput()?.dataset['dateValue']).toBe('2026-11-02');
   });
 
   it('starts a new task today when no day is picked', () => {
@@ -323,6 +323,6 @@ describe('AllTasks', () => {
     flushTaskModalLoads();
     render();
 
-    expect(dueInput()?.value).toBe('2026-10-30');
+    expect(dueInput()?.dataset['dateValue']).toBe('2026-10-30');
   });
 });

@@ -9,14 +9,26 @@ describe('DatePicker', () => {
 
   const input = () => page.querySelector('#task-due-date') as HTMLInputElement;
   const clear = () => page.querySelector('.clear') as HTMLButtonElement | null;
+  const toggleCalendar = () => page.querySelector('.calendar-toggle') as HTMLButtonElement;
+  const dateInCurrentMonth = (day: number) => {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(day)}`;
+  };
 
-  function render(value = '', error: string | null = null, min: string | null = null): void {
+  function render(
+    value = '',
+    error: string | null = null,
+    min: string | null = null,
+    max: string | null = null,
+  ): void {
     control = new FormControl(value, { nonNullable: true });
     fixture.componentRef.setInput('control', control);
     fixture.componentRef.setInput('fieldId', 'task-due-date');
     fixture.componentRef.setInput('label', 'End date');
     fixture.componentRef.setInput('error', error);
     fixture.componentRef.setInput('min', min);
+    fixture.componentRef.setInput('max', max);
     fixture.detectChanges();
   }
 
@@ -25,32 +37,47 @@ describe('DatePicker', () => {
     page = fixture.nativeElement;
   });
 
-  it('labels a date input and shows the current value', () => {
+  it('labels the date field and shows a formatted selected date', () => {
     render('2026-10-02');
 
     const label = page.querySelector('label[for="task-due-date"]');
     expect(label?.textContent).toContain('End date');
-    expect(input().type).toBe('date');
-    expect(input().value).toBe('2026-10-02');
+    expect(input().type).toBe('text');
+    expect(input().readOnly).toBe(true);
+    expect(input().getAttribute('data-date-value')).toBe('2026-10-02');
+    expect(input().value).not.toBe('');
+
+    toggleCalendar().click();
+    fixture.detectChanges();
+    expect(page.querySelector('[role="dialog"]')).toBeTruthy();
   });
 
-  it('stops the picker before the minimum date when there is one', () => {
-    render();
-    expect(input().hasAttribute('min')).toBe(false);
+  it('keeps dates outside the configured range unavailable', () => {
+    render('2026-10-05', null, '2026-10-05', '2026-10-06');
+    toggleCalendar().click();
+    fixture.detectChanges();
 
-    render('', null, '2026-10-05');
-    expect(input().getAttribute('min')).toBe('2026-10-05');
+    expect(page.querySelector<HTMLButtonElement>('[data-date="2026-10-04"]')?.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('[data-date="2026-10-05"]')?.disabled).toBe(false);
+    expect(page.querySelector<HTMLButtonElement>('[data-date="2026-10-07"]')?.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')?.disabled).toBe(
+      true,
+    );
+    expect(page.querySelector<HTMLButtonElement>('[aria-label="Next month"]')?.disabled).toBe(true);
   });
 
   it('updates the control and reports the edit when the user picks a date', () => {
-    render();
+    render('2026-10-01');
     let edits = 0;
     fixture.componentInstance.edited.subscribe(() => edits++);
 
-    input().value = '2026-10-09';
-    input().dispatchEvent(new Event('input'));
+    toggleCalendar().click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('[data-date="2026-10-09"]')!.click();
+    fixture.detectChanges();
 
     expect(control.value).toBe('2026-10-09');
+    expect(input().getAttribute('data-date-value')).toBe('2026-10-09');
     expect(edits).toBe(1);
   });
 
@@ -68,8 +95,9 @@ describe('DatePicker', () => {
     render();
     expect(clear()).toBeNull();
 
-    input().value = '2026-10-09';
-    input().dispatchEvent(new Event('input'));
+    toggleCalendar().click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>(`[data-date="${dateInCurrentMonth(9)}"]`)!.click();
     fixture.detectChanges();
 
     expect(clear()?.type).toBe('button');

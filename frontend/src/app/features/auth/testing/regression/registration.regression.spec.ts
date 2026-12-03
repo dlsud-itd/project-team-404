@@ -38,7 +38,7 @@ describe('Registration regression', { timeout: REGRESSION_TIMEOUT_MS }, () => {
 
     await app.logIn(NEW_USER.email, NEW_USER.password);
     expect(app.url).toBe('/home');
-    expect(app.text('.greeting')).toMatch(/, maria$/);
+    expect(app.text('app-tasks-page h1')).toBe('Inbox');
 
     await app.restart();
     expect(api.log.at(-1)).toBe('GET /me');

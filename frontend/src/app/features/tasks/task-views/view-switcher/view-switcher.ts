@@ -9,7 +9,7 @@ export type { TaskView } from '../types/task-view.types';
  * or nothing, is the list.
  */
 export function toTaskView(value: string | null): TaskView {
-  return value === 'board' || value === 'timeline' ? value : 'list';
+  return value === 'table' || value === 'board' || value === 'timeline' ? value : 'list';
 }
 
 /**

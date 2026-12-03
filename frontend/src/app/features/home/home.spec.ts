@@ -1,19 +1,21 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { CdkDropList } from '@angular/cdk/drag-drop';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
 import { environment } from '../../../environments/environment';
-import { TaskService } from '../tasks/task-crud/services/task.service';
 import { PROJECTS_ROUTES } from '../projects/projects.routes';
+import { TASK_QUERY_DEBOUNCE_MS } from '../tasks/task-organization/state/task-query.store';
 import { Home } from './home';
-import { DashboardStore } from './dashboard.store';
+import { NavigationSidebarState } from '../../shared/components/navigation-sidebar/navigation-sidebar-state';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
-const ALL_TASKS_URL = `${TASKS_URL}?status=all&pageSize=100&page=1`;
 const INBOX = {
   id: 1,
   name: 'Inbox',
@@ -24,11 +26,25 @@ const INBOX = {
   isArchived: false,
   sortOrder: 0,
 };
+const FAVORITE = {
+  ...INBOX,
+  id: 2,
+  name: 'Studio',
+  isInbox: false,
+  isFavorite: true,
+  sortOrder: 1,
+};
+const FAVORITE_TWO = {
+  ...FAVORITE,
+  id: 3,
+  name: 'Garden',
+  sortOrder: 2,
+};
 
 @Component({ template: '' })
 class Blank {}
 
-describe('Home tabs', () => {
+describe('Home navigation', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let router: Router;
@@ -36,12 +52,53 @@ describe('Home tabs', () => {
   const page = () => harness.routeNativeElement as HTMLElement;
   const el = <T extends HTMLElement>(selector: string) =>
     page().querySelector(selector) as T | null;
-  const tab = (id: string) => el<HTMLButtonElement>(`#tab-${id}`)!;
-  const panelId = () => el('[role="tabpanel"]')?.id;
+  const navLink = (name: string) =>
+    [...page().querySelectorAll<HTMLAnchorElement>('.sidebar a')].find(
+      (link) => link.textContent?.trim() === name,
+    )!;
+  const focusLink = (name: string) =>
+    [...page().querySelectorAll<HTMLAnchorElement>('.focus-card')].find(
+      (link) => link.querySelector('strong')?.textContent?.trim() === name,
+    )!;
+  function chooseSidebarSort(section: 'main' | 'filters' | 'favorites', value: string): void {
+    const trigger = el<HTMLButtonElement>(`#sidebar-sort-${section}`)!;
+    trigger.click();
+    harness.detectChanges();
+    page()
+      .querySelector<HTMLInputElement>(`#sidebar-sort-${section}-options input[value="${value}"]`)!
+      .click();
+    harness.detectChanges();
+  }
 
-  function flushProjects(projects: unknown[] = []): void {
+  function flushProjects(projects: unknown[] = [INBOX]): void {
     http.expectOne(`${PROJECTS_URL}?isArchived=false`).flush(projects);
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
+  }
+
+  function flushTaskList(projectId?: number): void {
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === TASKS_URL &&
+        candidate.params.get('status') !== 'all' &&
+        candidate.params.get('pageSize') === '100' &&
+        candidate.params.get('page') === '1',
+    );
+    expect(request.request.params.get('projectId')).toBe(
+      projectId === undefined ? null : String(projectId),
+    );
+    request.flush([]);
+  }
+
+  function flushCalendarTasks(): void {
+    http
+      .expectOne(
+        (candidate) =>
+          candidate.url === TASKS_URL &&
+          candidate.params.get('status') === 'all' &&
+          candidate.params.get('pageSize') === '100' &&
+          candidate.params.get('page') === '1',
+      )
+      .flush([]);
   }
 
   async function settle(): Promise<void> {
@@ -49,29 +106,22 @@ describe('Home tabs', () => {
     harness.detectChanges();
   }
 
-  function loadTasksTab(): void {
-    flushProjects([INBOX]);
-    http.expectOne(ALL_TASKS_URL).flush([]);
-    // The filter bar's label choices.
+  async function chooseFocusView(name: string): Promise<void> {
+    el<HTMLButtonElement>('.focus-trigger')!.click();
+    harness.detectChanges();
+    focusLink(name).click();
+    await settle();
+  }
+
+  async function openHome(url = '/home', projects: unknown[] = [INBOX]): Promise<void> {
+    await harness.navigateByUrl(url);
+    flushProjects(projects);
+    flushTaskList(
+      url.includes('project=2') ? 2 : url.includes('tab=inbox') || url === '/home' ? 1 : undefined,
+    );
+    flushCalendarTasks();
     http.expectOne(LABELS_URL).flush([]);
-    harness.detectChanges();
-  }
-
-  function loadDashboardTab(tasks: unknown[] = []): void {
-    flushProjects([INBOX]);
-    http.expectOne(ALL_TASKS_URL).flush(tasks);
-    harness.detectChanges();
-  }
-
-  function flushStreak(taskId: number): void {
-    http.expectOne(`${TASKS_URL}/${taskId}/streak`).flush({
-      taskId,
-      currentStreak: 0,
-      longestStreak: 0,
-      lastCompletedOn: null,
-      nextOccurrenceOn: null,
-      timezone: 'UTC',
-    });
+    await settle();
   }
 
   beforeEach(async () => {
@@ -82,9 +132,11 @@ describe('Home tabs', () => {
           { path: 'projects/:projectId/tasks', component: Blank },
           { path: 'settings/profile', component: Blank },
           { path: 'projects', children: PROJECTS_ROUTES },
+          { path: 'dashboard', pathMatch: 'full', redirectTo: '/home' },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: TASK_QUERY_DEBOUNCE_MS, useValue: 0 },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -94,271 +146,270 @@ describe('Home tabs', () => {
 
   afterEach(() => http.verify());
 
-  it('opens on the dashboard with its tab selected', async () => {
-    await harness.navigateByUrl('/home');
-    loadDashboardTab();
+  it('opens the Inbox by default and replaces the old top-bar tabs with a sidebar', async () => {
+    await openHome();
 
-    expect(panelId()).toBe('panel-dashboard');
-    expect(tab('dashboard').getAttribute('aria-selected')).toBe('true');
-    expect(tab('tasks').getAttribute('aria-selected')).toBe('false');
-    expect(tab('dashboard').tabIndex).toBe(0);
-    expect(tab('projects').tabIndex).toBe(-1);
-    // Nothing slides on first load.
-    expect(el('[role="tabpanel"]')?.hasAttribute('data-slide')).toBe(false);
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Inbox');
+    expect(el('.description')?.textContent?.trim()).toContain('Capture quick tasks');
+    expect(navLink('Inbox').getAttribute('aria-current')).toBe('page');
+    expect(el('header.topbar')).toBeTruthy();
+    expect(el('[role="tablist"]')).toBeNull();
+    expect(page().textContent).not.toContain('panel-dashboard');
   });
 
-  it('refreshes the calendar with the single next instance after a recurring task is completed', async () => {
-    const recurring = {
-      id: 31,
-      projectId: 1,
-      title: 'Daily task',
-      description: null,
-      priority: 'low',
-      scheduledDate: '2026-11-30',
-      dueDate: null,
-      recurrence: 'daily',
-      recurrenceDays: [],
-      recurrenceInterval: 1,
-      recurrenceEndDate: null,
-      isDone: false,
-      doneAt: null,
-      createdAt: '2026-11-01T00:00:00.000Z',
-      updatedAt: '2026-11-01T00:00:00.000Z',
-      labels: [],
-    };
-    await harness.navigateByUrl('/home');
-    loadDashboardTab([recurring]);
-    const store = harness.routeDebugElement!.injector.get(DashboardStore);
-    flushStreak(31);
+  it('opens tasks filtered to the date picked in the sidebar calendar', async () => {
+    await openHome();
 
-    TestBed.inject(TaskService).update(31, { completedAt: '2026-11-30T12:00:00.000Z' }).subscribe();
-    http.expectOne(`${TASKS_URL}/31`).flush({
-      id: 31,
-      isDone: true,
-      doneAt: '2026-11-30T12:00:00.000Z',
-      position: 0,
-    });
-    flushStreak(31);
-    http.expectOne(ALL_TASKS_URL).flush([
-      { ...recurring, isDone: true, doneAt: '2026-11-30T12:00:00.000Z' },
-      {
-        ...recurring,
-        id: 32,
-        scheduledDate: '2026-12-01',
-        isDone: false,
-        doneAt: null,
-      },
-    ]);
+    const date = el<HTMLButtonElement>('.sidebar [data-date]')!.dataset['date']!;
+    el<HTMLButtonElement>(`.sidebar [data-date="${date}"]`)!.click();
     await settle();
-    flushStreak(32);
+    flushTaskList();
 
-    expect(store.tasksByDay().get('2026-12-01')?.[0]).toMatchObject({
-      id: 32,
-      title: 'Daily task',
-      done: false,
-    });
+    expect(router.url).toContain('tab=tasks');
+    expect(router.url).toContain(`dueFrom=${date}`);
+    expect(router.url).toContain(`dueTo=${date}`);
+    expect(router.url).toContain('due=custom');
   });
 
-  it('swaps the content in place and keeps the tab in the URL', async () => {
-    await harness.navigateByUrl('/home');
-    loadDashboardTab();
-    const home = harness.routeDebugElement?.componentInstance;
-
-    tab('tasks').click();
-    await settle();
-    loadTasksTab();
-
-    expect(router.url).toBe('/home?tab=tasks');
-    expect(panelId()).toBe('panel-tasks');
-    expect(el('#panel-tasks app-tasks-page')).toBeTruthy();
-    expect(el('[role="tabpanel"]')?.getAttribute('data-slide')).toBe('right');
-    // Same component instance: the page was not reloaded.
-    expect(harness.routeDebugElement?.componentInstance).toBe(home);
-  });
-
-  it('slides in from the left when going back to an earlier tab', async () => {
-    await harness.navigateByUrl('/home?tab=tasks');
-    loadTasksTab();
-
-    tab('dashboard').click();
-    await settle();
-    loadDashboardTab();
-
-    expect(router.url).toBe('/home');
-    expect(panelId()).toBe('panel-dashboard');
-    expect(el('[role="tabpanel"]')?.getAttribute('data-slide')).toBe('left');
-  });
-
-  it('shows the projects list in the Projects tab', async () => {
-    await harness.navigateByUrl('/home');
-    loadDashboardTab();
-
-    tab('projects').click();
+  it('maps old dashboard tab links to the Inbox', async () => {
+    await openHome();
+    await harness.navigateByUrl('/home?tab=dashboard');
     await settle();
 
-    expect(panelId()).toBe('panel-projects');
-    flushProjects();
-    harness.detectChanges();
-    expect(el('#panel-projects h1')?.textContent).toContain('Projects');
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Inbox');
+    expect(navLink('Inbox').getAttribute('aria-current')).toBe('page');
   });
 
-  it('moves the pill with the selected tab', async () => {
-    await harness.navigateByUrl('/home?tab=projects');
-    flushProjects();
+  it('offers the three sidebar sort modes and sorts a category alphabetically', async () => {
+    await openHome();
 
-    expect(el('[role="tablist"]')?.style.getPropertyValue('--tab-index')).toBe('2');
-  });
-
-  it('moves between tabs with the arrow keys', async () => {
-    await harness.navigateByUrl('/home');
-    loadDashboardTab();
-
-    el('[role="tablist"]')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
-    );
-    await settle();
-
-    expect(router.url).toBe('/home?tab=projects');
-    flushProjects();
-
-    el('[role="tablist"]')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Home', bubbles: true }),
-    );
-    await settle();
-    loadDashboardTab();
-    expect(router.url).toBe('/home');
-  });
-
-  describe('All Tasks creation action', () => {
-    it('opens the task dialog within the dashboard', async () => {
-      await harness.navigateByUrl('/home');
-      loadDashboardTab();
-
-      el<HTMLButtonElement>('#all-tasks button.new')!.click();
-      await settle();
-      http.match(LABELS_URL).forEach((request) => request.flush([]));
-      await settle();
-
-      expect(router.url).toBe('/home');
-      expect(el('header.topbar')).toBeTruthy();
-      expect(el('#all-tasks [role="dialog"]')).toBeTruthy();
-      expect(el('#all-tasks #task-title')).toBeTruthy();
-    });
-  });
-
-  describe('Tasks tab creation action', () => {
-    it('opens the New Task dialog with Inbox selected', async () => {
-      await harness.navigateByUrl('/home?tab=tasks');
-      loadTasksTab();
-
-      el<HTMLButtonElement>('#panel-tasks button.new')!.click();
-      await settle();
-      http.expectOne(LABELS_URL).flush([]);
-
-      expect(router.url).toBe('/home?tab=tasks');
-      expect(el('[role="dialog"] app-recurrence-picker')).toBeTruthy();
-      expect(el<HTMLSelectElement>('#task-project')!.selectedOptions[0].textContent).toContain(
-        'Inbox',
+    const groups = ['Main', 'Filters', 'Favorite projects'];
+    for (const group of groups) {
+      const heading = [...page().querySelectorAll('.section-heading')].find((item) =>
+        item.textContent?.includes(group),
       );
-    });
-
-    it('saves a task without leaving the Tasks tab', async () => {
-      await harness.navigateByUrl('/home?tab=tasks');
-      loadTasksTab();
-
-      el<HTMLButtonElement>('#panel-tasks button.new')!.click();
-      await settle();
-      http.expectOne(LABELS_URL).flush([]);
-      const title = el<HTMLInputElement>('#task-title')!;
-      title.value = 'Stay on this tab';
-      title.dispatchEvent(new Event('input'));
-      el('[role="dialog"] form')!.dispatchEvent(new Event('submit'));
-
-      const createdTask = {
-        id: 11,
-        projectId: 1,
-        title: 'Stay on this tab',
-        description: null,
-        priority: 'low',
-        scheduledDate: null,
-        dueDate: null,
-        recurrence: 'none',
-        recurrenceDays: [],
-        recurrenceEndDate: null,
-        isDone: false,
-        doneAt: null,
-        createdAt: '2026-09-01T00:00:00.000Z',
-        updatedAt: '2026-09-01T00:00:00.000Z',
-        labels: [],
-      };
-      http.expectOne(TASKS_URL).flush(createdTask);
-      await settle();
-      http.expectOne(ALL_TASKS_URL).flush([createdTask]);
-      await settle();
-
-      expect(router.url).toBe('/home?tab=tasks');
-      expect(el('#panel-tasks .task .title')?.textContent).toContain('Stay on this tab');
-    });
-  });
-
-  it('sends the old /projects address to the Projects tab', async () => {
-    await harness.navigateByUrl('/projects');
-    flushProjects();
-
-    expect(router.url).toBe('/home?tab=projects');
-    expect(panelId()).toBe('panel-projects');
-  });
-
-  describe('new project popup', () => {
-    const newProject = () => el<HTMLButtonElement>('.title-row button.new')!;
-
-    it('opens over the Projects tab, keeping the top bar and the URL', async () => {
-      await harness.navigateByUrl('/home?tab=projects');
-      flushProjects();
+      heading?.querySelector<HTMLButtonElement>('app-choice-menu button')?.click();
       harness.detectChanges();
+      expect(
+        [...(heading?.querySelectorAll('.panel .option') ?? [])].map((option) =>
+          option.textContent?.trim(),
+        ),
+      ).toEqual(['Custom', 'Alphabetical', 'Recently accessed']);
+    }
 
-      newProject().click();
-      await settle();
-
-      expect(router.url).toBe('/home?tab=projects');
-      expect(el('header.topbar')).toBeTruthy();
-      expect(el('[role="dialog"]')).toBeTruthy();
-      expect(el('#panel-projects app-projects-page')).toBeTruthy();
-    });
-
-    it('sends the old /projects/new address to the Projects tab', async () => {
-      await harness.navigateByUrl('/projects/new');
-      flushProjects();
-
-      expect(router.url).toBe('/home?tab=projects');
-      expect(panelId()).toBe('panel-projects');
-    });
+    chooseSidebarSort('main', 'alphabetical');
+    expect(
+      [...page().querySelectorAll('[data-section="main"] a')].map((link) =>
+        link.textContent?.trim(),
+      ),
+    ).toEqual(['Inbox', 'Projects', 'Tasks']);
+    expect(page().querySelector('.focus-trigger')).toBeTruthy();
   });
 
-  describe('single Projects page', () => {
-    it('has no Organize subtab or other project subtabs', async () => {
-      await harness.navigateByUrl('/home?tab=projects');
-      flushProjects();
-      harness.detectChanges();
+  it('moves Today, Upcoming, Overdue, and Completed into the Focus menu', async () => {
+    await openHome();
 
-      expect(el('nav[aria-label="Project views"]')).toBeNull();
-      expect(el('#panel-projects app-projects-page')).toBeTruthy();
-    });
+    for (const name of ['Today', 'Upcoming', 'Overdue', 'Completed']) {
+      expect(navLink(name)).toBeUndefined();
+    }
 
-    it('sends the old /projects/organize address to the Projects page', async () => {
-      await harness.navigateByUrl('/projects/organize');
-      flushProjects();
-      harness.detectChanges();
+    const trigger = el<HTMLButtonElement>('.focus-trigger')!;
+    trigger.click();
+    harness.detectChanges();
 
-      expect(router.url).toBe('/home?tab=projects');
-      expect(el('#panel-projects app-projects-page')).toBeTruthy();
-    });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      [...page().querySelectorAll('.focus-card strong')].map((item) => item.textContent?.trim()),
+    ).toEqual(['Today', 'Upcoming', 'Overdue', 'Completed']);
+    expect(focusLink('Today').textContent).toContain('What needs attention now');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    harness.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('falls back to the dashboard for an unknown tab', async () => {
-    await harness.navigateByUrl('/home?tab=nope');
-    loadDashboardTab();
+  it('reorders items in Custom mode and disables reordering in other modes', async () => {
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO]);
 
-    expect(panelId()).toBe('panel-dashboard');
+    const namesIn = (section: string) =>
+      [...page().querySelectorAll<HTMLAnchorElement>(`[data-section="${section}"] a`)].map((link) =>
+        link.textContent?.trim(),
+      );
+    const reorder = (section: string, previousIndex: number, currentIndex: number) => {
+      const dropList = harness.fixture.debugElement
+        .queryAll(By.directive(CdkDropList))
+        .find((list) => list.nativeElement.dataset.section === section)!;
+      dropList.triggerEventHandler('cdkDropListDropped', { previousIndex, currentIndex });
+      harness.detectChanges();
+    };
+
+    expect(page().querySelector('[data-section="main"] .drag-handle')).toBeTruthy();
+    reorder('main', 0, 1);
+    reorder('filters', 2, 0);
+    reorder('favorites', 0, 1);
+    expect(namesIn('main')).toEqual(['Tasks', 'Inbox', 'Projects']);
+    expect(namesIn('filters')).toEqual(['Statuses', 'Priorities', 'Labels']);
+    expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
+
+    harness.detectChanges();
+
+    chooseSidebarSort('main', 'alphabetical');
+    expect(namesIn('main')).toEqual(['Inbox', 'Projects', 'Tasks']);
+    expect(page().querySelector('[data-section="main"] .drag-handle')).toBeNull();
+    reorder('main', 0, 1);
+    expect(namesIn('main')).toEqual(['Inbox', 'Projects', 'Tasks']);
+
+    chooseSidebarSort('main', 'custom');
+    expect(namesIn('main')).toEqual(['Tasks', 'Inbox', 'Projects']);
+  });
+
+  it('collapses individual sidebar sections', async () => {
+    await openHome();
+
+    const mainHeading = [...page().querySelectorAll('.section-heading')].find((item) =>
+      item.textContent?.includes('Main'),
+    )!;
+    mainHeading.querySelector<HTMLButtonElement>('.group-toggle')!.click();
+    harness.detectChanges();
+
+    expect(mainHeading.querySelector('.group-toggle')?.getAttribute('aria-expanded')).toBe('false');
+    expect(navLink('Tasks')).toBeUndefined();
+    expect(navLink('Inbox')).toBeUndefined();
+    expect(navLink('Priorities')).toBeTruthy();
+  });
+
+  it('sorts recently accessed sidebar items first', async () => {
+    await openHome();
+    const sidebarState = TestBed.inject(NavigationSidebarState);
+    sidebarState.markAccessed('main:projects');
+    sidebarState.markAccessed('main:tasks');
+    sidebarState.markAccessed('main:inbox');
+
+    chooseSidebarSort('main', 'recently-accessed');
+
+    expect(
+      [...page().querySelectorAll('[data-section="main"] a')].map((link) =>
+        link.textContent?.trim(),
+      ),
+    ).toEqual(['Inbox', 'Tasks', 'Projects']);
+  });
+
+  it('shows Today tasks with the due-today filter', async () => {
+    await openHome();
+    await chooseFocusView('Today');
+
+    expect(router.url).toBe('/home?tab=today&due=today');
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Today');
+    expect(el('.description')?.textContent?.trim()).toContain('due today');
+    const request = http.expectOne(
+      (candidate) => candidate.url === TASKS_URL && candidate.params.has('dueFrom'),
+    );
+    expect(request.request.params.get('dueFrom')).toBe(request.request.params.get('dueTo'));
+    expect(request.request.params.get('projectId')).toBeNull();
+    request.flush([]);
+  });
+
+  it('opens the Completed log from Focus and requests completed tasks', async () => {
+    await openHome();
+    await chooseFocusView('Completed');
+
+    expect(router.url).toBe('/home?tab=completed&taskView=list');
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Completed');
+    expect(el('.description')?.textContent?.trim()).toContain('read-only history');
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === TASKS_URL &&
+        candidate.params.get('status') === 'completed' &&
+        candidate.params.get('page') === '1',
+    );
+    request.flush([]);
+  });
+
+  it('keeps the sidebar collapsed while changing Home sections', async () => {
+    await openHome();
+    el<HTMLButtonElement>('.collapse-toggle')!.click();
+    await settle();
+
+    await harness.navigateByUrl('/home?tab=tasks');
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === TASKS_URL &&
+        candidate.params.get('status') === 'active' &&
+        candidate.params.get('page') === '1',
+    );
+    request.flush([]);
+    await settle();
+
+    expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(true);
+    expect(el('button[aria-label="Expand sidebar"]')).toBeTruthy();
+  });
+
+  it('shows all overdue tasks from the sidebar', async () => {
+    await openHome();
+    await chooseFocusView('Overdue');
+
+    expect(router.url).toBe('/home?tab=overdue&due=overdue');
+    expect(el('.description')?.textContent?.trim()).toContain('due dates have passed');
+    const request = http.expectOne(
+      (candidate) => candidate.url === TASKS_URL && candidate.params.get('overdue') === 'true',
+    );
+    expect(request.request.params.has('dueFrom')).toBe(false);
+    expect(request.request.params.has('dueTo')).toBe(false);
+    request.flush([]);
+  });
+
+  it('opens Upcoming in list view and requests all active tasks', async () => {
+    await openHome();
+    await chooseFocusView('Upcoming');
+
+    expect(router.url).toBe('/home?tab=upcoming&taskView=list&due=after-today');
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Upcoming');
+    expect(el('.description')?.textContent?.trim()).toContain('due after today');
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === TASKS_URL &&
+        candidate.params.get('status') === 'active' &&
+        candidate.params.get('page') === '1' &&
+        candidate.params.has('dueFrom'),
+    );
+    expect(request.request.params.get('dueFrom')).toBeTruthy();
+    expect(request.request.params.has('dueTo')).toBe(false);
+    expect(request.request.params.has('overdue')).toBe(false);
+    expect(request.request.params.get('projectId')).toBeNull();
+    request.flush([]);
+    await settle();
+    expect(el('app-timeline-view')).toBeNull();
+    expect(el('app-view-switcher')).toBeTruthy();
+  });
+
+  it('opens favorite projects in the Tasks list with that project selected', async () => {
+    await openHome('/home', [INBOX, FAVORITE]);
+    navLink('Studio').click();
+    await settle();
+
+    expect(router.url).toBe('/home?tab=tasks&project=2');
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === TASKS_URL &&
+        candidate.params.get('projectId') === '2' &&
+        candidate.params.get('page') === '1',
+    );
+    expect(el('#all-tasks-heading')?.textContent?.trim()).toBe('Studio');
+    expect(el('.description')?.textContent?.trim()).toBe('Tasks in Studio.');
+    request.flush([]);
+  });
+
+  it('links management pages directly from the sidebar, outside Settings', async () => {
+    await openHome();
+    expect(navLink('Priorities').getAttribute('href')).toBe('/priorities');
+    expect(navLink('Labels').getAttribute('href')).toBe('/labels');
+    expect(navLink('Statuses').getAttribute('href')).toBe('/statuses');
+  });
+
+  it('keeps the Dashboard as a separate signed-in route', () => {
+    const shell = routes.find((route) => route.path === '' && route.children);
+    const dashboard = shell?.children?.find((route) => route.path === 'dashboard');
+    expect(dashboard?.loadComponent).toBeTypeOf('function');
+    expect(dashboard?.redirectTo).toBeUndefined();
   });
 });
