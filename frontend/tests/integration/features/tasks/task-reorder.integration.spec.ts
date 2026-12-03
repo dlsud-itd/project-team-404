@@ -198,9 +198,7 @@ describe('Task reorder integration (Drag & Drop Reordering + API)', () => {
       http
         ?.match(
           (r) =>
-            r.url === TASKS_API &&
-            r.params.get('status') === 'all' &&
-            !r.params.has('recurring'),
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
       if (http) http.verify();

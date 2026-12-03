@@ -326,8 +326,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
   function pendingTaskLists(): TestRequest[] {
     return http.match(
-      (r) =>
-        r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
+      (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
     );
   }
 
@@ -435,7 +434,11 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       month: 'long',
       year: 'numeric',
     });
-    for (let attempts = 0; picker.querySelector('h2')?.textContent?.trim() !== targetMonth; attempts++) {
+    for (
+      let attempts = 0;
+      picker.querySelector('h2')?.textContent?.trim() !== targetMonth;
+      attempts++
+    ) {
       if (attempts > 24) throw new Error(`Could not navigate the date picker to ${targetMonth}`);
       const currentMonth = new Date(`${picker.querySelector('h2')!.textContent} 1`);
       const target = new Date(`${targetMonth} 1`);

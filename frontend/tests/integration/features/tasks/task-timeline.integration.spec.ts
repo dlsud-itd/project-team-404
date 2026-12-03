@@ -330,9 +330,7 @@ describe('Task timeline integration (Timeline view + API)', () => {
       http
         ?.match(
           (r) =>
-            r.url === TASKS_API &&
-            r.params.get('status') === 'all' &&
-            !r.params.has('recurring'),
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
       http

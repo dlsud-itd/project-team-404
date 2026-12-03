@@ -342,9 +342,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       http
         ?.match(
           (r) =>
-            r.url === TASKS_API &&
-            r.params.get('status') === 'all' &&
-            !r.params.has('recurring'),
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
@@ -792,11 +790,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await settle();
 
       await press(el('#task-priority'));
-      expect(all('#task-priority-options .option').map((option) => clean(option.textContent))).toEqual([
-        'Urgent',
-        'Normal',
-        'Someday',
-      ]);
+      expect(
+        all('#task-priority-options .option').map((option) => clean(option.textContent)),
+      ).toEqual(['Urgent', 'Normal', 'Someday']);
       expect(clean(el('#task-priority-value').textContent)).toBe('Normal');
 
       type('#task-title', 'Plan sprint');

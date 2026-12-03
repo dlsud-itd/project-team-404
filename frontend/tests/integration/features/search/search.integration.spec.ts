@@ -311,9 +311,7 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
       http
         ?.match(
           (r) =>
-            r.url === TASKS_API &&
-            r.params.get('status') === 'all' &&
-            !r.params.has('recurring'),
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => req.flush([]));
       if (http) http.verify();

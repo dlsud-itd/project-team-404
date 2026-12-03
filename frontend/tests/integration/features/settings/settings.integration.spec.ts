@@ -211,10 +211,7 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
       .forEach((r) => r.flush({ tasks: [], total: 0 }));
     http.match((r) => r.url === PROJECTS_API && r.method === 'GET').forEach((r) => r.flush([]));
     http
-      .match(
-        (r) =>
-          r.url === TASKS_API && r.method === 'GET' && r.params.get('status') === 'all',
-      )
+      .match((r) => r.url === TASKS_API && r.method === 'GET' && r.params.get('status') === 'all')
       .forEach((r) => r.flush([]));
   }
 

@@ -176,9 +176,7 @@ describe('AllTasks', () => {
     compose();
 
     expect(dueInput()?.dataset['dateValue']).toBe('2026-10-30');
-    expect(
-      el('#task-priority-value')?.textContent?.trim(),
-    ).toBe('Medium');
+    expect(el('#task-priority-value')?.textContent?.trim()).toBe('Medium');
   });
 
   it('opens the task dialog from the All Tasks action', () => {

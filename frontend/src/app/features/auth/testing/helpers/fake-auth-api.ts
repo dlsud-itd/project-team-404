@@ -107,7 +107,7 @@ export class FakeAuthApi {
           ? ok([])
           : method === 'GET' && path === '/labels'
             ? ok([])
-          : this.route(req, method, path);
+            : this.route(req, method, path);
     req.flush(reply.body, {
       status: reply.status,
       statusText: STATUS_TEXT[reply.status] ?? 'Error',

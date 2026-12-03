@@ -305,9 +305,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       http
         ?.match(
           (r) =>
-            r.url === TASKS_API &&
-            r.params.get('status') === 'all' &&
-            !r.params.has('recurring'),
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
         )
         .forEach((req) => {
           if (!req.cancelled) req.flush([]);
@@ -669,10 +667,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await openEdit(SLIDES);
       await press(el('app-task-form .label-picker-trigger'));
       const options = all('app-task-form .label-option');
-      expect(options.map((option) => clean(option.textContent))).toEqual([
-        'Planning',
-        'Follow-up',
-      ]);
+      expect(options.map((option) => clean(option.textContent))).toEqual(['Planning', 'Follow-up']);
       const ideas = all('app-task-form .selected-label.archived')[0];
       expect(clean(ideas.textContent)).toContain('Ideas');
       expect(ideas.title).toBe('Ideas is archived');

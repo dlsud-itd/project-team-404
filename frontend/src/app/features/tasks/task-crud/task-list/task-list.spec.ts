@@ -107,9 +107,7 @@ describe('TaskList', () => {
       .forEach((req) => req.flush([]));
     http.match(LABELS_URL).forEach((req) => req.flush(labels));
     http
-      .match(
-        (req) => req.url === TASKS_URL && req.params.get('status') === 'all',
-      )
+      .match((req) => req.url === TASKS_URL && req.params.get('status') === 'all')
       .forEach((req) => req.flush([]));
   }
 
