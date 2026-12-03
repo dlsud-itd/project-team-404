@@ -50,14 +50,18 @@ function filterFields(query: TaskQuery): FilterFields {
 }
 
 export const DUE_OPTIONS: readonly { value: DuePreset | null; label: string }[] = [
-  { value: null, label: 'Any date' },
+  { value: null, label: 'Any Date' },
   { value: 'today', label: 'Today' },
-  { value: 'next7', label: 'Next 7 days' },
-  { value: 'after-today', label: 'After today' },
-  { value: 'overdue', label: 'Overdue' },
-  { value: 'none', label: 'No date' },
-  { value: 'custom', label: 'Custom range…' },
+  { value: 'tomorrow', label: 'Tomorrow' },
+  { value: 'this-week', label: 'This week' },
+  { value: 'this-month', label: 'This month' },
+  { value: 'this-year', label: 'This year' },
+  { value: 'custom', label: 'Custom date' },
 ];
+const START_DATE_OPTIONS = [
+  { value: false, label: 'Any Date' },
+  { value: true, label: 'Custom date' },
+] as const;
 const REPEAT_OPTIONS: readonly { value: boolean | null; label: string }[] = [
   { value: null, label: 'Any' },
   { value: true, label: 'Repeating' },
@@ -88,15 +92,19 @@ export class TaskFilterBar {
   private readonly statusesApi = inject(StatusesService);
   private readonly dialogs = inject(OptionsDialogService);
   private readonly template = viewChild.required<TemplateRef<unknown>>('dialog');
-  private readonly dueFrom = viewChild(DatePicker);
+  private readonly customStartDate = viewChild('customStartDate', { read: DatePicker });
+  private readonly customEndDate = viewChild('customEndDate', { read: DatePicker });
   private dialogRef: DialogRef<unknown> | null = null;
 
   protected readonly dueOptions = DUE_OPTIONS;
+  protected readonly startDateOptions = START_DATE_OPTIONS;
   protected readonly repeatOptions = REPEAT_OPTIONS;
   protected readonly statusCategories = STATUS_CATEGORIES;
 
   /** The filters being edited in the dialog. */
   protected readonly draft = signal<TaskQuery>(DEFAULT_TASK_QUERY);
+  protected readonly startDateCustom = signal(false);
+  protected readonly endDateCustom = signal(false);
   protected readonly statuses = signal<StatusSetting[]>([]);
   protected readonly statusesError = signal(false);
   protected readonly statusesLoading = signal(false);
@@ -116,7 +124,10 @@ export class TaskFilterBar {
   });
 
   protected open(): void {
-    this.draft.set({ ...this.query() });
+    const query = this.query();
+    this.draft.set({ ...query });
+    this.startDateCustom.set(!!query.dueFrom);
+    this.endDateCustom.set(query.due === 'custom' && !!query.dueTo);
     this.dialogRef = this.dialogs.open(this.template(), 'Filter tasks');
     if (!this.statusesLoaded() && !this.statusesLoading()) this.loadStatuses();
   }
@@ -140,6 +151,8 @@ export class TaskFilterBar {
   /** Clears every filter in the draft; Save applies it. */
   protected clearDraft(): void {
     this.draft.update((draft) => ({ ...draft, ...filterFields(DEFAULT_TASK_QUERY) }));
+    this.startDateCustom.set(false);
+    this.endDateCustom.set(false);
   }
 
   protected statusesFor(category: StatusCategory): StatusSetting[] {
@@ -196,20 +209,69 @@ export class TaskFilterBar {
     this.edit({ labelMatch });
   }
 
-  protected setDue(due: DuePreset | null): void {
-    this.edit(due === 'custom' ? { due } : { due, dueFrom: null, dueTo: null });
+  protected setEndDate(due: DuePreset | null): void {
     if (due === 'custom') {
-      // The range fields appear under the options; move straight to the first one.
-      afterNextRender(() => this.dueFrom()?.focus(), { injector: this.injector });
+      this.endDateCustom.set(true);
+      this.edit({
+        due: this.draft().dueFrom ? 'custom' : null,
+        dueTo: this.draft().due === 'custom' ? this.draft().dueTo : null,
+      });
+      afterNextRender(() => this.customEndDate()?.focus(), { injector: this.injector });
+      return;
     }
+    this.endDateCustom.set(false);
+    this.edit({
+      due: due === null && this.draft().dueFrom ? 'custom' : due,
+      dueTo: null,
+      ...(!this.isDateRange(due) && due !== null ? { dueFrom: null } : {}),
+    });
   }
 
-  protected setRange(bound: 'dueFrom' | 'dueTo', value: string): void {
-    this.edit({ due: 'custom', [bound]: value || null });
+  protected setStartDateMode(custom: boolean): void {
+    this.startDateCustom.set(custom);
+    if (custom) {
+      afterNextRender(() => this.customStartDate()?.focus(), { injector: this.injector });
+      return;
+    }
+    const draft = this.draft();
+    this.edit({
+      dueFrom: null,
+      ...(draft.due === 'custom' && !draft.dueTo ? { due: null } : {}),
+    });
+  }
+
+  protected setStartDate(value: string): void {
+    const due = this.draft().due;
+    this.edit({
+      due: value && !this.isDateRange(due) ? 'custom' : due,
+      dueFrom: value || null,
+      ...(due === 'custom' && !value && !this.draft().dueTo ? { due: null } : {}),
+    });
+  }
+
+  protected setRange(value: string): void {
+    this.edit({
+      due: value ? 'custom' : this.draft().dueFrom ? 'custom' : null,
+      dueTo: value || null,
+    });
+    this.endDateCustom.set(!!value);
   }
 
   protected setRecurring(recurring: boolean | null): void {
     this.edit({ recurring });
+  }
+
+  private isDateRange(due: DuePreset | null): boolean {
+    return (
+      due === 'custom' ||
+      due === 'today' ||
+      due === 'tomorrow' ||
+      due === 'next7' ||
+      due === 'this-week' ||
+      due === 'this-month' ||
+      due === 'next-month' ||
+      due === 'this-year'
+    );
   }
 
   protected isStatusSelected(statusId: number): boolean {

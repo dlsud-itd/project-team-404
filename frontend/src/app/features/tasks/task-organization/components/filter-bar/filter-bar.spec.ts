@@ -83,6 +83,11 @@ describe('TaskFilterBar', () => {
     fixture.detectChanges();
   }
 
+  function chooseCalendarDate(date: string): void {
+    document.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)!.click();
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -117,13 +122,14 @@ describe('TaskFilterBar', () => {
   });
 
   it('opens a dialog of every filter, showing the filters in effect', () => {
-    render({ priorities: ['high'], labelIds: [9], due: 'overdue', recurring: false });
+    render({ priorities: ['high'], labelIds: [9], due: 'this-week', recurring: false });
     open();
 
     expect(optionsDialogTitle()).toBe('Filter tasks');
     expect(checkedChoices('#task-filter-priority')).toEqual(['High']);
     expect(checkedChoices('#task-filter-labels')).toEqual(['Study']);
-    expect(checkedChoices('#task-filter-due')).toEqual(['Overdue']);
+    expect(checkedChoices('#task-filter-end-date')).toEqual(['This week']);
+    expect(checkedChoices('#task-filter-start-date')).toEqual(['Any Date']);
     expect(checkedChoices('#task-filter-repeat')).toEqual(['One-time']);
     expect(checkedChoices('#task-filter-status')).toEqual([]);
   });
@@ -135,7 +141,7 @@ describe('TaskFilterBar', () => {
     choose('Planning', '#task-filter-labels');
     choose('Study', '#task-filter-labels');
     choose('All of these labels', '#task-filter-labels');
-    choose('After today', '#task-filter-due');
+    choose('This week', '#task-filter-end-date');
     choose('Repeating', '#task-filter-repeat');
     choose('Review', '#task-filter-status');
     expect(changes).toEqual([]);
@@ -149,7 +155,7 @@ describe('TaskFilterBar', () => {
         labelIds: [4, 9],
         labelMatch: 'all',
         statusIds: [22],
-        due: 'after-today',
+        due: 'this-week',
         dueFrom: null,
         dueTo: null,
         recurring: true,
@@ -182,15 +188,56 @@ describe('TaskFilterBar', () => {
     ]);
   });
 
-  it('shows labelled date fields for a custom range and moves focus to the first', async () => {
+  it('offers Any Date or Custom date for Start Date and focuses both custom pickers', async () => {
     open();
-    choose('Custom range…', '#task-filter-due');
-    await fixture.whenStable();
+    expect(checkedChoices('#task-filter-start-date')).toEqual(['Any Date']);
+    expect(document.querySelector('#task-filter-due-start')).toBeNull();
 
-    const from = document.querySelector<HTMLInputElement>('#task-filter-due-from');
-    expect(from).not.toBeNull();
-    expect(document.querySelector('#task-filter-due-to')).not.toBeNull();
-    expect(document.activeElement).toBe(from);
+    choose('Custom date', '#task-filter-start-date');
+    await fixture.whenStable();
+    const start = document.querySelector<HTMLInputElement>('#task-filter-due-start');
+    expect(start).not.toBeNull();
+    expect(document.activeElement).toBe(start);
+
+    choose('Custom date', '#task-filter-end-date');
+    await fixture.whenStable();
+    const end = document.querySelector<HTMLInputElement>('#task-filter-due-to');
+    expect(end).not.toBeNull();
+    expect(document.activeElement).toBe(end);
+    expect(checkedChoices('#task-filter-end-date')).toEqual(['Custom date']);
+  });
+
+  it('offers only the requested end-date presets', () => {
+    open();
+    expect(checkedChoices('#task-filter-end-date')).toEqual(['Any Date']);
+    expect(optionsInput('Today', '#task-filter-end-date')).toBeDefined();
+    expect(optionsInput('Tomorrow', '#task-filter-end-date')).toBeDefined();
+    expect(optionsInput('This week', '#task-filter-end-date')).toBeDefined();
+    expect(optionsInput('This month', '#task-filter-end-date')).toBeDefined();
+    expect(optionsInput('This year', '#task-filter-end-date')).toBeDefined();
+    expect(optionsInput('After today', '#task-filter-end-date')).toBeUndefined();
+    expect(optionsInput('Overdue', '#task-filter-end-date')).toBeUndefined();
+    expect(optionsInput('No date', '#task-filter-end-date')).toBeUndefined();
+  });
+
+  it('combines a selected start date with a custom end date', () => {
+    open();
+    choose('Custom date', '#task-filter-start-date');
+    document.querySelector<HTMLButtonElement>('[aria-label="Choose custom start date"]')!.click();
+    fixture.detectChanges();
+    const startDate = dateInCurrentMonth(1);
+    chooseCalendarDate(startDate);
+    choose('Custom date', '#task-filter-end-date');
+    const endDate = dateInCurrentMonth(5);
+    document.querySelector<HTMLButtonElement>('[aria-label="Choose custom end date"]')!.click();
+    fixture.detectChanges();
+    chooseCalendarDate(endDate);
+
+    saveOptionsDialog();
+
+    expect(changes).toEqual([
+      expect.objectContaining({ due: 'custom', dueFrom: startDate, dueTo: endDate }),
+    ]);
   });
 
   it('turns Save off for a range that ends before it starts', () => {
@@ -198,7 +245,7 @@ describe('TaskFilterBar', () => {
     open();
 
     expect(saveButton()!.disabled).toBe(true);
-    expect(optionsDialog()!.textContent).toContain('“From” must be on or before “To”.');
+    expect(optionsDialog()!.textContent).toContain('Start date must be on or before the end date.');
   });
 
   it('clears every filter with Clear all and Save', () => {

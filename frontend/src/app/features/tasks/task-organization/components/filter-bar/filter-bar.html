@@ -78,38 +78,61 @@
       }
     </fieldset>
 
-    <fieldset id="task-filter-due" class="options-section">
-      <legend>Due date</legend>
-      @for (option of dueOptions; track option.label) {
+    <fieldset id="task-filter-start-date" class="options-section">
+      <legend>Start date</legend>
+      @for (option of startDateOptions; track option.label) {
         <label class="options-choice">
           <input
             type="radio"
-            name="task-filter-due"
-            [checked]="draft().due === option.value"
-            (change)="setDue(option.value)"
+            name="task-filter-start-date"
+            [checked]="startDateCustom() === option.value"
+            (change)="setStartDateMode(option.value)"
           />
           {{ option.label }}
         </label>
       }
-      @if (draft().due === 'custom') {
-        <div class="range">
-          <app-date-picker
-            #dueFrom
-            fieldId="task-filter-due-from"
-            label="From"
-            [value]="draft().dueFrom ?? ''"
-            [max]="invalidRange() ? null : draft().dueTo"
-            [error]="invalidRange() ? '“From” must be on or before “To”.' : null"
-            (changed)="setRange('dueFrom', $event)"
+      @if (startDateCustom()) {
+        <app-date-picker
+          #customStartDate
+          fieldId="task-filter-due-start"
+          label="Custom start date"
+          [value]="draft().dueFrom ?? ''"
+          [max]="draft().due === 'custom' ? draft().dueTo : null"
+          [error]="invalidRange() ? 'Start date must be on or before the end date.' : null"
+          (changed)="setStartDate($event)"
+        />
+      }
+    </fieldset>
+
+    <fieldset id="task-filter-end-date" class="options-section">
+      <legend>End date</legend>
+      @for (option of dueOptions; track option.label) {
+        <label class="options-choice">
+          <input
+            type="radio"
+            name="task-filter-end-date"
+            [checked]="
+              option.value === 'custom'
+                ? endDateCustom()
+                : option.value === null
+                  ? draft().due === null || (draft().due === 'custom' && !endDateCustom())
+                  : draft().due === option.value
+            "
+            (change)="setEndDate(option.value)"
           />
-          <app-date-picker
-            fieldId="task-filter-due-to"
-            label="To"
-            [value]="draft().dueTo ?? ''"
-            [min]="invalidRange() ? null : draft().dueFrom"
-            (changed)="setRange('dueTo', $event)"
-          />
-        </div>
+          {{ option.label }}
+        </label>
+      }
+      @if (endDateCustom()) {
+        <app-date-picker
+          #customEndDate
+          fieldId="task-filter-due-to"
+          label="Custom end date"
+          [value]="draft().dueTo ?? ''"
+          [min]="draft().dueFrom"
+          [error]="invalidRange() ? 'End date must be on or after the start date.' : null"
+          (changed)="setRange($event)"
+        />
       }
     </fieldset>
 

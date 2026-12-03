@@ -1,5 +1,16 @@
-/** The quick due-date choices in the filter bar; 'custom' uses dueFrom and dueTo. */
-export type DuePreset = 'today' | 'next7' | 'after-today' | 'overdue' | 'none' | 'custom';
+/** The end-date choices in the filter bar; 'custom' uses dueFrom and dueTo. */
+export type DuePreset =
+  | 'today'
+  | 'tomorrow'
+  | 'next7'
+  | 'this-week'
+  | 'this-month'
+  | 'next-month'
+  | 'this-year'
+  | 'after-today'
+  | 'overdue'
+  | 'none'
+  | 'custom';
 
 export type TaskStatusFilter = 'all' | 'active' | 'completed';
 
@@ -21,7 +32,7 @@ export interface TaskQuery {
   /** Configured task status IDs; an empty selection means all statuses. */
   statusIds: number[];
   due: DuePreset | null;
-  /** YYYY-MM-DD bounds, only used when due is 'custom'. Either may be missing. */
+  /** YYYY-MM-DD date bounds. dueFrom can refine a preset; either bound may be missing. */
   dueFrom: string | null;
   dueTo: string | null;
   /** true = repeating only, false = one-time only, null = both. */
