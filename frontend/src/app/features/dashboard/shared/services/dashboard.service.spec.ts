@@ -5,7 +5,7 @@ import { environment } from '../../../../../environments/environment';
 import { asApiTask } from '../../../tasks/shared/testing/api-task';
 import type { Task } from '../../../tasks/shared/types/task.types';
 import type { DashboardTaskList } from '../types/dashboard.types';
-import { DashboardService, mapDashboardError } from './dashboard.service';
+import { DASHBOARD_NOW, DashboardService, mapDashboardError } from './dashboard.service';
 
 const URL = `${environment.apiBaseUrl}/api/dashboard`;
 const STUDY: Task = {
@@ -35,7 +35,14 @@ describe('DashboardService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: DASHBOARD_NOW,
+          useValue: () => new Date('2026-12-05T05:05:25.419Z'),
+        },
+      ],
     });
     service = TestBed.inject(DashboardService);
     http = TestBed.inject(HttpTestingController);
@@ -95,7 +102,11 @@ describe('DashboardService', () => {
       let result: DashboardTaskList | undefined;
       service.overdue().subscribe((list) => (result = list));
 
-      const req = http.expectOne(`${URL}/overdue-tasks`);
+      const req = http.expectOne(
+        (request) =>
+          request.url === `${URL}/overdue-tasks` &&
+          request.params.get('asOf') === '2026-12-05T05:05:25.419Z',
+      );
       expect(req.request.method).toBe('GET');
       req.flush({ tasks: [asApiTask(STUDY)], total: 4 });
 

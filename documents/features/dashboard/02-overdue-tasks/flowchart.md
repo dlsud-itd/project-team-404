@@ -6,14 +6,14 @@
 
 ## In simple terms
 
-The dashboard shows open tasks whose deadlines have passed. HabitFlow compares deadlines with the current time, sorts the oldest deadline first, and caps the visible list using the saved task limit.
+The dashboard shows open tasks whose deadlines have passed. HabitFlow compares deadlines with the user's current date, sorts the oldest deadline first, and caps the visible list using the saved task limit. The browser sends its current timestamp as `asOf` so browser clock simulation tools can move this read-only dashboard calculation forward or backward. Requests without `asOf` use the API server's clock.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
     A[Dashboard opens overdue widget] --> B[GET /api/dashboard/overdue-tasks]
-    B --> C[Read user's timezone and current time]
+    B --> C[Read user's timezone and asOf timestamp, or server time]
     C --> D[Query owned open tasks with past deadlines]
     D --> E[Sort oldest deadline first]
     E --> F[Apply UI limit and render overdue badges]
@@ -43,9 +43,10 @@ protected load(): void {
 ### 2. `frontend/src/app/features/dashboard/shared/services/dashboard.service.ts`
 
 ```ts
-// Request open overdue tasks from the dashboard API.
+// Request open overdue tasks using the browser's current time.
 overdue(): Observable<DashboardTaskList> {
-  return this.http.get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`).pipe(map(toTaskList));
+  const params = new HttpParams().set('asOf', this.now().toISOString());
+  return this.http.get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`, { params }).pipe(map(toTaskList));
 }
 ```
 
