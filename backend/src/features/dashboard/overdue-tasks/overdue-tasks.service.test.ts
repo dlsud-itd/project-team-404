@@ -76,6 +76,24 @@ describe('OverdueTasksService', () => {
     );
   });
 
+  it('uses the supplied reference time instead of the API server clock', async () => {
+    const dependencies = {
+      findUserTimezone: vi.fn().mockResolvedValue('Asia/Manila'),
+      listOverdueTasks: vi.fn().mockResolvedValue([]),
+    };
+    const service = new OverdueTasksService(
+      dependencies,
+      () => new Date('2026-11-05T12:00:00.000Z')
+    );
+
+    await service.list('owner-1', new Date('2026-11-06T16:30:00.000Z'));
+
+    expect(dependencies.listOverdueTasks).toHaveBeenCalledWith(
+      'owner-1',
+      new Date('2026-11-07T00:00:00.000Z')
+    );
+  });
+
   it('lists repeating tasks by their occurrence day, oldest first', async () => {
     const repeat: TaskRecord = {
       ...task,
