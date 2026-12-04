@@ -13,7 +13,7 @@ From the Archive page, the person restores a task, project, or label. The item r
 ```mermaid
 flowchart TD
     A[Person chooses Restore] --> B[Optimistically remove archive row]
-    B --> C[PUT /api/{kind}/:id/archive isArchived=false]
+    B --> C["PUT /api/{kind}/:id/archive isArchived=false"]
     C --> D{Saved?}
     D -- Yes --> E[Update active store and counts]
     D -- No --> F[Restore archive row and show error]

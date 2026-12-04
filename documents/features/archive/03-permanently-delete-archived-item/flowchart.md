@@ -15,7 +15,7 @@ flowchart TD
     A[Person chooses Delete permanently] --> B[Show confirmation dialog]
     B --> C{Confirm?}
     C -- No --> D[Keep item in Archive]
-    C -- Yes --> E[DELETE /api/{kind}/:id]
+    C -- Yes --> E["DELETE /api/{kind}/:id"]
     E --> F{Item kind}
     F -- Task --> G[Soft-delete task]
     F -- Project --> H[Soft-delete project and move tasks to Inbox]
