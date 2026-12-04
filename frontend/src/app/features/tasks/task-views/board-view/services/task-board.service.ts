@@ -50,7 +50,7 @@ export class TaskBoardService {
    */
   load(projectId: number | null, filter: BoardFilter = {}): Observable<BoardState> {
     const details = this.tasks
-      .listAll(projectId === null ? { ...filter } : { ...filter, projectId })
+      .listAll(projectId === null ? { ...filter } : { ...filter, projectId, projectIds: undefined })
       .pipe(catchError(() => of<Task[]>([])));
     return forkJoin([this.get(projectId, filter), details]).pipe(
       map(([board, tasks]) => toBoardState(board, tasks)),

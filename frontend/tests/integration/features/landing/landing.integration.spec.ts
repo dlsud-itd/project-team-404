@@ -191,7 +191,7 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     await navigation;
     await settle();
 
-    expect(router.url).toBe('/home');
+    expect(router.url).toBe('/dashboard');
     expect(TestBed.inject(SessionService).currentUser()?.username).toBe('james');
     expect(page().querySelector('app-landing-features')).toBeNull();
   });

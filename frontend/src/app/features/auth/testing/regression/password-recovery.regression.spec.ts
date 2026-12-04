@@ -76,7 +76,7 @@ describe('Password Recovery regression', { timeout: REGRESSION_TIMEOUT_MS }, () 
 
     app.type('password', NEW_PASSWORD);
     await app.submit();
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
     expect(app.session.currentUser()?.username).toBe('james');
   });
 
@@ -138,11 +138,11 @@ describe('Password Recovery regression', { timeout: REGRESSION_TIMEOUT_MS }, () 
     await app.signUp(newcomer);
     expect(app.el('.success[role="status"]')).toBeTruthy();
     await app.logIn(newcomer.username, newcomer.password);
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
     expect(app.session.currentUser()?.inboxProjectId).toBeGreaterThan(0);
 
     await app.logOut();
     await app.logIn(USER.username, NEW_PASSWORD);
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
   });
 });

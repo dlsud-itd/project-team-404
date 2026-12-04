@@ -85,20 +85,11 @@ describe('ProjectCard', () => {
     expect(el<HTMLElement>('app-project-icon')?.style.color).toBe('rgb(37, 99, 235)');
   });
 
-  it('shows when it was last updated, in the user timezone', () => {
+  it('does not show when it was last updated', () => {
     render(CAPSTONE);
 
-    expect(
-      el('.timestamps')
-        ?.textContent?.replace(/\u00a0/g, ' ')
-        .trim(),
-    ).toBe('Updated: Oct 3, 2026, 3:45 AM');
-  });
-
-  it('does not show timestamps for the system Inbox project', () => {
-    render(INBOX);
-
     expect(el('app-created-updated-timestamps')).toBeNull();
+    expect(el('article')?.textContent).not.toContain('Updated');
   });
 
   it('opens the project in the Tasks tab, not a separate task page', () => {

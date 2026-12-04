@@ -1,5 +1,5 @@
 import type { TaskSortField } from '../../task-organization/types/task-query.types';
-import type { TableColumn, TableSort } from '../types/task-view.types';
+import type { TableColumn, TableColumnKey, TableSort } from '../types/task-view.types';
 
 /**
  * The table's columns, left to right. Only fields GET /api/tasks can order by are sortable, so
@@ -15,6 +15,41 @@ export const TABLE_COLUMNS: readonly TableColumn[] = [
   { key: 'recurrence', label: 'Recurrence', sortField: null },
   { key: 'status', label: 'Status', sortField: null },
 ];
+
+/** Shown until the user picks their own; the checkbox color already tells the priority. */
+export const DEFAULT_TABLE_COLUMNS: readonly TableColumnKey[] = [
+  'title',
+  'project',
+  'due',
+  'status',
+];
+/** The title names the row, so it can't be hidden. */
+export const FIXED_TABLE_COLUMNS: readonly TableColumnKey[] = ['title'];
+export const TABLE_COLUMNS_KEY = 'table-columns';
+
+/** The columns the user chose to show, from localStorage, or the defaults. */
+export function loadTableColumns(): ReadonlySet<TableColumnKey> {
+  try {
+    const raw = localStorage.getItem(TABLE_COLUMNS_KEY);
+    const saved: unknown = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(saved)) {
+      const known = new Set(TABLE_COLUMNS.map((column) => column.key));
+      const keys = saved.filter((key): key is TableColumnKey => known.has(key));
+      return new Set([...FIXED_TABLE_COLUMNS, ...keys]);
+    }
+  } catch {
+    // Storage blocked or bad JSON: fall back to the defaults.
+  }
+  return new Set(DEFAULT_TABLE_COLUMNS);
+}
+
+export function saveTableColumns(keys: ReadonlySet<TableColumnKey>): void {
+  try {
+    localStorage.setItem(TABLE_COLUMNS_KEY, JSON.stringify([...keys]));
+  } catch {
+    // The choice just won't outlive the page.
+  }
+}
 
 /**
  * The sort after clicking a header: a new field sorts ascending, the same field flips to

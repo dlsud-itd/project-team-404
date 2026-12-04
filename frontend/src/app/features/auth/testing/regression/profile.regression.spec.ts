@@ -66,7 +66,8 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
     app.type('identifier', 'james.r');
     app.type('password', USER.password);
     await app.submit();
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
+    await app.open('/home');
     expect(app.text('app-tasks-page h1')).toBe('Inbox');
   });
 

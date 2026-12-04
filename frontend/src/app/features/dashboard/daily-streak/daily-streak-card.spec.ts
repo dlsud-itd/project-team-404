@@ -68,6 +68,8 @@ describe('DailyStreakCard', () => {
     expect(squares.map((day) => day.classList.contains('done'))).toEqual([false, true, true, true]);
     expect(squares[0].classList).toContain('paused');
     expect(squares.at(-1)?.classList).toContain('today');
+    // A day off in the four weeks: the legend explains it.
+    expect(el.querySelector('.legend')?.textContent).toContain('Day off');
   });
 
   it("shows today's HP (habit points) out of the quota of 5, and the HP in all", () => {
@@ -89,7 +91,23 @@ describe('DailyStreakCard', () => {
     expect(el.querySelector('.points-note')?.textContent).toContain('Tick off 2 more tasks');
     const squares = [...el.querySelectorAll<HTMLElement>('.days .day')];
     expect(squares[2].querySelector('.visually-hidden')?.textContent).toContain('5 HP');
-    expect(squares[2].hasAttribute('title')).toBe(false);
+    // Each box shows its date and the HP it earned, and names both on hover.
+    expect(squares[2].getAttribute('title')).toContain('5 HP');
+    expect(squares[2].querySelector('.date')?.textContent?.trim()).toBe('3');
+    expect(squares[2].querySelector('.points')?.textContent?.trim()).toBe('5');
+    expect(squares[2].classList).toContain('strong');
+    expect(squares[0].querySelector('.points')).toBeNull();
+
+    // The legend shows every shade from 1 HP to the goal, and no day off (there are none).
+    const scale = [...el.querySelectorAll<HTMLElement>('.legend .scale .day')];
+    expect(scale.map((step) => step.style.getPropertyValue('--fill'))).toEqual([
+      '0.2',
+      '0.4',
+      '0.6',
+      '0.8',
+      '1',
+    ]);
+    expect(el.querySelector('.legend')?.textContent).not.toContain('Day off');
     expect(squares[2].style.getPropertyValue('--fill')).toBe('1');
     expect(squares[3].style.getPropertyValue('--fill')).toBe('0.6');
   });

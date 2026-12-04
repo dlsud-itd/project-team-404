@@ -3,14 +3,19 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { DailyStreakStore } from '../shared/state/daily-streak.store';
 import { HpPetFloat } from './hp-pet-float';
+import { HpPetNameStore } from './hp-pet-name.store';
 
 describe('HpPetFloat', () => {
-  function render() {
+  function render(adopted = true) {
     TestBed.configureTestingModule({
       providers: [
         {
           provide: DailyStreakStore,
           useValue: { streak: signal({ pointsToday: 3, dailyQuota: 5, totalPoints: 12 }) },
+        },
+        {
+          provide: HpPetNameStore,
+          useValue: { adopted: signal(adopted), name: signal(adopted ? 'Mochi' : null) },
         },
       ],
     });
@@ -49,19 +54,30 @@ describe('HpPetFloat', () => {
     expect(el.querySelector('img')?.getAttribute('src')).toBe('/pet/baby.gif');
     expect(pet.style.right).toBe('20px');
     expect(pet.style.bottom).toBe('20px');
-    expect(el.querySelector('.hp')?.textContent?.trim()).toBe('Baby · 12/25 HP');
+    expect(el.querySelector('.hp')?.textContent?.trim()).toBe('Mochi · 12/25 HP');
     expect(el.querySelector('.body')?.getAttribute('aria-label')).toBe(
-      'HP Pet (baby, 13 HP to teen): 3 of 5 habit points today',
+      'Mochi, your HP Pet (baby, 13 HP to teen): 3 of 5 habit points today',
     );
   });
 
-  it('shows an egg until the GIF is added', () => {
+  it('shows the silhouette when the GIF fails to load', () => {
     const { fixture, el } = render();
     el.querySelector('img')!.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
     expect(el.querySelector('img')).toBeNull();
-    expect(el.querySelector('.egg')).toBeTruthy();
+    expect(el.querySelector('app-hp-pet-silhouette.fallback')).toBeTruthy();
+  });
+
+  it('is a mystery silhouette that invites the user to adopt it until it has a name', () => {
+    const { el } = render(false);
+
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.querySelector('app-hp-pet-silhouette.fallback')).toBeTruthy();
+    expect(el.querySelector('.hp')?.textContent?.trim()).toBe('HP Pet is ready to adopt!');
+    expect(el.querySelector('.body')?.getAttribute('aria-label')).toBe(
+      'HP Pet is ready to adopt: open the Habit points page to name it',
+    );
   });
 
   it('hides to a tab and comes back, remembering the choice', () => {
@@ -140,29 +156,6 @@ describe('HpPetFloat', () => {
   });
 });
 
-describe('HpPetFloat as an egg', () => {
-  it('draws the egg in SVG under 10 HP, with no GIF to load', () => {
-    TestBed.configureTestingModule({
-      providers: [
-        {
-          provide: DailyStreakStore,
-          useValue: { streak: signal({ pointsToday: 2, dailyQuota: 5, totalPoints: 4 }) },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(HpPetFloat);
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-
-    expect(el.querySelector('img')).toBeNull();
-    expect(el.querySelector('svg.egg')).toBeTruthy();
-    expect(el.querySelector('.body')?.getAttribute('aria-label')).toBe(
-      'HP Pet (egg, 6 HP to baby): 2 of 5 habit points today',
-    );
-    expect(el.querySelector('.hp')?.textContent?.trim()).toBe('Egg · 4/10 HP');
-  });
-});
-
 describe('HpPetFloat as an adult', () => {
   it('shows only its HP once fully grown', () => {
     TestBed.configureTestingModule({
@@ -171,13 +164,14 @@ describe('HpPetFloat as an adult', () => {
           provide: DailyStreakStore,
           useValue: { streak: signal({ pointsToday: 5, dailyQuota: 5, totalPoints: 63 }) },
         },
+        { provide: HpPetNameStore, useValue: { adopted: signal(true), name: signal('Mochi') } },
       ],
     });
     const fixture = TestBed.createComponent(HpPetFloat);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.hp')?.textContent?.trim()).toBe(
-      'Adult · 63 HP',
+      'Mochi · 63 HP',
     );
   });
 });

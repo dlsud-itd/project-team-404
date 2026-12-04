@@ -202,6 +202,8 @@ export interface TaskError {
 }
 
 export const TASK_TITLE_MAX_LENGTH = 200;
+/** The server refuses longer descriptions (create and update task validators). */
+export const TASK_DESCRIPTION_MAX_LENGTH = 1000;
 
 /**
  * The Sprint 3 name of each built-in level id (tbl_priority_level), for talking to servers that

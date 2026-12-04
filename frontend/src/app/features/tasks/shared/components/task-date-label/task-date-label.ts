@@ -39,26 +39,11 @@ import { taskDateLabel } from '../../../task-scheduling/utils/task-date-label.ut
       stroke-linejoin: round;
     }
 
-    /* The tone colors the whole label, so the icon takes the date's color. */
-    :host([data-tone='today']) {
-      color: var(--theme-success);
-      font-weight: 600;
-    }
-
-    :host([data-tone='tomorrow']) {
-      color: var(--theme-warning);
-    }
-
-    :host([data-tone='weekday']) {
-      color: var(--task-date-weekday);
-    }
-
-    :host([data-tone='secondary']) {
-      color: var(--theme-secondary);
-    }
-
+    /* Dates are one neutral color: the words ("Today", "Sunday", "Dec 12") say when. An
+       overdue task is shown by its whole row, tinted in its priority color, not by the date.
+       Today and overdue dates are just a touch bolder. */
+    :host([data-tone='today']),
     :host(.overdue) {
-      color: var(--theme-error);
       font-weight: 600;
     }
   `,

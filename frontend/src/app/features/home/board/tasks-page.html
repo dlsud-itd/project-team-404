@@ -44,7 +44,9 @@
       [query]="query.query()"
       [levels]="priorities.levels()"
       [labels]="labels()"
-      [projects]="section() === 'tasks' ? projectsStore.active() : []"
+      [projects]="
+        section() === 'tasks' && query.query().projectId === null ? projectsStore.active() : []
+      "
       (changed)="query.set($event)"
       (cleared)="query.clear()"
     />
@@ -215,6 +217,8 @@
           (taskMenu)="openTaskMenu(task, $event)"
           (taskHold)="startTask(task)"
           [class.done]="task.completedAt !== null"
+          [class.overdue-row]="isOverdue(task)"
+          [style.--row-accent]="priorities.checkboxColorOf(task.priorityId)"
           [animate.enter]="rowEnter()"
           [animate.leave]="rowLeave()"
         >
@@ -256,6 +260,9 @@
                 />
                 <span class="title strike-sweep">{{ task.title }}</span>
                 <span class="visually-hidden">, {{ tone(task.priorityId).name }} priority</span>
+                @if (isOverdue(task)) {
+                  <span class="visually-hidden">, overdue</span>
+                }
                 @if (notDueLabel(task); as label) {
                   <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
                 }
@@ -383,7 +390,13 @@
                 [attr.aria-busy]="completedLoading()"
               >
                 @for (task of visibleCompleted(); track task.taskId) {
-                  <li class="task done" [animate.enter]="rowEnter()" [animate.leave]="rowLeave()">
+                  <li
+                    class="task done"
+                    appTaskPress
+                    (taskMenu)="openCompletedMenu(task, $event)"
+                    [animate.enter]="rowEnter()"
+                    [animate.leave]="rowLeave()"
+                  >
                     <span class="name">
                       <label class="check">
                         <input

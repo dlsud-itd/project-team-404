@@ -8,11 +8,6 @@ export const PROJECTS_ROUTES: Routes = [
   { path: 'organize', pathMatch: 'full', redirectTo: '/home?tab=projects' },
   // New projects are made in a popup on that tab.
   { path: 'new', pathMatch: 'full', redirectTo: '/home?tab=projects' },
-  {
-    path: ':projectId/edit',
-    title: 'Edit project · HabitFlow',
-    data: { mode: 'edit' },
-    loadComponent: () =>
-      import('./project-crud/project-form/project-form').then((m) => m.ProjectForm),
-  },
+  // Projects are edited in a popup; old links to the separate edit page land on the list.
+  { path: ':projectId/edit', pathMatch: 'full', redirectTo: '/home?tab=projects' },
 ];

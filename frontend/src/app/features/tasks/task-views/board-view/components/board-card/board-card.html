@@ -31,12 +31,7 @@
   </div>
 
   <h3 class="title">
-    <a
-      class="open strike-sweep"
-      draggable="false"
-      [routerLink]="['/projects', taskProjectId(), 'tasks', card().taskId, 'edit']"
-      >{{ card().title }}</a
-    >
+    <span class="card-title strike-sweep">{{ card().title }}</span>
     @if (tone(); as tone) {
       <span class="visually-hidden">, {{ tone.name }} priority</span>
     }

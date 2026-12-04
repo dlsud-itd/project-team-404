@@ -105,6 +105,8 @@ describe('ProjectForm', () => {
       providers: [
         provideRouter([
           { path: 'projects', component: Blank },
+          // A new project's page, where creating one goes.
+          { path: 'projects/:projectId/tasks', component: Blank },
           { path: 'create-host', component: CreateHost },
           { path: 'edit-host', component: EditHost },
           { path: 'projects/:projectId/edit', component: ProjectForm, data: { mode: 'edit' } },
@@ -198,14 +200,14 @@ describe('ProjectForm', () => {
       http.expectOne(URL).flush(apiProject(CAPSTONE));
     });
 
-    it('reports that it closed after creating, without leaving the page', async () => {
+    it('reports that it closed after creating, then opens the new project', async () => {
       type('project-name', 'Capstone');
       submit();
       http.expectOne(URL).flush(apiProject(CAPSTONE));
       await harness.fixture.whenStable();
 
       expect(timesClosed).toBe(1);
-      expect(router.url).toBe('/create-host');
+      expect(router.url).toBe(`/projects/${CAPSTONE.projectId}/tasks`);
       expect(toastList()).toEqual([['info', 'Project “Capstone” created']]);
     });
 

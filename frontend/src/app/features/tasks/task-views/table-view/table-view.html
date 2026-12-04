@@ -2,12 +2,70 @@
   <p class="error" role="alert">{{ message }}</p>
 }
 
+<div class="toolbar">
+  <button
+    type="button"
+    class="columns-trigger"
+    aria-haspopup="menu"
+    [cdkMenuTriggerFor]="columnsMenu"
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+      <path d="M6.5 2.5v11M10 2.5v11" />
+    </svg>
+    Columns
+  </button>
+</div>
+
+<ng-template #columnsMenu>
+  <div class="menu" cdkMenu aria-label="Columns to show">
+    @for (column of allColumns; track column.key) {
+      <button
+        type="button"
+        class="item"
+        cdkMenuItemCheckbox
+        [cdkMenuItemChecked]="shows(column.key)"
+        [cdkMenuItemDisabled]="isFixed(column.key)"
+        (cdkMenuItemTriggered)="toggleColumn(column.key)"
+      >
+        <span class="tick" aria-hidden="true">{{ shows(column.key) ? '✓' : '' }}</span>
+        {{ column.label }}
+      </button>
+    }
+  </div>
+</ng-template>
+
+<ng-template #statusMenu let-task>
+  <div class="menu" cdkMenu [attr.aria-label]="'Status of ' + task.title">
+    @for (status of statuses(); track status.id) {
+      <button
+        type="button"
+        class="item"
+        cdkMenuItemRadio
+        [cdkMenuItemChecked]="status.id === task.statusId"
+        (cdkMenuItemTriggered)="setStatus(task, status.id)"
+      >
+        <span
+          class="dot"
+          aria-hidden="true"
+          [style.background]="status.color ?? 'var(--priority-none-accent)'"
+        ></span>
+        {{ status.name }}
+      </button>
+    } @empty {
+      <p class="menu-note" role="status">
+        {{ statusesFailed() ? "Couldn't load your statuses." : 'Loading statuses…' }}
+      </p>
+    }
+  </div>
+</ng-template>
+
 <!-- Focusable so keyboard users can scroll it sideways on a narrow screen. -->
 <div class="scroller" role="region" aria-label="Tasks table" tabindex="0">
   <table class="table">
     <thead>
       <tr>
-        @for (column of columns; track column.key) {
+        @for (column of columns(); track column.key) {
           <th scope="col" [class]="'col-' + column.key" [attr.aria-sort]="ariaSort(column)">
             @if (column.sortField) {
               <button
@@ -44,7 +102,6 @@
           class="row"
           appTaskPress
           [class.done]="row.done"
-          (click)="openRow($event, row.task)"
           (taskMenu)="openMenu(row.task, $event)"
           (taskHold)="start(row.task)"
         >
@@ -68,7 +125,7 @@
                 (change)="toggleCompleted(row, box)"
               />
               <span class="title-text">
-                <a class="title" [routerLink]="editLink(row.task)">{{ row.task.title }}</a>
+                <span class="title">{{ row.task.title }}</span>
                 @if (row.notDue; as label) {
                   <span class="not-due" [id]="'table-not-due-' + row.task.taskId">{{ label }}</span>
                 }
@@ -89,55 +146,87 @@
               </button>
             </span>
           </th>
-          <td class="col-project">{{ row.project }}</td>
-          <td class="col-priority">
-            <span class="priority">
-              <span
-                class="priority-dot"
-                [style.background]="row.priorityColor"
-                aria-hidden="true"
-              ></span>
-              {{ row.priority }}
-            </span>
-          </td>
-          <td class="col-labels">
-            @if (row.task.labels.length) {
-              <ul class="labels" aria-label="Labels">
-                @for (label of row.task.labels; track label.labelId) {
-                  <li class="label">{{ label.name }}</li>
-                }
-              </ul>
-            } @else {
-              <span class="none">—</span>
-            }
-          </td>
-          <td class="col-scheduled">
-            @if (row.task.scheduledDate; as date) {
-              <app-task-date-label [date]="date" [today]="today()" />
-            } @else {
-              —
-            }
-          </td>
-          <td class="col-due" [class.overdue]="row.status === 'Overdue'">
-            @if (row.due; as date) {
-              <app-task-date-label
-                [class.overdue]="row.status === 'Overdue'"
-                [date]="date"
-                [today]="today()"
-              />
-            } @else {
-              —
-            }
-          </td>
-          <td class="col-recurrence">
-            {{ row.recurrence ?? '—' }}
-          </td>
-          <td class="col-status">
-            <span class="status" [attr.data-status]="row.task.status?.name ?? row.status">
-              <span class="dot" aria-hidden="true"></span>
-              {{ row.task.status?.name ?? row.status }}
-            </span>
-          </td>
+          @if (shows('project')) {
+            <td class="col-project">{{ row.project }}</td>
+          }
+          @if (shows('priority')) {
+            <td class="col-priority">
+              <span class="priority">
+                <span
+                  class="priority-dot"
+                  [style.background]="row.priorityColor"
+                  aria-hidden="true"
+                ></span>
+                {{ row.priority }}
+              </span>
+            </td>
+          }
+          @if (shows('labels')) {
+            <td class="col-labels">
+              @if (row.task.labels.length) {
+                <ul class="labels" aria-label="Labels">
+                  @for (label of row.task.labels; track label.labelId) {
+                    <li class="label">{{ label.name }}</li>
+                  }
+                </ul>
+              } @else {
+                <span class="none">—</span>
+              }
+            </td>
+          }
+          @if (shows('scheduled')) {
+            <td class="col-scheduled">
+              @if (row.task.scheduledDate; as date) {
+                <app-task-date-label [date]="date" [today]="today()" />
+              } @else {
+                —
+              }
+            </td>
+          }
+          @if (shows('due')) {
+            <td class="col-due" [class.overdue]="row.status === 'Overdue'">
+              @if (row.due; as date) {
+                <app-task-date-label
+                  [class.overdue]="row.status === 'Overdue'"
+                  [date]="date"
+                  [today]="today()"
+                />
+              } @else {
+                —
+              }
+            </td>
+          }
+          @if (shows('recurrence')) {
+            <td class="col-recurrence">
+              {{ row.recurrence ?? '—' }}
+            </td>
+          }
+          @if (shows('status')) {
+            <td class="col-status">
+              <button
+                type="button"
+                class="status"
+                aria-haspopup="menu"
+                [attr.aria-label]="
+                  'Status: ' + row.statusName + '. Change status of ' + row.task.title
+                "
+                [cdkMenuTriggerFor]="statusMenu"
+                [cdkMenuTriggerData]="{ $implicit: row.task }"
+                (cdkMenuOpened)="loadStatuses()"
+              >
+                <span
+                  class="dot"
+                  aria-hidden="true"
+                  [attr.data-status]="row.status"
+                  [style.background]="row.statusColor"
+                ></span>
+                {{ row.statusName }}
+                <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M3 4.5 6 7.5 9 4.5" />
+                </svg>
+              </button>
+            </td>
+          }
         </tr>
       }
     </tbody>

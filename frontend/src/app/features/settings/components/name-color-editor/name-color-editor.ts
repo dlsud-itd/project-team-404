@@ -3,20 +3,23 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   output,
   signal,
   viewChild,
   type OnInit,
 } from '@angular/core';
+import { PROJECT_COLORS } from '../../../projects/shared/project-appearance';
 import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings.types';
 
 /**
  * The inline form that creates or edits a label or priority level: a name, checked live against
- * the names already taken, and a color.
+ * the names already taken, and a color picked from a fixed palette (the project colors).
  */
 @Component({
   selector: 'app-name-color-editor',
+  host: { '(document:click)': 'closeOnOutsideClick($event)' },
   template: `
     <form class="editor" (submit)="submit($event)" novalidate>
       <label class="visually-hidden" [for]="idPrefix() + '-name'">{{ kind() }} name</label>
@@ -34,15 +37,38 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
         (keydown.escape)="cancelled.emit()"
       />
       @if (showColor()) {
-        <label class="visually-hidden" [for]="idPrefix() + '-color'">{{ kind() }} color</label>
-        <input
-          #colorInput
-          class="color"
-          type="color"
-          [id]="idPrefix() + '-color'"
-          [value]="color()"
-          (input)="color.set(colorInput.value)"
-        />
+        <div class="color-field" (keydown.escape)="closePalette($event)">
+          <button
+            type="button"
+            class="color"
+            aria-haspopup="true"
+            [id]="idPrefix() + '-color'"
+            [attr.aria-expanded]="paletteOpen()"
+            [attr.aria-label]="kind() + ' color: ' + colorName()"
+            (click)="paletteOpen.set(!paletteOpen())"
+          >
+            <span class="current" [style.background]="color()"></span>
+            <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 4.5 6 7.5 9 4.5" />
+            </svg>
+          </button>
+          @if (paletteOpen()) {
+            <div class="palette" role="group" [attr.aria-label]="kind() + ' colors'">
+              @for (option of colors(); track option.value) {
+                <button
+                  type="button"
+                  class="option"
+                  [attr.data-color]="option.value"
+                  [attr.aria-label]="option.label"
+                  [attr.aria-pressed]="isColor(option.value)"
+                  [title]="option.label"
+                  [style.background]="option.value"
+                  (click)="pick(option.value)"
+                ></button>
+              }
+            </div>
+          }
+        </div>
       }
       <button type="submit" class="save" [disabled]="busy() || !canSave()">
         {{ busy() ? 'Saving…' : submitLabel() }}
@@ -78,14 +104,64 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
         border-color: var(--error);
       }
     }
-    .color {
-      width: 2.5rem;
-      height: 2.25rem;
-      padding: 0.125rem;
-      border: 1px solid var(--field-border);
-      border-radius: 0.375rem;
+    .color-field {
+      position: relative;
+    }
+    /* The trigger: the chosen color as a dot, and a chevron. */
+    button.color {
+      gap: 0.375rem;
+      padding: 0 0.5rem 0 0.625rem;
       background: var(--theme-surface);
-      cursor: pointer;
+      &:hover:not(:disabled),
+      &[aria-expanded='true'] {
+        background: var(--hover-bg);
+      }
+    }
+    .current {
+      width: 1.125rem;
+      height: 1.125rem;
+      border: 1px solid rgb(0 0 0 / 0.12);
+      border-radius: 50%;
+    }
+    .chevron {
+      width: 0.75rem;
+      height: 0.75rem;
+      fill: none;
+      stroke: var(--ink-muted);
+      stroke-width: 1.5;
+    }
+    /* The fixed palette, in rows of seven, floating under the trigger. */
+    .palette {
+      position: absolute;
+      top: calc(100% + 0.375rem);
+      left: 0;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: repeat(7, 1.75rem);
+      gap: 0.5rem;
+      padding: 0.75rem;
+      border: 1px solid var(--divider);
+      border-radius: 0.75rem;
+      background: var(--theme-surface);
+      box-shadow: var(--elevation-2);
+    }
+    button.option {
+      width: 1.75rem;
+      height: 1.75rem;
+      min-height: 0;
+      padding: 0;
+      border: 1px solid rgb(0 0 0 / 0.12);
+      border-radius: 50%;
+      transition: transform var(--duration-fast) var(--ease-out);
+      &:hover {
+        transform: scale(1.12);
+      }
+      /* The chosen one: a ring in the text color, set off by a gap in the surface color. */
+      &[aria-pressed='true'] {
+        box-shadow:
+          0 0 0 2px var(--theme-surface),
+          0 0 0 4px var(--ink);
+      }
     }
     button {
       display: inline-flex;
@@ -144,7 +220,8 @@ export class NameColorEditor implements OnInit {
   readonly kind = input('Label');
   readonly initialName = input('');
   readonly initialColor = input<string | null>(null);
-  readonly defaultColor = input('#54A6A1');
+  // Teal, from the palette.
+  readonly defaultColor = input('#158FAD');
   /** False hides the color picker; the editor then saves `color: null`. */
   readonly showColor = input(true);
   /** Names already in use, compared without case or surrounding spaces. */
@@ -162,6 +239,18 @@ export class NameColorEditor implements OnInit {
   protected readonly maxLength = SETTING_NAME_MAX_LENGTH;
   protected readonly name = signal('');
   protected readonly color = signal('');
+  protected readonly paletteOpen = signal(false);
+  /** The palette, plus the current color when it isn't one of them (an older custom color). */
+  protected readonly colors = computed(() => {
+    const current = this.color();
+    return PROJECT_COLORS.some((option) => this.same(option.value, current)) || !current
+      ? PROJECT_COLORS
+      : [...PROJECT_COLORS, { value: current, label: 'Current color' }];
+  });
+  protected readonly colorName = computed(
+    () => this.colors().find((option) => this.same(option.value, this.color()))?.label ?? 'Custom',
+  );
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly nameInput = viewChild.required<ElementRef<HTMLInputElement>>('nameInput');
 
   private readonly taken = computed(
@@ -186,6 +275,34 @@ export class NameColorEditor implements OnInit {
   reset(): void {
     this.name.set(this.initialName());
     this.color.set(this.initialColor() ?? this.defaultColor());
+  }
+
+  protected isColor(value: string): boolean {
+    return this.same(value, this.color());
+  }
+
+  protected pick(value: string): void {
+    this.color.set(value);
+    this.paletteOpen.set(false);
+    this.host.querySelector<HTMLButtonElement>('button.color')?.focus();
+  }
+
+  /** Escape closes the palette, not the whole editor. */
+  protected closePalette(event: Event): void {
+    if (!this.paletteOpen()) return;
+    event.stopPropagation();
+    this.paletteOpen.set(false);
+    this.host.querySelector<HTMLButtonElement>('button.color')?.focus();
+  }
+
+  protected closeOnOutsideClick(event: MouseEvent): void {
+    if (!this.paletteOpen()) return;
+    const field = this.host.querySelector('.color-field');
+    if (field && !field.contains(event.target as Node)) this.paletteOpen.set(false);
+  }
+
+  private same(left: string, right: string): boolean {
+    return left.toUpperCase() === right.toUpperCase();
   }
 
   protected submit(event: Event): void {

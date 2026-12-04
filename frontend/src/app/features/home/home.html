@@ -1,4 +1,8 @@
-<div class="layout" [class.collapsed]="sidebarState.collapsed()">
+<div
+  class="layout"
+  [class.collapsed]="sidebarState.collapsed()"
+  [class.peek]="sidebarState.peeking()"
+>
   <app-navigation-sidebar />
   <div class="content">
     <app-top-bar />

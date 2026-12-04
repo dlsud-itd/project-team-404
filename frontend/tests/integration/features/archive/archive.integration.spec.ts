@@ -13,6 +13,7 @@ import { routes } from '../../../../src/app/app.routes';
 import { provideSessionRestore } from '../../../../src/app/features/auth/session/auth.guards';
 import { authInterceptor } from '../../../../src/app/features/auth/session/auth.interceptor';
 import { TOKEN_STORAGE_KEY } from '../../../../src/app/features/auth/session/token-storage.service';
+import { TasksStore } from '../../../../src/app/features/tasks/shared/state/tasks.store';
 import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/task.types';
 import { taskMenuItem } from '../../../../src/app/features/tasks/shared/testing/task-actions-menu';
 import { ToastOutlet } from '../../../../src/app/shared/components/toast-outlet/toast-outlet';
@@ -172,8 +173,14 @@ describe('Archive integration (task list, task form, project switcher, Archive p
 
   const page = () => harness.fixture.nativeElement as HTMLElement;
   const clean = (value: string | null | undefined) => value?.trim().replace(/\s+/g, ' ') ?? '';
-  const el = <T extends HTMLElement>(selector: string) => page().querySelector(selector) as T;
-  const all = (selector: string) => [...page().querySelectorAll<HTMLElement>(selector)];
+  /** In the page, or else in the overlay the edit popup opens in. */
+  const el = <T extends HTMLElement>(selector: string) =>
+    (page().querySelector(selector) ??
+      document.querySelector(`.cdk-overlay-container ${selector}`)) as T;
+  const all = (selector: string) => [
+    ...page().querySelectorAll<HTMLElement>(selector),
+    ...document.querySelectorAll<HTMLElement>(`.cdk-overlay-container ${selector}`),
+  ];
   const text = (selector: string) => clean(el(selector)?.textContent);
   const byLabel = <T extends HTMLElement = HTMLButtonElement>(label: string) =>
     el<T>(`[aria-label="${label}"]`);
@@ -246,10 +253,24 @@ describe('Archive integration (task list, task form, project switcher, Archive p
   }
 
   /** Opens a task's edit page and answers its requests. */
+  /**
+   * Opens a task's edit popup over its project's list, as a search result does: archived tasks
+   * aren't in the list, so it can't come from a row.
+   */
   async function openEdit(task: ApiTask): Promise<void> {
-    await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks/${task.id}/edit`);
+    await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
     await settle();
     answerProjects();
+    http
+      .match(`${PROJECTS_API}/${CAPSTONE.id}`)
+      .forEach((req) => !req.cancelled && req.flush(CAPSTONE));
+    http
+      .match((r) => r.url === TASKS_API && r.params.get('projectId') === `${CAPSTONE.id}`)
+      .forEach((req) => !req.cancelled && req.flush([]));
+    http.match(LABELS_API).forEach((req) => !req.cancelled && req.flush(ACTIVE_LABELS));
+    await settle();
+    TestBed.inject(TasksStore).openRequest.set(task.id);
+    await settle();
     http.expectOne(`${TASKS_API}/${task.id}`).flush(task);
     await settle();
     // The labels field loads its list once the form shows.
@@ -741,7 +762,8 @@ describe('Archive integration (task list, task form, project switcher, Archive p
         'Archived labels cannot be attached to a task',
       );
       expect((followUp.querySelector('input') as HTMLInputElement).checked).toBe(true);
-      expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks/${REPORT.id}/edit`);
+      // The popup stays open on the failed save.
+      expect(el('[role="dialog"] app-task-form')).toBeTruthy();
     });
 
     // FE-ARC-05

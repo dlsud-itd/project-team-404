@@ -22,9 +22,8 @@ export const MIN_QUERY_LENGTH = 2;
 export const MAX_QUERY_LENGTH = 100;
 /** How long typing must pause before a search is sent. */
 export const SEARCH_DEBOUNCE_MS = 300;
-/** Results shown in the header dropdown; the search page asks for the server's maximum. */
+/** Results shown in the header dropdown. */
 export const DROPDOWN_LIMIT = 5;
-export const PAGE_LIMIT = 20;
 
 /** Whether a query is long enough to send. */
 export function isSearchable(query: string): boolean {
@@ -103,15 +102,21 @@ export class SearchService {
     };
   }
 
-  /** A task opens in its project's task editor; a project opens its task list. */
+  /** A task opens in its edit popup over its project's task list; a project opens its task list. */
   open(result: SearchResult): Promise<boolean> {
     if (result.kind === 'project') {
       return this.router.navigate(['/projects', result.id, 'tasks']);
     }
     const projectId = result.projectId ?? this.projects.inbox()?.projectId ?? null;
-    if (projectId === null)
-      return this.router.navigate(['/home'], { queryParams: { tab: 'tasks' } });
-    return this.router.navigate(['/projects', projectId, 'tasks', result.id, 'edit']);
+    const list =
+      projectId === null
+        ? this.router.navigate(['/home'], { queryParams: { tab: 'tasks' } })
+        : this.router.navigate(['/projects', projectId, 'tasks']);
+    // Opens even when that list was already showing, as that navigation is skipped.
+    return list.then((navigated) => {
+      this.tasks.openRequest.set(result.id);
+      return navigated;
+    });
   }
 
   /** Project names and colors come from the projects store, so make sure it is filled once. */

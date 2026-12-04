@@ -28,6 +28,18 @@ describe('listTasksQueryValidator', () => {
     });
   });
 
+  it('accepts several projects, but not together with one projectId', () => {
+    expect(
+      listTasksQueryValidator.parse({ projectIds: '2, 4,2' })
+    ).toMatchObject({ projectIds: [2, 4] });
+    expect(() =>
+      listTasksQueryValidator.parse({ projectIds: '2,abc' })
+    ).toThrow();
+    expect(() =>
+      listTasksQueryValidator.parse({ projectId: '2', projectIds: '4' })
+    ).toThrow();
+  });
+
   it('rejects invalid status, page, and page size', () => {
     expect(() =>
       listTasksQueryValidator.parse({ status: 'deleted' })

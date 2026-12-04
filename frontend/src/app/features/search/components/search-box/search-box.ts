@@ -8,7 +8,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
 import {
   EMPTY,
   Subject,
@@ -68,7 +67,6 @@ function isEditable(target: EventTarget | null): boolean {
 })
 export class SearchBox {
   private readonly search = inject(SearchService);
-  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
 
@@ -196,8 +194,9 @@ export class SearchBox {
       case 'Enter': {
         event.preventDefault();
         const active = this.options()[this.activeIndex()];
-        if (this.expanded() && active) this.openResult(active);
-        else if (isSearchable(this.query())) this.openPage();
+        // With nothing picked yet, Enter opens the first result.
+        const target = active ?? this.options()[0];
+        if (this.expanded() && target) this.openResult(target);
         return;
       }
       case 'Escape':
@@ -244,15 +243,6 @@ export class SearchBox {
     this.close();
     this.input().nativeElement.blur();
     void this.search.open(result);
-  }
-
-  protected openPage(): void {
-    const q = this.query().trim();
-    this.close();
-    this.input().nativeElement.blur();
-    void this.router.navigate(['/search'], {
-      queryParams: { q, archived: this.includeArchived() ? 'true' : null },
-    });
   }
 
   private close(): void {

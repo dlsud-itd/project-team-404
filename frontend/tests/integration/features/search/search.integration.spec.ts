@@ -24,7 +24,7 @@ import { environment } from '../../../../src/environments/environment';
  * Search frontend integration tests (Sprint 5: FE-SRCH rows).
  *
  * The app runs through its real app shell behind authGuard, with the real top-bar search box,
- * search results and /search page, SearchService, ProjectService, the stores and
+ * search results, SearchService, ProjectService, the stores and
  * authInterceptor. Only the network and the debounce timers are faked. GET /api/search answers
  * with the shape backend/src/features/search builds ({ tasks, projects } groups of
  * toSearchTaskResult / toSearchProjectResult items with totals); errors use require-auth's 401
@@ -159,7 +159,7 @@ const SERVER_ERROR = { error: 'Internal server error' };
 
 const status = (code: number, statusText = 'Error') => ({ status: code, statusText });
 
-describe('Search integration (top-bar search box, /search page + API)', () => {
+describe('Search integration (top-bar search box + API)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let router: Router;
@@ -176,12 +176,6 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
     harness.detectChanges();
-  }
-
-  async function press(target: HTMLElement | null | undefined): Promise<void> {
-    expect(target, 'element to press').toBeTruthy();
-    target!.click();
-    await settle();
   }
 
   function expectAuthorized(req: TestRequest): TestRequest {
@@ -520,9 +514,11 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
 
       key(box(), { key: 'Enter' });
       await settle();
-      expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks/${SLIDES.id}/edit`);
+      expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks`);
       expect(el('app-search-box .panel')).toBeNull();
-      // The edit page loads; its own requests are not under test here.
+      // The task opens in its edit popup over its project's list.
+      expect(http.match((r) => r.url.endsWith(`/api/tasks/${SLIDES.id}`))).toHaveLength(1);
+      // The list's and the popup's other requests are not under test here.
       http.match(() => true);
     });
 
@@ -555,53 +551,18 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
     });
   });
 
-  // Case 6
-  describe('The /search page', () => {
-    // FE-SRCH-01, FE-SRCH-02
-    it('shows every result for ?q= with All, Tasks and Projects tabs', async () => {
+  // Case 6: search lives only in the top bar.
+  describe('No search page', () => {
+    it('sends an old /search link home, and the dropdown has no link to a page', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/search?q=writ');
       await settle();
-      expectSearch({ q: 'writ', type: 'all', limit: '20', includeArchived: 'false' }).flush(
-        searchBody([REPORT_HIT, SLIDES_HIT], [CLUB_HIT], { tasks: 3 }),
-      );
-      answerProjects();
-      await settle();
+      expect(router.url).toBe('/home');
+      http.match(() => true);
 
-      expect(text('app-search-page h1')).toBe('Search');
-      expect(el<HTMLInputElement>('app-search-page input[name="q"]').value).toBe('writ');
-      const tabs = all('app-search-page [role="tab"]');
-      expect(
-        tabs.map((t) => [...t.querySelectorAll('span')].map((part) => clean(part.textContent))),
-      ).toEqual([
-        ['All', '4'],
-        ['Tasks', '3'],
-        ['Projects', '1'],
-      ]);
-      expect(all('app-search-page .row .title').map((t) => clean(t.textContent))).toEqual([
-        'Write report',
-        'Make slides',
-        'Writing club',
-      ]);
-      expect(text('app-search-page .more')).toBe(
-        '1 more match not shown. Add words to narrow your search.',
-      );
-
-      // The tabs filter the results already loaded; the URL keeps the choice.
-      await press(tabs[2]);
-      expect(router.url).toBe('/search?q=writ&type=projects');
-      expect(all('app-search-page .row .title').map((t) => clean(t.textContent))).toEqual([
-        'Writing club',
-      ]);
-      await press(all('app-search-page [role="tab"]')[1]);
-      expect(all('app-search-page .row .title').map((t) => clean(t.textContent))).toEqual([
-        'Write report',
-        'Make slides',
-      ]);
-
-      // Opening a result goes to the task.
-      await press(all('app-search-page button.row')[0]);
-      expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks/${REPORT.id}/edit`);
+      await searchWrit();
+      expect(el('app-search-box .see-all')).toBeNull();
+      expect(page().textContent).not.toContain('search page');
       http.match(() => true);
     });
   });

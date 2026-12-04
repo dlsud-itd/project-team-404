@@ -48,6 +48,8 @@ const LEGACY_PRIORITY_NAMES = ['high', 'medium', 'low'];
 
 export interface TaskListFilter {
   projectId?: number;
+  /** Several projects; a task in any of them matches. Not with projectId. */
+  projectIds?: number[];
   page?: number;
   /** A priority level name, compared without case by the server. */
   priority?: string;
@@ -78,6 +80,10 @@ export interface TaskListFilter {
  * Shared by the task list and the board, which accept the same filters.
  */
 export function appendTaskFilters(params: HttpParams, filter: TaskListFilter): HttpParams {
+  // One project wins over a multi-project filter; the server refuses both at once.
+  if (filter.projectIds?.length && filter.projectId === undefined && !params.has('projectId')) {
+    params = params.set('projectIds', filter.projectIds.join(','));
+  }
   const priorities = filter.priorities ?? (filter.priority ? [filter.priority] : []);
   if (priorities.length === 1 && LEGACY_PRIORITY_NAMES.includes(priorities[0].toLowerCase())) {
     // One built-in level goes through the legacy filter, which Sprint 3 servers also understand.

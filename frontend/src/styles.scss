@@ -101,8 +101,8 @@
   --priority-none-bg: transparent;
   --priority-none-accent: #d4d4d4;
 
-  /* The streak flame: the one warm mark outside priority, wherever a streak is shown. */
-  --streak: #d9622b;
+  /* The HP mark (heart, day boxes): the theme's primary color, so it follows every theme. */
+  --streak: var(--theme-primary);
 
   /*
    * Set on <html> by SettingsStore from the user's Preferences. --font-scale multiplies the
@@ -143,7 +143,6 @@ body {
   --priority-medium-bg: color-mix(in srgb, #e2b008 14%, transparent);
   --priority-low-bg: color-mix(in srgb, #3b82f6 16%, transparent);
   --priority-none-accent: #5a5a5a;
-  --streak: #f08a4b;
   --theme-primary: #7f5af0;
   --theme-secondary: #a3a29e;
   --theme-background: #191919;
@@ -245,7 +244,8 @@ input.task-checkbox[type='checkbox'] {
   }
 
   &:hover:not(:disabled) {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--priority-accent, var(--priority-none-accent)) 22%, transparent);
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--priority-accent, var(--priority-none-accent)) 22%, transparent);
   }
 
   &:focus-visible {
@@ -555,8 +555,11 @@ router-outlet + * {
   scale: 0.97;
 }
 
-/* High-contrast checked checkbox in dark mode, matching the active theme's primary/on-primary pair. */
-:root[data-theme='dark'] input[type='checkbox'] {
+/*
+ * High-contrast checked checkbox in dark mode, matching the active theme's primary/on-primary pair.
+ * Task checkboxes keep their own priority-colored circle (input.task-checkbox above).
+ */
+:root[data-theme='dark'] input[type='checkbox']:not(.task-checkbox) {
   appearance: none;
   -webkit-appearance: none;
   display: inline-grid;

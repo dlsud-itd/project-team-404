@@ -15,6 +15,10 @@
   grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
 }
 
+.layout.collapsed.peek {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
 .content {
   min-width: 0;
 }

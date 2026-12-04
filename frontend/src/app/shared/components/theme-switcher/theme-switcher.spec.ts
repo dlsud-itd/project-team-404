@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { SessionService } from '../../../features/auth/session/session.service';
+import { SETTINGS_CACHE_KEY } from '../../../features/settings/state/settings.store';
 import {
   DEFAULT_SETTINGS,
   THEME_COLOR_OPTIONS,
@@ -19,6 +20,7 @@ describe('ThemeSwitcher', () => {
 
   beforeEach(async () => {
     localStorage.removeItem(PUBLIC_THEME_STORAGE_KEY);
+    localStorage.removeItem(SETTINGS_CACHE_KEY);
     document.documentElement.removeAttribute('data-theme');
     for (const { key } of THEME_COLOR_OPTIONS) {
       document.documentElement.style.removeProperty(`--theme-${key}`);
@@ -34,6 +36,7 @@ describe('ThemeSwitcher', () => {
   afterEach(() => {
     http.verify();
     localStorage.removeItem(PUBLIC_THEME_STORAGE_KEY);
+    localStorage.removeItem(SETTINGS_CACHE_KEY);
     document.documentElement.removeAttribute('data-theme');
     for (const { key } of THEME_COLOR_OPTIONS) {
       document.documentElement.style.removeProperty(`--theme-${key}`);
@@ -56,7 +59,7 @@ describe('ThemeSwitcher', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 
-  it('switches signed-in users to the terracotta and midnight presets', () => {
+  it('switches signed-in users on the default theme to its dark version, graphite', () => {
     vi.spyOn(TestBed.inject(SessionService), 'currentUser').mockReturnValue({
       id: 'user-1',
       username: 'james',
@@ -75,7 +78,7 @@ describe('ThemeSwitcher', () => {
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body.theme).toMatchObject({
       mode: 'dark',
-      preset: 'midnight',
+      preset: 'graphite',
     });
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     request.flush({
@@ -89,7 +92,38 @@ describe('ThemeSwitcher', () => {
       page.querySelector<HTMLButtonElement>('.theme-switcher')!.getAttribute('aria-label'),
     ).toBe('Switch to light theme');
     expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe(
-      THEME_PRESETS.find((preset) => preset.id === 'midnight')!.colors.primary,
+      THEME_PRESETS.find((preset) => preset.id === 'graphite')!.colors.primary,
     );
+  });
+
+  it('keeps the chosen theme of a signed-in user, switching to its light or dark version', () => {
+    vi.spyOn(TestBed.inject(SessionService), 'currentUser').mockReturnValue({
+      id: 'user-1',
+      username: 'james',
+      email: 'james@example.com',
+      timezone: 'UTC',
+      inboxProjectId: 1,
+    });
+    // The user picked Meadow in Preferences.
+    const meadow = THEME_PRESETS.find((preset) => preset.id === 'meadow')!;
+    localStorage.setItem(
+      SETTINGS_CACHE_KEY,
+      JSON.stringify({
+        ...DEFAULT_SETTINGS,
+        theme: { mode: 'light', preset: meadow.id, colors: meadow.colors },
+        hasSavedTheme: true,
+      }),
+    );
+    fixture = TestBed.createComponent(ThemeSwitcher);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('.theme-switcher')!.click();
+    fixture.detectChanges();
+
+    const request = http.expectOne(SETTINGS_URL);
+    // Meadow's dark version is Forest, not the default Midnight.
+    expect(request.request.body.theme).toMatchObject({ mode: 'dark', preset: 'forest' });
+    request.flush({ ...DEFAULT_SETTINGS, theme: request.request.body.theme, hasSavedTheme: true });
   });
 });

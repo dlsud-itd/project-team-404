@@ -6,9 +6,9 @@ export type SidebarSort = 'custom' | 'alphabetical' | 'recently-accessed';
 @Injectable({ providedIn: 'root' })
 export class NavigationSidebarState {
   readonly collapsed = signal(false);
+  readonly peeking = signal(false);
   readonly expandedSections = signal<Record<SidebarSection, boolean>>({
     main: true,
-    // "More" (Priorities, Labels, Statuses) starts closed.
     filters: false,
     favorites: true,
   });

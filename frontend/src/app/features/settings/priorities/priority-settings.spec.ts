@@ -119,6 +119,33 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
   });
 
+  it('picks the color from a fixed palette, not a color wheel', () => {
+    open();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
+    expect(el('input[type="color"]')).toBeNull();
+
+    const trigger = el<HTMLButtonElement>('#new-priority-color')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Teal');
+    trigger.click();
+    render();
+    expect(document.querySelectorAll('.palette button.option')).toHaveLength(20);
+    el<HTMLButtonElement>('.palette [data-color="#B8255F"]')!.click();
+    render();
+    expect(el('.palette')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Berry');
+
+    type('#new-priority-name', 'Urgent');
+    submit('#new-priority-name');
+    const req = http.expectOne(URL);
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#B8255F' });
+    req.flush(
+      { id: 14, name: 'Urgent', color: '#B8255F', sortOrder: 3, isDefault: false, taskCount: 0 },
+      { status: 201, statusText: 'Created' },
+    );
+    render();
+  });
+
   it('creates a level in the modal, checking duplicate names live', () => {
     open();
     el<HTMLButtonElement>('button.action')!.click();
@@ -130,7 +157,7 @@ describe('PrioritySettings', () => {
     submit('#new-priority-name');
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ name: 'Urgent', color: '#54A6A1' });
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#158FAD' });
     req.flush(
       { id: 14, name: 'Urgent', color: '#54A6A1', sortOrder: 3, isDefault: false, taskCount: 0 },
       { status: 201, statusText: 'Created' },

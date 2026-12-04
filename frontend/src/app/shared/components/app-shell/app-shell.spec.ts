@@ -89,14 +89,22 @@ describe('AppShell', () => {
     expect(el('.page-content')).toBeTruthy();
   });
 
-  it('keeps focus views in the top bar and management destinations in the sidebar', async () => {
+  it('keeps the desktop sidebar non-scrollable', async () => {
+    await open('/projects/10/tasks');
+
+    expect(getComputedStyle(el('.sidebar')!).overflowY).toBe('hidden');
+  });
+
+  it('keeps focus views in the top bar and management destinations in a sidebar menu', async () => {
     await open('/projects/10/tasks');
 
     expect(el('[role="tablist"]')).toBeNull();
     const sidebarLinks = () =>
       [...page().querySelectorAll('.sidebar a')].map((link) => link.textContent?.trim());
-    // Priorities, Labels and Statuses wait behind a closed "More".
-    // Archive is pinned on its own at the foot of the sidebar.
+    const moreMenuLinks = () =>
+      [...document.querySelectorAll('.cdk-overlay-container [cdkMenu] a')].map((link) =>
+        link.textContent?.trim(),
+      );
     expect(sidebarLinks()).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Archive']);
     const more = el<HTMLButtonElement>('.more-toggle')!;
     expect(more.textContent?.trim()).toBe('More');
@@ -105,16 +113,8 @@ describe('AppShell', () => {
     more.click();
     await settle();
     expect(more.getAttribute('aria-expanded')).toBe('true');
-    expect(sidebarLinks()).toEqual([
-      'Dashboard',
-      'Inbox',
-      'Tasks',
-      'Projects',
-      'Priorities',
-      'Labels',
-      'Statuses',
-      'Archive',
-    ]);
+    expect(sidebarLinks()).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Archive']);
+    expect(moreMenuLinks()).toEqual(['Priorities', 'Labels', 'Statuses']);
 
     // Today, Upcoming, Overdue and Completed open from the Dashboard, not a Focus menu.
     expect(el('.focus-trigger')).toBeNull();
@@ -128,18 +128,69 @@ describe('AppShell', () => {
 
     expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(true);
     expect(el('button[aria-label="Expand sidebar"]')).toBeTruthy();
-    // Collapsed, the sidebar keeps an icon for each destination.
+    // The filter destinations are grouped behind the More icon in the collapsed rail.
     expect(
-      [...page().querySelectorAll('.rail .rail-link')]
-        .slice(0, 7)
-        .map((link) => link.getAttribute('aria-label')),
-    ).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'Priorities', 'Labels', 'Statuses']);
+      [...page().querySelectorAll('.rail .rail-link')].map((link) =>
+        link.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Dashboard', 'Inbox', 'Tasks', 'Projects', 'More', 'Archive']);
+
+    page().querySelector<HTMLButtonElement>('.rail .rail-link[aria-label="More"]')?.click();
+    await settle();
+    expect(
+      [...document.querySelectorAll('.cdk-overlay-container [cdkMenu] a')].map((link) =>
+        link.textContent?.trim(),
+      ),
+    ).toEqual(['Priorities', 'Labels', 'Statuses']);
 
     el<HTMLButtonElement>('.collapse-toggle')!.click();
     await settle();
 
     expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(false);
     expect(el('.rail')).toBeNull();
+  });
+
+  it('widens the layout while the mouse is over the collapsed sidebar', async () => {
+    await open('/projects/10/tasks');
+    el<HTMLButtonElement>('.collapse-toggle')!.click();
+    await settle();
+    // A mouse on a wide screen.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      vi.useFakeTimers();
+      const sidebar = el('.sidebar')!;
+      sidebar.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(200);
+      harness.detectChanges();
+      expect(sidebar.classList).toContain('peek');
+      expect(el('.layout')?.classList).toContain('peek');
+      expect(el('app-navigation-sidebar nav')?.hasAttribute('hidden')).toBe(false);
+      expect(el('.rail')).toBeNull();
+
+      // Leaving it slides it back to the icon rail; the sidebar stays collapsed.
+      sidebar.dispatchEvent(new MouseEvent('mouseleave'));
+      vi.advanceTimersByTime(300);
+      harness.detectChanges();
+      expect(sidebar.classList).not.toContain('peek');
+      expect(el('.layout')?.classList).not.toContain('peek');
+      expect(el('.rail')).toBeTruthy();
+
+      // Its panel button keeps it open.
+      sidebar.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(200);
+      harness.detectChanges();
+      el<HTMLButtonElement>('.collapse-toggle')!.click();
+      harness.detectChanges();
+      expect(sidebar.classList).not.toContain('collapsed');
+      expect(el('button[aria-label="Collapse sidebar"]')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each(['/projects/10/tasks', '/projects/10/edit', '/settings/profile'])(

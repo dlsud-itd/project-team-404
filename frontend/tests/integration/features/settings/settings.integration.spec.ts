@@ -287,7 +287,7 @@ describe('Settings integration (Preferences + API)', () => {
   // Case 1
   describe('Applying the saved font', () => {
     // FE-SET-01
-    it('applies the saved font to <html> after login, before Home finishes loading', async () => {
+    it('applies the saved font to <html> after login, before the Dashboard finishes loading', async () => {
       await createApp();
       await harness.navigateByUrl('/login');
       await settle();
@@ -300,15 +300,16 @@ describe('Settings integration (Preferences + API)', () => {
       http.expectOne(`${AUTH_API}/login`).flush({ token: TOKEN, user: USER });
       await settle();
       answerPriorities();
-      expect(router.url).toBe('/home');
+      expect(router.url).toBe('/dashboard');
 
       expectSettingsGet().flush(settings({ fontSize: 'large', fontFamily: 'serif' }));
       await settle();
       expect(look()).toEqual(SAVED_SERIF);
       expect(cached()).toEqual(expect.objectContaining({ fontSize: 'large', fontFamily: 'serif' }));
 
-      expect(text('app-tasks-page [role="status"]')).toBe('Loading your tasks…');
+      // The Dashboard's tasks haven't arrived yet, and the font is already applied.
       expect(look()).toEqual(SAVED_SERIF);
+      answerDashboard();
       answerHome();
       await settle();
       expect(look()).toEqual(SAVED_SERIF);

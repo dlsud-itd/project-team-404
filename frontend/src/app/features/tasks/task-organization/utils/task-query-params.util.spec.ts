@@ -41,6 +41,7 @@ describe('taskQueryFromParams', () => {
       }),
     ).toEqual({
       projectId: null,
+      projectIds: [],
       priorities: ['high', 'urgent'],
       labelIds: [4, 9],
       statusIds: [12, 14],
@@ -103,6 +104,13 @@ describe('taskQueryFromParams', () => {
     expect(fromUrl({ project: '1.5' })).toEqual(DEFAULT_TASK_QUERY);
   });
 
+  it('reads several projects, and one alone as that project page', () => {
+    expect(fromUrl({ projects: '4,7,4,x' })).toEqual(query({ projectIds: [4, 7] }));
+    expect(fromUrl({ projects: '4' })).toEqual(query({ projectId: 4 }));
+    // A project page wins over a leftover list.
+    expect(fromUrl({ project: '2', projects: '4,7' })).toEqual(query({ projectId: 2 }));
+  });
+
   it('lets the status win over overdue, which the server refuses with completed', () => {
     expect(fromUrl({ due: 'overdue', status: 'completed' })).toEqual(
       query({ status: 'completed' }),
@@ -152,6 +160,16 @@ describe('taskQueryToParams', () => {
       orderDirection: 'desc',
     });
     expect(fromUrl(nonNull)).toEqual(original);
+  });
+
+  it('writes several projects to the URL and the API filter, counting them as one filter', () => {
+    const original = query({ projectIds: [4, 7] });
+
+    expect(taskQueryToParams(original)['projects']).toBe('4,7');
+    expect(taskQueryToParams(original)['project']).toBeNull();
+    expect(fromUrl({ projects: '4,7' })).toEqual(original);
+    expect(toTaskListFilter(original, '2026-12-04').projectIds).toEqual([4, 7]);
+    expect(activeFilterCount(original)).toBe(1);
   });
 
   it('writes the selected project ID to the URL', () => {

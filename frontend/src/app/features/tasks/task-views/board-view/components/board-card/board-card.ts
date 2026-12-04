@@ -1,7 +1,6 @@
 import { ProjectIcon } from '../../../../../projects/shared/components/project-icon/project-icon';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { SessionService } from '../../../../../auth/session/session.service';
 import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../../../settings/state/priorities.store';
@@ -27,20 +26,12 @@ import { BOARD_COLUMNS, BOARD_COLUMN_NAMES } from '../../utils/board-move.util';
 const MAX_LABELS = 3;
 
 /**
- * One task on the board. The title opens the task; the "Move" menu is the keyboard (and
- * touch) alternative to dragging.
+ * One task on the board. Its "..." menu opens the task and is the keyboard (and touch)
+ * alternative to dragging.
  */
 @Component({
   selector: 'app-board-card',
-  imports: [
-    RouterLink,
-    CdkMenuTrigger,
-    CdkMenu,
-    CdkMenuItem,
-    TaskDateLabel,
-    TaskPressDirective,
-    ProjectIcon,
-  ],
+  imports: [CdkMenuTrigger, CdkMenu, CdkMenuItem, TaskDateLabel, TaskPressDirective, ProjectIcon],
   templateUrl: './board-card.html',
   styleUrl: './board-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

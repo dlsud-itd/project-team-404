@@ -16,6 +16,10 @@ import { providePriorityLevels } from '../../../../src/app/features/settings/sta
 import { provideUserSettings } from '../../../../src/app/features/settings/state/settings.store';
 import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/task.types';
 import { taskViewStorageKey } from '../../../../src/app/features/tasks/task-views/task-views.store';
+import {
+  TABLE_COLUMNS,
+  TABLE_COLUMNS_KEY,
+} from '../../../../src/app/features/tasks/task-views/utils/table-columns.util';
 import { environment } from '../../../../src/environments/environment';
 import {
   currentView as viewShown,
@@ -183,7 +187,7 @@ describe('Task views integration (List & Table views + API)', () => {
 
   const listTitles = () =>
     all('app-list-view app-task-item .title').map((t) => clean(t.textContent));
-  const tableTitles = () => all('app-table-view tbody tr a.title').map((t) => clean(t.textContent));
+  const tableTitles = () => all('app-table-view tbody tr .title').map((t) => clean(t.textContent));
   /** One table column's cells, top to bottom. */
   const column = (key: string) =>
     all(`app-table-view tbody tr .col-${key}`).map((cell) => clean(cell.textContent));
@@ -346,6 +350,8 @@ describe('Task views integration (List & Table views + API)', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    // Every column, as if the user turned them all on; the default set is covered in table-view.spec.
+    localStorage.setItem(TABLE_COLUMNS_KEY, JSON.stringify(TABLE_COLUMNS.map((c) => c.key)));
     sessionStorage.clear();
     configure();
   });
