@@ -104,6 +104,7 @@ describe('ProjectForm', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
+          { path: 'home', component: Blank },
           { path: 'projects', component: Blank },
           // A new project's page, where creating one goes.
           { path: 'projects/:projectId/tasks', component: Blank },
@@ -207,7 +208,7 @@ describe('ProjectForm', () => {
       await harness.fixture.whenStable();
 
       expect(timesClosed).toBe(1);
-      expect(router.url).toBe(`/projects/${CAPSTONE.projectId}/tasks`);
+      expect(router.url).toBe(`/home?tab=tasks&project=${CAPSTONE.projectId}`);
       expect(toastList()).toEqual([['info', 'Project “Capstone” created']]);
     });
 

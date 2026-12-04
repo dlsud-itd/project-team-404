@@ -180,6 +180,11 @@ textarea {
   font-family: inherit;
 }
 
+select option {
+  background-color: var(--theme-surface);
+  color: var(--ink);
+}
+
 .success,
 .is-success {
   color: var(--theme-success);

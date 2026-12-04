@@ -32,6 +32,9 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
             </option>
           }
         </select>
+        <svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
       </label>
 
       <nav class="tabs" aria-label="Settings sections">
@@ -106,16 +109,39 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
       }
     }
     .picker {
+      position: relative;
       display: none;
     }
     .picker select {
       width: 100%;
-      padding: 0.625rem 0.75rem;
+      padding: 0.625rem 2.25rem 0.625rem 0.75rem;
+      appearance: none;
       border: 1px solid var(--field-border);
       border-radius: 0.5rem;
-      background: #fff;
+      background-color: var(--theme-surface);
+      color: var(--ink);
       font: inherit;
       font-weight: 600;
+      cursor: pointer;
+
+      option {
+        background-color: var(--theme-surface);
+        color: var(--ink);
+      }
+    }
+    .picker-chevron {
+      position: absolute;
+      top: 50%;
+      right: 0.75rem;
+      width: 1rem;
+      height: 1rem;
+      transform: translateY(-50%);
+      fill: none;
+      stroke: var(--ink-muted);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.75;
+      pointer-events: none;
     }
     .content {
       grid-area: content;
@@ -135,6 +161,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
           'picker'
           'content';
         gap: 1rem;
+        padding: 1.25rem 0.75rem 3rem;
       }
       .tabs {
         display: none;

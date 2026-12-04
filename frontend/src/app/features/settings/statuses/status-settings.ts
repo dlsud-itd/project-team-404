@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
+import { ModalUrlService } from '../../../shared/services/modal-url.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
@@ -18,6 +19,7 @@ import { StatusesService } from '../services/statuses.service';
 import { StatusesStore } from '../state/statuses.store';
 import {
   STATUS_CATEGORIES,
+  statusColor,
   type NameAndColor,
   type StatusCategory,
   type StatusSetting,
@@ -39,6 +41,7 @@ export class StatusSettings {
   private readonly createEditor = viewChild<NameColorEditor>('createEditor');
 
   protected readonly statuses = signal<StatusSetting[]>([]);
+  protected readonly statusColor = statusColor;
   private readonly archivedStatuses = signal<StatusSetting[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -58,6 +61,7 @@ export class StatusSettings {
 
   constructor() {
     this.load();
+    inject(ModalUrlService).bindBoolean('new-status', this.createOpen);
     // Quick task actions cache the statuses; refetch them after any edits made here.
     this.destroyRef.onDestroy(() => this.statusesStore.invalidate());
   }

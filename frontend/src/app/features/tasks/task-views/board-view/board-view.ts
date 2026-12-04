@@ -23,6 +23,7 @@ import { ToastService } from '../../../../shared/services/toast.service';
 import { ArchiveUndoService } from '../../../archive/services/archive-undo.service';
 import { SettingsStore } from '../../../settings/state/settings.store';
 import { StatusesService } from '../../../settings/services/statuses.service';
+import { statusColor } from '../../../settings/types/settings.types';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { mapTaskError, notDueAvailableOn } from '../../task-crud/mappers/task-error.mapper';
@@ -485,7 +486,7 @@ export class BoardView {
       cards: cards.filter((card) => card.task?.statusId === status.id),
       count: 0,
       workflowColumn: boardColumnForCategory(status.category),
-      accent: null,
+      accent: statusColor(status),
       collapsible: false,
       collapsed: false,
     }));

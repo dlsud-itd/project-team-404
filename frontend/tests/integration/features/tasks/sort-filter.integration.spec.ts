@@ -876,8 +876,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await pick('task-filter-priority', 'Medium');
       await pick('task-filter-priority', 'Low');
       await pick('task-filter-labels', 'Planning');
-      // Nothing is applied while the dialog is open...
-      expect(urlParams()).toEqual({});
+      // Nothing is applied while the dialog is open (only its modal param is in the URL)...
+      expect(urlParams()).toEqual({ modal: 'filter' });
       vi.advanceTimersByTime(DEBOUNCE_MS);
       expect(pendingTaskLists()).toEqual([]);
 

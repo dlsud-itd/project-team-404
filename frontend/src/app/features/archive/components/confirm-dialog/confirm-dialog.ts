@@ -1,12 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   type ElementRef,
   afterNextRender,
+  effect,
+  inject,
   input,
   output,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { ModalUrlService } from '../../../../shared/services/modal-url.service';
 
 /**
  * A yes/no question for a destructive action, such as "Delete permanently". The parent shows
@@ -342,10 +347,21 @@ export class ConfirmDialog {
   readonly cancelled = output<void>();
 
   private readonly cancelButton = viewChild.required<ElementRef<HTMLButtonElement>>('cancelButton');
+  private readonly modalUrl = inject(ModalUrlService);
 
   constructor() {
     // Start on the safe choice.
     afterNextRender(() => this.cancelButton().nativeElement.focus());
+    this.modalUrl.open({ modal: 'confirm' });
+    let urlWasOpen = false;
+    effect(() => {
+      const urlOpen = this.modalUrl.state()?.modal === 'confirm';
+      untracked(() => {
+        if (!urlOpen && urlWasOpen) this.cancel();
+        urlWasOpen = urlOpen;
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.modalUrl.close('confirm'));
   }
 
   protected confirm(): void {

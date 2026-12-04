@@ -131,7 +131,9 @@ describe('NewProjectDialog', () => {
 
     expect(store.creating()).toBe(false);
     expect(store.byId(10)?.name).toBe('Capstone');
-    expect(navigate).toHaveBeenCalledWith(['/projects', 10, 'tasks']);
+    expect(navigate).toHaveBeenCalledWith(['/home'], {
+      queryParams: { tab: 'tasks', project: 10 },
+    });
   });
 
   it('stays open and keeps the input when saving fails', () => {

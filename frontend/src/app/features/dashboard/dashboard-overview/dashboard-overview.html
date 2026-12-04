@@ -68,6 +68,7 @@
                       class="check"
                       [class.checked]="isChecked(task)"
                       [disabled]="saving().has(task.taskId)"
+                      [title]="priorityTooltip(task)"
                       [attr.aria-label]="
                         (isChecked(task) ? 'Mark not done: ' : 'Mark done: ') + task.title
                       "

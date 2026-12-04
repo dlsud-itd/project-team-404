@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { PrioritiesStore } from '../../../../../settings/state/priorities.store';
 import { StatusesStore } from '../../../../../settings/state/statuses.store';
+import { statusColor } from '../../../../../settings/types/settings.types';
 import { TaskPressDirective } from '../../../../shared/directives/task-press.directive';
 import { TaskActionsService } from '../../../../task-actions/task-actions.service';
 import type {
@@ -98,6 +99,7 @@ export class TimelineBar {
     () => this.priorityLevel()?.name ?? this.bar().priority,
   );
   protected readonly status = computed(() => this.statuses.byId(this.bar().statusId));
+  protected readonly statusColor = computed(() => statusColor(this.status()));
   /** "Repeats weekly", or null for a one-off task. */
   protected readonly repeats = computed(() => {
     const recurrence = this.bar().recurrence;

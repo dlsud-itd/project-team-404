@@ -15,9 +15,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, finalize, map } from 'rxjs';
 import { SessionService } from '../../../features/auth/session/session.service';
+import { ProjectsStore } from '../../../features/projects/shared/state/projects.store';
 import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
 import { SearchBox } from '../../../features/search/components/search-box/search-box';
 import { NewTaskDialog } from '../../../features/tasks/task-crud/components/new-task-dialog/new-task-dialog';
+import { ModalUrlService } from '../../services/modal-url.service';
 import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
 import { DailyStreakStore } from '../../../features/dashboard/shared/state/daily-streak.store';
 import { HpPetFloat } from '../../../features/dashboard/streak-pet/hp-pet-float';
@@ -53,6 +55,8 @@ export class TopBar {
     this.dailyStreak.refresh();
     // Opens a task asked for elsewhere (a just-created task, a search result) in its edit popup.
     const actions = inject(TaskActionsService);
+    const projects = inject(ProjectsStore);
+    const modalUrl = inject(ModalUrlService);
     effect(() => {
       const taskId = this.tasksStore.openRequest();
       if (taskId === null) return;
@@ -64,6 +68,105 @@ export class TopBar {
         );
       });
     });
+
+    // Keep global modals (new/edit task, new/edit project) in sync with URL query params so Back
+    // closes them and Refresh reopens them.
+    let lastUrlModal: string | null = null;
+    effect(() => {
+      const state = modalUrl.state();
+      untracked(() => {
+        const kind = state?.modal ?? null;
+        if (kind === 'new-task') {
+          if (!this.tasksStore.creating()) {
+            this.tasksStore.creating.set({
+              projectId: state?.id ?? null,
+              ...(state?.date ? { dueDate: state.date } : {}),
+              ...(state?.startDate ? { scheduledDate: state.startDate } : {}),
+            });
+          }
+        } else if (lastUrlModal === 'new-task' && this.tasksStore.creating()) {
+          this.tasksStore.creating.set(null);
+        }
+
+        if (kind === 'edit-task' && state?.id) {
+          actions.edit(
+            {
+              taskId: state.id,
+              projectId: null,
+              title: '',
+              statusId: null,
+              isDone: false,
+              isRecurring: false,
+            },
+            { changed: () => this.tasksStore.edits.update((count) => count + 1) },
+          );
+        } else if (lastUrlModal === 'edit-task') {
+          actions.closeEdit();
+        }
+
+        if (kind === 'new-project') {
+          if (!projects.creating()) projects.creating.set(true);
+        } else if (lastUrlModal === 'new-project' && projects.creating()) {
+          projects.creating.set(false);
+        }
+
+        if (kind === 'edit-project' && state?.id) {
+          if (projects.editing() !== state.id) projects.editing.set(state.id);
+        } else if (lastUrlModal === 'edit-project' && projects.editing() !== null) {
+          projects.editing.set(null);
+        }
+
+        lastUrlModal = kind;
+      });
+    });
+
+    let creatingTaskWasOpen = false;
+    effect(() => {
+      const creating = this.tasksStore.creating();
+      untracked(() => {
+        if (creating) {
+          creatingTaskWasOpen = true;
+          modalUrl.open({
+            modal: 'new-task',
+            id: creating.projectId ?? null,
+            date: creating.dueDate ?? null,
+            startDate: creating.scheduledDate ?? null,
+          });
+        } else if (creatingTaskWasOpen) {
+          creatingTaskWasOpen = false;
+          modalUrl.close('new-task');
+        }
+      });
+    });
+
+    let creatingProjectWasOpen = false;
+    effect(() => {
+      const creating = projects.creating();
+      untracked(() => {
+        if (creating) {
+          creatingProjectWasOpen = true;
+          modalUrl.open({ modal: 'new-project' });
+        } else if (creatingProjectWasOpen) {
+          creatingProjectWasOpen = false;
+          modalUrl.close('new-project');
+        }
+      });
+    });
+
+    let editingProjectWasOpen = false;
+    effect(() => {
+      const projectId = projects.editing();
+      untracked(() => {
+        if (projectId !== null) {
+          editingProjectWasOpen = true;
+          modalUrl.open({ modal: 'edit-project', id: projectId });
+        } else if (editingProjectWasOpen) {
+          editingProjectWasOpen = false;
+          modalUrl.close('edit-project');
+        }
+      });
+    });
+
     inject(DestroyRef).onDestroy(() => clearTimeout(this.menuCloseTimer));
   }
 

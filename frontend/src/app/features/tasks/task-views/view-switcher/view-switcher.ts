@@ -2,17 +2,22 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   type TemplateRef,
+  afterNextRender,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { OptionsDialog } from '../../../../shared/components/options-dialog/options-dialog';
 import { OptionsDialogService } from '../../../../shared/components/options-dialog/options-dialog.service';
+import { CLEAR_MODAL_PARAMS, ModalUrlService } from '../../../../shared/services/modal-url.service';
 import { TASK_VIEW_OPTIONS, type TaskView } from '../types/task-view.types';
 
 export type { TaskView } from '../types/task-view.types';
@@ -161,6 +166,8 @@ export class ViewSwitcher {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly dialogs = inject(OptionsDialogService);
+  private readonly modalUrl = inject(ModalUrlService);
+  private readonly injector = inject(Injector);
   private readonly template = viewChild.required<TemplateRef<unknown>>('dialog');
   private dialogRef: DialogRef<unknown> | null = null;
 
@@ -173,20 +180,48 @@ export class ViewSwitcher {
     () => TASK_VIEW_OPTIONS.find((option) => option.view === this.view())?.label ?? 'List',
   );
 
+  constructor() {
+    let urlWasOpen = false;
+    effect(() => {
+      const urlOpen = this.modalUrl.state()?.modal === 'view';
+      untracked(() => {
+        if (urlOpen && !this.dialogRef) {
+          afterNextRender(
+            () => {
+              if (!this.dialogRef && this.modalUrl.parseCurrent()?.modal === 'view') this.open();
+            },
+            { injector: this.injector },
+          );
+        } else if (!urlOpen && urlWasOpen && this.dialogRef) {
+          this.close();
+        }
+        urlWasOpen = urlOpen;
+      });
+    });
+  }
+
   protected open(): void {
+    if (this.dialogRef) return;
     this.draft.set(this.view());
-    this.dialogRef = this.dialogs.open(this.template(), 'Task view');
+    const ref = this.dialogs.open(this.template(), 'Task view');
+    this.dialogRef = ref;
+    this.modalUrl.open({ modal: 'view' });
+    ref.closed.subscribe(() => {
+      if (this.dialogRef === ref) this.dialogRef = null;
+      this.modalUrl.close('view');
+    });
   }
 
   protected save(): void {
     const view = this.draft();
+    if (view !== this.view()) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { [this.param()]: view, ...CLEAR_MODAL_PARAMS },
+        queryParamsHandling: 'merge',
+      });
+    }
     this.close();
-    if (view === this.view()) return;
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { [this.param()]: view },
-      queryParamsHandling: 'merge',
-    });
   }
 
   protected close(): void {

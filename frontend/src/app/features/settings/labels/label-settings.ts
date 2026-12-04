@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
+import { ModalUrlService } from '../../../shared/services/modal-url.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
 import { TasksStore } from '../../tasks/shared/state/tasks.store';
@@ -97,6 +98,7 @@ export class LabelSettings {
 
   constructor() {
     this.load();
+    inject(ModalUrlService).bindBoolean('new-label', this.createOpen);
   }
 
   protected load(): void {

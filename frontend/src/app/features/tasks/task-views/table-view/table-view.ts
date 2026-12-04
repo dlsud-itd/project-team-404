@@ -17,6 +17,7 @@ import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { SettingsStore } from '../../../settings/state/settings.store';
 import { StatusesStore } from '../../../settings/state/statuses.store';
+import { statusColor } from '../../../settings/types/settings.types';
 import { TasksStore } from '../../shared/state/tasks.store';
 import type { Task } from '../../shared/types/task.types';
 import { TaskDateLabel } from '../../shared/components/task-date-label/task-date-label';
@@ -103,6 +104,7 @@ export class TableView {
     TABLE_COLUMNS.filter((column) => this.visible().has(column.key)),
   );
   protected readonly statuses = this.statusesStore.statuses;
+  protected readonly statusColorOf = statusColor;
   protected readonly statusesFailed = signal(false);
   protected readonly busy = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<string | null>(null);
@@ -144,7 +146,7 @@ export class TableView {
           due,
           status,
           statusName: task.status?.name ?? status,
-          statusColor: task.status?.color ?? null,
+          statusColor: statusColor(task.status ?? { category: done ? 'complete' : 'todo' }),
           notDue: availableOn ? availableOnLabel(availableOn) : null,
         };
       });

@@ -279,17 +279,32 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+  .panel {
+    padding: 1rem 0.75rem;
+  }
+
+  .heading-row {
+    gap: 0.75rem;
+  }
+
+  .heading {
+    flex-wrap: wrap;
+    font-size: var(--text-xl);
+  }
+
   .list-header {
     display: none;
   }
 
-  .task {
+  .task,
+  .completed-list > .task {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0.4rem 0.75rem;
     padding: 0.4rem 0.5rem 0.4rem 0.875rem;
   }
 
-  .no-project > .task {
+  .no-project > .task,
+  .completed-list.no-project > .task {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 

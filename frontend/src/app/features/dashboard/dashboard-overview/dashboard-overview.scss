@@ -451,10 +451,11 @@ h1 {
   }
 }
 
-/* Wider screens: the page fits the window below the top bar and never scrolls. The cards
-   share the height, and nothing inside them scrolls either. */
+/* Fullscreen desktop: the page fits the window below the top bar and never scrolls. The cards
+   share the height, and nothing inside them scrolls either. Below 1100px the 2-column and 1-column
+   layouts scroll naturally so stacked cards are never clipped. */
 
-@media (min-width: 701px) {
+@media (min-width: 1101px) {
   :host {
     /* The top bar: 3rem tall plus 0.5rem padding above and below and a 1px border. */
     height: calc(100dvh - 4rem - 1px);

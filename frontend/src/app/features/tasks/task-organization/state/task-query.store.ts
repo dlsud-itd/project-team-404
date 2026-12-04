@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, computed, inject, signal } from '@angular/c
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, convertToParamMap } from '@angular/router';
 import { Observable, Subject, debounce, filter, of, tap, timer } from 'rxjs';
+import { CLEAR_MODAL_PARAMS } from '../../../../shared/services/modal-url.service';
 import { DEFAULT_TASK_QUERY, type TaskQuery } from '../types/task-query.types';
 import {
   activeFilterCount,
@@ -69,10 +70,10 @@ export class TaskQueryStore {
     this.apply(updateTaskQuery(this.state(), changes), true);
   }
 
-  /** Removes every filter but keeps the sort. */
+  /** Removes every filter but keeps the sort and the page's project scope. */
   clear(): void {
-    const { orderBy, orderDirection } = this.state();
-    this.apply({ ...DEFAULT_TASK_QUERY, orderBy, orderDirection }, true);
+    const { projectId, orderBy, orderDirection } = this.state();
+    this.apply({ ...DEFAULT_TASK_QUERY, projectId, orderBy, orderDirection }, true);
   }
 
   private apply(query: TaskQuery, writeUrl: boolean): void {
@@ -80,7 +81,7 @@ export class TaskQueryStore {
     if (writeUrl) {
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: taskQueryToParams(query),
+        queryParams: { ...taskQueryToParams(query), ...CLEAR_MODAL_PARAMS },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });

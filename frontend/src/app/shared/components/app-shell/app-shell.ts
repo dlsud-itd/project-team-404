@@ -51,7 +51,9 @@ import { TopBar } from '../top-bar/top-bar';
       min-width: 0;
     }
     @media (max-width: 760px) {
-      .layout {
+      .layout,
+      .layout.collapsed,
+      .layout.collapsed.peek {
         grid-template-columns: minmax(0, 1fr);
       }
     }

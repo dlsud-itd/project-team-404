@@ -73,7 +73,12 @@ export function relativeDay(key: string, today: string): string {
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   if (diff > 1 && diff < 7) return shortDate(key, { weekday: 'long' });
-  return shortDate(key, { month: 'short', day: 'numeric' });
+  const sameYear = key.slice(0, 4) === today.slice(0, 4);
+  return shortDate(key, {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
 }
 
 /**
@@ -353,6 +358,10 @@ export class DashboardOverview implements OnInit {
 
   protected priorityColor(task: Task): string | null {
     return this.priorities.byId(task.priorityId)?.color ?? null;
+  }
+
+  protected priorityTooltip(task: Task): string {
+    return `Priority: ${this.priorities.nameOf(task.priorityId)}`;
   }
 
   /** The date text a row shows, worded for its card. */

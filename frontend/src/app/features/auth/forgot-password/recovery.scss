@@ -140,3 +140,13 @@ input {
 .back-link {
   margin-top: 1.5rem;
 }
+
+@media (max-width: 480px) {
+  .recovery-page {
+    padding: 1rem;
+  }
+
+  .brand {
+    margin-bottom: 1.5rem;
+  }
+}

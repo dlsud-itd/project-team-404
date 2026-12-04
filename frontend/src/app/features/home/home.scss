@@ -36,7 +36,14 @@
 
 @media (max-width: 760px) {
   .layout,
-  .layout.collapsed {
+  .layout.collapsed,
+  .layout.collapsed.peek {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .viewport {
+    padding: 0.875rem 0.75rem 3rem;
   }
 }

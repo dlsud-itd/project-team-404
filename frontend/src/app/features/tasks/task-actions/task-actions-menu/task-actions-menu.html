@@ -136,7 +136,7 @@
             >
               <span
                 class="swatch"
-                [style.background]="status.color ?? null"
+                [style.background]="statusColor(status)"
                 aria-hidden="true"
               ></span>
               <span class="label">{{ status.name }}</span>

@@ -14,6 +14,7 @@ export interface ChoiceOption {
   value: string;
   label: string;
   group?: string;
+  dotColor?: string;
 }
 
 /** The fixed panel's position in px from the viewport: a top or a bottom edge, plus left. */
@@ -61,6 +62,9 @@ export class ChoiceMenu {
   protected readonly selectedLabel = computed(
     () =>
       this.options().find((option) => option.value === this.value())?.label ?? this.placeholder(),
+  );
+  protected readonly selectedDotColor = computed(
+    () => this.options().find((option) => option.value === this.value())?.dotColor ?? null,
   );
   protected readonly groups = computed(() => {
     const groups = new Map<string | null, ChoiceOption[]>();

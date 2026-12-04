@@ -327,6 +327,12 @@ button {
 }
 
 @media (max-width: 40rem) {
+  .archive {
+    padding: 1.25rem 0.75rem 3rem;
+  }
+  .bulk-actions {
+    width: 100%;
+  }
   .row {
     flex-direction: column;
     align-items: stretch;

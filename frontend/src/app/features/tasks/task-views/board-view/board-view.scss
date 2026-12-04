@@ -20,6 +20,12 @@ app-choice-menu {
   flex: 0 1 14rem;
 }
 
+@media (max-width: 640px) {
+  app-choice-menu {
+    flex: 1 1 9.5rem;
+  }
+}
+
 /* Keep every group in one row; additional columns scroll horizontally. */
 .board {
   display: grid;

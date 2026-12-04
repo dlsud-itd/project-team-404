@@ -41,6 +41,20 @@ export const STATUS_CATEGORIES: readonly { value: StatusCategory; label: string 
   { value: 'complete', label: 'Complete' },
 ];
 
+/** Default dot/accent color for a status category when the status has no custom color. */
+export function statusCategoryColor(category: StatusCategory | null | undefined): string {
+  if (category === 'complete') return 'var(--success)';
+  if (category === 'in_progress') return 'var(--theme-primary)';
+  return 'var(--priority-none-accent)';
+}
+
+/** Display color for a status: its own color if set, otherwise its category's color. */
+export function statusColor(
+  status: { color?: string | null; category?: StatusCategory | null } | null | undefined,
+): string {
+  return status?.color ?? statusCategoryColor(status?.category);
+}
+
 export interface StatusSetting {
   id: number;
   name: string;

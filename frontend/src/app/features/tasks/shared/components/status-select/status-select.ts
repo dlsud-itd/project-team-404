@@ -10,7 +10,13 @@ import {
   signal,
 } from '@angular/core';
 import { StatusesStore } from '../../../../settings/state/statuses.store';
-import { STATUS_CATEGORIES, type StatusSetting } from '../../../../settings/types/settings.types';
+import {
+  STATUS_CATEGORIES,
+  statusCategoryColor,
+  statusColor,
+  type StatusCategory,
+  type StatusSetting,
+} from '../../../../settings/types/settings.types';
 
 /** The fixed menu's position in px from the viewport: a top or a bottom edge, plus left. */
 interface Placement {
@@ -19,9 +25,6 @@ interface Placement {
   left: number;
   maxHeight: number;
 }
-
-/** Shown for a status with no color of its own. */
-const NO_COLOR = '#8f8e8a';
 
 /**
  * A task's status as a colored pill, like a Notion select: clicking it opens a menu of the
@@ -69,7 +72,7 @@ const NO_COLOR = '#8f8e8a';
               class="option"
               role="menuitemradio"
               [attr.aria-checked]="status.id === statusId()"
-              [style.--status-color]="status.color ?? noColor"
+              [style.--status-color]="statusColorOf(status)"
               (click)="pick(status)"
             >
               <span class="chip"
@@ -204,13 +207,14 @@ const NO_COLOR = '#8f8e8a';
 export class StatusSelect {
   protected readonly store = inject(StatusesStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly noColor = NO_COLOR;
+  protected readonly statusColorOf = statusColor;
 
   /** The task's status id, or null when it has none. */
   readonly statusId = input<number | null>(null);
-  /** The status's name and color as the task carries them, shown before the list loads. */
+  /** The status's name, color and category as the task carries them, shown before the list loads. */
   readonly statusName = input<string | null>(null);
   readonly statusColor = input<string | null>(null);
+  readonly statusCategory = input<StatusCategory | null>(null);
   /** For the button's accessible name. */
   readonly taskTitle = input.required<string>();
   readonly disabled = input(false);
@@ -223,7 +227,10 @@ export class StatusSelect {
   private readonly current = computed(() => this.store.byId(this.statusId()));
   protected readonly name = computed(() => this.current()?.name ?? this.statusName());
   protected readonly color = computed(
-    () => this.current()?.color ?? this.statusColor() ?? NO_COLOR,
+    () =>
+      this.current()?.color ??
+      this.statusColor() ??
+      statusCategoryColor(this.current()?.category ?? this.statusCategory()),
   );
 
   /** The statuses by category, in the user's order; empty categories are left out. */

@@ -177,10 +177,10 @@ export function updateTaskQuery(query: TaskQuery, changes: Partial<TaskQuery>): 
   return next;
 }
 
-/** How many filter groups are narrowing the list. Sorting is not a filter. */
+/** How many filter groups are narrowing the list. Sorting and single-project scope are not filters. */
 export function activeFilterCount(query: TaskQuery): number {
   return [
-    query.projectId !== null || query.projectIds.length > 0,
+    query.projectIds.length > 0,
     query.priorities.length > 0,
     query.labelIds.length > 0,
     query.statusIds.length > 0 || query.status !== 'all',

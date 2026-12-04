@@ -223,6 +223,10 @@ describe('TaskList', () => {
             component: AppShell,
             children: [{ path: '', component: TaskList }],
           },
+          {
+            path: 'home',
+            component: AppShell,
+          },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -438,7 +442,7 @@ describe('TaskList', () => {
       expect(titles()).toEqual(['Write chapter 1', 'Outline']);
     });
 
-    it('opens the new task, in the project it was added to', async () => {
+    it('navigates to the project it was added to without opening the edit popup', async () => {
       await open();
       loadWith([CHAPTER]);
       await openPopup();
@@ -447,20 +451,8 @@ describe('TaskList', () => {
       http.expectOne(TASKS_URL).flush(asApiTask({ ...OUTLINE, projectId: 11 }));
       await harness.fixture.whenStable();
 
-      expect(TestBed.inject(Router).url).toBe('/projects/11/tasks');
-      // The new project's list loads, and the new task opens in its edit popup over it.
-      http.expectOne(`${PROJECTS_URL}/11`).flush(asApi({ ...CAPSTONE, projectId: 11 }));
-      http
-        .match((req) => req.url === TASKS_URL && req.params.get('projectId') === '11')
-        .forEach((req) => req.flush([asApiTask({ ...OUTLINE, projectId: 11 })]));
-      http
-        .expectOne(`${TASKS_URL}/${OUTLINE.taskId}`)
-        .flush(asApiTask({ ...OUTLINE, projectId: 11 }));
-      await harness.fixture.whenStable();
-      harness.detectChanges();
-      http.match(LABELS_URL).forEach((req) => req.flush([]));
-
-      expect(el<HTMLInputElement>('[role="dialog"] #task-title')?.value).toBe('Outline');
+      expect(TestBed.inject(Router).url).toBe('/home?tab=tasks&project=11');
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 

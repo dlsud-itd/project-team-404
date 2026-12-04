@@ -49,6 +49,7 @@ import { CompletionSaver } from '../../tasks/shared/services/completion-saver';
               role="checkbox"
               [attr.aria-checked]="task.done"
               [attr.aria-label]="(task.done ? 'Mark not done: ' : 'Mark done: ') + task.title"
+              [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
               [disabled]="saving().has(task.id)"
               [style.--priority-color]="priorities.checkboxColorOf(task.priorityId)"
               (click)="toggleDone(task)"
