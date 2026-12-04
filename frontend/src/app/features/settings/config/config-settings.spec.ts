@@ -76,7 +76,9 @@ describe('ConfigSettings', () => {
     expect(text('h2')).toBe('Productivity');
     expect(page.querySelectorAll('input[type="number"]')).toHaveLength(2);
     expect(text('label[for="dashboard-task-limit"]')).toBe('Tasks per section');
-    expect(text('#dashboard-task-limit-hint .visually-hidden')).toBe('Applies to Today, Upcoming and Overdue.');
+    expect(text('#dashboard-task-limit-hint .visually-hidden')).toBe(
+      'Applies to Today, Upcoming and Overdue.',
+    );
     expect(text('label[for="view-task-limit"]')).toBe('Tasks per view');
     expect(text('#view-task-limit-hint .visually-hidden')).toBe(
       'Applies to List, Table, Board columns and Timeline.',
