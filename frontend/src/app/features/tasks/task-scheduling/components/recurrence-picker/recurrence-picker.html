@@ -20,7 +20,7 @@
       <legend>Repeat on</legend>
       <div class="days">
         @for (day of weekdays; track day.value) {
-          <label class="day" [title]="day.name">
+          <label class="day">
             <input
               type="checkbox"
               [attr.aria-label]="day.name"
@@ -39,17 +39,16 @@
   }
 
   @if (control().value === 'monthly') {
-    <label class="month-interval">
-      Repeat every
-      <select
-        id="task-recurrence-interval"
-        [value]="intervalCustom().value ? 'custom' : interval().value"
-        (change)="chooseInterval($event)"
-      >
-        <option value="1">month</option>
-        <option value="2">other month</option>
-        <option value="custom">X months</option>
-      </select>
+    <div class="month-interval">
+      <app-choice-menu
+        fieldId="task-recurrence-interval"
+        label="Repeat every"
+        [inline]="true"
+        [options]="intervalOptions"
+        [value]="intervalCustom().value ? 'custom' : interval().value.toString()"
+        [disabled]="disabled()"
+        (changed)="chooseInterval($event)"
+      />
       @if (intervalCustom().value) {
         <input
           id="task-recurrence-custom-interval"
@@ -61,10 +60,11 @@
           aria-describedby="task-recurrence-interval-status"
           [formControl]="interval()"
           [attr.aria-invalid]="!!intervalError()"
+          [disabled]="disabled()"
           (input)="edited.emit()"
         />
       }
-    </label>
+    </div>
     <p id="task-recurrence-interval-status" class="field-message" aria-live="polite">
       {{ intervalError() }}
     </p>
@@ -73,19 +73,15 @@
       <div class="month-day-list">
         @for (day of days().value; track day) {
           <div class="month-day">
-            <label [for]="'task-recurrence-month-day-' + day">Every</label>
-            <select
-              [id]="'task-recurrence-month-day-' + day"
-              [attr.aria-label]="'Day of month ' + day"
-              [attr.aria-invalid]="!!daysError()"
-              (change)="monthDayChanged(day, $event)"
-            >
-              @for (monthDay of monthDays; track monthDay) {
-                <option [value]="monthDay" [selected]="monthDay === day">
-                  {{ monthDayLabel(monthDay) }}
-                </option>
-              }
-            </select>
+            <app-choice-menu
+              [fieldId]="'task-recurrence-month-day-' + day"
+              label="Every"
+              [inline]="true"
+              [options]="monthDayOptions"
+              [value]="day.toString()"
+              [disabled]="disabled()"
+              (changed)="monthDayChanged(day, $event)"
+            />
             <span>of the month</span>
             @if (days().value.length > 1) {
               <button

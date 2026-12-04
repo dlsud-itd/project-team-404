@@ -146,6 +146,18 @@ let nextId = 0;
         background: var(--hover-bg);
       }
     }
+    @media (max-width: 30rem) {
+      .head {
+        padding: 0.875rem 0.875rem 0.625rem 1rem;
+      }
+      .body {
+        padding: 0.875rem 1rem;
+      }
+      .foot {
+        flex-wrap: wrap;
+        padding: 0.625rem 1rem 0.875rem;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

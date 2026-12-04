@@ -119,6 +119,33 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
   });
 
+  it('picks the color from a fixed palette, not a color wheel', () => {
+    open();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
+    expect(el('input[type="color"]')).toBeNull();
+
+    const trigger = el<HTMLButtonElement>('#new-priority-color')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Teal');
+    trigger.click();
+    render();
+    expect(document.querySelectorAll('.palette button.option')).toHaveLength(20);
+    el<HTMLButtonElement>('.palette [data-color="#B8255F"]')!.click();
+    render();
+    expect(el('.palette')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Berry');
+
+    type('#new-priority-name', 'Urgent');
+    submit('#new-priority-name');
+    const req = http.expectOne(URL);
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#B8255F' });
+    req.flush(
+      { id: 14, name: 'Urgent', color: '#B8255F', sortOrder: 3, isDefault: false, taskCount: 0 },
+      { status: 201, statusText: 'Created' },
+    );
+    render();
+  });
+
   it('creates a level in the modal, checking duplicate names live', () => {
     open();
     el<HTMLButtonElement>('button.action')!.click();
@@ -130,7 +157,7 @@ describe('PrioritySettings', () => {
     submit('#new-priority-name');
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ name: 'Urgent', color: '#54A6A1' });
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#158FAD' });
     req.flush(
       { id: 14, name: 'Urgent', color: '#54A6A1', sortOrder: 3, isDefault: false, taskCount: 0 },
       { status: 201, statusText: 'Created' },
@@ -177,12 +204,19 @@ describe('PrioritySettings', () => {
     expect(byLabel('Set Medium as default')).toBeTruthy();
   });
 
-  it('reorders with Alt+Up on its handle and keeps the new order everywhere', () => {
-    open();
-    el<HTMLButtonElement>('li[data-priority-id="13"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
-    );
+  /** A drop from the drag list: the level at `from` dragged to `to`. */
+  function dragLevel(from: number, to: number): void {
+    (
+      fixture.componentInstance as unknown as {
+        drop(event: { previousIndex: number; currentIndex: number }): void;
+      }
+    ).drop({ previousIndex: from, currentIndex: to });
     render();
+  }
+
+  it('reorders by dragging and keeps the new order everywhere', () => {
+    open();
+    dragLevel(2, 1); // High up one place.
     expect(names()).toEqual(['Low', 'High', 'Medium']);
     expect(
       TestBed.inject(PrioritiesStore)
@@ -211,12 +245,23 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
   });
 
+  it('does not reorder with Alt+Up or Alt+Down; dragging is the way', () => {
+    open();
+    const handle = el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!;
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true }));
+    }
+    render();
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    http.expectNone(`${URL}/reorder`);
+    expect(el('li[aria-keyshortcuts]')).toBeNull();
+    expect(handle.hasAttribute('title')).toBe(false);
+    expect(text('.intro')).not.toContain('Alt');
+  });
+
   it('rolls the order back with an error toast when saving it fails', () => {
     open();
-    el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
-    );
-    render();
+    dragLevel(0, 1); // Low down one place.
     expect(names()).toEqual(['Medium', 'Low', 'High']);
 
     http.expectOne(`${URL}/reorder`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -241,7 +286,7 @@ describe('PrioritySettings', () => {
 
   it('archives a level instead of deleting it, with an Undo toast', () => {
     open();
-    expect(el('button[aria-label^="Delete"]')).toBeNull();
+    expect(byLabel('Delete Low')).toBeTruthy();
 
     byLabel('Archive Low').click();
     render();
@@ -257,14 +302,13 @@ describe('PrioritySettings', () => {
       expect.objectContaining({ message: 'Priority “Low” archived', kind: 'warning' }),
     );
 
-    // Undo brings it back.
     toast.action!.run();
     render();
     expect(names()).toEqual(['Low', 'Medium', 'High']);
     http.expectOne(`${URL}/11/archive`).flush({ ...LEVELS[0], isArchived: false });
   });
 
-  it('puts the level back when archiving fails', () => {
+  it('restores a level in the list when archiving fails', () => {
     open();
     byLabel('Archive High').click();
     http.expectOne(`${URL}/13/archive`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -276,11 +320,51 @@ describe('PrioritySettings', () => {
     ]);
   });
 
-  it('does not archive the default level or the last one', () => {
+  it('deletes a level after confirmation and reassigns its tasks to the default', () => {
+    open();
+    expect(byLabel('Archive Low')).toBeTruthy();
+
+    byLabel('Delete Low').click();
+    render();
+    const dialog = el('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Delete priority “Low”?');
+    expect(dialog.textContent).toContain('Medium');
+
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    render();
+
+    const req = http.expectOne((r) => r.url === `${URL}/11` && r.method === 'DELETE');
+    expect(req.request.params.get('reassignTo')).toBe('12');
+    req.flush({ deletedId: 11, reassignedTo: 12, tasksReassigned: 2 });
+    render();
+
+    expect(names()).toEqual(['Medium', 'High']);
+    expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
+      expect.objectContaining({ message: 'Priority “Low” deleted', kind: 'danger' }),
+    );
+  });
+
+  it('keeps the dialog open with an error when deleting fails', () => {
+    open();
+    byLabel('Delete High').click();
+    render();
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    http
+      .expectOne((r) => r.url === `${URL}/13` && r.method === 'DELETE')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    render();
+
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “High”");
+  });
+
+  it('does not allow archiving or deleting the default level', () => {
     open();
     const archiveDefault = byLabel('Archive Medium');
     expect(archiveDefault.disabled).toBe(true);
-    expect(archiveDefault.title).toBe('Make another level the default before archiving this one');
+    expect(archiveDefault.hasAttribute('title')).toBe(false);
+    const deleteDefault = byLabel('Delete Medium');
+    expect(deleteDefault.disabled).toBe(true);
   });
 
   it('keeps archived levels out of the list and after the others when reordering', () => {
@@ -289,12 +373,8 @@ describe('PrioritySettings', () => {
       { id: 14, name: 'Someday', color: null, sortOrder: 3, isDefault: false, isArchived: true },
     ]);
     expect(names()).toEqual(['Low', 'Medium', 'High']);
-    expect(page.textContent).toContain('Archive');
 
-    el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
-    );
-    render();
+    dragLevel(0, 1); // Low down one place.
     const req = http.expectOne(`${URL}/reorder`);
     expect(req.request.body).toEqual({ priorityIds: [12, 11, 13, 14] });
     req.flush({ priorityIds: [12, 11, 13, 14] });

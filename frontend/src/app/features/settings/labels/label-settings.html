@@ -1,8 +1,6 @@
 <main class="management-page" aria-labelledby="page-title">
   <h1 id="page-title">Labels</h1>
-  <p class="intro">
-    Tag tasks across projects. Set a custom order by dragging labels or using Alt+Up and Alt+Down.
-  </p>
+  <p class="intro">Tag tasks across projects. Drag labels to set a custom order.</p>
 
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
@@ -38,15 +36,12 @@
       [cdkDropListDisabled]="reordering() || !customOrder()"
       (cdkDropListDropped)="drop($event)"
     >
-      @for (label of sortedLabels(); track label.id; let i = $index) {
+      @for (label of sortedLabels(); track label.id) {
         <li
           class="row"
           cdkDrag
           [cdkDragDisabled]="editingId() !== null || reordering() || !customOrder()"
           [attr.data-label-id]="label.id"
-          [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"
-          (keydown.alt.arrowup)="moveByKey($event, label, i, i - 1)"
-          (keydown.alt.arrowdown)="moveByKey($event, label, i, i + 1)"
           animate.enter="row-enter"
           animate.leave="row-leave"
         >
@@ -72,7 +67,6 @@
                 cdkDragHandle
                 [id]="'label-' + label.id + '-handle'"
                 [attr.aria-label]="'Reorder ' + label.name"
-                title="Drag to reorder; use Alt+Up or Alt+Down"
               >
                 ⠿
               </button>
@@ -95,16 +89,13 @@
               </button>
               <button
                 type="button"
-                class="action"
+                class="action danger"
+                [id]="'label-' + label.id + '-delete'"
                 [disabled]="isBusy(label)"
-                [attr.aria-label]="'Archive ' + label.name"
-                (click)="setArchived(label, true)"
+                [attr.aria-label]="'Delete ' + label.name"
+                (click)="askDelete(label)"
               >
-                <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="5" rx="1" />
-                  <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
-                </svg>
-                Archive
+                Delete
               </button>
             </div>
           }
@@ -113,11 +104,6 @@
         <li class="empty">No labels yet. Add one above.</li>
       }
     </ul>
-
-    <p class="archive-note">
-      Archived labels are hidden from the label picker and filters. Restore or delete them from the
-      <a routerLink="/archive" [queryParams]="{ tab: 'labels' }">Archive</a>.
-    </p>
   }
 </main>
 @if (createOpen()) {
@@ -145,4 +131,16 @@
       (cancelled)="createOpen.set(false)"
     />
   </section>
+}
+@if (deletingLabel(); as label) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete label “' + label.name + '”?'"
+    [message]="deleteMessage(label)"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
 }

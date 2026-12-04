@@ -5,6 +5,7 @@ import { SessionService } from '../../../features/auth/session/session.service';
 import { SettingsStore } from '../../../features/settings/state/settings.store';
 import {
   THEME_PRESETS,
+  pairedThemePreset,
   type ThemeMode,
 } from '../../../features/settings/types/user-settings.types';
 import { ToastService } from '../../services/toast.service';
@@ -27,7 +28,6 @@ export { PUBLIC_THEME_STORAGE_KEY } from '../../utils/theme.util';
       (click)="toggle()"
       [disabled]="saving()"
       [attr.aria-label]="mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-      [attr.title]="mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
     >
       @if (mode() === 'dark') {
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -125,10 +125,10 @@ export class ThemeSwitcher {
       return;
     }
 
-    const preset = THEME_PRESETS.find(
-      (item) => item.id === (next === 'dark' ? 'midnight' : 'terracotta'),
-    );
-    if (!preset) throw new Error(`Missing default ${next} theme preset`);
+    // Keeps the chosen theme: the same preset family, in its light or dark version.
+    const presetId = pairedThemePreset(this.settings.appearance().theme.preset, next);
+    const preset = THEME_PRESETS.find((item) => item.id === presetId);
+    if (!preset) throw new Error(`Missing theme preset ${presetId}`);
     this.mode.set(next);
     this.saving.set(true);
     this.settings.previewAppearance({

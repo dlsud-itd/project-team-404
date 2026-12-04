@@ -4,13 +4,16 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, map } from 'rxjs';
+import { CLEAR_MODAL_PARAMS } from '../../../../shared/services/modal-url.service';
 import {
   SortMenu,
   type SortChange,
@@ -106,6 +109,17 @@ export class ProjectList {
     if (typeof error === 'string') this.actionError.set(error);
     else if (navigationError) this.actionError.set(navigationError);
     this.load();
+
+    // The edit popup opens over this list; if its project is gone, show why and load again.
+    effect(() => {
+      if (!this.store.hasNavigationError()) return;
+      untracked(() => {
+        const message = this.store.consumeNavigationError();
+        if (!message) return;
+        this.actionError.set(message);
+        this.load();
+      });
+    });
   }
 
   protected load(): void {
@@ -119,7 +133,10 @@ export class ProjectList {
   protected setQuery(changes: Partial<ProjectQuery>): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: projectQueryToParams({ ...this.query(), ...changes, archived: false }),
+      queryParams: {
+        ...projectQueryToParams({ ...this.query(), ...changes, archived: false }),
+        ...CLEAR_MODAL_PARAMS,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

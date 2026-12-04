@@ -84,7 +84,7 @@ describe('StatusSettings', () => {
     expect(el('button[aria-label="Set Doing as default"]')).toBeNull();
     expect(
       all('[data-status-id="2"] button.action').some(
-        (button) => button.textContent?.trim() === 'Make default',
+        (button) => button.textContent?.trim() === 'Set as default',
       ),
     ).toBe(true);
   });
@@ -159,20 +159,28 @@ describe('StatusSettings', () => {
     render();
   });
 
-  it('archives a non-default status and keeps default statuses active', () => {
+  it('deletes a non-default status after confirmation and keeps default statuses protected', () => {
     flushLists();
+    expect(
+      all<HTMLButtonElement>('[data-status-id="1"] button.action').find(
+        (button) => button.textContent?.trim() === 'Delete',
+      )!.disabled,
+    ).toBe(true);
+
     all<HTMLButtonElement>('[data-status-id="2"] button.action')
-      .find((button) => button.textContent?.trim() === 'Archive')!
+      .find((button) => button.textContent?.trim() === 'Delete')!
       .click();
     render();
 
-    const request = http.expectOne(`${URL}/2/archive`);
-    expect(request.request.body).toEqual({ isArchived: true });
-    request.flush({ ...ACTIVE[1], isArchived: true });
+    el<HTMLButtonElement>('app-confirm-dialog button.confirm')!.click();
+    render();
+
+    const request = http.expectOne(`${URL}/2`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null);
     render();
 
     expect(el('[data-status-id="2"]')).toBeNull();
-    expect(el('ul[aria-label="Archived statuses"]')).toBeNull();
     expect(el('[data-status-id="1"]')).not.toBeNull();
   });
 });

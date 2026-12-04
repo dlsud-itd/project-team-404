@@ -4,7 +4,6 @@
   display: block;
 }
 
-/* The title link stretches over the whole card, so clicking anywhere opens the task. */
 .card {
   position: relative;
   padding: 0.75rem 0.75rem 0.8125rem;
@@ -17,11 +16,6 @@
 
   &:hover {
     box-shadow: var(--elevation-2);
-  }
-
-  &:has(.open:focus-visible) {
-    outline: 2px solid var(--theme-primary);
-    outline-offset: 2px;
   }
 }
 
@@ -96,28 +90,6 @@ app-project-icon {
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-.open {
-  color: inherit;
-  text-decoration: none;
-  outline: none;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-
-  &:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-  }
-}
-
-.done .open:hover {
-  text-decoration: none;
 }
 
 .meta {

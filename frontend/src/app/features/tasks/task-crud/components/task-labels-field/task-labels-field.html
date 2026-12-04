@@ -22,7 +22,7 @@
         </span>
       }
       @for (label of archived(); track label.labelId) {
-        <span class="selected-label archived" [attr.title]="label.name + ' is archived'">
+        <span class="selected-label archived">
           {{ label.name }} <span class="visually-hidden">(archived)</span>
         </span>
       }

@@ -86,7 +86,7 @@ export function emptyState(tab: ArchiveTab): { title: string; hint: string } {
     default:
       return {
         title: 'Nothing archived yet',
-        hint: 'Archived tasks, projects, labels, priorities and statuses show up here so you can restore them.',
+        hint: 'Archived tasks and projects show up here so you can restore them.',
       };
   }
 }

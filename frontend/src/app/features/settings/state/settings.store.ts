@@ -52,6 +52,9 @@ export const THEME_MODE_ATTRIBUTE = 'data-theme';
  * page as soon as it is created (from the cache), and again whenever the settings or a preview
  * change.
  */
+/** Tasks every task view (list page, table, board column, timeline) shows at once. */
+export const TASK_VIEW_LIMIT = 10;
+
 @Injectable({ providedIn: 'root' })
 export class SettingsStore {
   private readonly document = inject(DOCUMENT);
@@ -68,18 +71,19 @@ export class SettingsStore {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
-  /** Legacy single dashboard limit, still read by the unused All Tasks widget. */
-  readonly taskLimit = computed(() => this.current().dashboardTaskLimit);
-  /** Tasks the Today, Upcoming and Overdue dashboard widgets show before "View all". */
-  readonly todayLimit = computed(() => this.current().todayTaskLimit);
-  readonly upcomingLimit = computed(() => this.current().upcomingTaskLimit);
-  readonly overdueLimit = computed(() => this.current().overdueTaskLimit);
+  /**
+   * Tasks a task view shows at once: every view, column and page holds TASK_VIEW_LIMIT. Fixed,
+   * not a setting, so the saved task limits are ignored.
+   */
+  readonly taskLimit = signal(TASK_VIEW_LIMIT).asReadonly();
+  readonly todayLimit = this.taskLimit;
+  readonly upcomingLimit = this.taskLimit;
+  readonly overdueLimit = this.taskLimit;
   readonly projectLimit = computed(() => this.current().dashboardProjectLimit);
-  /** Tasks shown before "Show more" in the List view, each Board column, and the Timeline. */
-  readonly listLimit = computed(() => this.current().listTaskLimit);
-  readonly tableLimit = computed(() => this.current().tableTaskLimit);
-  readonly boardLimit = computed(() => this.current().boardTaskLimit);
-  readonly timelineLimit = computed(() => this.current().timelineTaskLimit);
+  readonly listLimit = this.taskLimit;
+  readonly tableLimit = this.taskLimit;
+  readonly boardLimit = this.taskLimit;
+  readonly timelineLimit = this.taskLimit;
   /** The chosen default project; ProjectsStore falls back to the Inbox when it can't be used. */
   readonly defaultProjectId = computed(() => this.current().defaultProjectId);
   readonly dashboardProjectSort = computed(() => this.current().dashboardProjectSort);

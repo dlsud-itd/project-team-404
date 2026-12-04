@@ -47,6 +47,11 @@
                   (cancelled)="cancelEdit(status)"
                 />
               } @else {
+                <span
+                  class="status-dot"
+                  [style.background]="statusColor(status)"
+                  aria-hidden="true"
+                ></span>
                 <span class="name">{{ status.name }}</span>
                 @if (status.isDefault) {
                   <span class="badge">Default</span>
@@ -62,7 +67,7 @@
                       [disabled]="isBusy(status)"
                       (click)="setDefault(status)"
                     >
-                      Make default
+                      Set as default
                     </button>
                   }
                   <button
@@ -75,11 +80,17 @@
                   </button>
                   <button
                     type="button"
-                    class="action"
+                    class="action danger"
                     [disabled]="isBusy(status) || status.isDefault"
-                    (click)="setArchived(status)"
+                    [title]="
+                      status.isDefault
+                        ? 'Make another status the default before deleting this one'
+                        : ''
+                    "
+                    [attr.aria-label]="'Delete ' + status.name"
+                    (click)="askDelete(status)"
                   >
-                    Archive
+                    Delete
                   </button>
                 </div>
               }
@@ -137,4 +148,16 @@
       (cancelled)="createOpen.set(false)"
     />
   </section>
+}
+@if (deletingStatus(); as status) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete status “' + status.name + '”?'"
+    [message]="deleteMessage(status)"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
 }

@@ -41,7 +41,7 @@ describe('recurrenceRuleValidator', () => {
     ).toThrow();
   });
 
-  it('accepts the first, fifteenth and last monthly days with an interval', () => {
+  it('accepts any month day through the last day with an interval', () => {
     expect(
       recurrenceRuleValidator.parse({
         recurrence: 'monthly',
@@ -59,12 +59,12 @@ describe('recurrenceRuleValidator', () => {
         recurrenceDays: [32],
       })
     ).toEqual({ recurrence: 'monthly', recurrenceDays: [32] });
-    expect(() =>
+    expect(
       recurrenceRuleValidator.parse({
         recurrence: 'monthly',
-        recurrenceDays: [24],
+        recurrenceDays: [31, 24],
       })
-    ).toThrow();
+    ).toEqual({ recurrence: 'monthly', recurrenceDays: [24, 31] });
     expect(() =>
       recurrenceRuleValidator.parse({
         recurrence: 'monthly',

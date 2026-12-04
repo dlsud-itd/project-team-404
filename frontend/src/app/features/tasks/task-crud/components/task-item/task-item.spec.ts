@@ -67,7 +67,7 @@ describe('TaskItem', () => {
 
     expect(text('.title')).toBe('Study ILT Module 4');
     expect(text('.description')).toBe('Read all lessons');
-    expect(el('.item')?.getAttribute('title')).toBe('Priority: High');
+    expect(el('.item')?.hasAttribute('title')).toBe(false);
     expect(text('.visually-hidden')).toBe('High priority');
     expect(text('.label')).toBe('Study');
   });
@@ -76,6 +76,22 @@ describe('TaskItem', () => {
     render(STUDY);
 
     expect(text('.due')).toBe(`Ends ${formatDate('2099-10-02')}`);
+  });
+
+  it('highlights an overdue task in its priority color and says so to screen readers', () => {
+    render({ ...STUDY, dueDate: '2020-01-02' });
+
+    const item = el<HTMLElement>('.item')!;
+    expect(item.classList).toContain('overdue-row');
+    expect(item.style.getPropertyValue('--row-accent')).not.toBe('');
+    expect(page.textContent).toContain('Overdue');
+  });
+
+  it('does not highlight a task that is not overdue', () => {
+    render(STUDY);
+
+    expect(el('.item')?.classList).not.toContain('overdue-row');
+    expect(page.textContent).not.toContain('Overdue');
   });
 
   it('keeps creation and update timestamps out of the task list', () => {
@@ -115,11 +131,11 @@ describe('TaskItem', () => {
     expect(page.textContent).toContain('Every week');
   });
 
-  it('links the title to the edit page of the task', () => {
+  it('shows the title as plain text, not a link', () => {
     render(STUDY);
 
-    expect(el('a.open')?.getAttribute('href')).toBe('/projects/10/tasks/1/edit');
-    expect(text('a.open')).toBe('Study ILT Module 4');
+    expect(text('.title')).toBe('Study ILT Module 4');
+    expect(el('.title a, .title button')).toBeNull();
   });
 
   it('opens the task actions menu from its "..." button; tasks are deleted only from the Archive', () => {
@@ -211,7 +227,7 @@ describe('TaskItem', () => {
 
     const item = el<HTMLElement>('.item')!;
     expect(item.classList).not.toContain('priority-tint');
-    expect(item.getAttribute('title')).toMatch(/^Priority: /);
+    expect(item.hasAttribute('title')).toBe(false);
     expect(item.style.getPropertyValue('--priority-accent')).not.toBe('');
     expect(item.style.getPropertyValue('--priority-bg')).toBe('');
     expect(el('.priority')).toBeNull();

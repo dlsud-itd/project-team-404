@@ -196,16 +196,16 @@ describe('SearchBox', () => {
     searchFor('milk');
     key('ArrowDown');
     key('Enter');
-    expect(navigate).toHaveBeenCalledWith(['/projects', 5, 'tasks', 9, 'edit']);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 5, 'tasks']);
     expect(el.querySelector('.panel')).toBeNull();
   });
 
-  it('opens the search page with Enter when no option is active', () => {
+  it('opens the first result with Enter when no option is active', () => {
     searchFor('milk');
     key('Enter');
-    expect(navigate).toHaveBeenCalledWith(['/search'], {
-      queryParams: { q: 'milk', archived: null },
-    });
+    expect(navigate).toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalledWith(['/search'], expect.anything());
+    expect(el.querySelector('.panel')).toBeNull();
   });
 
   it('closes with Escape, then leaves the field on a second Escape', () => {

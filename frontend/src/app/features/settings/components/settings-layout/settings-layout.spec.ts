@@ -38,15 +38,10 @@ describe('SettingsLayout', () => {
   it('keeps task filters out of Settings navigation', async () => {
     await harness.navigateByUrl('/settings/profile');
 
-    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
-      'Profile',
-      'Preferences',
-      'Productivity',
-    ]);
+    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual(['Profile', 'Preferences']);
     expect(tabs().map((tab) => tab.getAttribute('href'))).toEqual([
       '/settings/profile',
       '/settings/preferences',
-      '/settings/config',
     ]);
     expect(document.querySelector('nav.tabs')?.getAttribute('aria-label')).toBe(
       'Settings sections',

@@ -14,9 +14,9 @@ import { ProjectService } from '../../projects/project-crud/services/project.ser
 import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
-import { SettingsStore } from '../../settings/state/settings.store';
 import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
 import { TaskPressDirective } from '../../tasks/shared/directives/task-press.directive';
+import { CompletionSaver } from '../../tasks/shared/services/completion-saver';
 import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { NewTaskDialog } from '../../tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import type { Task } from '../../tasks/shared/types/task.types';
@@ -40,8 +40,8 @@ interface Section {
   tasks: Task[];
 }
 
-/** Rows a card shows before "Show more" when the setting is missing. */
-const PREVIEW_ROWS = 6;
+/** Rows every card shows; "View more" opens the rest in the task list, filtered to the card. */
+const PREVIEW_ROWS = 3;
 /** How far back the Completed card looks. */
 const COMPLETED_DAYS = 7;
 /** How far ahead the Upcoming card looks. */
@@ -73,7 +73,12 @@ export function relativeDay(key: string, today: string): string {
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   if (diff > 1 && diff < 7) return shortDate(key, { weekday: 'long' });
-  return shortDate(key, { month: 'short', day: 'numeric' });
+  const sameYear = key.slice(0, 4) === today.slice(0, 4);
+  return shortDate(key, {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
 }
 
 /**
@@ -89,12 +94,14 @@ export function relativeDay(key: string, today: string): string {
 })
 export class DashboardOverview implements OnInit {
   private readonly taskService = inject(TaskService);
+  private readonly completion = inject(CompletionSaver);
+  /** Ticks waiting to be saved: the row shows them, but stays in its card until they are. */
+  private readonly ticks = signal<ReadonlyMap<number, boolean>>(new Map());
   private readonly taskActions = inject(TaskActionsService);
   protected readonly tasksStore = inject(TasksStore);
   private readonly projectService = inject(ProjectService);
   private readonly projects = inject(ProjectsStore);
   private readonly priorities = inject(PrioritiesStore);
-  private readonly settings = inject(SettingsStore);
   private readonly session = inject(SessionService);
   private readonly now = inject(DASHBOARD_NOW);
   private readonly destroyRef = inject(DestroyRef);
@@ -110,8 +117,6 @@ export class DashboardOverview implements OnInit {
   protected readonly error = signal<string | null>(null);
   private readonly tasks = signal<Task[]>([]);
   private readonly loadedAt = signal(new Date());
-  /** Cards the user expanded past the first few rows. */
-  private readonly expanded = signal<ReadonlySet<SectionKey>>(new Set());
   /** Tasks with a completion request in flight. */
   protected readonly saving = signal<ReadonlySet<number>>(new Set());
 
@@ -137,20 +142,21 @@ export class DashboardOverview implements OnInit {
     const byDay = (a: Task, b: Task) =>
       (taskDay(a) ?? '9999').localeCompare(taskDay(b) ?? '9999') || this.byPriority(a, b);
 
-    const overdue = open
+    const ongoing = open.filter((task) => task.status?.category === 'in_progress').sort(byDay);
+    const notStarted = open.filter((task) => task.status?.category !== 'in_progress');
+    const overdue = notStarted
       .filter((task) => {
         const day = taskDay(task);
         return day !== null && day < today;
       })
       .sort(byDay);
-    const dueToday = open.filter((task) => taskDay(task) === today).sort(this.byPriority);
-    const upcoming = open
+    const dueToday = notStarted.filter((task) => taskDay(task) === today).sort(this.byPriority);
+    const upcoming = notStarted
       .filter((task) => {
         const day = taskDay(task);
         return day !== null && day > today && daysBetween(today, day) <= UPCOMING_DAYS;
       })
       .sort(byDay);
-    const ongoing = open.filter((task) => task.status?.category === 'in_progress').sort(byDay);
     const completed = this.active()
       .filter((task) => {
         if (!task.completedAt) return false;
@@ -211,7 +217,13 @@ export class DashboardOverview implements OnInit {
     }
     this.taskService.completions
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ taskId, completedAt }) => this.patch(taskId, { completedAt }));
+      .subscribe(({ taskId, completedAt, statusId, status }) =>
+        this.patch(taskId, {
+          completedAt,
+          ...(statusId === undefined ? {} : { statusId }),
+          ...(status === undefined ? {} : { status }),
+        }),
+      );
     this.load();
   }
 
@@ -235,57 +247,69 @@ export class DashboardOverview implements OnInit {
   }
 
   protected visible(section: Section): Task[] {
-    return this.isExpanded(section.key)
-      ? section.tasks
-      : section.tasks.slice(0, this.limit(section.key));
+    return section.tasks.slice(0, PREVIEW_ROWS);
   }
 
   protected hiddenCount(section: Section): number {
-    return Math.max(section.tasks.length - this.limit(section.key), 0);
+    return Math.max(section.tasks.length - PREVIEW_ROWS, 0);
   }
 
-  /** Rows shown before "Show more": the user's Today, Upcoming and Overdue limits, or the dashboard limit. */
-  private limit(key: SectionKey): number {
-    const limit =
-      key === 'today'
-        ? this.settings.todayLimit()
-        : key === 'upcoming'
-          ? this.settings.upcomingLimit()
-          : key === 'overdue'
-            ? this.settings.overdueLimit()
-            : this.settings.taskLimit();
-    return limit > 0 ? limit : PREVIEW_ROWS;
+  /** The task list filtered to what a card shows, for its "View more" link. */
+  protected moreQuery(section: Section): Record<string, string> {
+    switch (section.key) {
+      case 'today':
+        return { tab: 'today', due: 'today' };
+      case 'overdue':
+        return { tab: 'overdue', due: 'overdue' };
+      case 'upcoming':
+        return { tab: 'upcoming', taskView: 'list', due: 'after-today' };
+      case 'completed':
+        return { tab: 'completed', taskView: 'list' };
+      case 'ongoing': {
+        // The in-progress statuses the card's tasks are in.
+        const ids = [
+          ...new Set(section.tasks.map((task) => task.statusId).filter((id) => id != null)),
+        ];
+        return ids.length ? { tab: 'tasks', statusIds: ids.join(',') } : { tab: 'tasks' };
+      }
+    }
   }
 
-  protected isExpanded(key: SectionKey): boolean {
-    return this.expanded().has(key);
+  /** Whether the row shows ticked: a tick waiting to be saved wins over the saved state. */
+  protected isChecked(task: Task): boolean {
+    return this.ticks().get(task.taskId) ?? task.completedAt !== null;
   }
 
-  protected toggleExpanded(key: SectionKey): void {
-    this.expanded.update((keys) => {
-      const next = new Set(keys);
-      if (!next.delete(key)) next.add(key);
-      return next;
+  /**
+   * Ticks a task off, or back on. The box changes at once but the row stays where it is; once the
+   * user has settled (see CompletionSaver), the row moves to its card and the change is saved. It
+   * moves back if saving fails.
+   */
+  protected toggleDone(task: Task): void {
+    if (this.saving().has(task.taskId)) return;
+    const done = !this.isChecked(task);
+    // The rows keep the saved state until the save goes out, so this is the state to go back to.
+    const original = task.completedAt;
+    this.setTick(task.taskId, done);
+    this.completion.set(task.taskId, done, !done, {
+      sending: () => {
+        this.setTick(task.taskId, null);
+        this.patch(task.taskId, { completedAt: done ? new Date().toISOString() : null });
+        this.saving.update((ids) => new Set(ids).add(task.taskId));
+      },
+      cancelled: () => this.setTick(task.taskId, null),
+      failed: () => this.patch(task.taskId, { completedAt: original }),
+      finished: () => this.doneSaving(task.taskId),
     });
   }
 
-  /** Marks a task done, or reopens it; the row moves at once and moves back if saving fails. */
-  protected toggleDone(task: Task): void {
-    if (this.saving().has(task.taskId)) return;
-    const previous = task.completedAt;
-    const completedAt = previous ? null : new Date().toISOString();
-    this.patch(task.taskId, { completedAt });
-    this.saving.update((ids) => new Set(ids).add(task.taskId));
-    this.taskService
-      .update(task.taskId, { completedAt })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => this.doneSaving(task.taskId),
-        error: () => {
-          this.patch(task.taskId, { completedAt: previous });
-          this.doneSaving(task.taskId);
-        },
-      });
+  private setTick(taskId: number, done: boolean | null): void {
+    this.ticks.update((ticks) => {
+      const next = new Map(ticks);
+      if (done === null) next.delete(taskId);
+      else next.set(taskId, done);
+      return next;
+    });
   }
 
   /** Right-click (or long-press) opens the same task actions menu as the Tasks page. */
@@ -322,10 +346,6 @@ export class DashboardOverview implements OnInit {
       .subscribe({ next: (tasks) => this.tasks.set(tasks), error: () => {} });
   }
 
-  protected editLink(task: Task): (string | number)[] | null {
-    return task.projectId > 0 ? ['/projects', task.projectId, 'tasks', task.taskId, 'edit'] : null;
-  }
-
   protected project(task: Task) {
     return this.projects.projects().find((project) => project.projectId === task.projectId);
   }
@@ -336,12 +356,12 @@ export class DashboardOverview implements OnInit {
     return project.isInbox ? 'Inbox' : project.name;
   }
 
-  protected priorityName(task: Task): string {
-    return this.priorities.nameOf(task.priorityId);
-  }
-
   protected priorityColor(task: Task): string | null {
     return this.priorities.byId(task.priorityId)?.color ?? null;
+  }
+
+  protected priorityTooltip(task: Task): string {
+    return `Priority: ${this.priorities.nameOf(task.priorityId)}`;
   }
 
   /** The date text a row shows, worded for its card. */

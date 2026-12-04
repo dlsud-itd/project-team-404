@@ -204,9 +204,30 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     await settle();
   }
 
-  /** Opens the edit page for a project and answers its GET /api/projects/:id. */
-  async function openEdit(project: { id: number } = CAPSTONE): Promise<void> {
-    await open(`/projects/${project.id}/edit`);
+  /** A new project opens its own page: answers that page's project, tasks and labels. */
+  async function answerOpenedProject(project: { id: number }): Promise<void> {
+    await settle();
+    http
+      .match((r) => r.method === 'GET' && r.url === `${API}/${project.id}`)
+      .forEach((r) => r.flush(project));
+    http
+      .match(
+        (r) =>
+          r.method === 'GET' &&
+          r.url.endsWith('/api/tasks') &&
+          r.params.get('projectId') === `${project.id}`,
+      )
+      .forEach((r) => r.flush([]));
+    http
+      .match((r) => r.method === 'GET' && r.url.endsWith('/api/labels'))
+      .forEach((r) => r.flush([]));
+    await settle();
+  }
+
+  /** Opens a project's edit popup from its card's ⋯ menu and answers its GET /api/projects/:id. */
+  async function openEdit(project: { id: number; name: string } = CAPSTONE): Promise<void> {
+    await openList();
+    await pickFromMenu(project.name, 'Edit');
     answerSidebarProjects();
     const req = http.expectOne(`${API}/${project.id}`);
     expect(req.request.method).toBe('GET');
@@ -260,13 +281,6 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       expect(all('app-project-card a.tasks-link')).toHaveLength(0);
       expect(el('header.topbar')).toBeTruthy();
       expect(el('app-navigation-sidebar')).toBeTruthy();
-    });
-
-    it('stays on the edit project page', async () => {
-      await startSignedIn();
-      await openEdit();
-
-      expect(el('header.topbar')).toBeTruthy();
     });
   });
 
@@ -374,15 +388,14 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       expect(page().querySelector('[aria-label^="Delete"]')).toBeNull();
     });
 
-    it("blocks the Inbox's edit URL opened directly: no form and nothing can be sent", async () => {
+    it('sends an old edit URL to the projects list: editing is only a popup now', async () => {
       await startSignedIn();
-      await openEdit(INBOX);
+      await open('/projects/1/edit');
+      flushProjectLists([INBOX, CAPSTONE, THESIS]);
+      await settle();
 
-      expect(el('form')).toBeNull();
-      expect(text('.message p')).toBe(
-        "Your Inbox is read-only, so it can't be renamed or changed.",
-      );
-      expect(el<HTMLAnchorElement>('.message a').getAttribute('href')).toBe('/projects');
+      expect(router.url).toBe('/home?tab=projects');
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 
@@ -435,7 +448,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     });
 
     // FE-CRT-05, FE-CRT-06, FE-CRT-11
-    it('POSTs {name, description, color, icon} once, then shows the new card on the list without a reload', async () => {
+    it('POSTs {name, description, color, icon} once, then opens the new project', async () => {
       await startSignedIn();
       await openCreate();
       type('project-name', '  Thesis  ');
@@ -455,7 +468,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
         name: 'Thesis',
         description: 'Chapter drafts',
         color: '#299438',
-        icon: 'hash',
+        icon: 'folder',
       });
       req.flush(
         { ...THESIS, description: 'Chapter drafts', color: '#299438' },
@@ -463,10 +476,11 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       );
       await settle();
 
-      // The list stayed on screen behind the popup, so no reload is needed.
-      expect(router.url).toBe('/home?tab=projects');
+      // The popup closes and the app opens the project just made.
       expect(el('[role="dialog"]')).toBeNull();
-      expect(cardNames()).toEqual(['Inbox', 'Thesis']);
+      expect(router.url).toBe(`/home?tab=tasks&project=${THESIS.id}`);
+      await answerOpenedProject(THESIS);
+      expect(el('app-tasks-page')).toBeTruthy();
     });
 
     // FE-CRT-12
@@ -482,10 +496,10 @@ describe('Projects integration (Project CRUD screens + API)', () => {
         name: 'Thesis',
         description: null,
         color: null,
-        icon: 'hash',
+        icon: 'folder',
       });
       req.flush(THESIS, status(201, 'Created'));
-      await settle();
+      await answerOpenedProject(THESIS);
     });
 
     // FE-CRT-07
@@ -517,8 +531,8 @@ describe('Projects integration (Project CRUD screens + API)', () => {
 
       submit();
       http.expectOne(API).flush(THESIS, status(201, 'Created'));
-      await settle();
-      expect(cardNames()).toEqual(['Inbox', 'Thesis']);
+      await answerOpenedProject(THESIS);
+      expect(router.url).toBe(`/home?tab=tasks&project=${THESIS.id}`);
     });
 
     // FE-CRT-09
@@ -569,9 +583,8 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       req.flush({ ...CAPSTONE, name: 'Capstone II', description: null });
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#project-name').value).toBe('Capstone II');
-      expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-EDT-02
@@ -625,18 +638,6 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       await settle();
       expect(text('.banner-error')).toBe('Project not found.');
       expect(cardNames()).toEqual(['Inbox', 'Thesis']);
-    });
-
-    // FE-LST-13
-    it('shows "Project not found" when the edit URL names a project that does not exist', async () => {
-      await startSignedIn();
-      await open('/projects/99/edit');
-      answerSidebarProjects();
-      http.expectOne(`${API}/99`).flush(NOT_FOUND, status(404, 'Not Found'));
-      await settle();
-
-      expect(el('form')).toBeNull();
-      expect(text('.message p')).toBe('Project not found.');
     });
   });
 
@@ -697,14 +698,6 @@ describe('Projects integration (Project CRUD screens + API)', () => {
           expect(http.expectOne(`${API}?isArchived=true`).cancelled).toBe(true);
           return req;
         },
-      ],
-      [
-        'loading a project to edit',
-        async () => {
-          await open('/projects/10/edit');
-          answerSidebarProjects();
-        },
-        () => http.expectOne(`${API}/10`),
       ],
     ])('clears the session and goes to /login on a 401 when %s', async (_, go, request) => {
       await startSignedIn();

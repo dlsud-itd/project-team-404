@@ -12,20 +12,73 @@
   margin-bottom: 1.5rem;
 }
 
-.back {
+.head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.bulk-btn {
   display: inline-flex;
-  gap: 0.375rem;
-  margin-bottom: 0.5rem;
-  color: var(--ink-muted);
-  font-size: var(--text-base);
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: var(--btn-height);
+  padding: 0 0.9375rem;
+  border-radius: var(--btn-radius);
+  font-size: var(--text-sm);
   font-weight: 600;
-  text-decoration: none;
-  &:hover {
-    color: var(--ink);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+
+  svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  &:focus-visible {
-    outline: 2px solid var(--theme-primary);
-    outline-offset: 2px;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
+.bulk-restore {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--on-primary);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+.bulk-delete {
+  border-color: color-mix(in srgb, var(--error) 40%, transparent);
+  background: color-mix(in srgb, var(--error) 8%, var(--theme-surface));
+  color: var(--error);
+
+  &:hover:not(:disabled) {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 16%, var(--theme-surface));
   }
 }
 
@@ -36,7 +89,7 @@ h1 {
 }
 
 .intro {
-  margin: 0.375rem 0 0;
+  margin: 0.75rem 0 0;
   color: var(--ink-muted);
 }
 
@@ -226,7 +279,7 @@ button {
   border-color: transparent;
   color: var(--error);
   &:hover {
-    background: #fdf0ee;
+    background: color-mix(in srgb, var(--error) 12%, transparent);
   }
 }
 
@@ -274,6 +327,12 @@ button {
 }
 
 @media (max-width: 40rem) {
+  .archive {
+    padding: 1.25rem 0.75rem 3rem;
+  }
+  .bulk-actions {
+    width: 100%;
+  }
   .row {
     flex-direction: column;
     align-items: stretch;

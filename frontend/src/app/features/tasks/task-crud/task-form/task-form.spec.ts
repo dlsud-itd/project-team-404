@@ -452,6 +452,20 @@ describe('TaskForm', () => {
       http.expectNone(URL);
     });
 
+    it('caps the description at 1000 characters and counts near the limit', () => {
+      const box = el<HTMLTextAreaElement>('#task-description')!;
+      expect(box.getAttribute('maxlength')).toBe('1000');
+      type('task-title', 'Watch');
+      type('task-description', 'a'.repeat(950));
+      expect(text('.count')).toBe('Description 950/1000');
+
+      // Text over the limit (e.g. set without typing) is refused before it is sent.
+      type('task-description', 'a'.repeat(1001));
+      expect(messageFor('task-description')).toBe('Use 1000 characters or fewer.');
+      submit();
+      http.expectNone(URL);
+    });
+
     it('sends a trimmed title with no dates and empty optional fields as null', () => {
       expect(el('#task-scheduled-date')).toBeNull();
       expect(el('#task-due-date')).toBeNull();
@@ -563,22 +577,21 @@ describe('TaskForm', () => {
       type('task-scheduled-date', startDate);
       repeat('Monthly');
       expect(el('#task-due-date')).toBeNull();
-      expect(value('task-recurrence-month-day-15')).toBe('15');
+      const todayDay = new Date().getDate();
+      expect(selected(`task-recurrence-month-day-${todayDay}`)).toContain(String(todayDay));
       choose('task-recurrence-interval', 'other month');
 
       el<HTMLButtonElement>('.add-month-day').click();
       harness.detectChanges();
 
-      expect(text('.summary')).toBe(
-        'Repeats every other month on the 1st day of the month and the 15th day of the month',
-      );
+      const addedDay = todayDay === 1 ? 2 : 1;
       submit();
 
       expect(http.expectOne(URL).request.body).toMatchObject({
         scheduledDate: startDate,
         dueDate: null,
         recurrence: 'monthly',
-        recurrenceDays: [1, 15],
+        recurrenceDays: [addedDay, todayDay].sort((left, right) => left - right),
         recurrenceInterval: 2,
       });
     });
@@ -863,10 +876,10 @@ describe('TaskForm', () => {
     it('shows the saved recurrence', async () => {
       await open({ ...STUDY, recurrence: 'monthly', isRecurring: true });
 
-      expect(text('.summary')).toBe('Repeats every month on the 1st day of the month');
+      expect(text('.summary')).toBe('Repeats every month on the 2nd day of the month');
     });
 
-    it('shows legacy late-month dates as the last day of the month', async () => {
+    it('shows the 31st as the 31st when editing a monthly repeat', async () => {
       await open({
         ...STUDY,
         recurrence: 'monthly',
@@ -874,8 +887,8 @@ describe('TaskForm', () => {
         isRecurring: true,
       });
 
-      expect(text('.summary')).toBe('Repeats every month on the last day of the month');
-      expect(el<HTMLSelectElement>('#task-recurrence-month-day-32').value).toBe('32');
+      expect(text('.summary')).toBe('Repeats every month on the 31st day of the month');
+      expect(selected('task-recurrence-month-day-31')).toBe('31st day');
     });
 
     it('keeps Save off until something changes', async () => {

@@ -78,41 +78,39 @@
   }
 }
 
-// Title and description share one box: the title large, the note quieter beneath it.
+// Title and description in two boxes: the title large, the note quieter beneath it.
 .basics {
   display: grid;
-  border: 1px solid var(--field-border);
-  border-radius: 0.75rem;
-  background: var(--theme-surface);
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-
-  &:focus-within {
-    border-color: var(--theme-primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 14%, transparent);
-  }
-
-  &:has([aria-invalid='true']) {
-    border-color: var(--error);
-  }
+  gap: 0.5rem;
 
   input.title-input,
   textarea.description-input {
-    border: 0;
+    border: 1px solid var(--field-border);
     border-radius: 0.75rem;
-    background: transparent;
+    background: var(--theme-surface);
     outline: none;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+
+    &:focus {
+      border-color: var(--theme-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 14%, transparent);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--error);
+    }
   }
 
   input.title-input {
-    padding: 0.75rem 0.875rem 0.25rem;
+    padding: 0.625rem 0.875rem;
     font-size: var(--text-lg);
     font-weight: 600;
   }
 
   textarea.description-input {
-    padding: 0.25rem 0.875rem 0.75rem;
+    padding: 0.625rem 0.875rem;
     color: var(--ink);
     font-size: var(--text-base);
     resize: none;
@@ -422,4 +420,20 @@ textarea {
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
+}
+
+@media (max-width: 30rem) {
+  .row.dates:has(app-date-picker) .date-slot {
+    padding-top: 0;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  :host(.in-dialog) .actions {
+    bottom: -1rem;
+    margin: 1rem -1rem -1rem;
+    padding: 0.75rem 1rem;
+  }
 }

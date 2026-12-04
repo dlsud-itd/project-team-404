@@ -18,7 +18,7 @@ describe('BoardColumn', () => {
 
   const el = <T extends HTMLElement>(selector: string) => host.querySelector(selector) as T | null;
   const text = (selector: string) => el(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const titles = () => [...host.querySelectorAll('.open')].map((n) => n.textContent?.trim());
+  const titles = () => [...host.querySelectorAll('.card-title')].map((n) => n.textContent?.trim());
   const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 
   function render(

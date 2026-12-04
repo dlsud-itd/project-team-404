@@ -40,13 +40,14 @@ export interface ApiTask {
     category?: TaskStatusCategory;
   } | null;
   position?: number;
+  manualPosition?: number;
   title: string;
   description: string | null;
   priority: ApiTaskPriority | ApiTaskPriorityLevel;
   scheduledDate: string | null;
   dueDate: string | null;
   recurrence: TaskRecurrence | null;
-  /** 0–6 for weekly, or 1, 15, and 32 (last day) for monthly; may be missing from older servers. */
+  /** 0–6 for weekly, or 1–31 and 32 (last day) for monthly; may be missing from older servers. */
   recurrenceDays?: number[];
   /** Monthly interval, defaulting to one on older servers. */
   recurrenceInterval?: number;
@@ -93,7 +94,7 @@ export interface Task {
   /** End date (when the task is due), YYYY-MM-DD, or null when the task has none. */
   dueDate: string | null;
   recurrence: TaskRecurrence;
-  /** Weekdays for weekly repeats; 1, 15, and 32 (last day) for monthly repeats. */
+  /** Weekdays for weekly repeats; days 1–31 and 32 (last day) for monthly repeats. */
   recurrenceDays: number[];
   recurrenceInterval?: number;
   /** YYYY-MM-DD, the last day a repeating task may fall on; null repeats forever. */
@@ -101,6 +102,7 @@ export interface Task {
   /** Completion timestamp, or null while the task is open. */
   completedAt: string | null;
   sortOrder: number;
+  manualPosition?: number;
   isRecurring: boolean;
   isArchived: boolean;
   /** ISO instant the task was archived; left out while it is active. */
@@ -148,6 +150,8 @@ export type UpdateTaskBody = Omit<UpdateTaskRequest, 'priorityId' | 'completedAt
 export interface TaskCompletion {
   taskId: number;
   completedAt: string | null;
+  statusId?: number | null;
+  status?: Task['status'];
 }
 
 export interface UpdateTaskResponse {
@@ -198,6 +202,8 @@ export interface TaskError {
 }
 
 export const TASK_TITLE_MAX_LENGTH = 200;
+/** The server refuses longer descriptions (create and update task validators). */
+export const TASK_DESCRIPTION_MAX_LENGTH = 1000;
 
 /**
  * The Sprint 3 name of each built-in level id (tbl_priority_level), for talking to servers that

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { clearSettingsCache } from '../../settings/testing/settings-cache';
@@ -17,15 +18,17 @@ import { taskMenuItem } from '../../tasks/shared/testing/task-actions-menu';
 import {
   cancelOptionsDialog,
   checkedChoices,
+  chooseOption,
   currentView,
   offeredViews,
+  optionsDialog,
   optionsInput,
   saveButton,
 } from '../../../shared/testing/options-dialog';
 
 const PROJECTS_URL = `${environment.apiBaseUrl}/api/projects`;
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
-const LIST_URL = `${TASKS_URL}?status=active&pageSize=100&page=1`;
+const LIST_URL = `${TASKS_URL}?status=active&pageSize=100&orderBy=position&orderDirection=asc&page=1`;
 const LABELS_URL = `${environment.apiBaseUrl}/api/labels`;
 /** The list view also loads its Completed section; these specs leave it empty. */
 function flushCompletedSection(http: HttpTestingController): void {
@@ -217,7 +220,11 @@ describe('TasksPage filters and sort', () => {
   const titles = () =>
     [...page().querySelectorAll('.task .title')].map((t) => t.textContent?.trim());
   const listUrl = (params = '', status = 'active') =>
-    `${TASKS_URL}?status=${status}&pageSize=100${params ? `&${params}` : ''}&page=1`;
+    `${TASKS_URL}?status=${status}&pageSize=100${params ? `&${params}` : ''}${
+      status !== 'completed' && !params.includes('orderBy=')
+        ? '&orderBy=position&orderDirection=asc'
+        : ''
+    }&page=1`;
 
   /** Opens the tab at this URL and answers its first requests. */
   async function open(url: string, list: string, tasks: Task[] = [TASK]): Promise<void> {
@@ -339,6 +346,10 @@ describe('TasksPage filters and sort', () => {
     );
     expect(fixture.nativeElement.querySelector('.list-header .col-project')).toBeNull();
     expect(fixture.nativeElement.querySelector('li.task .project')).toBeNull();
+
+    openFilters();
+    expect(optionsDialog()?.querySelector('#task-filter-project')).toBeNull();
+    cancelOptionsDialog();
   });
 
   it('switches sections without showing the last one’s tasks, and shows a seen list at once', async () => {
@@ -444,6 +455,57 @@ describe('TasksPage filters and sort', () => {
     expect(el('app-sort-menu .icon-trigger')?.getAttribute('aria-label')).toContain('Due Date');
   });
 
+  it.each([
+    ['Due Date', 'dueDate'],
+    ['Start date', 'scheduledDate'],
+  ] as const)('requests %s sorting from the API', async (label, field) => {
+    await open('/?tab=tasks', LIST_URL);
+
+    el<HTMLButtonElement>('app-sort-menu .icon-trigger')!.click();
+    fixture.detectChanges();
+    chooseOption(label);
+    fixture.detectChanges();
+    saveButton()!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe(`/?tab=tasks&orderBy=${field}`);
+    const request = http.expectOne(
+      (candidate) => candidate.url === TASKS_URL && candidate.params.get('orderBy') === field,
+    );
+    request.flush([asApiTask(TASK)]);
+    fixture.detectChanges();
+  });
+
+  it('defaults to manual ordering and persists cross-project All Tasks moves', async () => {
+    await open('/?tab=tasks', LIST_URL, [
+      { ...TASK, manualPosition: 2 },
+      { ...TASK, taskId: 11, title: 'Another task', manualPosition: 3 },
+      { ...TASK, taskId: 12, projectId: 0, title: 'First task', manualPosition: 1 },
+    ]);
+
+    el<HTMLButtonElement>('app-sort-menu .icon-trigger')!.click();
+    fixture.detectChanges();
+
+    expect(checkedChoices()).toEqual(['Manual']);
+    expect(optionsDialog()?.textContent).toContain('Priority');
+    expect(page().querySelectorAll('.drag-handle')).toHaveLength(3);
+    cancelOptionsDialog();
+
+    fixture.debugElement
+      .query(By.css('ul.list'))
+      .triggerEventHandler('cdkDropListDropped', { previousIndex: 0, currentIndex: 1 });
+    fixture.detectChanges();
+
+    const request = http.expectOne(`${TASKS_URL}/reorder`);
+    expect(request.request.body).toEqual({
+      projectId: null,
+      taskIds: [TASK.taskId, 12, 11],
+      scope: 'all',
+    });
+    request.flush({});
+  });
+
   it('offers to clear the filters when nothing matches them', async () => {
     await open('/?tab=tasks&status=completed', listUrl(), []);
 
@@ -510,7 +572,9 @@ describe('TasksPage board view', () => {
       .expectOne(`${PROJECTS_URL}?isArchived=false`)
       .flush([apiProject(INBOX), apiProject(DESIGN)]);
     http.expectOne(`${PROJECTS_URL}?isArchived=true`).flush([]);
-    http.match(LIST_URL).forEach((request) => request.flush([asApiTask(TASK)]));
+    http
+      .match((request) => request.url === TASKS_URL && request.params.get('status') === 'active')
+      .forEach((request) => request.flush([asApiTask(TASK)]));
     http.expectOne(LABELS_URL).flush([]);
     fixture.detectChanges();
     http
@@ -652,12 +716,9 @@ describe('TasksPage board view', () => {
         option.textContent?.trim(),
       ),
     ).toContain('All Projects');
-    expect(el('app-board-column .open')?.textContent?.trim()).toBe(TASK.title);
-    // Each card shows its project on the all-projects board, and links through it.
+    expect(el('app-board-column .card-title')?.textContent?.trim()).toBe(TASK.title);
+    // Each card shows its project on the all-projects board.
     expect(el('app-board-card .project')?.textContent?.trim()).toBe('Design');
-    expect(el('app-board-column .open')?.getAttribute('href')).toBe(
-      `/projects/${DESIGN.projectId}/tasks/${TASK.taskId}/edit`,
-    );
     expect(el('app-sort-menu')).toBeNull();
     expect(el('li.task')).toBeNull();
   });

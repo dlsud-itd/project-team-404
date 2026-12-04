@@ -180,20 +180,16 @@ describe('SearchResults', () => {
     expect(opened).toEqual([PROJECT]);
   });
 
-  it('emits the archived switch, retry and see all', () => {
+  it('emits the archived switch and retry, with no link to a search page', () => {
     const archived: boolean[] = [];
     let retried = 0;
-    let seeAll = 0;
     fixture.componentInstance.includeArchivedChange.subscribe((v) => archived.push(v));
     fixture.componentInstance.retry.subscribe(() => retried++);
-    fixture.componentInstance.seeAll.subscribe(() => seeAll++);
 
     render({ counts: { tasks: 9, projects: 1 } });
     one('.archived-toggle input')!.click();
     expect(archived).toEqual([true]);
-    expect(one('.see-all')?.textContent).toContain('See all results');
-    one('.see-all')!.click();
-    expect(seeAll).toBe(1);
+    expect(one('.see-all')).toBeNull();
 
     render({ state: 'error' });
     one('.retry')!.click();

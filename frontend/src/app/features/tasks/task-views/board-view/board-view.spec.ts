@@ -49,9 +49,9 @@ describe('BoardView', () => {
   const group = (id: string) =>
     host.querySelector<HTMLElement>(`app-board-column .column[data-column="${id}"]`)!;
   const titles = (key: BoardColumnKey) =>
-    [...column(key).querySelectorAll('.open')].map((n) => n.textContent?.trim());
+    [...column(key).querySelectorAll('.card-title')].map((n) => n.textContent?.trim());
   const groupedTitles = (id: string) =>
-    [...group(id).querySelectorAll('.open')].map((n) => n.textContent?.trim());
+    [...group(id).querySelectorAll('.card-title')].map((n) => n.textContent?.trim());
   const isBoardGet = (url: string) => url === BOARD_URL;
 
   function render(
@@ -297,7 +297,7 @@ describe('BoardView', () => {
     expect(groupedTitles('status-102')).toEqual([]);
     expect(groupedTitles('status-104')).toEqual(['Blocked on review']);
     expect(text('.column[data-column="status-104"] .name')).toContain('Waiting');
-    expect(group('status-104').querySelector('.dot')).toBeNull();
+    expect(group('status-104').querySelector('.dot')).toBeTruthy();
   });
 
   it('keeps status position independent from the selected default and persists drag order', () => {
@@ -352,7 +352,14 @@ describe('BoardView', () => {
       status: { id: 103, name: 'Done', color: null, category: 'complete' },
     });
     fixture.detectChanges();
-    expect(completions).toEqual([{ taskId: 4, completedAt: '2026-11-20T12:00:00.000Z' }]);
+    expect(completions).toEqual([
+      {
+        taskId: 4,
+        completedAt: '2026-11-20T12:00:00.000Z',
+        statusId: 103,
+        status: { id: 103, name: 'Done', color: null, category: 'complete' },
+      },
+    ]);
 
     const next = boardTask(5, 'Daily reading', {
       recurrence: 'daily',
@@ -382,7 +389,14 @@ describe('BoardView', () => {
       status: { id: 101, name: 'Not started', color: null, category: 'todo' },
     });
     fixture.detectChanges();
-    expect(completions).toEqual([{ taskId: 3, completedAt: null }]);
+    expect(completions).toEqual([
+      {
+        taskId: 3,
+        completedAt: null,
+        statusId: 101,
+        status: { id: 101, name: 'Not started', color: null, category: 'todo' },
+      },
+    ]);
     flushLoad({ todo: [REVIEW] });
     expect(titles('todo')).toEqual(['Review']);
   });

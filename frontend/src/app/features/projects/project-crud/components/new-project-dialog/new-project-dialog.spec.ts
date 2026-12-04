@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../../../environments/environment';
 import { ProjectsStore } from '../../../shared/state/projects.store';
 import { apiProject } from '../../../testing/helpers/api-project';
@@ -24,6 +24,8 @@ describe('NewProjectDialog', () => {
   let page: HTMLElement;
   let store: ProjectsStore;
   let http: HttpTestingController;
+  /** Creating opens the new item's page; stubbed, as this test has no pages. */
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   const el = <T extends HTMLElement>(selector: string) => page.querySelector(selector) as T;
   const nameInput = () => el<HTMLInputElement>('#project-name');
@@ -50,6 +52,7 @@ describe('NewProjectDialog', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     store = TestBed.inject(ProjectsStore);
     store.creating.set(true);
     fixture = TestBed.createComponent(NewProjectDialog);
@@ -121,13 +124,16 @@ describe('NewProjectDialog', () => {
     http.expectOne(URL).flush(apiProject(CAPSTONE));
   });
 
-  it('closes after creating and adds the project to the store', () => {
+  it('closes after creating, adds the project to the store and opens it', () => {
     typeName('Capstone');
     submit();
     http.expectOne(URL).flush(apiProject(CAPSTONE));
 
     expect(store.creating()).toBe(false);
     expect(store.byId(10)?.name).toBe('Capstone');
+    expect(navigate).toHaveBeenCalledWith(['/home'], {
+      queryParams: { tab: 'tasks', project: 10 },
+    });
   });
 
   it('stays open and keeps the input when saving fails', () => {

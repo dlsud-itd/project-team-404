@@ -18,6 +18,7 @@ import { environment } from '../../../../../environments/environment';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { TasksStore } from '../../shared/state/tasks.store';
+import { AllTasksSnapshot } from '../../shared/state/all-tasks-snapshot';
 import type {
   ApiTask,
   CreateTaskRequest,
@@ -47,6 +48,8 @@ const LEGACY_PRIORITY_NAMES = ['high', 'medium', 'low'];
 
 export interface TaskListFilter {
   projectId?: number;
+  /** Several projects; a task in any of them matches. Not with projectId. */
+  projectIds?: number[];
   page?: number;
   /** A priority level name, compared without case by the server. */
   priority?: string;
@@ -77,6 +80,10 @@ export interface TaskListFilter {
  * Shared by the task list and the board, which accept the same filters.
  */
 export function appendTaskFilters(params: HttpParams, filter: TaskListFilter): HttpParams {
+  // One project wins over a multi-project filter; the server refuses both at once.
+  if (filter.projectIds?.length && filter.projectId === undefined && !params.has('projectId')) {
+    params = params.set('projectIds', filter.projectIds.join(','));
+  }
   const priorities = filter.priorities ?? (filter.priority ? [filter.priority] : []);
   if (priorities.length === 1 && LEGACY_PRIORITY_NAMES.includes(priorities[0].toLowerCase())) {
     // One built-in level goes through the legacy filter, which Sprint 3 servers also understand.
@@ -106,6 +113,7 @@ export function appendTaskFilters(params: HttpParams, filter: TaskListFilter): H
 export class TaskService {
   private readonly http = inject(HttpClient);
   private readonly store = inject(TasksStore);
+  private readonly snapshot = inject(AllTasksSnapshot);
   private readonly scheduling = inject(TaskSchedulingService);
   private readonly priorities = inject(PrioritiesStore);
   private readonly legacyPriority = (priorityId: number) => this.priorities.legacyName(priorityId);
@@ -146,12 +154,17 @@ export class TaskService {
 
   /** Loads all API pages, rather than silently truncating the list at the page-size limit. */
   listAll(filter: Omit<TaskListFilter, 'page'> = {}): Observable<Task[]> {
+    // Every task, unfiltered: kept so a list opened later can show at once (see AllTasksSnapshot).
+    const everything = Object.keys(filter).length === 1 && filter.status === 'all';
     return this.list({ ...filter, page: 1 }).pipe(
       expand((tasks, index) =>
         tasks.length === MAX_PAGE_SIZE ? this.list({ ...filter, page: index + 2 }) : EMPTY,
       ),
       toArray(),
       map((pages) => pages.flat()),
+      tap((tasks) => {
+        if (everything) this.snapshot.set(tasks);
+      }),
     );
   }
 
@@ -204,7 +217,12 @@ export class TaskService {
             updatedAt: response.updatedAt,
           });
           if (changes.completedAt !== undefined) {
-            const completion = { taskId, completedAt: changes.completedAt };
+            const completion: TaskCompletion = {
+              taskId,
+              completedAt: changes.completedAt,
+              ...(response.statusId === undefined ? {} : { statusId: response.statusId }),
+              ...(response.status === undefined ? {} : { status: response.status }),
+            };
             this.completed.next(completion);
             this.toastCompletion(completion);
           }
@@ -232,22 +250,37 @@ export class TaskService {
   }
 
   /**
-   * PUT /api/tasks/reorder. `taskIds` must be every open task of the project, in the new order.
-   * The store shows the new order straight away and is put back if the request fails.
+   * PUT /api/tasks/reorder. Project ordering takes every open task in that project; All Tasks
+   * ordering takes every active task and persists its independent manual position.
    */
-  reorder(projectId: number, taskIds: number[]): Observable<void> {
-    const previous = taskIds.map((taskId) => [taskId, this.store.byId(taskId)?.sortOrder] as const);
-    taskIds.forEach((taskId, sortOrder) => this.store.patch(taskId, { sortOrder }));
+  reorder(
+    projectId: number | null,
+    taskIds: number[],
+    scope: 'project' | 'all' = 'project',
+  ): Observable<void> {
+    const previous =
+      scope === 'project'
+        ? taskIds.map((taskId) => [taskId, this.store.byId(taskId)?.sortOrder] as const)
+        : [];
+    if (scope === 'project') {
+      taskIds.forEach((taskId, sortOrder) => this.store.patch(taskId, { sortOrder }));
+    }
 
-    return this.http.put(`${this.baseUrl}/reorder`, { projectId, taskIds }).pipe(
-      map(() => undefined),
-      catchError((error: unknown) => {
-        for (const [taskId, sortOrder] of previous) {
-          if (sortOrder !== undefined) this.store.patch(taskId, { sortOrder });
-        }
-        return throwError(() => error);
-      }),
-    );
+    return this.http
+      .put(`${this.baseUrl}/reorder`, {
+        projectId,
+        taskIds,
+        ...(scope === 'all' ? { scope } : {}),
+      })
+      .pipe(
+        map(() => undefined),
+        catchError((error: unknown) => {
+          for (const [taskId, sortOrder] of previous) {
+            if (sortOrder !== undefined) this.store.patch(taskId, { sortOrder });
+          }
+          return throwError(() => error);
+        }),
+      );
   }
 
   /** Green toast for a completion, grey for reopening; generic when the task isn't loaded here. */

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { DASHBOARD_PROJECTS, DASHBOARD_TASKS, task } from '../testing/dashboard-fixture';
 import { DashboardStore } from '../dashboard.store';
@@ -86,6 +86,8 @@ describe('AllTasks', () => {
     store = TestBed.inject(DashboardStore);
     store.setData(DASHBOARD_PROJECTS, DASHBOARD_TASKS);
     http = TestBed.inject(HttpTestingController);
+    // Adding a task opens it; stubbed, as this test has no pages.
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(AllTasks);
     page = fixture.nativeElement;
     render();
@@ -120,10 +122,7 @@ describe('AllTasks', () => {
     expect(page.classList).not.toContain('collapsed');
   });
 
-  it('shows at most the saved number of tasks, with View all linking to the full list', () => {
-    expect(el('.view-all')).toBeNull();
-    expect(el('ul.list')?.getAttribute('tabindex')).toBe('0');
-
+  it('shows up to 10 tasks whatever limit was saved, with no View all for 9', () => {
     TestBed.inject(SettingsStore).save({ dashboardTaskLimit: 3 }).subscribe();
     http.expectOne(SETTINGS_URL).flush({
       dashboardTaskLimit: 3,
@@ -134,16 +133,7 @@ describe('AllTasks', () => {
     });
     render();
 
-    expect(titles()).toEqual(['Submit lab report', 'Study for quiz', 'Prepare sprint demo']);
-    const viewAll = el<HTMLAnchorElement>('a.view-all')!;
-    expect(viewAll.textContent?.trim()).toBe('View all (9)');
-    expect(viewAll.getAttribute('href')).toBe('/home?tab=tasks');
-    expect(viewAll.getAttribute('aria-label')).toBe('View all 9 tasks');
-
-    // The count follows the filter.
-    store.filter.set({ projectId: 3 });
-    render();
-    expect(titles()).toHaveLength(3);
+    expect(titles()).toHaveLength(9);
     expect(el('a.view-all')).toBeNull();
   });
 
@@ -156,7 +146,7 @@ describe('AllTasks', () => {
     expect(first.querySelector<HTMLElement>('.priority-dot')?.style.background).toBe(
       'rgb(216, 74, 74)',
     );
-    expect(first.getAttribute('title')).toBe('Priority: High');
+    expect(first.hasAttribute('title')).toBe(false);
     expect(first.classList).not.toContain('priority-tint');
     expect(first.style.getPropertyValue('--priority-bg')).toBe('');
     expect(

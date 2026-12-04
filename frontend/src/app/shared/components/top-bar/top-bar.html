@@ -7,23 +7,23 @@
     <a
       class="streak"
       routerLink="/streak"
-      [class.on-streak]="dailyStreak.shownDays() > 0"
-      [attr.aria-label]="dailyStreak.shownDays() ? dailyStreak.shownDays() + '-day streak' : null"
-      ><svg class="flame" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path
-          d="M12 2c1 3.6-1.6 5.2-1.6 7.7 0 1.4 1 2.5 2.4 2.5 1.6 0 2.7-1.4 2.3-3.5 2.4 1.7 3.9 4.3 3.9 6.8 0 3.6-3.1 6.5-7 6.5s-7-2.9-7-6.5C5 10 10.5 7.6 12 2z"
-        />
+      [class.earned]="totalHp() > 0"
+      [attr.aria-label]="'Habit points: ' + totalHp()"
+      ><svg class="heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 20.5S3 15 3 9a4.5 4.5 0 0 1 9-1.6A4.5 4.5 0 0 1 21 9c0 6-9 11.5-9 11.5z" />
       </svg>
-      @if (dailyStreak.shownDays(); as days) {
-        {{ days }} days
-      } @else {
-        Streak
-      }
+      {{ totalHp() }} HP
     </a>
 
     <app-theme-switcher />
 
-    <div class="account">
+    <!-- The menu closes a moment after the pointer leaves, on Escape, or on a click outside. -->
+    <div
+      #account
+      class="account"
+      (mouseleave)="scheduleMenuClose()"
+      (mouseenter)="cancelMenuClose()"
+    >
       <button
         type="button"
         class="avatar"
@@ -68,5 +68,12 @@
 </header>
 
 @if (tasksStore.creating() && !onTaskPage() && path() !== '/dashboard') {
-  <app-new-task-dialog animate.leave="dialog-host-leave" (created)="showTask($event)" />
+  <!-- The popup opens the new task itself once it is saved. -->
+  <app-new-task-dialog animate.leave="dialog-host-leave" />
+}
+
+<!-- The HP Pet floats in the lower right of every signed-in page once there's enough HP to
+     adopt it: a mystery silhouette until it's named, then the pet itself. -->
+@if (pet.hatched()) {
+  <app-hp-pet-float />
 }

@@ -1,15 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { SessionService } from '../../../../auth/session/session.service';
 import { PrioritiesStore } from '../../../../settings/state/priorities.store';
@@ -24,11 +13,11 @@ import { taskActionTarget } from '../../../task-actions/utils/task-action-target
 import { instantToDate, userTimeZone } from '../../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../../task-scheduling/utils/recurrence-label.util';
 import { mapTaskError } from '../../mappers/task-error.mapper';
-import { TaskService } from '../../services/task.service';
+import { CompletionSaver } from '../../../shared/services/completion-saver';
 
 @Component({
   selector: 'app-task-item',
-  imports: [RouterLink, TaskDateLabel, TaskPressDirective],
+  imports: [TaskDateLabel, TaskPressDirective],
   template: `
     <article
       class="item"
@@ -36,9 +25,10 @@ import { TaskService } from '../../services/task.service';
       (taskMenu)="openMenu($event)"
       (taskHold)="start()"
       [class.done]="done()"
+      [class.overdue-row]="isOverdue()"
+      [style.--row-accent]="checkboxColor()"
       [attr.data-priority]="task().priorityId"
       [style.--priority-accent]="tone().accent"
-      [attr.title]="'Priority: ' + tone().name"
     >
       <input
         #box
@@ -47,22 +37,19 @@ import { TaskService } from '../../services/task.service';
         [style.--priority-accent]="checkboxColor()"
         [checked]="done()"
         [disabled]="busy() || notDue() !== null"
-        [attr.title]="notDue()"
+        [title]="'Priority: ' + tone().name"
         [attr.aria-label]="'Mark ' + task().title + (done() ? ' incomplete' : ' complete')"
         (change)="toggleCompleted(box)"
       />
       <div class="body">
-        <h3 class="title">
-          <a
-            class="open strike-sweep"
-            [routerLink]="['/projects', task().projectId, 'tasks', task().taskId, 'edit']"
-            >{{ task().title }}</a
-          >
-        </h3>
+        <h3 class="title strike-sweep">{{ task().title }}</h3>
         @if (notDue(); as label) {
           <p class="not-due">{{ label }}</p>
         }
         <span class="visually-hidden">{{ tone().name }} priority</span>
+        @if (isOverdue()) {
+          <span class="visually-hidden">Overdue</span>
+        }
         @if (task().description; as description) {
           <p class="description">{{ description }}</p>
         }
@@ -103,11 +90,7 @@ import { TaskService } from '../../services/task.service';
         @if (task().labels.length) {
           <ul class="labels" aria-label="Labels">
             @for (label of task().labels; track label.labelId) {
-              <li
-                class="label"
-                [class.archived]="label.isArchived"
-                [attr.title]="label.isArchived ? label.name + ' (archived)' : null"
-              >
+              <li class="label" [class.archived]="label.isArchived">
                 {{ label.name }}
               </li>
             }
@@ -121,7 +104,6 @@ import { TaskService } from '../../services/task.service';
         class="task-more"
         aria-haspopup="menu"
         [attr.aria-label]="'Actions for ' + task().title"
-        title="Actions"
         (click)="openMenu(more)"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -147,6 +129,26 @@ import { TaskService } from '../../services/task.service';
       transition: background-color var(--duration-fast) var(--ease-out);
       &:hover {
         background-color: color-mix(in srgb, var(--theme-surface), var(--theme-text) 3%);
+      }
+      /* Overdue: a wash of its priority color (the checkbox's) fading out to the right, and a
+         short rounded bar inset at the left, so it reads on light and dark themes alike. */
+      &.overdue-row {
+        position: relative;
+        background-image: linear-gradient(
+          90deg,
+          color-mix(in srgb, var(--row-accent) 16%, transparent),
+          transparent 60%
+        );
+        &::before {
+          position: absolute;
+          top: 0.625rem;
+          bottom: 0.625rem;
+          left: 0.25rem;
+          width: 3px;
+          border-radius: 999px;
+          background: var(--row-accent);
+          content: '';
+        }
       }
     }
     .body {
@@ -220,19 +222,6 @@ import { TaskService } from '../../services/task.service';
     .check {
       margin-top: 0.1875rem;
     }
-    .open {
-      color: inherit;
-      text-decoration: none;
-      &:hover {
-        text-decoration: underline;
-        text-underline-offset: 2px;
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 2px;
-        border-radius: 2px;
-      }
-    }
     .done .title {
       color: var(--ink-muted);
     }
@@ -249,9 +238,8 @@ export class TaskItem {
 
   private readonly session = inject(SessionService);
   private readonly actions = inject(TaskActionsService);
-  private readonly tasksApi = inject(TaskService);
   private readonly toast = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly completion = inject(CompletionSaver);
   protected readonly busy = signal(false);
 
   protected readonly done = computed(() => this.task().completedAt !== null);
@@ -290,26 +278,21 @@ export class TaskItem {
    * the default Todo status.
    */
   protected toggleCompleted(checkbox: HTMLInputElement): void {
-    // The box ticks itself on click; it should only change once the save succeeds.
+    // The box ticks itself on click; the save waits until the user stops clicking it, and the
+    // box goes back if it fails.
     const restore = () => (checkbox.checked = this.done());
     if (this.busy() || this.notDue()) {
       restore();
       return;
     }
-    const task = this.task();
-    this.busy.set(true);
-    this.tasksApi
-      .update(task.taskId, { completedAt: this.done() ? null : new Date().toISOString() })
-      .pipe(
-        finalize(() => this.busy.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        error: (error: unknown) => {
-          restore();
-          this.toast.error(mapTaskError(error).message);
-        },
-      });
+    this.completion.set(this.task().taskId, checkbox.checked, this.done(), {
+      sending: () => this.busy.set(true),
+      finished: () => this.busy.set(false),
+      failed: (error) => {
+        restore();
+        this.toast.error(mapTaskError(error).message);
+      },
+    });
   }
 
   protected openMenu(origin: TaskMenuOrigin): void {

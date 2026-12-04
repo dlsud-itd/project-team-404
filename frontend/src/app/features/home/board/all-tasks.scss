@@ -176,6 +176,28 @@
   &:hover {
     background-color: var(--hover-bg);
   }
+
+  // Overdue: a wash of its priority color (the checkbox's) that fades out to the right, and a
+  // short rounded bar inset at the left, so it reads on light and dark themes alike.
+  &.overdue-row {
+    position: relative;
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--row-accent, var(--error)) 16%, transparent),
+      transparent 60%
+    );
+
+    &::before {
+      position: absolute;
+      top: 0.5rem;
+      bottom: 0.5rem;
+      left: 0.125rem;
+      width: 3px;
+      border-radius: 999px;
+      background: var(--row-accent, var(--error));
+      content: '';
+    }
+  }
 }
 
 .task-main {
@@ -260,8 +282,8 @@ app-project-icon {
   text-align: right;
   white-space: nowrap;
 
+  // Neutral like the other dates; the row shows it's overdue.
   &.overdue {
-    color: var(--error);
     font-weight: 600;
   }
 }

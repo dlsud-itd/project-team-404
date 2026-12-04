@@ -1,4 +1,4 @@
-import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,10 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
-import { CreatedUpdatedTimestamps } from '../../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import { ConfirmDialog } from '../../../../archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../../../archive/services/archive-undo.service';
 import { settingsSaveError } from '../../../../settings/services/settings.service';
@@ -27,48 +26,45 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
 
 /**
  * One project on the Projects page: its name (with its icon in its color), a favorite star,
- * and a ⋯ menu with Edit, "Set as default project" and Archive. Projects are deleted for good
- * only from the Archive page.
+ * and a ⋯ menu. Clicking the card opens the project's tasks in the Tasks tab, as the sidebar
+ * does. The ⋯ menu, or a right-click on the card, has Edit, "Set as default project" and
+ * Archive. Projects are deleted for good only from the Archive page.
  */
 @Component({
   selector: 'app-project-card',
   imports: [
     CdkMenuTrigger,
+    CdkContextMenuTrigger,
     CdkMenu,
     CdkMenuItem,
     ConfirmDialog,
-    CreatedUpdatedTimestamps,
     ProjectIcon,
     RouterLink,
   ],
   template: `
-    <article class="card" [class.inbox]="project().isInbox">
-      <a
-        class="project-link"
-        [routerLink]="['/home']"
-        [queryParams]="{ tab: 'tasks', project: project().projectId }"
-        [attr.aria-label]="'View tasks in ' + project().name"
-      >
-        <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
+    <!-- Right-clicking the card opens the same menu as its ⋯ button. -->
+    <article class="card" [class.inbox]="project().isInbox" [cdkContextMenuTriggerFor]="menu">
+      <app-project-icon class="project-icon" [icon]="project().icon" [color]="project().color" />
 
-        <div class="body">
-          <h3 class="name">
-            <span class="name-text" [title]="project().name">{{ project().name }}</span>
-            @if (isDefault()) {
-              <span class="tag" title="New tasks go here">Default</span>
-            }
-          </h3>
-          @if (project().description; as description) {
-            <p class="description" [title]="description">{{ description }}</p>
+      <div class="body">
+        <h3 class="name">
+          <!-- The link covers the whole card (see .open-link::after), so a click anywhere opens
+               the project's tasks; the star and ⋯ buttons sit above it. -->
+          <a
+            class="open-link name-text"
+            routerLink="/home"
+            [queryParams]="{ tab: 'tasks', project: project().projectId }"
+            [attr.aria-label]="project().name"
+            >{{ project().name }}</a
+          >
+          @if (isDefault()) {
+            <span class="tag">Default</span>
           }
-          @if (!project().isInbox) {
-            <app-created-updated-timestamps
-              class="updated"
-              [updatedAt]="project().updatedAt ?? project().createdAt ?? null"
-            />
-          }
-        </div>
-      </a>
+        </h3>
+        @if (project().description; as description) {
+          <p class="description">{{ description }}</p>
+        }
+      </div>
 
       <div class="actions">
         @if (!project().isInbox) {
@@ -78,7 +74,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
             [class.on]="project().isFavorite"
             [attr.aria-pressed]="project().isFavorite"
             [attr.aria-label]="(project().isFavorite ? 'Unstar ' : 'Star ') + project().name"
-            [title]="project().isFavorite ? 'Remove from dashboard' : 'Pin to dashboard'"
             [disabled]="starring()"
             (click)="toggleFavorite()"
           >
@@ -91,7 +86,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
           type="button"
           class="icon more"
           [attr.aria-label]="'More actions for ' + project().name"
-          title="More actions"
           [cdkMenuTriggerFor]="menu"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -142,19 +136,46 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       <app-confirm-dialog
         animate.leave="dialog-host-leave"
         [title]="'Archive “' + project().name + '”?'"
-        [message]="archiveConfirmMessage(count)"
         confirmLabel="Archive"
         busyLabel="Archiving…"
         (confirmed)="confirmArchive()"
         (cancelled)="cancelArchive()"
-      />
+      >
+        Are you sure? There {{ count === 1 ? 'is' : 'are' }}
+        <a
+          class="unfinished-link"
+          routerLink="/home"
+          [queryParams]="{ tab: 'tasks', project: project().projectId }"
+          (click)="cancelArchive()"
+          >{{ count === 1 ? '1 unfinished task' : count + ' unfinished tasks' }}</a
+        >
+        in this project. Archiving it will also archive its tasks.
+      </app-confirm-dialog>
     }
   `,
   styles: `
     :host {
       display: block;
     }
+    .unfinished-link {
+      color: var(--theme-primary);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+
+      &:hover {
+        filter: brightness(1.15);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 2px;
+        border-radius: 2px;
+      }
+    }
     .card {
+      position: relative;
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
@@ -168,22 +189,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       transition: background-color var(--duration-fast) var(--ease-out);
       &:hover {
         background: color-mix(in srgb, var(--theme-surface), var(--theme-text) 3%);
-      }
-    }
-    .project-link {
-      display: flex;
-      flex: 1;
-      gap: 0.75rem;
-      min-width: 0;
-      color: inherit;
-      text-decoration: none;
-      &:hover .name-text {
-        color: var(--theme-primary);
-      }
-      &:focus-visible {
-        border-radius: 0.25rem;
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 2px;
       }
     }
     .inbox {
@@ -216,6 +221,23 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .open-link {
+      color: inherit;
+      text-decoration: none;
+      outline: none;
+      /* Stretched over the whole card, so the card itself is the click target. */
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+      }
+      &:focus-visible::after {
+        border-radius: 0.5rem;
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 2px;
+      }
+    }
     .tag {
       flex-shrink: 0;
       padding: 0.0625rem 0.4375rem;
@@ -235,11 +257,10 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       -webkit-line-clamp: 2;
       line-clamp: 2;
     }
-    .updated {
-      display: block;
-      margin-top: 0.5rem;
-    }
+    /* Above the card-wide link, so the star and ⋯ stay their own buttons. */
     .actions {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-shrink: 0;
       gap: 0.125rem;
@@ -356,7 +377,6 @@ export class ProjectCard {
   private readonly tasksApi = inject(TaskService);
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly permissions = computed(() => projectPermissions(this.project()));
@@ -388,7 +408,7 @@ export class ProjectCard {
   }
 
   protected edit(): void {
-    void this.router.navigate(['/projects', this.project().projectId, 'edit']);
+    this.store.editing.set(this.project().projectId);
   }
 
   protected setAsDefault(): void {
@@ -438,11 +458,6 @@ export class ProjectCard {
           this.toast.error(`Couldn't check tasks for “${project.name}”. Please try again.`);
         },
       });
-  }
-
-  protected archiveConfirmMessage(count: number): string {
-    const noun = count === 1 ? 'is 1 unfinished task' : `are ${count} unfinished tasks`;
-    return `Are you sure? There ${noun} in this project. Archiving it will also archive its tasks.`;
   }
 
   protected confirmArchive(): void {

@@ -42,7 +42,7 @@ export interface TaskScheduleChanges {
   dueDate?: string | null;
   /** ISO instant. */
   recurrence?: TaskRecurrence;
-  /** Weekdays for weekly; 1, 15, and 32 (last day) for monthly repeats. */
+  /** Weekdays for weekly; days 1–31 and 32 (last day) for monthly repeats. */
   recurrenceDays?: number[];
   /** How many months between monthly repeats, from the current month. */
   recurrenceInterval?: number;

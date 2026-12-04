@@ -8,7 +8,6 @@
         type="button"
         class="close"
         aria-label="Close"
-        title="Close"
         [disabled]="submitting()"
         (click)="cancel()"
       >
@@ -72,7 +71,7 @@
             [updatedAt]="task.updatedAt ?? null"
           />
         }
-        <!-- What the task is: a large title, then an optional note. -->
+        <!-- What the task is: a large title, then an optional note, each in its own box. -->
         <div class="basics">
           <label for="task-title" class="visually-hidden">Title</label>
           <input
@@ -81,7 +80,7 @@
             type="text"
             formControlName="title"
             autocomplete="off"
-            placeholder="Task name, e.g. Study ILT Module 4"
+            placeholder="Task name, e.g. Buy groceries"
             [attr.aria-invalid]="!!fieldError('title')"
             aria-describedby="task-title-status"
             (input)="clearServerError('title')"
@@ -92,6 +91,7 @@
             class="description-input"
             formControlName="description"
             rows="2"
+            [attr.maxlength]="descriptionMax"
             placeholder="Add a description (optional)"
             [attr.aria-invalid]="!!fieldError('description')"
             aria-describedby="task-description-status"
@@ -109,6 +109,15 @@
           @if (form.controls.title.value.trim().length > titleMax - 40) {
             <span class="count" [class.over]="form.controls.title.value.trim().length > titleMax">
               {{ form.controls.title.value.trim().length }}/{{ titleMax }}
+            </span>
+          }
+          @if (form.controls.description.value.length > descriptionMax - 100) {
+            <span
+              class="count"
+              aria-live="polite"
+              [class.over]="form.controls.description.value.length >= descriptionMax"
+            >
+              Description {{ form.controls.description.value.length }}/{{ descriptionMax }}
             </span>
           }
         </div>

@@ -12,8 +12,9 @@ import { ProjectsStore } from '../../../shared/state/projects.store';
 import { ProjectForm } from '../../project-form/project-form';
 
 /**
- * The new-project form as a popup, shown while ProjectsStore.creating is true. Clicking outside
- * does nothing, so a stray click can't lose what was typed; Cancel and Escape close it.
+ * The project form as a popup: a new project while ProjectsStore.creating is true, or the project
+ * in ProjectsStore.editing. Clicking outside does nothing, so a stray click can't lose what was
+ * typed; Cancel, the close button and Escape close it.
  */
 @Component({
   selector: 'app-new-project-dialog',
@@ -27,7 +28,7 @@ import { ProjectForm } from '../../project-form/project-form';
       aria-labelledby="new-project-title"
       cdkTrapFocus
     >
-      <app-project-form [dialog]="true" (closed)="store.creating.set(false)" />
+      <app-project-form [dialog]="true" [editProjectId]="store.editing()" (closed)="close()" />
     </div>
   `,
   styles: `
@@ -56,6 +57,15 @@ import { ProjectForm } from '../../project-form/project-form';
       color: var(--theme-text);
       box-shadow: var(--elevation-2);
     }
+    @media (max-width: 30rem) {
+      :host {
+        padding: 0.5rem;
+      }
+      .dialog {
+        max-height: calc(100dvh - 1rem);
+        padding: 1rem;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -69,8 +79,13 @@ export class NewProjectDialog implements OnDestroy {
     afterNextRender(() => host.querySelector<HTMLElement>('#project-name')?.focus());
   }
 
-  ngOnDestroy(): void {
+  protected close(): void {
     this.store.creating.set(false);
+    this.store.editing.set(null);
+  }
+
+  ngOnDestroy(): void {
+    this.close();
     this.opener?.focus();
   }
 }

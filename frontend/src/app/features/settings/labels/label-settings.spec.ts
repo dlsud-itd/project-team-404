@@ -103,11 +103,10 @@ describe('LabelSettings', () => {
     expect(first.classList).toContain('cdk-drag');
   });
 
-  it('keeps archived labels off this page and points to the Archive instead', () => {
+  it('keeps archived labels off this page', () => {
     flushLists();
     expect(el('#archived-labels-heading')).toBeNull();
     expect(page.textContent).not.toContain('Old stuff');
-    expect(el('.archive-note a')?.getAttribute('href')).toBe('/archive?tab=labels');
   });
 
   it('offers to try again when the labels fail to load', () => {
@@ -210,13 +209,19 @@ describe('LabelSettings', () => {
     expect(all('ul[aria-label="Labels"] .count')[1].textContent).toBe('1 task');
   });
 
-  it('reorders with Alt+Down and Alt+Up on its handle, saving the whole order', () => {
-    flushLists();
-    const planning = el<HTMLButtonElement>('li[data-label-id="4"] .handle')!;
-    planning.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
-    );
+  /** A drop from the drag list: the label at `from` dragged to `to`. */
+  function dragLabel(from: number, to: number): void {
+    (
+      fixture.componentInstance as unknown as {
+        drop(event: { previousIndex: number; currentIndex: number }): void;
+      }
+    ).drop({ previousIndex: from, currentIndex: to });
     render();
+  }
+
+  it('reorders by dragging, saving the whole order', () => {
+    flushLists();
+    dragLabel(0, 1); // Planning down one place.
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
     expect(text('[aria-live="polite"].visually-hidden')).toBe('Planning moved to position 2 of 3.');
 
@@ -227,25 +232,23 @@ describe('LabelSettings', () => {
     render();
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
 
-    const reading = el<HTMLButtonElement>('li[data-label-id="2"] .handle')!;
-    reading.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
-    );
-    render();
+    dragLabel(2, 1); // Reading up one place.
     expect(activeNames()).toEqual(['Errands', 'Reading', 'Planning']);
     http.expectOne(`${URL}/reorder`).flush({ labelIds: [9, 2, 4] });
   });
 
-  it('keeps focus on the drag handle after a keyboard reorder', async () => {
+  it('does not reorder with Alt+Up or Alt+Down; dragging is the way', () => {
     flushLists();
-    const handle = el<HTMLButtonElement>('li[data-label-id="9"] .handle')!;
-    handle.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
-    );
+    const handle = el<HTMLButtonElement>('li[data-label-id="4"] .handle')!;
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true }));
+    }
     render();
-    await fixture.whenStable();
-    expect(document.activeElement?.id).toBe('label-9-handle');
-    http.expectOne(`${URL}/reorder`).flush({ labelIds: [9, 4, 2] });
+    expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
+    expect(http.match(`${URL}/reorder`)).toHaveLength(0);
+    expect(el('li[aria-keyshortcuts]')).toBeNull();
+    expect(handle.hasAttribute('title')).toBe(false);
+    expect(text('.intro')).not.toContain('Alt');
   });
 
   it('sorts by name in either direction and only allows reordering in Custom order', async () => {
@@ -265,10 +268,7 @@ describe('LabelSettings', () => {
 
   it('puts the order back with an error toast when saving it fails', () => {
     flushLists();
-    el<HTMLButtonElement>('li[data-label-id="4"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
-    );
-    render();
+    dragLabel(0, 1);
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
 
     http.expectOne(`${URL}/reorder`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -295,41 +295,36 @@ describe('LabelSettings', () => {
     http.expectNone(`${URL}/reorder`);
   });
 
-  it('archives and restores a label', () => {
+  it('deletes a label after confirmation', () => {
     flushLists();
-    byLabel('Archive Errands').click();
-    const archive = http.expectOne(`${URL}/9/archive`);
-    expect(archive.request.method).toBe('PUT');
-    expect(archive.request.body).toEqual({ isArchived: true });
-    archive.flush({ ...label(9, 'Errands', 1, 1), isArchived: true, archivedAt: 'now' });
+    byLabel('Delete Errands').click();
+    render();
+    const dialog = el('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Delete label “Errands”?');
+
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    const req = http.expectOne(`${URL}/9`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
     render();
     expect(activeNames()).toEqual(['Planning', 'Reading']);
-
-    // The toast's Undo restores it.
-    const toast = TestBed.inject(ToastService).toasts()[0];
-    expect(toast.message).toBe('Label “Errands” archived');
-    toast.action!.run();
-    const restore = http.expectOne(`${URL}/9/archive`);
-    expect(restore.request.body).toEqual({ isArchived: false });
-    restore.flush(label(9, 'Errands', 1, 1));
-    render();
-    expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
+    expect(TestBed.inject(ToastService).toasts()[0].message).toBe('Label “Errands” deleted');
   });
 
-  it('shows a toast when archiving fails', () => {
+  it('shows an error in the dialog when deleting fails', () => {
     flushLists();
-    byLabel('Archive Errands').click();
-    http.expectOne(`${URL}/9/archive`).flush(null, { status: 500, statusText: 'x' });
+    byLabel('Delete Errands').click();
+    render();
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    http.expectOne(`${URL}/9`).flush(null, { status: 500, statusText: 'x' });
     render();
     expect(activeNames()).toContain('Errands');
-    expect(TestBed.inject(ToastService).toasts()[0].message).toBe(
-      "Couldn't archive label “Errands”. Please try again.",
-    );
+    expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “Errands”");
   });
 
-  it('has no Delete buttons; labels are deleted for good from the Archive', () => {
+  it('has Delete buttons instead of Archive buttons', () => {
     flushLists();
-    expect(el('button[aria-label^="Delete"]')).toBeNull();
-    expect(page.textContent).not.toContain('Delete');
+    expect(el('button[aria-label^="Archive"]')).toBeNull();
+    expect(el('button[aria-label^="Delete"]')).not.toBeNull();
   });
 });

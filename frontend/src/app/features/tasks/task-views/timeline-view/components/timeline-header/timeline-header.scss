@@ -136,3 +136,20 @@
     padding-block: 0.625rem;
   }
 }
+
+@media (max-width: 640px) {
+  :host {
+    gap: 0.625rem;
+  }
+
+  .range {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .options {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+}

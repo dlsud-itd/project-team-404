@@ -83,12 +83,7 @@ const SORT_OPTIONS: readonly SortOption[] = DASHBOARD_PROJECT_SORT_FIELDS;
             (keydown.alt.arrowdown)="moveByKey($event, $index, $index + 1)"
           >
             @if (sort() === 'custom') {
-              <span
-                class="handle hover-handle"
-                cdkDragHandle
-                aria-hidden="true"
-                title="Drag to reorder"
-              >
+              <span class="handle hover-handle" cdkDragHandle aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <circle cx="9" cy="6" r="1.5" />
                   <circle cx="15" cy="6" r="1.5" />

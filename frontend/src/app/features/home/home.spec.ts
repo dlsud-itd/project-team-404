@@ -59,9 +59,10 @@ describe('Home navigation', () => {
   const el = <T extends HTMLElement>(selector: string) =>
     page().querySelector(selector) as T | null;
   const navLink = (name: string) =>
-    [...page().querySelectorAll<HTMLAnchorElement>('.sidebar a')].find(
-      (link) => link.textContent?.trim() === name,
-    )!;
+    [
+      ...page().querySelectorAll<HTMLAnchorElement>('.sidebar a'),
+      ...document.querySelectorAll<HTMLAnchorElement>('.cdk-overlay-container a'),
+    ].find((link) => link.textContent?.trim() === name)!;
   const openMore = () => {
     el<HTMLButtonElement>('.more-toggle')!.click();
     harness.detectChanges();
@@ -209,7 +210,7 @@ describe('Home navigation', () => {
     await settle();
 
     // No task that day: the new-task form opens with it as the end date, on the same page.
-    expect(router.url).toBe(before);
+    expect(router.url).toBe(`${before}?modal=new-task&modalDate=${date}`);
     expect(el('#new-task-title')).toBeTruthy();
     const [year, month, day] = date.split('-');
     expect(el<HTMLInputElement>('#task-due-date')?.value).toBe(`${month}/${day}/${year}`);
@@ -279,6 +280,19 @@ describe('Home navigation', () => {
     expect(links[0].closest('.nav-row')?.querySelector('.drag-handle')).toBeNull();
   });
 
+  it('shows at most three favorite projects in the sidebar', async () => {
+    const additionalFavorites = [4, 5].map((id) => ({
+      ...FAVORITE,
+      id,
+      name: `Project ${id}`,
+      sortOrder: id,
+    }));
+    await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO, ...additionalFavorites]);
+
+    expect(page().querySelectorAll('[data-section="favorites"] .favorite')).toHaveLength(3);
+    expect(el('.view-all')?.textContent?.trim()).toBe('View all (4)');
+  });
+
   it('leaves Today, Upcoming, Overdue, and Completed to the Dashboard, not the sidebar', async () => {
     await openHome();
 
@@ -293,9 +307,13 @@ describe('Home navigation', () => {
     openMore();
 
     const namesIn = (section: string) =>
-      [...page().querySelectorAll<HTMLAnchorElement>(`[data-section="${section}"] a`)].map((link) =>
-        link.textContent?.trim(),
-      );
+      [
+        ...(section === 'filters'
+          ? document.querySelectorAll<HTMLAnchorElement>(
+              `.cdk-overlay-container [data-section="${section}"] a`,
+            )
+          : page().querySelectorAll<HTMLAnchorElement>(`[data-section="${section}"] a`)),
+      ].map((link) => link.textContent?.trim());
     const reorder = (section: string, previousIndex: number, currentIndex: number) => {
       const dropList = harness.fixture.debugElement
         .queryAll(By.directive(CdkDropList))
@@ -306,7 +324,17 @@ describe('Home navigation', () => {
 
     expect(page().querySelector('[data-section="main"] .drag-handle')).toBeTruthy();
     reorder('main', 0, 1);
-    reorder('filters', 2, 0);
+    const filterItems = () => [
+      ...document.querySelectorAll<HTMLAnchorElement>('.cdk-overlay-container .more-item'),
+    ];
+    filterItems()[2].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    harness.detectChanges();
+    filterItems()[1].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    harness.detectChanges();
     reorder('favorites', 0, 1);
     expect(namesIn('main')).toEqual(['Tasks', 'Inbox', 'Projects']);
     expect(namesIn('filters')).toEqual(['Statuses', 'Priorities', 'Labels']);
@@ -322,7 +350,7 @@ describe('Home navigation', () => {
     expect(namesIn('favorites')).toEqual(['Garden', 'Studio']);
   });
 
-  it('keeps Priorities, Labels and Statuses behind More, closed until opened', async () => {
+  it('opens the More destinations in a dropdown menu', async () => {
     await openHome();
 
     const more = el<HTMLButtonElement>('.more-toggle')!;
@@ -335,6 +363,24 @@ describe('Home navigation', () => {
 
     openMore();
     expect(navLink('Priorities')).toBeUndefined();
+  });
+
+  it('opens a project menu when a favorite project is right-clicked', async () => {
+    await openHome('/home', [INBOX, FAVORITE]);
+
+    navLink('Studio')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }),
+    );
+    harness.detectChanges();
+
+    const items = [...document.querySelectorAll('.cdk-overlay-container .project-menu .item')];
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      'Edit',
+      'Set as default project',
+      'Remove from favorites',
+      'Archive',
+    ]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });
 
   it('collapses Favorite projects', async () => {
@@ -470,12 +516,13 @@ describe('Home navigation', () => {
     request.flush([]);
   });
 
-  it('links management pages directly from the sidebar, outside Settings', async () => {
+  it('links management pages from the sidebar and More menu, outside Settings', async () => {
     await openHome();
     openMore();
     expect(navLink('Priorities').getAttribute('href')).toBe('/priorities');
     expect(navLink('Labels').getAttribute('href')).toBe('/labels');
     expect(navLink('Statuses').getAttribute('href')).toBe('/statuses');
+    expect(navLink('Archive').getAttribute('href')).toBe('/archive');
   });
 
   it('keeps the Dashboard as a separate signed-in route', () => {

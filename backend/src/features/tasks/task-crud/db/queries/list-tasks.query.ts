@@ -86,7 +86,9 @@ export function buildListTasksWhere(
     deletedAt: null,
     ...(filters.projectId !== undefined
       ? { projectId: filters.projectId }
-      : {}),
+      : filters.projectIds !== undefined
+        ? { projectId: { in: filters.projectIds } }
+        : {}),
     ...(filters.status === 'active' ? { isDone: false } : {}),
     ...(filters.status === 'completed' ? { isDone: true } : {}),
     archivedAt: filters.isArchived ? { not: null } : null,

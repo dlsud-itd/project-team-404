@@ -110,6 +110,16 @@
   background: var(--hover-bg);
 }
 
+@media (max-width: 640px) {
+  .page {
+    padding: 1rem 0.75rem 3rem;
+  }
+
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .item.cdk-drag-animating,
   .list.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) {

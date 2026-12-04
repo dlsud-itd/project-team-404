@@ -273,30 +273,6 @@ mark {
   font-weight: 500;
 }
 
-.see-all {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0.625rem 0.875rem;
-  border: 0;
-  border-top: 1px solid rgb(0 0 0 / 0.06);
-  background: none;
-  color: var(--theme-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--hover-bg);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--theme-primary);
-    outline-offset: -2px;
-  }
-}
-
 /* The search page lists more and has room to breathe. */
 .page {
   font-size: var(--text-md);

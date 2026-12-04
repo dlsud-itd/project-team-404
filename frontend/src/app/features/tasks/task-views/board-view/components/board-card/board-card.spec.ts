@@ -44,14 +44,13 @@ describe('BoardCard', () => {
 
   afterEach(() => fixture.destroy());
 
-  it('links the title to the task', () => {
+  it('shows the title as plain text, not a link', () => {
     render(card(boardTask(7, 'Write chapter 1')));
-    const link = el<HTMLAnchorElement>('.open')!;
-    expect(link.textContent?.trim()).toBe('Write chapter 1');
-    expect(link.getAttribute('href')).toBe('/projects/10/tasks/7/edit');
+    expect(text('.card-title')).toBe('Write chapter 1');
+    expect(el('.title a, .title button')).toBeNull();
   });
 
-  it('links Inbox tasks through the Inbox project on the all-projects board', () => {
+  it('names the Inbox project on the all-projects board', () => {
     TestBed.inject(ProjectsStore).setProjects([
       {
         projectId: 1,
@@ -67,7 +66,6 @@ describe('BoardCard', () => {
     fixture.componentRef.setInput('showProject', true);
     render(card(boardTask(7, 'Inbox task', { projectId: 0 })));
 
-    expect(el<HTMLAnchorElement>('.open')!.getAttribute('href')).toBe('/projects/1/tasks/7/edit');
     expect(text('.project')).toBe('Inbox');
   });
 
@@ -93,7 +91,7 @@ describe('BoardCard', () => {
     expect(el('.card')!.classList).not.toContain('priority-tint');
     expect(el('.card')!.style.getPropertyValue('--priority-bg')).toBe('');
     expect(el('.card')!.style.getPropertyValue('--priority-accent')).toBe('');
-    expect(el('.card')!.getAttribute('title')).toBe('Priority: High');
+    expect(el('.card')!.hasAttribute('title')).toBe(false);
     expect(text('.title .visually-hidden')).toBe(', High priority');
     expect(text('.due')).toMatch(/^Due /);
     expect(el('.due')!.classList).not.toContain('overdue');

@@ -31,6 +31,17 @@ class CreateHost {
   }
 }
 
+/** The popup editing a project, the way the Edit project button opens it. */
+@Component({
+  imports: [ProjectForm],
+  template: `<app-project-form [dialog]="true" [editProjectId]="10" (closed)="onClosed()" />`,
+})
+class EditHost {
+  protected onClosed(): void {
+    timesClosed++;
+  }
+}
+
 const URL = `${environment.apiBaseUrl}/api/projects`;
 const CAPSTONE: Project = {
   projectId: 10,
@@ -93,8 +104,12 @@ describe('ProjectForm', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
+          { path: 'home', component: Blank },
           { path: 'projects', component: Blank },
+          // A new project's page, where creating one goes.
+          { path: 'projects/:projectId/tasks', component: Blank },
           { path: 'create-host', component: CreateHost },
+          { path: 'edit-host', component: EditHost },
           { path: 'projects/:projectId/edit', component: ProjectForm, data: { mode: 'edit' } },
         ]),
         provideHttpClient(),
@@ -186,14 +201,14 @@ describe('ProjectForm', () => {
       http.expectOne(URL).flush(apiProject(CAPSTONE));
     });
 
-    it('reports that it closed after creating, without leaving the page', async () => {
+    it('reports that it closed after creating, then opens the new project', async () => {
       type('project-name', 'Capstone');
       submit();
       http.expectOne(URL).flush(apiProject(CAPSTONE));
       await harness.fixture.whenStable();
 
       expect(timesClosed).toBe(1);
-      expect(router.url).toBe('/create-host');
+      expect(router.url).toBe(`/home?tab=tasks&project=${CAPSTONE.projectId}`);
       expect(toastList()).toEqual([['info', 'Project “Capstone” created']]);
     });
 
@@ -346,6 +361,45 @@ describe('ProjectForm', () => {
 
       expect(text('.message p')).toContain('Inbox is read-only');
       expect(el('form')).toBeNull();
+    });
+  });
+
+  describe('edit popup', () => {
+    beforeEach(async () => {
+      timesClosed = 0;
+      await harness.navigateByUrl('/edit-host');
+      http.expectOne(`${URL}/10`).flush(apiProject(CAPSTONE));
+      harness.detectChanges();
+    });
+
+    it('edits the name, description, icon and color, titled Edit project', () => {
+      expect(text('h2')).toBe('Edit project');
+      expect(el('h1')).toBeNull();
+      expect(el<HTMLInputElement>('#project-name').value).toBe('Capstone');
+      expect(el<HTMLTextAreaElement>('#project-description').value).toBe('Final requirements');
+      expect(el('app-project-appearance-picker')).toBeTruthy();
+      expect(text('button[type="submit"]')).toBe('Save changes');
+    });
+
+    it('saves the changes and closes', () => {
+      type('project-name', 'Capstone 2');
+      type('project-description', 'Final work');
+      submit();
+
+      const req = http.expectOne(`${URL}/10`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ name: 'Capstone 2', description: 'Final work' });
+      req.flush(apiProject({ ...CAPSTONE, name: 'Capstone 2', description: 'Final work' }));
+      harness.detectChanges();
+
+      expect(timesClosed).toBe(1);
+      expect(toastList()).toEqual([['neutral', 'Changes to “Capstone 2” saved']]);
+    });
+
+    it('closes from the close button without saving', () => {
+      el<HTMLButtonElement>('button.close').click();
+
+      expect(timesClosed).toBe(1);
     });
   });
 });

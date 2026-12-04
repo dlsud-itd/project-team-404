@@ -43,7 +43,8 @@
         <li
           class="task"
           [class.done]="task.done"
-          [attr.title]="'Priority: ' + priorities.toneOf(task.priorityId).name"
+          [class.overdue-row]="store.statusOf(task) === 'overdue'"
+          [style.--row-accent]="priorities.checkboxColorOf(task.priorityId)"
           animate.enter="row-enter"
           animate.leave="row-leave"
           appTaskPress
@@ -52,13 +53,14 @@
           (taskHold)="startTask(task)"
         >
           <div class="task-main">
-            <label class="check" [attr.title]="notDueLabel(task)">
+            <label class="check">
               <input
                 type="checkbox"
                 class="task-checkbox"
                 [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
                 [checked]="task.done"
                 [disabled]="isBusy(task) || notDueLabel(task) !== null"
+                [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                 [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.id : null"
                 (change)="toggleTask(task)"
               />
@@ -66,6 +68,9 @@
               <span class="visually-hidden"
                 >, {{ priorities.toneOf(task.priorityId).name }} priority</span
               >
+              @if (store.statusOf(task) === 'overdue') {
+                <span class="visually-hidden">, overdue</span>
+              }
               @if (notDueLabel(task); as label) {
                 <span class="not-due" [id]="'not-due-' + task.id">{{ label }}</span>
               }
@@ -106,7 +111,6 @@
               aria-haspopup="menu"
               [disabled]="isBusy(task)"
               [attr.aria-label]="'Actions for ' + task.title"
-              title="Actions"
               (click)="openTaskMenu(task, more)"
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">

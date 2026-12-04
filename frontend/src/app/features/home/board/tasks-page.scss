@@ -77,11 +77,12 @@ button:disabled {
   opacity: 0.65;
 }
 
-// Shared column layout for the header row and every task row.
+// Shared column layout for the header row and every task row: title, status, project, actions.
+// The Completed lists set their own columns below.
 .list-header,
 .task {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.5rem 2.25rem;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 4.5rem 2.25rem;
   align-items: center;
   column-gap: 1.25rem;
   padding-inline: 0.875rem 0.5rem;
@@ -106,13 +107,18 @@ button:disabled {
 // In a row the Project column can grow while its chip shows the name; the title column gives up
 // the room, so the name never covers anything.
 .task {
-  grid-template-columns: minmax(0, 1fr) minmax(4.5rem, auto) 2.25rem;
+  grid-template-columns: minmax(0, 1fr) 8.5rem minmax(4.5rem, auto) 2.25rem;
 }
 
 // The Inbox has no Project column.
 .list-header.no-project,
 .no-project > .task {
-  grid-template-columns: minmax(0, 1fr) 2.25rem;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 2.25rem;
+}
+
+// May shrink, so a long status name can't widen the row.
+.status-cell {
+  min-width: 0;
 }
 
 // The Completed section keeps a column for the day each task was done.
@@ -145,7 +151,7 @@ button:disabled {
   list-style: none;
 }
 
-// The task row stays neutral; only its dedicated priority marker uses the priority color.
+// The task row stays neutral unless overdue; otherwise only the checkbox uses the priority color.
 .task {
   min-height: 2.75rem;
   border-radius: 0.375rem;
@@ -155,6 +161,28 @@ button:disabled {
   &:hover {
     background-color: var(--hover-bg);
   }
+
+  // Overdue: a wash of its priority color (the checkbox's) that fades out to the right, and a
+  // short rounded bar inset at the left, so it reads on light and dark themes alike.
+  &.overdue-row {
+    position: relative;
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--row-accent, var(--error)) 16%, transparent),
+      transparent 60%
+    );
+
+    &::before {
+      position: absolute;
+      top: 0.5rem;
+      bottom: 0.5rem;
+      left: 0.125rem;
+      width: 3px;
+      border-radius: 999px;
+      background: var(--row-accent, var(--error));
+      content: '';
+    }
+  }
 }
 
 // The first column: the checkbox label and the date under it.
@@ -163,6 +191,21 @@ button:disabled {
   min-width: 0;
   align-items: center;
   gap: 0.5rem;
+}
+
+.drag-handle {
+  display: grid;
+  place-items: center;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
 }
 
 .task-main {
@@ -206,53 +249,6 @@ button:disabled {
   white-space: nowrap;
 }
 
-// The project column is just the icon. Hovering widens it into a chip with the name on the
-// icon's left; the row makes room (the title column narrows), so the name covers nothing.
-.project {
-  display: inline-flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  justify-self: end;
-  // Keeps the icon centred under the "Project" heading while the chip is closed.
-  margin-right: 1.125rem;
-  height: 2.25rem;
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  cursor: default;
-  transition: background-color var(--duration-fast) var(--ease-out);
-
-  &:hover {
-    background: var(--active-bg);
-  }
-}
-
-.project-label {
-  max-width: 0;
-  overflow: hidden;
-  color: var(--ink);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0;
-  transition:
-    max-width var(--duration-slow) var(--ease-out),
-    margin var(--duration-slow) var(--ease-out),
-    opacity var(--duration-base) var(--ease-out);
-
-  .project:hover & {
-    max-width: 12rem;
-    margin: 0 0.5rem 0 0.25rem;
-    opacity: 1;
-  }
-}
-
-// A task's project shows as its icon, in its color.
-app-project-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
 .due,
 .completion-date {
   color: var(--ink-muted);
@@ -260,8 +256,8 @@ app-project-icon {
   white-space: nowrap;
 }
 
+// An overdue date stays neutral like the others; the row shows it's overdue.
 .overdue {
-  color: var(--error);
   font-weight: 600;
 }
 
@@ -283,17 +279,32 @@ app-project-icon {
 }
 
 @media (max-width: 640px) {
+  .panel {
+    padding: 1rem 0.75rem;
+  }
+
+  .heading-row {
+    gap: 0.75rem;
+  }
+
+  .heading {
+    flex-wrap: wrap;
+    font-size: var(--text-xl);
+  }
+
   .list-header {
     display: none;
   }
 
-  .task {
+  .task,
+  .completed-list > .task {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0.4rem 0.75rem;
     padding: 0.4rem 0.5rem 0.4rem 0.875rem;
   }
 
-  .no-project > .task {
+  .no-project > .task,
+  .completed-list.no-project > .task {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
@@ -362,7 +373,6 @@ app-project-icon {
 // Only on a single project's page; opens that project's edit form.
 .edit-project {
   gap: 0.375rem;
-  text-decoration: none;
 
   &:hover {
     background: var(--hover-bg);
@@ -543,31 +553,24 @@ app-project-icon {
   display: none;
 }
 
-.page-in-next {
-  animation: page-in-next var(--duration-slow) var(--ease-out);
+.page-in-next,
+.page-in-prev {
+  animation: page-in var(--duration-slow) var(--ease-out);
 }
 
 .page-in-prev {
-  animation: page-in-prev var(--duration-slow) var(--ease-out);
+  --page-from: -0.75rem;
 }
 
-@keyframes page-in-next {
+@keyframes page-in {
   from {
     opacity: 0;
-    transform: translateX(0.75rem);
-  }
-}
-
-@keyframes page-in-prev {
-  from {
-    opacity: 0;
-    transform: translateX(-0.75rem);
+    transform: translateX(var(--page-from, 0.75rem));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .project,
-  .project-label,
   .list[aria-busy='true'],
   .completed-toggle .chevron {
     transition: none;

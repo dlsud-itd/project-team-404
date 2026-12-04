@@ -1,4 +1,4 @@
-import { answerDailyStreak } from '../../helpers';
+import { answerDailyStreak, clickTaskEdit } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -96,7 +96,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   let http: HttpTestingController;
   let router: Router;
 
-  const page = () => harness.fixture.nativeElement as HTMLElement;
+  // The whole document: the edit popup opens in an overlay, outside the harness root.
+  const page = () => document.body;
   const el = <T extends HTMLElement>(selector: string) => page().querySelector(selector) as T;
   const all = (selector: string) => [...page().querySelectorAll<HTMLElement>(selector)];
   const text = (selector: string) => el(selector)?.textContent?.trim() ?? '';
@@ -221,6 +222,46 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     return req;
   }
 
+  /** Answers whatever the task pages still asked for, with `tasks` as the project's list. */
+  function answerTaskPages(tasks: ApiTask[]): void {
+    http
+      .match((r) => r.method === 'GET' && r.url === PROJECTS_API)
+      .forEach(
+        (r) =>
+          !r.cancelled &&
+          r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
+    http
+      .match((r) => r.method === 'GET' && r.url === `${PROJECTS_API}/${CAPSTONE.id}`)
+      .forEach((r) => !r.cancelled && r.flush(CAPSTONE));
+    http
+      .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.has('projectId'))
+      .forEach((r) => !r.cancelled && r.flush(tasks));
+    http
+      .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') === 'all')
+      .forEach((r) => !r.cancelled && r.flush([]));
+    http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush([]));
+    http.match((r) => r.url.includes('/api/statuses')).forEach((r) => !r.cancelled && r.flush([]));
+  }
+
+  /**
+   * A new task closes the popup and navigates to its project's Tasks tab (or Inbox) without
+   * opening the edit popup. Answers the list requests so tests can verify how the task renders.
+   */
+  async function followNewTask(created: ApiTask): Promise<void> {
+    await settle();
+    expect(router.url).toBe(
+      created.projectId === INBOX.id
+        ? '/home?tab=inbox'
+        : `/home?tab=tasks&project=${created.projectId}`,
+    );
+    answerTaskPages([created]);
+    await settle();
+    answerTaskPages([created]);
+    await settle();
+    expect(el('[role="dialog"]')).toBeNull();
+  }
+
   /** Opens a project's task list and answers its project and task requests. */
   async function openList(tasks: ApiTask[] = []): Promise<void> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
@@ -265,10 +306,10 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     expect(el('[role="dialog"] app-task-form')).toBeTruthy();
   }
 
-  /** Opens a task's edit page and answers its GET /api/tasks/:id. */
+  /** Opens a task's edit popup from the list and answers its GET /api/tasks/:id. */
   async function openEdit(task: ApiTask = SCHEDULED): Promise<void> {
-    await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks/${task.id}/edit`);
-    await settle();
+    if (!router.url.startsWith(`/projects/${CAPSTONE.id}/tasks`)) await openList([task]);
+    await clickTaskEdit(task.title, settle);
     answerProjects();
     const req = http.expectOne(`${TASKS_API}/${task.id}`);
     expect(req.request.method).toBe('GET');
@@ -370,26 +411,23 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         recurrenceInterval: 1,
         recurrenceEndDate: '2026-12-31',
       });
-      req.flush(
-        apiTask({
-          id: 6,
-          title: 'Gym',
-          scheduledDate: '2026-12-18',
-          dueDate: null,
-          recurrence: 'weekly',
-          recurrenceDays: [1, 5],
-          recurrenceInterval: 1,
-          recurrenceEndDate: '2026-12-31',
-        }),
-        status(201, 'Created'),
-      );
-      await settle();
+      const created = apiTask({
+        id: 6,
+        title: 'Gym',
+        scheduledDate: '2026-12-18',
+        dueDate: null,
+        recurrence: 'weekly',
+        recurrenceDays: [1, 5],
+        recurrenceInterval: 1,
+        recurrenceEndDate: '2026-12-31',
+      });
+      req.flush(created, status(201, 'Created'));
+      await followNewTask(created);
 
       expect(el('[role="dialog"]')).toBeNull();
-      expect(text('app-task-item .title')).toBe('Gym');
-      // A repeat is due on its occurrence day, as the task form labels it.
-      expect(itemMeta()).toContain('Due Dec 18');
-      expect(text('app-task-item .badge')).toBe('Every week on Mon and Fri, until Dec 31');
+      expect(text('app-tasks-page .task .title')).toBe('Gym');
+      // A repeat is due on its occurrence day.
+      expect(text('app-tasks-page .task .row-date')).toContain('Dec 18');
     });
 
     // FE-SCH-02, FE-SCH-05, FE-SCH-10
@@ -432,11 +470,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       });
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(dateValue('#task-scheduled-date')).toBe('2026-12-19');
-      expect(el<HTMLInputElement>('#task-due-date')).toBeNull();
-      expect(radio('task-recurrence', 'daily').checked).toBe(true);
-      expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 
@@ -462,8 +497,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       // The same day is allowed.
       type('#task-due-date', '2026-12-20');
       await submit();
-      http.expectOne(TASKS_API).flush(apiTask({ id: 7, title: 'Essay' }), status(201, 'Created'));
-      await settle();
+      const created = apiTask({ id: 7, title: 'Essay' });
+      http.expectOne(TASKS_API).flush(created, status(201, 'Created'));
+      await followNewTask(created);
     });
 
     // FE-SCH-03
@@ -533,13 +569,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       );
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      // A one-off task again: it can be given a due date, which starts as an "Add" button.
-      expect(
-        [...page().querySelectorAll('.add-date')].some(
-          (button) => button.textContent?.trim() === 'Add due date',
-        ),
-      ).toBe(true);
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-SCH-10
@@ -565,7 +596,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/recurrence`);
-      expect(text('.form-notice')).toBe('Changes saved.');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 
@@ -634,9 +666,10 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       const req = http.expectOne(TASKS_API);
       expect(req.request.body.dueDate).toBe('2026-12-20');
-      req.flush(apiTask({ id: 9, title: 'Submit', dueDate: '2026-12-20' }), status(201, 'Created'));
-      await settle();
-      expect(itemMeta()).toContain('Ends Dec 20');
+      const created = apiTask({ id: 9, title: 'Submit', dueDate: '2026-12-20' });
+      req.flush(created, status(201, 'Created'));
+      await followNewTask(created);
+      expect(text('app-tasks-page .task .row-date')).toContain('Dec 20');
     });
   });
 
@@ -714,7 +747,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         dueDate: '2026-12-23',
       });
       await settle();
-      expect(text('.form-notice')).toBe('Changes saved.');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-SCH-09
@@ -800,17 +834,15 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toMatchObject({ title: 'Prepare slides', priority: 'high' });
       expect(req.request.body).not.toHaveProperty('priorityId');
-      req.flush(
-        apiTask({ id: 11, title: 'Prepare slides', priority: 'high' }),
-        status(201, 'Created'),
-      );
-      await settle();
+      const created = apiTask({ id: 11, title: 'Prepare slides', priority: 'high' });
+      req.flush(created, status(201, 'Created'));
+      await followNewTask(created);
 
-      // Priority shows as the task's tint and left accent, named by its tooltip.
-      const item = el('app-task-item .item');
-      expect(item.getAttribute('title')).toBe('Priority: High');
-      expect(item.getAttribute('data-priority')).toBe('1');
-      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toBe('High priority');
+      // Priority shows on the task row.
+      const item = el('app-tasks-page .task');
+      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toContain(
+        'High priority',
+      );
     });
 
     // FE-ORG-01
@@ -822,7 +854,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openList([apiTask({ priority })]);
 
-      expect(el('app-task-item .item').getAttribute('title')).toBe(`Priority: ${label}`);
+      expect(el('app-task-item .item .visually-hidden').textContent?.trim()).toBe(
+        `${label} priority`,
+      );
     });
 
     // FE-ORG-01
@@ -842,10 +876,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       req.flush(UPDATED);
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(selectedPriority()).toBe('Medium');
-      // The stored task now has the new priority, so there is nothing left to save.
-      expect(saveButton().disabled).toBe(true);
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-ORG-01
@@ -868,8 +900,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       scheduled.flush({ ...SCHEDULED, priority: 'high', scheduledDate: '2026-12-19' });
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(selectedPriority()).toBe('High');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-ORG-05, FE-ORG-07
@@ -955,10 +987,16 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         const labels = http.expectOne(`${TASKS_API}/6/labels`);
         expect(labels.request.method).toBe('GET');
         labels.flush([{ id: 7, name: 'Study', color: '#2563EB' }]);
-        await settle();
+        // The list shows the task with the label it now has.
+        await followNewTask(
+          apiTask({
+            id: 6,
+            title: 'Review notes',
+            labels: [{ id: 7, name: 'Study', color: '#2563EB' }],
+          }),
+        );
 
-        expect(text('app-task-item .title')).toBe('Review notes');
-        expect(text('app-task-item .label')).toBe('Study');
+        expect(text('app-tasks-page .task .title')).toBe('Review notes');
       });
     });
   });

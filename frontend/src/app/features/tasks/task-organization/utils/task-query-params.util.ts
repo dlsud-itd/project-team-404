@@ -30,11 +30,12 @@ export const TASK_SORT_OPTIONS: readonly SortOption[] = [
   { value: 'updatedAt', label: 'Updated' },
 ];
 
-/** The All Tasks sort menu's choices; default sorts by priority, so Priority isn't repeated. */
+/** The All Tasks sort menu's choices. Manual order is available for a single project. */
 export const ALL_TASKS_SORT_OPTIONS: readonly SortOption[] = [
-  { value: '', label: 'Default (Priority)' },
+  { value: '', label: 'Manual' },
   { value: 'dueDate', label: 'Due Date' },
   { value: 'scheduledDate', label: 'Start date' },
+  { value: 'priority', label: 'Priority' },
   { value: 'title', label: 'Title' },
   { value: 'createdAt', label: 'Created' },
   { value: 'updatedAt', label: 'Updated' },
@@ -72,6 +73,7 @@ const STATUSES: readonly TaskStatusFilter[] = ['all', 'active', 'completed'];
 const MAX_PRIORITIES = 20;
 const MAX_LABELS = 50;
 const MAX_STATUSES = 50;
+const MAX_PROJECTS = 100;
 const MAX_PRIORITY_NAME = 50;
 
 /**
@@ -103,9 +105,18 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
   const recurring = params.get('recurring');
   const orderBy = oneOf(params.get('orderBy'), TASK_SORT_FIELDS);
   const projectId = positiveId(params.get('project'));
+  // One project is its page (?project=); several are a filter (?projects=1,2).
+  const projectIds = projectId
+    ? []
+    : unique(
+        split(params.get('projects'))
+          .map(Number)
+          .filter((id) => Number.isSafeInteger(id) && id > 0),
+      ).slice(0, MAX_PROJECTS);
 
   return {
-    projectId,
+    projectId: projectId ?? (projectIds.length === 1 ? projectIds[0] : null),
+    projectIds: projectIds.length > 1 ? projectIds : [],
     priorities,
     labelIds,
     labelMatch: params.get('labelMatch') === 'all' ? 'all' : 'any',
@@ -131,6 +142,7 @@ export function taskQueryToParams(query: TaskQuery): Params {
   const hasStartDate = custom || DATE_RANGE_PRESETS.includes(query.due as DuePreset);
   return {
     project: query.projectId,
+    projects: query.projectIds.length > 1 ? query.projectIds.join(',') : null,
     priorities: query.priorities.length ? query.priorities.join(',') : null,
     labelIds: query.labelIds.length ? query.labelIds.join(',') : null,
     statusIds: query.statusIds.length ? query.statusIds.join(',') : null,
@@ -165,10 +177,10 @@ export function updateTaskQuery(query: TaskQuery, changes: Partial<TaskQuery>): 
   return next;
 }
 
-/** How many filter groups are narrowing the list. Sorting is not a filter. */
+/** How many filter groups are narrowing the list. Sorting and single-project scope are not filters. */
 export function activeFilterCount(query: TaskQuery): number {
   return [
-    query.projectId !== null,
+    query.projectIds.length > 0,
     query.priorities.length > 0,
     query.labelIds.length > 0,
     query.statusIds.length > 0 || query.status !== 'all',
@@ -195,6 +207,7 @@ export function toTaskListFilter(
   today: string,
 ): Omit<TaskListFilter, 'projectId' | 'page'> {
   const filter: Omit<TaskListFilter, 'projectId' | 'page'> = {};
+  if (query.projectIds.length) filter.projectIds = query.projectIds;
   if (query.priorities.length) filter.priorities = query.priorities;
   if (query.labelIds.length) {
     filter.labelIds = query.labelIds;

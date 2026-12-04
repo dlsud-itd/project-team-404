@@ -1,5 +1,13 @@
 <div
   class="bar"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  (mouseenter)="showCard()"
+  (mouseleave)="hideCard()"
+  (mousedown)="hideCard()"
+  (focusin)="focusCard($event)"
+  (focusout)="hideCard()"
+  (keydown.escape)="hideCard()"
   [class.done]="bar().isDone"
   [class.overdue]="bar().isOverdue"
   [class.cut-start]="geometry()?.clippedStart"
@@ -21,6 +29,7 @@
     class="check"
     role="checkbox"
     [style.--priority-accent]="priorityAccent()"
+    [title]="'Priority: ' + priorityName()"
     [attr.aria-checked]="bar().isDone"
     [attr.aria-label]="checkLabel()"
     [attr.aria-busy]="busy() || null"
@@ -29,13 +38,7 @@
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.25 2.25 2.25 4.75-5" /></svg>
   </button>
-  <button
-    type="button"
-    class="title"
-    data-task-press
-    [attr.aria-label]="label()"
-    [title]="tooltip()"
-  >
+  <button type="button" class="title" data-task-press [attr.aria-label]="label()">
     {{ bar().title }}
   </button>
   <button
@@ -44,7 +47,6 @@
     class="task-more"
     aria-haspopup="menu"
     [attr.aria-label]="'Actions for ' + bar().title"
-    title="Actions"
     (click)="$event.stopPropagation(); openMenu(more)"
   >
     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -57,3 +59,70 @@
     <span class="cut" aria-hidden="true">›</span>
   }
 </div>
+
+<!--
+  The task's details, shown while the pointer rests on the bar. Screen readers already hear them
+  in the title's label, so the card is for sighted users only.
+-->
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="cardOpen()"
+  [cdkConnectedOverlayPositions]="cardPositions"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayFlexibleDimensions]="false"
+  (detach)="hideCard()"
+>
+  <div
+    class="card"
+    aria-hidden="true"
+    [class.done]="bar().isDone"
+    [style.--project-color]="bar().projectColor"
+  >
+    <div class="card-project">
+      <span class="card-swatch"></span>
+      <span class="card-project-name">{{ bar().projectName ?? 'Inbox' }}</span>
+    </div>
+
+    <p class="card-title">{{ bar().title }}</p>
+
+    <div class="card-dates">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="2" />
+        <path d="M2.25 6.5h11.5M5.5 1.75v3M10.5 1.75v3" />
+      </svg>
+      <span>{{ dates() }}</span>
+      <span class="card-length">{{ length() }}</span>
+    </div>
+
+    <div class="card-chips">
+      @if (state(); as state) {
+        <span
+          class="chip"
+          [class.overdue]="state === 'Overdue'"
+          [class.completed]="state === 'Completed'"
+        >
+          {{ state }}
+        </span>
+      }
+      @if (status(); as status) {
+        <span class="chip" [style.--chip-color]="statusColor()">
+          <span class="chip-dot"></span>{{ status.name }}
+        </span>
+      }
+      <span class="chip" [style.--chip-color]="priorityAccent()">
+        <span class="chip-dot"></span>{{ priorityName() }} priority
+      </span>
+      @if (repeats(); as repeats) {
+        <span class="chip">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 7a5 5 0 0 1 8.6-3.4L13 5M13 2v3h-3M13 9a5 5 0 0 1-8.6 3.4L3 11M3 14v-3h3" />
+          </svg>
+          {{ repeats }}
+        </span>
+      }
+    </div>
+
+    <p class="card-hint">Click to open · Right-click for actions</p>
+  </div>
+</ng-template>

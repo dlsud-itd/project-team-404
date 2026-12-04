@@ -73,6 +73,21 @@ describe('getNextOccurrence monthly', () => {
     );
   });
 
+  it('clamps a chosen 31st to short months without changing the rule', () => {
+    expect(day(getNextOccurrence('2026-01-31', 'monthly', 'UTC', [31]))).toBe(
+      '2026-02-28'
+    );
+    expect(day(getNextOccurrence('2026-02-28', 'monthly', 'UTC', [31]))).toBe(
+      '2026-03-31'
+    );
+    expect(day(getNextOccurrence('2028-01-31', 'monthly', 'UTC', [31]))).toBe(
+      '2028-02-29'
+    );
+    expect(day(getNextOccurrence('2028-02-29', 'monthly', 'UTC', [31]))).toBe(
+      '2028-03-31'
+    );
+  });
+
   it('keeps date-only recurrence dates stable across time zones', () => {
     expect(
       day(getNextOccurrence('2026-11-02', 'weekly', 'America/Los_Angeles', [1]))

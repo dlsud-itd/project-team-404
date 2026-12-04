@@ -8,6 +8,7 @@ import {
 import { ComponentPortal } from '@angular/cdk/portal';
 import { DOCUMENT } from '@angular/common';
 import { Injectable, Injector, inject } from '@angular/core';
+import { ModalUrlService } from '../../../shared/services/modal-url.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ArchiveUndoService } from '../../archive/services/archive-undo.service';
 import { SessionService } from '../../auth/session/session.service';
@@ -52,11 +53,13 @@ export class TaskActionsService {
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
+  private readonly modalUrl = inject(ModalUrlService);
   private readonly priorities = inject(PrioritiesStore);
   private readonly labels = inject(LabelService);
 
   private menuRef: OverlayRef | null = null;
   private dialogRef: OverlayRef | null = null;
+  private editingTaskId: number | null = null;
   /** What had focus when the menu opened, so closing it can hand focus back. */
   private returnFocus: HTMLElement | null = null;
 
@@ -140,38 +143,63 @@ export class TaskActionsService {
 
   /** Opens the task's edit form as a popup. */
   edit(target: TaskActionTarget, hooks: TaskActionHooks = {}): void {
+    if (this.dialogRef && this.editingTaskId === target.taskId) return;
     this.closeMenu(false);
     this.dialogRef?.dispose();
     const ref = createOverlayRef(this.injector, {
       scrollStrategy: createBlockScrollStrategy(this.injector),
     });
     this.dialogRef = ref;
+    this.editingTaskId = target.taskId;
+    this.modalUrl.open({ modal: 'edit-task', id: target.taskId });
     const dialog = ref.attach(new ComponentPortal(NewTaskDialog, null, this.injector));
     dialog.setInput('taskId', target.taskId);
     const close = () => {
-      if (this.dialogRef === ref) this.dialogRef = null;
+      if (this.dialogRef === ref) {
+        this.dialogRef = null;
+        this.editingTaskId = null;
+      }
       ref.dispose();
+      this.modalUrl.close('edit-task');
     };
     // The dialog says "closed" just before "updated", so wait a tick before tearing it down.
     dialog.instance.closed.subscribe(() => queueMicrotask(close));
     dialog.instance.updated.subscribe(() => hooks.changed?.());
   }
 
+  /** Closes the open edit-task popup (e.g. when the browser Back button pops its URL state). */
+  closeEdit(): void {
+    const ref = this.dialogRef;
+    this.dialogRef = null;
+    this.editingTaskId = null;
+    ref?.dispose();
+  }
+
   /** Moves the task to a status, marking it done or not done to match the status's category. */
   setStatus(target: TaskActionTarget, statusId: number, hooks: TaskActionHooks = {}): void {
-    if (statusId === target.statusId) return;
+    const status = this.statuses.byId(statusId);
+    if (
+      statusId === target.statusId &&
+      (!status || (status.category === 'complete') === target.isDone)
+    ) {
+      return;
+    }
     if (hooks.overrideStatus) {
       hooks.overrideStatus(statusId);
       return;
     }
-    const status = this.statuses.byId(statusId);
     this.tasks.update(target.taskId, { statusId }).subscribe({
       next: (response) => {
         this.tasksStore.patch(target.taskId, {
           completedAt: response.isDone ? (response.doneAt ?? new Date().toISOString()) : null,
         });
         if (response.isDone !== target.isDone) {
-          this.tasks.announceCompletion({ taskId: target.taskId, completedAt: response.doneAt });
+          this.tasks.announceCompletion({
+            taskId: target.taskId,
+            completedAt: response.doneAt,
+            ...(response.statusId === undefined ? {} : { statusId: response.statusId }),
+            ...(response.status === undefined ? {} : { status: response.status }),
+          });
         } else if (status) {
           this.toast.neutral(`“${target.title}” moved to ${status.name}`);
         }
@@ -230,6 +258,23 @@ export class TaskActionsService {
     return this.labels
       .syncTaskLabels(target.taskId, [...currentLabelIds], [...labelIds])
       .pipe(tap((labels) => this.tasksStore.patch(target.taskId, { labels })));
+  }
+
+  /** Announces when a label is applied to or removed from a task. */
+  labelsUpdated(target: TaskActionTarget, added: boolean, labelName?: string): void {
+    if (added) {
+      this.toast.neutral(
+        labelName
+          ? `Label “${labelName}” applied to “${target.title}”`
+          : `Label applied to “${target.title}”`,
+      );
+    } else {
+      this.toast.neutral(
+        labelName
+          ? `Label “${labelName}” removed from “${target.title}”`
+          : `Label removed from “${target.title}”`,
+      );
+    }
   }
 
   /** Shows why a label change failed. */

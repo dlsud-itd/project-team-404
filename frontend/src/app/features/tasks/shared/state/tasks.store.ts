@@ -28,6 +28,14 @@ export class TasksStore {
     scheduledDate?: string;
   } | null>(null);
 
+  /**
+   * A task to open in its edit popup, by id: set by places that can't open the popup themselves
+   * (a just-created task, a search result). The top bar opens it and clears this.
+   */
+  readonly openRequest = signal<number | null>(null);
+  /** Counts saves made in such a popup, so pages with their own task lists can reload. */
+  readonly edits = signal(0);
+
   /** Active tasks of the current project. Tasks moved to another project drop out. */
   readonly tasks = computed(() =>
     this.list()

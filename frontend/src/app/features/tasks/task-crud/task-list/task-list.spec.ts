@@ -223,6 +223,10 @@ describe('TaskList', () => {
             component: AppShell,
             children: [{ path: '', component: TaskList }],
           },
+          {
+            path: 'home',
+            component: AppShell,
+          },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -438,8 +442,7 @@ describe('TaskList', () => {
       expect(titles()).toEqual(['Write chapter 1', 'Outline']);
     });
 
-    it('moves to the other project when the task was added there', async () => {
-      const GYM = { ...CAPSTONE, projectId: 11, name: 'Gym' };
+    it('navigates to the project it was added to without opening the edit popup', async () => {
       await open();
       loadWith([CHAPTER]);
       await openPopup();
@@ -447,14 +450,9 @@ describe('TaskList', () => {
       add('Outline');
       http.expectOne(TASKS_URL).flush(asApiTask({ ...OUTLINE, projectId: 11 }));
       await harness.fixture.whenStable();
-      http.expectOne(`${PROJECTS_URL}/11`).flush(asApi(GYM));
-      http
-        .expectOne(`${TASKS_URL}?projectId=11&status=active&pageSize=100&${POSITION_ORDER}`)
-        .flush([asApiTask({ ...OUTLINE, projectId: 11 })]);
-      harness.detectChanges();
 
-      expect(text('h1')).toBe('Gym');
-      expect(titles()).toEqual(['Outline']);
+      expect(TestBed.inject(Router).url).toBe('/home?tab=tasks&project=11');
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 
@@ -605,7 +603,7 @@ describe('TaskList', () => {
       harness.detectChanges();
 
       expect(el('.page')!.classList).toContain('wide');
-      expect(text('app-board-column .open')).toBe('Write chapter 1');
+      expect(text('app-board-column .card-title')).toBe('Write chapter 1');
       expect(el('app-task-item')).toBeNull();
     });
   });

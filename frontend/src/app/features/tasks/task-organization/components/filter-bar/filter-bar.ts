@@ -7,10 +7,12 @@ import {
   type TemplateRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,10 +22,11 @@ import type {
   StatusCategory,
   StatusSetting,
 } from '../../../../settings/types/settings.types';
-import { STATUS_CATEGORIES } from '../../../../settings/types/settings.types';
+import { STATUS_CATEGORIES, statusCategoryColor } from '../../../../settings/types/settings.types';
 import { StatusesService } from '../../../../settings/services/statuses.service';
 import { OptionsDialog } from '../../../../../shared/components/options-dialog/options-dialog';
 import { OptionsDialogService } from '../../../../../shared/components/options-dialog/options-dialog.service';
+import { ModalUrlService } from '../../../../../shared/services/modal-url.service';
 import type { Project } from '../../../../projects/shared/types/project.types';
 import { DatePicker } from '../../../task-scheduling/components/date-picker/date-picker';
 import type { Label } from '../../services/label.service';
@@ -34,6 +37,7 @@ import { activeFilterCount, hasInvalidRange } from '../../utils/task-query-param
 type FilterFields = Pick<
   TaskQuery,
   | 'projectId'
+  | 'projectIds'
   | 'priorities'
   | 'labelIds'
   | 'labelMatch'
@@ -48,6 +52,7 @@ type FilterFields = Pick<
 function filterFields(query: TaskQuery): FilterFields {
   const {
     projectId,
+    projectIds,
     priorities,
     labelIds,
     labelMatch,
@@ -60,6 +65,7 @@ function filterFields(query: TaskQuery): FilterFields {
   } = query;
   return {
     projectId,
+    projectIds,
     priorities,
     labelIds,
     labelMatch,
@@ -115,6 +121,7 @@ export class TaskFilterBar {
   private readonly destroyRef = inject(DestroyRef);
   private readonly statusesApi = inject(StatusesService);
   private readonly dialogs = inject(OptionsDialogService);
+  private readonly modalUrl = inject(ModalUrlService);
   private readonly template = viewChild.required<TemplateRef<unknown>>('dialog');
   private readonly customStartDate = viewChild('customStartDate', { read: DatePicker });
   private readonly customEndDate = viewChild('customEndDate', { read: DatePicker });
@@ -147,16 +154,52 @@ export class TaskFilterBar {
     return `${count} ${count === 1 ? 'filter' : 'filters'} applied`;
   });
 
+  constructor() {
+    let urlWasOpen = false;
+    effect(() => {
+      const urlOpen = this.modalUrl.state()?.modal === 'filter';
+      untracked(() => {
+        if (urlOpen && !this.dialogRef) {
+          afterNextRender(
+            () => {
+              if (!this.dialogRef && this.modalUrl.parseCurrent()?.modal === 'filter') this.open();
+            },
+            { injector: this.injector },
+          );
+        } else if (!urlOpen && urlWasOpen && this.dialogRef) {
+          this.close();
+        }
+        urlWasOpen = urlOpen;
+      });
+    });
+  }
+
   protected open(): void {
+    if (this.dialogRef) return;
     const query = this.query();
     const hasCustomStart = !!query.dueFrom;
+    const canFilterProjects = this.projects().length > 0;
     this.draft.set({
       ...query,
+      // When the project picker is shown, edit one list of projects; save() turns a single pick
+      // into projectId. On a single project's page, keep its projectId scope untouched.
+      projectId: canFilterProjects ? null : query.projectId,
+      projectIds: canFilterProjects
+        ? query.projectId !== null
+          ? [query.projectId]
+          : query.projectIds
+        : [],
       ...(hasCustomStart && query.due !== 'custom' ? { due: 'custom', dueTo: null } : {}),
     });
     this.startDateCustom.set(hasCustomStart);
     this.endDateCustom.set(hasCustomStart || (query.due === 'custom' && !!query.dueTo));
-    this.dialogRef = this.dialogs.open(this.template(), 'Filter tasks');
+    const ref = this.dialogs.open(this.template(), 'Filter tasks');
+    this.dialogRef = ref;
+    this.modalUrl.open({ modal: 'filter' });
+    ref.closed.subscribe(() => {
+      if (this.dialogRef === ref) this.dialogRef = null;
+      this.modalUrl.close('filter');
+    });
     if (!this.statusesLoaded() && !this.statusesLoading()) this.loadStatuses();
   }
 
@@ -164,13 +207,26 @@ export class TaskFilterBar {
   protected save(): void {
     if (this.invalidRange()) return;
     const currentDraft = this.draft();
-    const draft =
-      currentDraft.due === 'custom' && !currentDraft.dueFrom && !currentDraft.dueTo
+    const canFilterProjects = this.projects().length > 0;
+    const picked = currentDraft.projectIds;
+    const draft = {
+      ...(currentDraft.due === 'custom' && !currentDraft.dueFrom && !currentDraft.dueTo
         ? { ...currentDraft, due: null }
-        : currentDraft;
+        : currentDraft),
+      // One project opens that project; several filter across them.
+      projectId: canFilterProjects
+        ? picked.length === 1
+          ? picked[0]
+          : null
+        : this.query().projectId,
+      projectIds: canFilterProjects && picked.length > 1 ? picked : [],
+    };
     if (JSON.stringify(filterFields(draft)) !== JSON.stringify(filterFields(this.query()))) {
-      if (activeFilterCount(draft) === 0) this.cleared.emit();
-      else this.changed.emit(filterFields(draft));
+      if (activeFilterCount(draft) === 0 && (!canFilterProjects || draft.projectId === null)) {
+        this.cleared.emit();
+      } else {
+        this.changed.emit(filterFields(draft));
+      }
     }
     this.close();
   }
@@ -182,10 +238,14 @@ export class TaskFilterBar {
 
   /** Clears every filter in the draft; Save applies it. */
   protected clearDraft(): void {
-    this.draft.update((draft) => ({ ...draft, ...filterFields(DEFAULT_TASK_QUERY) }));
+    const projectId = this.projects().length > 0 ? null : this.query().projectId;
+    this.draft.update((draft) => ({ ...draft, ...filterFields(DEFAULT_TASK_QUERY), projectId }));
     this.startDateCustom.set(false);
     this.endDateCustom.set(false);
   }
+
+  /** A status without its own color gets its category's. */
+  protected readonly categoryColor = statusCategoryColor;
 
   protected statusesFor(category: StatusCategory): StatusSetting[] {
     return this.statuses()
@@ -309,8 +369,23 @@ export class TaskFilterBar {
     );
   }
 
-  protected setProject(projectId: number | null): void {
-    this.edit({ projectId });
+  /** Picks or unpicks a project; null (All projects) clears the pick. */
+  protected toggleProject(projectId: number | null): void {
+    if (projectId === null) {
+      this.edit({ projectId: null, projectIds: [] });
+      return;
+    }
+    const current = this.draft().projectIds;
+    this.edit({
+      projectId: null,
+      projectIds: current.includes(projectId)
+        ? current.filter((id) => id !== projectId)
+        : [...current, projectId],
+    });
+  }
+
+  protected isProject(projectId: number): boolean {
+    return this.draft().projectIds.includes(projectId);
   }
 
   protected isStatusSelected(statusId: number): boolean {

@@ -11,16 +11,17 @@
     </div>
     @if (section() !== 'completed') {
       @if (scopedProject(); as project) {
-        <a
+        <button
+          type="button"
           class="edit-project"
-          [routerLink]="['/projects', project.projectId, 'edit']"
           [attr.aria-label]="'Edit project ' + project.name"
+          (click)="projectsStore.editing.set(project.projectId)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M10.5 2.5 13.5 5.5 6 13H3v-3l7.5-7.5Z" />
           </svg>
           Edit project
-        </a>
+        </button>
       }
       <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
         + New task
@@ -43,7 +44,9 @@
       [query]="query.query()"
       [levels]="priorities.levels()"
       [labels]="labels()"
-      [projects]="section() === 'tasks' ? projectsStore.active() : []"
+      [projects]="
+        section() === 'tasks' && query.query().projectId === null ? projectsStore.active() : []
+      "
       (changed)="query.set($event)"
       (cleared)="query.clear()"
     />
@@ -117,7 +120,6 @@
             class="task completed-task"
             [class.historical]="!isCompletedToday(task)"
             [class.done]="task.completedAt !== null"
-            [attr.title]="!isCompletedToday(task) ? 'Earlier completion — read only' : null"
           >
             <span class="name">
               <label class="check">
@@ -127,20 +129,19 @@
                   class="task-checkbox"
                   checked
                   [disabled]="!canToggleCompleted(task)"
+                  [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                   [attr.aria-label]="'Mark ' + task.title + ' incomplete'"
                   (change)="toggleCompleted(task, completion)"
                 />
                 <span class="title strike-sweep">{{ task.title }}</span>
               </label>
             </span>
-            <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
-            <span class="project" title="">
-              <app-project-icon
-                [icon]="projectIcon(task.projectId)"
-                [color]="projectColor(task.projectId)"
-              />
-              <span class="project-label">{{ projectName(task.projectId) }}</span>
-            </span>
+            <app-project-icon
+              class="project"
+              [icon]="projectIcon(task.projectId)"
+              [color]="projectColor(task.projectId)"
+              [tooltip]="projectName(task.projectId)"
+            />
             <span class="due" [class.overdue]="isOverdue(task)">
               @if (dueOf(task); as date) {
                 <app-task-date-label [date]="date" [today]="today()" />
@@ -187,6 +188,7 @@
     @if (tasks().length > 0) {
       <div class="list-header" [class.no-project]="oneProject()" aria-hidden="true">
         <span class="col-title">Task Title</span>
+        <span class="col-status">Status</span>
         <!-- Every Inbox task is in the Inbox, so the quick list leaves the column out. -->
         @if (!oneProject()) {
           <span class="col-project">Project</span>
@@ -194,21 +196,52 @@
         <span class="col-actions"></span>
       </div>
     }
-    <ul class="list" [class.no-project]="oneProject()" [attr.aria-busy]="refreshing()">
+    <ul
+      class="list"
+      [class.no-project]="oneProject()"
+      [attr.aria-busy]="refreshing()"
+      cdkDropList
+      cdkDropListLockAxis="y"
+      [cdkDropListDisabled]="!canReorder() || reordering()"
+      [cdkDropListData]="visibleTasks()"
+      (cdkDropListDropped)="moveTask($event)"
+    >
       @for (task of visibleTasks(); track task.taskId) {
         <li
           class="task"
+          cdkDrag
+          [cdkDragData]="task"
+          [cdkDragDisabled]="!canReorderTask(task) || reordering()"
           appTaskPress
           (taskMenu)="openTaskMenu(task, $event)"
           (taskHold)="startTask(task)"
           [class.done]="task.completedAt !== null"
+          [class.overdue-row]="isOverdue(task)"
+          [style.--row-accent]="priorities.checkboxColorOf(task.priorityId)"
           [animate.enter]="rowEnter()"
           [animate.leave]="rowLeave()"
         >
           <!-- The badge sits beside the label, not in it, so clicking it never ticks the task. -->
           <span class="name">
+            @if (canReorderTask(task)) {
+              <button
+                type="button"
+                class="drag-handle"
+                cdkDragHandle
+                [attr.aria-label]="'Reorder ' + task.title"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="9" cy="6" r="1.5" />
+                  <circle cx="15" cy="6" r="1.5" />
+                  <circle cx="9" cy="12" r="1.5" />
+                  <circle cx="15" cy="12" r="1.5" />
+                  <circle cx="9" cy="18" r="1.5" />
+                  <circle cx="15" cy="18" r="1.5" />
+                </svg>
+              </button>
+            }
             <span class="task-main">
-              <label class="check" [attr.title]="notDueLabel(task)">
+              <label class="check">
                 <input
                   type="checkbox"
                   class="task-checkbox"
@@ -216,6 +249,7 @@
                   [checked]="task.completedAt !== null"
                   #completion
                   [disabled]="!canToggleCompleted(task)"
+                  [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                   [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.taskId : null"
                   [attr.aria-label]="
                     task.completedAt !== null
@@ -226,12 +260,15 @@
                 />
                 <span class="title strike-sweep">{{ task.title }}</span>
                 <span class="visually-hidden">, {{ tone(task.priorityId).name }} priority</span>
+                @if (isOverdue(task)) {
+                  <span class="visually-hidden">, overdue</span>
+                }
                 @if (notDueLabel(task); as label) {
                   <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
                 }
               </label>
-              <!-- The date sits under the title: the due date, or the start date when there is none. -->
-              @if (dueOf(task) ?? task.scheduledDate; as date) {
+              <!-- Only show the due date under the title; leave blank when there is none. -->
+              @if (dueOf(task); as date) {
                 <app-task-date-label
                   class="row-date"
                   [icon]="true"
@@ -242,15 +279,25 @@
               }
             </span>
           </span>
-          <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
+          <!-- The status as a pill; clicking it opens a menu to change it, like a Notion select. -->
+          <span class="status-cell">
+            <app-status-select
+              [statusId]="task.statusId ?? task.status?.id ?? null"
+              [statusName]="task.status?.name ?? null"
+              [statusColor]="task.status?.color ?? null"
+              [statusCategory]="task.status?.category ?? null"
+              [taskTitle]="task.title"
+              [disabled]="isBusy(task)"
+              (changed)="changeStatus(task, $event)"
+            />
+          </span>
           @if (!oneProject()) {
-            <span class="project" title="">
-              <app-project-icon
-                [icon]="projectIcon(task.projectId)"
-                [color]="projectColor(task.projectId)"
-              />
-              <span class="project-label">{{ projectName(task.projectId) }}</span>
-            </span>
+            <app-project-icon
+              class="project"
+              [icon]="projectIcon(task.projectId)"
+              [color]="projectColor(task.projectId)"
+              [tooltip]="projectName(task.projectId)"
+            />
           }
           <div class="row-actions">
             <button
@@ -259,7 +306,6 @@
               class="task-more"
               aria-haspopup="menu"
               [attr.aria-label]="'Actions for ' + task.title"
-              title="Actions"
               [disabled]="isBusy(task)"
               (click)="openTaskMenu(task, more)"
             >
@@ -343,14 +389,15 @@
                 [attr.aria-busy]="completedLoading()"
               >
                 @for (task of visibleCompleted(); track task.taskId) {
-                  <li class="task done" [animate.enter]="rowEnter()" [animate.leave]="rowLeave()">
+                  <li
+                    class="task done"
+                    appTaskPress
+                    (taskMenu)="openCompletedMenu(task, $event)"
+                    [animate.enter]="rowEnter()"
+                    [animate.leave]="rowLeave()"
+                  >
                     <span class="name">
-                      <label
-                        class="check"
-                        [attr.title]="
-                          canToggleCompleted(task) ? null : 'Only today’s completions can be undone'
-                        "
-                      >
+                      <label class="check">
                         <input
                           #reopen
                           type="checkbox"
@@ -358,6 +405,7 @@
                           checked
                           [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
                           [disabled]="!canToggleCompleted(task)"
+                          [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                           [attr.aria-label]="'Mark ' + task.title + ' incomplete'"
                           (change)="toggleCompleted(task, reopen)"
                         />
@@ -365,13 +413,12 @@
                       </label>
                     </span>
                     @if (!oneProject()) {
-                      <span class="project" title="">
-                        <app-project-icon
-                          [icon]="projectIcon(task.projectId)"
-                          [color]="projectColor(task.projectId)"
-                        />
-                        <span class="project-label">{{ projectName(task.projectId) }}</span>
-                      </span>
+                      <app-project-icon
+                        class="project"
+                        [icon]="projectIcon(task.projectId)"
+                        [color]="projectColor(task.projectId)"
+                        [tooltip]="projectName(task.projectId)"
+                      />
                     }
                     <span class="due completed-on">
                       @if (completionDate(task); as date) {
@@ -383,7 +430,6 @@
                         type="button"
                         class="task-more archive-one"
                         [attr.aria-label]="'Archive ' + task.title"
-                        title="Archive"
                         [disabled]="isBusy(task) || archivingAll()"
                         (click)="archiveCompleted(task)"
                       >

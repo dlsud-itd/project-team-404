@@ -199,18 +199,41 @@ describe('TimelineView', () => {
   it('shows the whole month when zoomed out, keeping today in view', () => {
     render();
     answer([DRAFT]);
+    // The Week view has no days of other weeks, and names its one month.
+    expect(host.querySelectorAll('.day.outside')).toHaveLength(0);
+    expect(all('.month-name')).toEqual(['November 2026']);
 
     button('Month').click();
     fixture.detectChanges();
 
-    expect(answer([DRAFT, ESSAY])).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    // November, with a greyed week of October before it and of December after it.
+    expect(answer([DRAFT, ESSAY])).toEqual({ from: '2026-10-25', to: '2026-12-07' });
     expect(text('.range')).toBe('November 2026');
-    expect(host.querySelectorAll('.day')).toHaveLength(30);
+    expect(host.querySelectorAll('.day')).toHaveLength(30 + 14);
+    expect(days('.day.outside')).toEqual([
+      'S 25',
+      'M 26',
+      'T 27',
+      'W 28',
+      'T 29',
+      'F 30',
+      'S 31',
+      'T 1',
+      'W 2',
+      'T 3',
+      'F 4',
+      'S 5',
+      'S 6',
+      'M 7',
+    ]);
     expect(days('.day.today')).toEqual(['W 25']);
+    expect(all('.month-name')).toEqual(['October 2026', 'November 2026', 'December 2026']);
+    expect(host.querySelectorAll('.month-segment.outside')).toHaveLength(2);
+    expect(host.querySelectorAll('.backdrop .outside-band')).toHaveLength(2);
 
     button('Next month').click();
     fixture.detectChanges();
-    expect(answer([])).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(answer([])).toEqual({ from: '2026-11-24', to: '2027-01-07' });
   });
 
   it('asks for completed tasks when Show completed is on', () => {
@@ -489,6 +512,301 @@ describe('TimelineView', () => {
     });
   });
 
+  describe('scrolling to either end of the month', () => {
+    const scroller = () => el<HTMLElement>('.scroller')!;
+    const arrow = () => el<HTMLButtonElement>('.edge-arrow');
+    /** The arrow's chevron and month, in the order shown. */
+    const arrowParts = () =>
+      [...(arrow()?.querySelectorAll('span') ?? [])].map((part) => part.textContent?.trim());
+    const waiting = () => http.match((r) => r.url === URL).filter((r) => !r.cancelled);
+    type EdgeTouch = {
+      onEdgeTouchStart(event: unknown): void;
+      onEdgeTouchMove(event: unknown, scroller: HTMLElement | null): void;
+    };
+    const view = () => fixture.componentInstance as unknown as EdgeTouch;
+    /** Moves the clock past the pause that follows each step. */
+    const later = (ms = 1000) => vi.setSystemTime(Date.now() + ms);
+
+    /** Opens November in the Month view. */
+    function monthView(): void {
+      render();
+      answer([DRAFT, ESSAY]);
+      button('Month').click();
+      fixture.detectChanges();
+      answer([DRAFT, ESSAY]);
+    }
+
+    /**
+     * Scrolls sideways past the far right (positive) or far left (negative) of `target`. The test
+     * DOM lays nothing out, so an unsized box is at both ends at once.
+     */
+    function wheel(
+      deltaX: number,
+      target: HTMLElement = scroller(),
+      init: WheelEventInit = {},
+    ): void {
+      target.dispatchEvent(new WheelEvent('wheel', { deltaX, bubbles: true, ...init }));
+      fixture.detectChanges();
+    }
+
+    /** Scrolls to an end once, waits, then again: the deliberate two steps. */
+    function wheelTwice(deltaX: number, target?: HTMLElement): void {
+      wheel(deltaX, target);
+      later();
+      wheel(deltaX, target ?? scroller());
+    }
+
+    /** Gives the chart's box a size, as a browser would: 300px wide holding an 1100px chart. */
+    function sized(): HTMLElement {
+      const box = scroller();
+      Object.defineProperty(box, 'clientWidth', { configurable: true, value: 300 });
+      Object.defineProperty(box, 'scrollWidth', { configurable: true, value: 1100 });
+      return box;
+    }
+
+    /** Drags the sized chart's scrollbar to a position: a number, or 'start' / 'end'. */
+    function scrollTo(to: number | 'start' | 'end'): void {
+      const box = scroller();
+      box.scrollLeft = to === 'end' ? box.scrollWidth - box.clientWidth : to === 'start' ? 0 : to;
+      box.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+    }
+
+    it('offers the next month at the last day, and moves there when scrolled again', () => {
+      monthView();
+
+      wheel(150);
+      expect(arrowParts()).toEqual(['→']);
+      expect(arrow()?.getAttribute('aria-label')).toBe('Go to December 2026');
+      expect(arrow()?.hasAttribute('title')).toBe(false);
+      expect(arrow()?.classList).toContain('next');
+      expect(text('.visually-hidden[aria-live]')).toBe(
+        'Scroll again or press the arrow to go to December 2026.',
+      );
+      expect(waiting()).toHaveLength(0);
+      expect(text('.range')).toBe('November 2026');
+
+      later();
+      wheel(150);
+      expect(arrow()).toBeNull();
+      expect(answer([ESSAY])).toEqual({ from: '2026-11-24', to: '2027-01-07' });
+      expect(text('.range')).toBe('December 2026');
+      expect(text('.visually-hidden[aria-live]')).toBe('Showing December 2026.');
+      expect(host.querySelectorAll('.day')).toHaveLength(31 + 14);
+    });
+
+    it('offers the previous month at the first day', () => {
+      monthView();
+      wheel(-150);
+      expect(arrowParts()).toEqual(['←']);
+      expect(arrow()?.classList).toContain('prev');
+
+      later();
+      wheel(-150);
+      expect(answer([])).toEqual({ from: '2026-09-24', to: '2026-11-07' });
+    });
+
+    it('does not count the rest of the same flick as scrolling again', () => {
+      monthView();
+      wheel(150);
+      wheel(150);
+      wheel(150);
+      expect(waiting()).toHaveLength(0);
+      expect(arrow()).not.toBeNull();
+    });
+
+    it('moves at once when the arrow is pressed', () => {
+      monthView();
+      wheel(150);
+      arrow()!.click();
+      fixture.detectChanges();
+      expect(answer([])).toEqual({ from: '2026-11-24', to: '2027-01-07' });
+      expect(arrow()).toBeNull();
+    });
+
+    it('offers the month after the scrollbar reaches the end, and drops the offer when scrolled back', () => {
+      monthView();
+      sized();
+      scrollTo('end');
+      expect(arrow()?.classList).toContain('next');
+      expect(waiting()).toHaveLength(0);
+
+      // Scrolling back into the month withdraws it; arriving again only offers it again.
+      later();
+      scrollTo(300);
+      expect(arrow()).toBeNull();
+      scrollTo('end');
+      expect(arrow()?.classList).toContain('next');
+      expect(waiting()).toHaveLength(0);
+
+      // Already at the end, the scrollbar can go no further; a wheel push is the second scroll.
+      later();
+      wheel(100);
+      expect(answer([])).toEqual({ from: '2026-11-24', to: '2027-01-07' });
+    });
+
+    it('moves when the scrollbar reaches the end a second time while the arrow shows', () => {
+      monthView();
+      sized();
+      scrollTo('end');
+      later();
+      // A little back, still at the end within a pixel, then to the end again.
+      scrollTo(799.5);
+      scrollTo('end');
+      expect(answer([])).toEqual({ from: '2026-11-24', to: '2027-01-07' });
+    });
+
+    it('does nothing while scrolling within the month', () => {
+      monthView();
+      sized();
+      scrollTo(200);
+      scrollTo(100);
+      expect(arrow()).toBeNull();
+      expect(waiting()).toHaveLength(0);
+    });
+
+    describe('arrows to tasks out of view', () => {
+      // November in the Month view runs Oct 25 – Dec 7: 44 days over 1100px, 25px a day.
+      const KICKOFF = timelineBar(9, 'Kickoff', '2026-11-02', '2026-11-03'); // 200–250px
+      // DRAFT, Nov 24–26: 750–825px.
+      const jumps = () =>
+        [...host.querySelectorAll<HTMLButtonElement>('.jump')].map((b) => [
+          b.classList.contains('left') ? 'left' : 'right',
+          b.getAttribute('aria-label'),
+        ]);
+
+      function openWith(bars: ApiTimelineBar[]): void {
+        render();
+        answer([]);
+        button('Month').click();
+        fixture.detectChanges();
+        answer(bars);
+        sized();
+      }
+
+      it('points to tasks off either side of the view, and to none in it', () => {
+        openWith([KICKOFF, DRAFT]);
+        scrollTo(0); // 0–300px: Kickoff in view, Draft to the right.
+        expect(jumps()).toEqual([['right', 'Scroll to Draft recap']]);
+
+        scrollTo(600); // 600–900px: Kickoff to the left, Draft in view.
+        expect(jumps()).toEqual([['left', 'Scroll to Kickoff']]);
+      });
+
+      it('scrolls to the task, without starting a new one', () => {
+        openWith([KICKOFF, DRAFT]);
+        scrollTo(600);
+        const box = scroller();
+        box.scrollTo = vi.fn() as unknown as typeof box.scrollTo;
+
+        el<HTMLButtonElement>('.jump.left')!.click();
+        expect(box.scrollTo).toHaveBeenCalledWith({ left: 200 - 32, behavior: 'smooth' });
+        expect(TestBed.inject(TasksStore).creating()).toBeNull();
+      });
+
+      it('shows none before the chart is laid out', () => {
+        render();
+        answer([]);
+        button('Month').click();
+        fixture.detectChanges();
+        answer([KICKOFF, DRAFT]);
+        expect(jumps()).toEqual([]);
+      });
+    });
+
+    it('turns a shifted mouse wheel sideways', () => {
+      monthView();
+      wheel(0, scroller(), { deltaY: -150, shiftKey: true });
+      later();
+      wheel(0, scroller(), { deltaY: -150, shiftKey: true });
+      expect(answer([])).toEqual({ from: '2026-09-24', to: '2026-11-07' });
+    });
+
+    it('ignores a short push and scrolling up and down', () => {
+      monthView();
+      wheel(20);
+      later(400);
+      wheel(20);
+      wheel(0, scroller(), { deltaY: 400 });
+      expect(arrow()).toBeNull();
+      expect(waiting()).toHaveLength(0);
+    });
+
+    it('swaps the offer when pushing toward the other end', () => {
+      monthView();
+      wheel(150);
+      later();
+      wheel(-150);
+      expect(arrow()?.classList).toContain('prev');
+      expect(waiting()).toHaveLength(0);
+    });
+
+    it('shows a placeholder while the next month loads', () => {
+      monthView();
+      wheelTwice(100);
+
+      expect(el('[role="status"]')?.getAttribute('aria-label')).toBe('Loading December 2026');
+      expect(host.querySelectorAll('.ghost-bar').length).toBeGreaterThan(0);
+      expect(el('.scroller')).toBeNull();
+      expect(titles()).toEqual([]);
+
+      answer([ESSAY]);
+      expect(el('.skeleton')).toBeNull();
+      expect(titles()).toEqual(['Essay']);
+    });
+
+    it('drops the placeholder and explains when the next month fails to load', () => {
+      monthView();
+      wheelTwice(100);
+      fail(500);
+
+      expect(el('.skeleton')).toBeNull();
+      expect(text('.load-error')).toContain("Couldn't load the timeline.");
+      expect(text('.range')).toBe('December 2026');
+    });
+
+    it('works on an empty month too', () => {
+      monthView();
+      wheelTwice(150);
+      answer([]);
+      later();
+      wheelTwice(150, el<HTMLElement>('.empty')!);
+      expect(answer([])).toEqual({ from: '2026-12-25', to: '2027-02-07' });
+    });
+
+    it('moves on two sideways swipes', () => {
+      monthView();
+      const swipeLeft = () => {
+        view().onEdgeTouchStart({ touches: [{ clientX: 300, clientY: 100 }] });
+        view().onEdgeTouchMove({ touches: [{ clientX: 150, clientY: 105 }] }, scroller());
+        fixture.detectChanges();
+      };
+      swipeLeft();
+      expect(arrow()?.classList).toContain('next');
+      later();
+      swipeLeft();
+      expect(answer([])).toEqual({ from: '2026-11-24', to: '2027-01-07' });
+    });
+
+    it('drops the offer when moving with the header', () => {
+      monthView();
+      wheel(150);
+      button('Next month').click();
+      fixture.detectChanges();
+      answer([]);
+      expect(arrow()).toBeNull();
+    });
+
+    it('never offers a month in the Week view', () => {
+      render();
+      answer([DRAFT, ESSAY]);
+      wheelTwice(400);
+      wheelTwice(-400);
+      expect(arrow()).toBeNull();
+      expect(waiting()).toHaveLength(0);
+    });
+  });
+
   describe('resizing the day columns', () => {
     const chart = () => el('.chart')!;
     const cssVar = (name: string) => chart().style.getPropertyValue(name);
@@ -515,8 +833,8 @@ describe('TimelineView', () => {
     beforeEach(() => {
       render();
       answer([DRAFT, REVIEW]);
-      // Seven 100px days, as a wide screen would draw them.
-      drawnWidth('.days', 700);
+      // Seven 140px days, as a wide screen would draw them.
+      drawnWidth('.days', 980);
     });
 
     it('sets every day to one width, keeping the dragged edge under the pointer', () => {
@@ -531,16 +849,16 @@ describe('TimelineView', () => {
 
       expect(chart().classList).not.toContain('resizing');
       expect(chart().hasAttribute('data-fixed')).toBe(true);
-      expect(cssVar('--track-w')).toBe('840px');
-      expect(dayHandles()[0].getAttribute('aria-valuenow')).toBe('120');
-      expect(saved()).toEqual({ dayWidth: { week: 120, month: null } });
+      expect(cssVar('--track-w')).toBe('1120px');
+      expect(dayHandles()[0].getAttribute('aria-valuenow')).toBe('160');
+      expect(saved()).toEqual({ dayWidth: { week: 160, month: null } });
       // Bars are placed in shares of the grid, so they follow without moving themselves.
       expect(el<HTMLElement>('app-timeline-bar')!.style.left).toBe(`${(1 / 7) * 100}%`);
     });
 
     it('keeps a width for each zoom, and fits the screen again on double-click', () => {
       drag(dayHandles()[0], 20);
-      expect(cssVar('--track-w')).toBe('840px');
+      expect(cssVar('--track-w')).toBe('1120px');
 
       button('Month').click();
       fixture.detectChanges();
@@ -550,12 +868,32 @@ describe('TimelineView', () => {
       button('Week').click();
       fixture.detectChanges();
       answer([DRAFT]);
-      expect(cssVar('--track-w')).toBe('840px');
+      expect(cssVar('--track-w')).toBe('1120px');
 
       dayHandles()[4].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
       fixture.detectChanges();
       expect(chart().hasAttribute('data-fixed')).toBe(false);
       expect(saved().dayWidth.week).toBeNull();
+    });
+
+    it('stops a day from getting narrower than it stays readable', () => {
+      // Far to the left: every day stops at the Week view's 112px.
+      drag(dayHandles()[0], -500);
+      expect(dayHandles()[0].getAttribute('aria-valuenow')).toBe('112');
+      expect(dayHandles()[0].getAttribute('aria-valuemin')).toBe('112');
+      expect(cssVar('--track-w')).toBe(`${112 * 7}px`);
+      expect(saved()).toEqual({ dayWidth: { week: 112, month: null } });
+
+      // The Month view stops at 36px; Home goes straight there.
+      button('Month').click();
+      fixture.detectChanges();
+      answer([DRAFT]);
+      const stop = host.querySelector<HTMLElement>('app-resize-handle[tabindex="0"]')!;
+      expect(stop.getAttribute('aria-valuemin')).toBe('36');
+      press(stop, 'Home');
+      expect(stop.getAttribute('aria-valuenow')).toBe('36');
+      press(stop, 'ArrowLeft');
+      expect(stop.getAttribute('aria-valuenow')).toBe('36');
     });
 
     it('has one keyboard stop that resizes the days', () => {

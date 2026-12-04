@@ -1,9 +1,18 @@
 <main class="management-page" aria-labelledby="page-title">
   <h1 id="page-title">Priorities</h1>
-  <p class="intro">
-    Your priority levels, in the order tasks are sorted by. Set a custom order by dragging levels or
-    using Alt+Up and Alt+Down.
-  </p>
+  <p class="intro">The levels you can give a task.</p>
+  <ul class="how-to">
+    <li>
+      <strong>Order:</strong> priorities are ranked from most important at the top to least
+      important at the bottom, and tasks sorted by priority follow this order. Drag a level by its
+      handle to move it.
+    </li>
+    <li>
+      <strong>Default:</strong> new tasks get the level marked Default. Use Set as default to change
+      it.
+    </li>
+    <li><strong>Color:</strong> each task's checkbox is drawn in its level's color.</li>
+  </ul>
 
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
@@ -53,17 +62,12 @@
       [cdkDropListDisabled]="!store.editable() || !customOrder()"
       (cdkDropListDropped)="drop($event)"
     >
-      @for (level of sortedLevels(); track level.id; let i = $index) {
+      @for (level of sortedLevels(); track level.id) {
         <li
           class="row"
           cdkDrag
           [cdkDragDisabled]="editingId() !== null || !store.editable() || !customOrder()"
           [attr.data-priority-id]="level.id"
-          [attr.aria-keyshortcuts]="
-            customOrder() && store.editable() ? 'Alt+ArrowUp Alt+ArrowDown' : null
-          "
-          (keydown.alt.arrowup)="moveByKey($event, level, i, i - 1)"
-          (keydown.alt.arrowdown)="moveByKey($event, level, i, i + 1)"
           animate.enter="row-enter"
           animate.leave="row-leave"
         >
@@ -90,7 +94,6 @@
                   cdkDragHandle
                   [id]="'priority-' + level.id + '-handle'"
                   [attr.aria-label]="'Reorder ' + level.name"
-                  title="Drag to reorder; use Alt+Up or Alt+Down"
                 >
                   ⠿
                 </button>
@@ -134,7 +137,6 @@
                   [id]="'priority-' + level.id + '-archive'"
                   [disabled]="archiveBlocked(level) !== null"
                   [attr.aria-label]="'Archive ' + level.name"
-                  [title]="archiveBlocked(level) ?? 'Archive'"
                   (click)="archive(level)"
                 >
                   <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
@@ -142,6 +144,17 @@
                     <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
                   </svg>
                   Archive
+                </button>
+                <button
+                  type="button"
+                  class="action danger"
+                  [id]="'priority-' + level.id + '-delete'"
+                  [disabled]="deleteBlocked(level) !== null"
+                  [title]="deleteBlocked(level) ?? ''"
+                  [attr.aria-label]="'Delete ' + level.name"
+                  (click)="askDelete(level)"
+                >
+                  Delete
                 </button>
               </div>
             }
@@ -176,9 +189,21 @@
       />
     </section>
   }
-
   <p class="archive-note">
     Archived priorities are hidden from pickers and filters. Restore or delete them from the
     <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
   </p>
 </main>
+
+@if (deletingPriority(); as level) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete priority “' + level.name + '”?'"
+    [message]="deleteMessage(level)"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

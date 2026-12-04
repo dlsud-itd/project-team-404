@@ -47,6 +47,8 @@ export class ProjectsStore {
   readonly selectedProjectId = signal<number | null>(null);
   /** Whether the new-project popup is open. */
   readonly creating = signal(false);
+  /** The project the edit popup is open for, or null. */
+  readonly editing = signal<number | null>(null);
   private readonly navigationError = signal<string | null>(null);
   readonly selected = computed(() => {
     const id = this.selectedProjectId();
@@ -104,6 +106,9 @@ export class ProjectsStore {
     this.navigationError.set(message);
   }
 
+  /** True while a notice waits to be shown, so a list already on screen can pick it up. */
+  readonly hasNavigationError = computed(() => this.navigationError() !== null);
+
   consumeNavigationError(): string | null {
     const message = this.navigationError();
     this.navigationError.set(null);
@@ -122,6 +127,7 @@ export class ProjectsStore {
     this.error.set(null);
     this.selectedProjectId.set(null);
     this.creating.set(false);
+    this.editing.set(null);
     this.navigationError.set(null);
   }
 }

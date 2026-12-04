@@ -53,7 +53,7 @@ h1 {
   border: 0;
   border-radius: var(--btn-radius);
   background: var(--theme-primary);
-  color: var(--theme-on-primary, #fff);
+  color: var(--on-primary);
   font: inherit;
   font-size: var(--btn-font-size);
   font-weight: var(--btn-weight);
@@ -170,6 +170,8 @@ h1 {
 
 .rows {
   display: grid;
+  /* One column no wider than the card, so long titles get an ellipsis instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   margin: 0;
   padding: 0;
@@ -267,6 +269,7 @@ h1 {
 
 .title {
   display: block;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   font-size: var(--text-base);
@@ -275,10 +278,6 @@ h1 {
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-a.title:hover {
-  color: var(--theme-primary);
 }
 
 .meta {
@@ -291,29 +290,21 @@ a.title:hover {
   font-size: var(--text-xs);
 }
 
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
 .project {
   display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
+  flex-shrink: 0;
+  color: var(--ink-muted);
 
   app-project-icon {
     width: 0.875rem;
     height: 0.875rem;
-  }
-}
-
-.priority {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-
-  &::before {
-    width: 0.4375rem;
-    height: 0.4375rem;
-    border-radius: 50%;
-    background: var(--priority-color, var(--field-border));
-    content: '';
   }
 }
 
@@ -353,7 +344,7 @@ a.title:hover {
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
-  cursor: pointer;
+  text-decoration: none;
 
   &:hover {
     background: color-mix(in srgb, var(--kind) 10%, transparent);
@@ -457,6 +448,46 @@ a.title:hover {
       'ongoing'
       'upcoming'
       'completed';
+  }
+}
+
+/* Fullscreen desktop: the page fits the window below the top bar and never scrolls. The cards
+   share the height, and nothing inside them scrolls either. Below 1100px the 2-column and 1-column
+   layouts scroll naturally so stacked cards are never clipped. */
+
+@media (min-width: 1101px) {
+  :host {
+    /* The top bar: 3rem tall plus 0.5rem padding above and below and a 1px border. */
+    height: calc(100dvh - 4rem - 1px);
+    overflow: hidden;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 1.25rem 1.5rem;
+  }
+
+  .heading {
+    flex-shrink: 0;
+    margin-bottom: 1rem;
+  }
+
+  .cards {
+    flex: 1;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .card {
+    min-height: 0;
+  }
+
+  .rows {
+    min-height: 0;
+    overflow: hidden;
   }
 }
 

@@ -10,6 +10,8 @@ import {
   input,
   output,
 } from '@angular/core';
+import { Router } from '@angular/router';
+import { ProjectsStore } from '../../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../../shared/state/tasks.store';
 import type { Task } from '../../../shared/types/task.types';
 import { TaskForm } from '../../task-form/task-form';
@@ -33,7 +35,7 @@ import { TaskForm } from '../../task-form/task-form';
       <app-task-form
         [editTaskId]="taskId()"
         (closed)="closeAndEmit()"
-        (created)="close(); created.emit($event)"
+        (created)="onCreated($event)"
         (updated)="closeAndEmit(); updated.emit($event)"
       />
     </div>
@@ -64,17 +66,28 @@ import { TaskForm } from '../../task-form/task-form';
       color: var(--theme-text);
       box-shadow: var(--elevation-2);
     }
+    @media (max-width: 30rem) {
+      :host {
+        padding: 0.5rem;
+      }
+      .dialog {
+        max-height: calc(100dvh - 1rem);
+        padding: 1rem;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewTaskDialog implements OnDestroy {
-  /** The task was saved. The popup has already closed. */
+  /** The task was saved and the popup has closed. */
   readonly created = output<Task>();
   readonly updated = output<Task>();
   readonly closed = output<void>();
   readonly taskId = input<number | null>(null);
 
   private readonly store = inject(TasksStore);
+  private readonly projects = inject(ProjectsStore);
+  private readonly router = inject(Router);
   /** What had focus when the popup opened, so closing can hand it back. */
   private readonly opener = inject(DOCUMENT).activeElement as HTMLElement | null;
 
@@ -90,6 +103,21 @@ export class NewTaskDialog implements OnDestroy {
 
   protected close(): void {
     this.store.creating.set(null);
+  }
+
+  /**
+   * Closes the popup and lets the page add the task, then takes the user to its destination:
+   * the Inbox tab or the project's Tasks tab (matching the sidebar).
+   */
+  protected onCreated(task: Task): void {
+    const isInbox =
+      !task.projectId ||
+      this.projects.inbox()?.projectId === task.projectId ||
+      this.projects.byId(task.projectId)?.isInbox === true;
+    const queryParams = isInbox ? { tab: 'inbox' } : { tab: 'tasks', project: task.projectId };
+    this.close();
+    this.created.emit(task);
+    void this.router.navigate(['/home'], { queryParams });
   }
 
   protected closeAndEmit(): void {

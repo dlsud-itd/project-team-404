@@ -1,7 +1,7 @@
+import { CdkMenu, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -10,14 +10,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+
 import { ShowMore } from '../../../../shared/components/show-more/show-more';
 import { SessionService } from '../../../auth/session/session.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { SettingsStore } from '../../../settings/state/settings.store';
+import { StatusesStore } from '../../../settings/state/statuses.store';
+import { statusColor } from '../../../settings/types/settings.types';
+import { TasksStore } from '../../shared/state/tasks.store';
 import type { Task } from '../../shared/types/task.types';
 import { TaskDateLabel } from '../../shared/components/task-date-label/task-date-label';
 import { taskDueDate } from '../../shared/utils/task-due-date.util';
@@ -27,16 +28,19 @@ import { TaskActionsService } from '../../task-actions/task-actions.service';
 import type { TaskMenuOrigin } from '../../task-actions/task-actions.types';
 import { taskActionTarget } from '../../task-actions/utils/task-action-target.util';
 import { mapTaskError } from '../../task-crud/mappers/task-error.mapper';
-import { TaskService } from '../../task-crud/services/task.service';
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../task-scheduling/utils/recurrence-label.util';
-import type { TableColumn, TableSort } from '../types/task-view.types';
+import type { TableColumn, TableColumnKey, TableSort } from '../types/task-view.types';
 import {
+  FIXED_TABLE_COLUMNS,
   TABLE_COLUMNS,
   columnAriaSort,
+  loadTableColumns,
   nextTableSort,
+  saveTableColumns,
   sortButtonLabel,
 } from '../utils/table-columns.util';
+import { CompletionSaver } from '../../shared/services/completion-saver';
 
 /** One row's cells, worked out once per task rather than on every check. */
 interface TableRow {
@@ -51,21 +55,30 @@ interface TableRow {
   due: string | null;
   recurrence: string | null;
   status: 'Done' | 'Overdue' | 'To do';
+  /** The configured status's name and color, or the fallback above. */
+  statusName: string;
+  statusColor: string | null;
   /** "Available on Nov 22" while a repeat can't be completed yet. */
   notDue: string | null;
 }
 
-/** Clicks on these inside a row do their own thing instead of opening the task. */
-const INTERACTIVE = 'a, button, input, label, select, textarea, [tabindex]';
-
 /**
  * The table view: tasks in the order the page loaded them, shown in configured batches. Sortable
  * headers ask the page for a new orderBy and orderDirection, so the server does the sorting and
- * the URL keeps it. Clicking a row (or its title, from the keyboard) opens the task.
+ * the URL keeps it. A task opens from its "..." menu. The user picks which columns show, and
+ * changes a task's status from its Status cell.
  */
 @Component({
   selector: 'app-table-view',
-  imports: [RouterLink, TaskDateLabel, TaskPressDirective, ShowMore],
+  imports: [
+    TaskDateLabel,
+    TaskPressDirective,
+    ShowMore,
+    CdkMenu,
+    CdkMenuTrigger,
+    CdkMenuItemCheckbox,
+    CdkMenuItemRadio,
+  ],
   templateUrl: './table-view.html',
   styleUrl: './table-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,16 +88,24 @@ export class TableView {
   readonly sort = input.required<TableSort>();
   readonly sortChange = output<TableSort>();
 
-  private readonly tasksApi = inject(TaskService);
   private readonly priorities = inject(PrioritiesStore);
   private readonly projects = inject(ProjectsStore);
   private readonly session = inject(SessionService);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly completion = inject(CompletionSaver);
   private readonly actions = inject(TaskActionsService);
   private readonly settings = inject(SettingsStore);
+  private readonly statusesStore = inject(StatusesStore);
+  private readonly tasksStore = inject(TasksStore);
 
-  protected readonly columns = TABLE_COLUMNS;
+  /** Every column, for the Columns menu. */
+  protected readonly allColumns = TABLE_COLUMNS;
+  protected readonly visible = signal(loadTableColumns());
+  protected readonly columns = computed(() =>
+    TABLE_COLUMNS.filter((column) => this.visible().has(column.key)),
+  );
+  protected readonly statuses = this.statusesStore.statuses;
+  protected readonly statusColorOf = statusColor;
+  protected readonly statusesFailed = signal(false);
   protected readonly busy = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<string | null>(null);
   private readonly extraRows = signal(0);
@@ -99,6 +120,7 @@ export class TableView {
       .map((task) => {
         const done = task.completedAt !== null;
         const due = taskDueDate(task);
+        const status = done ? 'Done' : due && due < today ? 'Overdue' : 'To do';
         const availableOn = occurrenceAvailableOn(
           { isRecurring: task.isRecurring, done, occurrence: task.dueDate ?? task.scheduledDate },
           today,
@@ -122,7 +144,9 @@ export class TableView {
             task.recurrenceInterval ?? 1,
           ),
           due,
-          status: done ? 'Done' : due && due < today ? 'Overdue' : 'To do',
+          status,
+          statusName: task.status?.name ?? status,
+          statusColor: statusColor(task.status ?? { category: done ? 'complete' : 'todo' }),
           notDue: availableOn ? availableOnLabel(availableOn) : null,
         };
       });
@@ -133,6 +157,36 @@ export class TableView {
     effect(() => {
       this.tasks();
       untracked(() => this.extraRows.set(0));
+    });
+  }
+
+  protected shows(key: TableColumnKey): boolean {
+    return this.visible().has(key);
+  }
+
+  protected isFixed(key: TableColumnKey): boolean {
+    return FIXED_TABLE_COLUMNS.includes(key);
+  }
+
+  protected toggleColumn(key: TableColumnKey): void {
+    if (this.isFixed(key)) return;
+    const next = new Set(this.visible());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    this.visible.set(next);
+    saveTableColumns(next);
+  }
+
+  /** The statuses load the first time a Status menu opens. */
+  protected loadStatuses(): void {
+    this.statusesFailed.set(false);
+    this.statusesStore.ensureLoaded().subscribe({ error: () => this.statusesFailed.set(true) });
+  }
+
+  protected setStatus(task: Task, statusId: number): void {
+    // Pages with their own task list (All tasks) reload on edits; the project list is patched.
+    this.actions.setStatus(taskActionTarget(task), statusId, {
+      changed: () => this.tasksStore.edits.update((count) => count + 1),
     });
   }
 
@@ -150,20 +204,6 @@ export class TableView {
 
   protected sortBy(column: TableColumn): void {
     if (column.sortField) this.sortChange.emit(nextTableSort(this.sort(), column.sortField));
-  }
-
-  protected editLink(task: Task): (string | number)[] {
-    return ['/projects', task.projectId, 'tasks', task.taskId, 'edit'];
-  }
-
-  /** A click anywhere on the row opens the task, unless it was on a control in the row. */
-  protected openRow(event: MouseEvent, task: Task): void {
-    const control = (event.target as Element | null)?.closest(INTERACTIVE);
-    // Only controls inside the row count; the scrolling region around the table is focusable too.
-    if (control && (event.currentTarget as Element).contains(control)) return;
-    // Selecting text in a cell shouldn't open the task.
-    if (window.getSelection()?.toString()) return;
-    void this.router.navigate(this.editLink(task));
   }
 
   protected openMenu(task: Task, origin: TaskMenuOrigin): void {
@@ -188,22 +228,17 @@ export class TableView {
       restore();
       return;
     }
-    const completedAt = row.done ? null : new Date().toISOString();
-    this.setBusy(task.taskId, true);
     this.error.set(null);
-    // TaskService patches TasksStore, so the page's tasks, and these rows, update on success.
-    this.tasksApi
-      .update(task.taskId, { completedAt })
-      .pipe(
-        finalize(() => this.setBusy(task.taskId, false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        error: (error: unknown) => {
-          restore();
-          this.error.set(mapTaskError(error).message);
-        },
-      });
+    // The save waits until the user stops clicking the box. TaskService patches TasksStore, so
+    // the page's tasks, and these rows, update once it's saved.
+    this.completion.set(task.taskId, checkbox.checked, row.done, {
+      sending: () => this.setBusy(task.taskId, true),
+      finished: () => this.setBusy(task.taskId, false),
+      failed: (error) => {
+        restore();
+        this.error.set(mapTaskError(error).message);
+      },
+    });
   }
 
   private setBusy(taskId: number, busy: boolean): void {

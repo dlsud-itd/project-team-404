@@ -1,6 +1,5 @@
 import {
   ChangeDetectionStrategy,
-  DestroyRef,
   Component,
   ElementRef,
   afterNextRender,
@@ -11,11 +10,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
 import { DashboardStore, type Task } from '../dashboard.store';
+import { CompletionSaver } from '../../tasks/shared/services/completion-saver';
 
 /**
  * What a day in the sidebar calendar holds: its tasks, with "Add task" for that day and
@@ -51,6 +49,7 @@ import { DashboardStore, type Task } from '../dashboard.store';
               role="checkbox"
               [attr.aria-checked]="task.done"
               [attr.aria-label]="(task.done ? 'Mark not done: ' : 'Mark done: ') + task.title"
+              [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
               [disabled]="saving().has(task.id)"
               [style.--priority-color]="priorities.checkboxColorOf(task.priorityId)"
               (click)="toggleDone(task)"
@@ -287,8 +286,9 @@ export class DayTasksDialog {
   private readonly store = inject(DashboardStore);
   protected readonly priorities = inject(PrioritiesStore);
   private readonly projects = inject(ProjectsStore);
-  private readonly taskService = inject(TaskService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly completion = inject(CompletionSaver);
+  /** A task's completedAt before the user started ticking it, to put back on undo or failure. */
+  private readonly beforeTick = new Map<number, string | null>();
   /** Tasks whose tick is being saved. */
   protected readonly saving = signal<ReadonlySet<number>>(new Set());
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -329,32 +329,42 @@ export class DayTasksDialog {
     });
   }
 
-  /** Ticks a task off (or back on) at once; it goes back if saving fails. */
+  /**
+   * Ticks a task off (or back on) at once. The save waits until the user stops clicking (see
+   * CompletionSaver); ticking it back, or a failure, puts it back as it was.
+   */
   protected toggleDone(task: Task): void {
     if (this.saving().has(task.id)) return;
-    const completedAt = task.done ? null : new Date().toISOString();
-    // Undoing a tick that fails to save puts back the day it was done.
-    const previous = task.done
-      ? new Date(`${task.doneOn ?? new Date().toISOString().slice(0, 10)}T12:00:00`).toISOString()
-      : null;
-    this.store.setTaskCompletion(task.id, completedAt);
-    this.saving.update((ids) => new Set(ids).add(task.id));
-    const done = () =>
-      this.saving.update((ids) => {
-        const next = new Set(ids);
-        next.delete(task.id);
-        return next;
-      });
-    this.taskService
-      .update(task.id, { completedAt })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: done,
-        error: () => {
-          this.store.setTaskCompletion(task.id, previous);
-          done();
-        },
-      });
+    if (!this.beforeTick.has(task.id)) {
+      // Putting back a done task restores the day it was done.
+      this.beforeTick.set(
+        task.id,
+        task.done
+          ? new Date(
+              `${task.doneOn ?? new Date().toISOString().slice(0, 10)}T12:00:00`,
+            ).toISOString()
+          : null,
+      );
+    }
+    const original = this.beforeTick.get(task.id) ?? null;
+    const done = !task.done;
+    this.store.setTaskCompletion(task.id, done ? new Date().toISOString() : null);
+    const restore = () => {
+      this.beforeTick.delete(task.id);
+      this.store.setTaskCompletion(task.id, original);
+    };
+    this.completion.set(task.id, done, task.done, {
+      sending: () => this.saving.update((ids) => new Set(ids).add(task.id)),
+      finished: () =>
+        this.saving.update((ids) => {
+          const next = new Set(ids);
+          next.delete(task.id);
+          return next;
+        }),
+      cancelled: restore,
+      failed: restore,
+      saved: () => this.beforeTick.delete(task.id),
+    });
   }
 
   protected projectName(task: Task): string | null {

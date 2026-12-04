@@ -71,11 +71,13 @@ export const routes: Routes = [
           import('./features/archive/archive.routes').then((m) => m.ARCHIVE_ROUTES),
       },
       {
+        // The search page was removed; search lives in the top bar.
         path: 'search',
-        loadChildren: () => import('./features/search/search.routes').then((m) => m.SEARCH_ROUTES),
+        pathMatch: 'full',
+        redirectTo: '/home',
       },
       {
-        // Profile, Preferences, and Productivity tabs; /settings/profile is unchanged.
+        // Profile and Preferences tabs; /settings/profile is unchanged.
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),

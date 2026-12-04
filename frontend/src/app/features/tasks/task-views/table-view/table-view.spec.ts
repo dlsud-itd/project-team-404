@@ -10,6 +10,7 @@ import type { Task } from '../../shared/types/task.types';
 import { formatDate } from '../../task-scheduling/utils/date-format.util';
 import { clearSettingsCache, seedSettings } from '../../../settings/testing/settings-cache';
 import type { TableSort } from '../types/task-view.types';
+import { TABLE_COLUMNS, TABLE_COLUMNS_KEY } from '../utils/table-columns.util';
 import { TableView } from './table-view';
 
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -86,6 +87,8 @@ describe('TableView', () => {
   beforeEach(() => {
     clearSettingsCache();
     seedSettings({ tableTaskLimit: 50 });
+    // Most tests read every column; the column tests below start from the defaults.
+    localStorage.setItem(TABLE_COLUMNS_KEY, JSON.stringify(TABLE_COLUMNS.map((c) => c.key)));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -115,6 +118,95 @@ describe('TableView', () => {
     fixture.destroy();
     http.verify();
     clearSettingsCache();
+    localStorage.removeItem(TABLE_COLUMNS_KEY);
+  });
+
+  describe('columns', () => {
+    function fresh(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(TableView);
+    }
+    const menuItem = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find((item) =>
+        item.textContent?.trim().endsWith(label),
+      )!;
+
+    it('shows Title, Project, End date and Status by default', () => {
+      localStorage.removeItem(TABLE_COLUMNS_KEY);
+      fresh();
+      render([CHAPTER]);
+
+      expect(headers().map((h) => h.textContent?.trim())).toEqual([
+        'Title',
+        'Project',
+        'End date',
+        'Status',
+      ]);
+      expect(cells(rows()[0]).length).toBe(4);
+    });
+
+    it('turns a column on from the Columns menu and remembers it', () => {
+      localStorage.removeItem(TABLE_COLUMNS_KEY);
+      fresh();
+      render([CHAPTER]);
+
+      host().querySelector<HTMLButtonElement>('.columns-trigger')!.click();
+      fixture.detectChanges();
+      expect(menuItem('Title').getAttribute('aria-disabled')).toBe('true');
+      menuItem('Priority').click();
+      fixture.detectChanges();
+
+      expect(headers().map((h) => h.textContent?.trim())).toContain('Priority');
+      expect(JSON.parse(localStorage.getItem(TABLE_COLUMNS_KEY)!)).toContain('priority');
+    });
+  });
+
+  describe('status', () => {
+    it('changes the status from the Status cell', () => {
+      render([
+        { ...CHAPTER, statusId: 101, status: { id: 101, name: 'Not started', color: null } },
+      ]);
+
+      rows()[0].querySelector<HTMLButtonElement>('button.status')!.click();
+      fixture.detectChanges();
+      http
+        .expectOne((req) => req.url.includes('/api/statuses'))
+        .flush([
+          {
+            id: 101,
+            name: 'Not started',
+            color: null,
+            category: 'todo',
+            isDefault: true,
+            sortOrder: 0,
+            taskCount: 0,
+            isArchived: false,
+            archivedAt: null,
+          },
+          {
+            id: 102,
+            name: 'In progress',
+            color: '#2563EB',
+            category: 'in_progress',
+            isDefault: true,
+            sortOrder: 1,
+            taskCount: 0,
+            isArchived: false,
+            archivedAt: null,
+          },
+        ]);
+      fixture.detectChanges();
+
+      const options = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+      expect(options.map((o) => o.textContent?.trim())).toEqual(['Not started', 'In progress']);
+      expect(options[0].getAttribute('aria-checked')).toBe('true');
+      options[1].click();
+
+      const put = http.expectOne(`${TASKS_URL}/1`);
+      expect(put.request.method).toBe('PUT');
+      expect(put.request.body).toEqual(expect.objectContaining({ statusId: 102 }));
+      put.flush({});
+    });
   });
 
   it('has the columns in order, with sort buttons only where the API can sort', () => {
@@ -170,21 +262,21 @@ describe('TableView', () => {
     expect(rows()[2].classList).toContain('done');
   });
 
-  it('shows table rows in batches using the Table view setting', () => {
-    const tasks = Array.from({ length: 55 }, (_, index) => ({
+  it('shows table rows in batches of 10', () => {
+    const tasks = Array.from({ length: 15 }, (_, index) => ({
       ...base,
       taskId: index + 1,
       title: `Task ${index + 1}`,
     }));
     render(tasks);
 
-    expect(rows()).toHaveLength(50);
+    expect(rows()).toHaveLength(10);
     const more = host().querySelector<HTMLButtonElement>('app-show-more button')!;
     expect(more.textContent).toContain('Show 5 more');
     more.click();
     fixture.detectChanges();
 
-    expect(rows()).toHaveLength(55);
+    expect(rows()).toHaveLength(15);
   });
 
   it('describes a repeat', () => {
@@ -232,22 +324,15 @@ describe('TableView', () => {
     });
   });
 
-  describe('opening a task', () => {
-    it('opens the task when its row is clicked', () => {
+  describe('the title', () => {
+    it('is plain text, and clicking the row does not navigate', () => {
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       render([CHAPTER]);
 
       rows()[0].querySelector<HTMLElement>('.col-project')!.click();
 
-      expect(navigate).toHaveBeenCalledWith(['/projects', 10, 'tasks', 1, 'edit']);
-    });
-
-    it('links the title, for keyboard users', () => {
-      render([CHAPTER]);
-
-      expect(rows()[0].querySelector('a.title')?.getAttribute('href')).toBe(
-        '/projects/10/tasks/1/edit',
-      );
+      expect(navigate).not.toHaveBeenCalled();
+      expect(rows()[0].querySelector('.title')?.tagName).toBe('SPAN');
     });
 
     it('does not open the task when its checkbox is clicked', () => {

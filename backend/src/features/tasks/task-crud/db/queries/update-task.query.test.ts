@@ -8,6 +8,7 @@ vi.mock('../../../../../shared/db/prisma.client', () => ({
   prisma: { $transaction: mocks.transaction },
 }));
 
+import { TaskNotDueYetError } from '../../../shared/errors/task-not-due-yet.error';
 import { updateTask } from './update-task.query';
 
 describe('updateTask', () => {
@@ -63,7 +64,10 @@ describe('updateTask', () => {
     transaction.task.createMany.mockResolvedValue({ count: 0 });
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
   it('appends a task to the destination project when moved', async () => {
     await updateTask(1, 'user-1', { projectId: 7 });
@@ -214,6 +218,87 @@ describe('updateTask', () => {
         }),
       })
     );
+  });
+
+  it('uses the browser completion date for due checks in development', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-04T12:00:00.000Z'));
+
+    const recurringTask = {
+      ...currentTask,
+      recurrence: 'monthly' as const,
+      recurrenceDays: [4],
+      recurrenceInterval: 1,
+      recurrenceEndDate: null,
+      recurrenceSeriesId: 'series-1',
+      recurrenceAnchorDate: new Date('2026-12-01T00:00:00.000Z'),
+      dueDate: null,
+      scheduledDate: new Date('2027-01-04T00:00:00.000Z'),
+      title: 'Monthly task',
+      description: null,
+      priorityId: 2,
+    };
+    const completedTask = {
+      ...recurringTask,
+      isDone: true,
+      doneAt: new Date('2027-01-04T12:00:00.000Z'),
+    };
+    transaction.task.findFirst
+      .mockReset()
+      .mockResolvedValueOnce(recurringTask)
+      .mockResolvedValueOnce(completedTask)
+      .mockResolvedValueOnce(null);
+
+    await updateTask(1, 'user-1', {
+      isDone: true,
+      doneAt: '2027-01-04T12:00:00.000Z',
+    });
+
+    expect(transaction.task.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          doneAt: new Date('2027-01-04T12:00:00.000Z'),
+        }),
+      })
+    );
+    expect(transaction.taskCompletionEvent.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          taskId_completedOn: {
+            taskId: 1,
+            completedOn: new Date('2027-01-04T00:00:00.000Z'),
+          },
+        },
+      })
+    );
+  });
+
+  it('ignores a future browser completion date outside development', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-04T12:00:00.000Z'));
+
+    const recurringTask = {
+      ...currentTask,
+      recurrence: 'monthly' as const,
+      recurrenceDays: [4],
+      recurrenceInterval: 1,
+      recurrenceEndDate: null,
+      recurrenceSeriesId: 'series-1',
+      recurrenceAnchorDate: new Date('2026-12-01T00:00:00.000Z'),
+      dueDate: null,
+      scheduledDate: new Date('2027-01-04T00:00:00.000Z'),
+    };
+    transaction.task.findFirst.mockReset().mockResolvedValueOnce(recurringTask);
+
+    await expect(
+      updateTask(1, 'user-1', {
+        isDone: true,
+        doneAt: '2027-01-04T12:00:00.000Z',
+      })
+    ).rejects.toBeInstanceOf(TaskNotDueYetError);
+    expect(transaction.task.updateMany).not.toHaveBeenCalled();
   });
 
   it('does not duplicate a pre-created next occurrence when completing a task', async () => {

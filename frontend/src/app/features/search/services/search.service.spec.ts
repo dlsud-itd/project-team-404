@@ -225,14 +225,16 @@ describe('SearchService', () => {
       projects.setProjects([INBOX, PROJECT]);
     });
 
-    it('opens a task in its project', () => {
-      void service.open({ kind: 'task', id: 9, projectId: 5 } as never);
-      expect(navigate).toHaveBeenCalledWith(['/projects', 5, 'tasks', 9, 'edit']);
+    it('opens a task in its edit popup, over its project task list', async () => {
+      await service.open({ kind: 'task', id: 9, projectId: 5 } as never);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 5, 'tasks']);
+      expect(tasks.openRequest()).toBe(9);
     });
 
-    it('opens a task without a project in the Inbox', () => {
-      void service.open({ kind: 'task', id: 9, projectId: null } as never);
-      expect(navigate).toHaveBeenCalledWith(['/projects', 1, 'tasks', 9, 'edit']);
+    it('opens a task without a project in the Inbox', async () => {
+      await service.open({ kind: 'task', id: 9, projectId: null } as never);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 1, 'tasks']);
+      expect(tasks.openRequest()).toBe(9);
     });
 
     it('opens a project on its task list', () => {
