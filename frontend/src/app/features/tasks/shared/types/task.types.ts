@@ -46,7 +46,7 @@ export interface ApiTask {
   scheduledDate: string | null;
   dueDate: string | null;
   recurrence: TaskRecurrence | null;
-  /** 0–6 for weekly, or 1, 15, and 32 (last day) for monthly; may be missing from older servers. */
+  /** 0–6 for weekly, or 1–31 and 32 (last day) for monthly; may be missing from older servers. */
   recurrenceDays?: number[];
   /** Monthly interval, defaulting to one on older servers. */
   recurrenceInterval?: number;
@@ -93,7 +93,7 @@ export interface Task {
   /** End date (when the task is due), YYYY-MM-DD, or null when the task has none. */
   dueDate: string | null;
   recurrence: TaskRecurrence;
-  /** Weekdays for weekly repeats; 1, 15, and 32 (last day) for monthly repeats. */
+  /** Weekdays for weekly repeats; days 1–31 and 32 (last day) for monthly repeats. */
   recurrenceDays: number[];
   recurrenceInterval?: number;
   /** YYYY-MM-DD, the last day a repeating task may fall on; null repeats forever. */

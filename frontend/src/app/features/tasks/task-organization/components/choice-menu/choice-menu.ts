@@ -27,6 +27,7 @@ interface ChoiceGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.compact]': 'compact()',
+    '[class.inline]': 'inline()',
     '(document:click)': 'closeIfOutside($event)',
   },
 })
@@ -40,6 +41,7 @@ export class ChoiceMenu {
   readonly hint = input<string | null>(null);
   readonly disabled = input(false);
   readonly compact = input(false);
+  readonly inline = input(false);
   readonly changed = output<string>();
   readonly opened = output<void>();
 

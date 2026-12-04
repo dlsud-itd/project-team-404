@@ -437,7 +437,7 @@ export class TaskForm implements OnInit {
         recurrence === 'weekly'
           ? [localStart.getDay()]
           : recurrence === 'monthly'
-            ? [day <= 1 ? 1 : day <= 15 ? 15 : 32]
+            ? [Number(this.today.slice(-2))]
             : [],
       );
     } else if (changed) {
@@ -746,6 +746,6 @@ export class TaskForm implements OnInit {
 }
 
 function monthDayChoice(day: number): number {
-  if (day === 1 || day === 15 || day === 32) return day;
+  if (Number.isInteger(day) && day >= 1 && day <= 32) return day;
   return day < 9 ? 1 : day < 23 ? 15 : 32;
 }

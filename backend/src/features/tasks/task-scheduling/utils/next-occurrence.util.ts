@@ -4,7 +4,7 @@ export function getNextOccurrence(
   currentDate: Date | string,
   recurrence: TaskRecurrence,
   _timeZone = 'UTC',
-  /** Weekdays for weekly repeats, or month-days 1, 15, and 32 (last day) for monthly repeats. */
+  /** Weekdays for weekly repeats, or month-days 1–31 and 32 (last day) for monthly repeats. */
   recurrenceDays: readonly number[] = [],
   recurrenceInterval = 1,
   recurrenceAnchorDate?: Date | string | null

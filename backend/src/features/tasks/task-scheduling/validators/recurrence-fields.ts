@@ -5,10 +5,10 @@ export const taskRecurrenceField = z
   .nullable()
   .optional();
 
-/** Weekdays for weekly rules or month-days 1–28 / 32 (last day) for monthly rules. */
+/** Weekdays for weekly rules or month-days 1–31 / 32 (last day) for monthly rules. */
 export const recurrenceDaysField = z
   .array(z.number().int())
-  .max(31)
+  .max(32)
   .transform((days) => [...new Set(days)].sort((a, b) => a - b))
   .optional();
 
@@ -68,7 +68,7 @@ export function checkRecurrenceRule(
     recurrence === 'weekly'
       ? recurrenceDays?.some((day) => day < 0 || day > 6)
       : recurrence === 'monthly'
-        ? recurrenceDays?.some((day) => ![1, 15, 32].includes(day))
+        ? recurrenceDays?.some((day) => day < 1 || day > 32)
         : false;
   if (daysForUnsupportedRule || invalidDays) {
     ctx.addIssue({
