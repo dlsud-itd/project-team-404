@@ -117,7 +117,17 @@ export function buildTimelineTasksWhere(
     and.push({ dueDate: query.hasDueDate ? { not: null } : null });
   }
   if (query.overdue) {
-    and.push({ isDone: false, dueDate: { lt: toDate(today) } });
+    and.push({
+      isDone: false,
+      OR: [
+        { dueDate: { lt: toDate(today) } },
+        {
+          dueDate: null,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          scheduledDate: { lt: toDate(today) },
+        },
+      ],
+    });
   }
   if (query.statusIds !== undefined) {
     and.push({ statusId: { in: query.statusIds } });

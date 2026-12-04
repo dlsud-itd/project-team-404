@@ -31,14 +31,26 @@ export function buildListTasksWhere(
   const priorityIds = normalizePriorityIds(filters.priorityIds);
 
   if (filters.dueFrom !== undefined || filters.dueTo !== undefined) {
-    and.push({
-      dueDate: {
-        ...(filters.dueFrom !== undefined
-          ? { gte: toDate(filters.dueFrom) }
-          : {}),
-        ...(filters.dueTo !== undefined ? { lte: toDate(filters.dueTo) } : {}),
-      },
-    });
+    const dueDate = {
+      ...(filters.dueFrom !== undefined
+        ? { gte: toDate(filters.dueFrom) }
+        : {}),
+      ...(filters.dueTo !== undefined ? { lte: toDate(filters.dueTo) } : {}),
+    };
+
+    and.push(
+      filters.dueTo !== undefined
+        ? {
+            OR: [
+              { dueDate },
+              {
+                recurrence: { not: 'none' },
+                scheduledDate: { lte: toDate(filters.dueTo) },
+              },
+            ],
+          }
+        : { dueDate }
+    );
   }
   if (filters.hasDueDate !== undefined) {
     and.push({
@@ -53,7 +65,14 @@ export function buildListTasksWhere(
     }
     and.push({
       isDone: false,
-      dueDate: { lt: toDate(overdueDate) },
+      OR: [
+        { dueDate: { lt: toDate(overdueDate) } },
+        {
+          dueDate: null,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          scheduledDate: { lt: toDate(overdueDate) },
+        },
+      ],
     });
   }
   if (filters.recurring !== undefined) {
