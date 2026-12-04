@@ -33,12 +33,14 @@ interface Cell {
   /** False for the faded days of the previous and next month. */
   inMonth: boolean;
   today: boolean;
+  beforeToday: boolean;
   selected: boolean;
   /** Read out by screen readers, e.g. "Friday, October 30, 2 tasks". */
   label: string;
   /** Shown on hover, e.g. "2 tasks". */
   hint: string | null;
   hasTasks: boolean;
+  allDone: boolean;
   overdue: boolean;
 }
 
@@ -156,6 +158,9 @@ export function taskCount(count: number): string {
                       @if (cell.hasTasks) {
                         <span
                           class="mark"
+                          [class.mark--past]="cell.beforeToday"
+                          [class.mark--pending]="!cell.allDone && !cell.overdue"
+                          [class.mark--complete]="cell.allDone"
                           [class.mark--overdue]="cell.overdue"
                           aria-hidden="true"
                         ></span>
@@ -313,9 +318,18 @@ export function taskCount(count: number): string {
       height: 0.25rem;
       transform: translateX(-50%);
       border-radius: 50%;
-      background: var(--theme-secondary);
+      background: var(--theme-muted);
+      &.mark--past {
+        opacity: 0.7;
+      }
+      &.mark--pending {
+        background: var(--theme-muted);
+      }
+      &.mark--complete {
+        background: color-mix(in srgb, var(--theme-success) 70%, #00c853);
+      }
       &.mark--overdue {
-        background: var(--theme-error);
+        background: color-mix(in srgb, var(--theme-error) 70%, #ff1744);
       }
     }
     .outside {
@@ -471,10 +485,12 @@ export class MiniCalendar implements OnInit {
         day: date.getDate(),
         inMonth: date.getMonth() === first.getMonth(),
         today: key === today,
+        beforeToday: key < today,
         selected: key === selected,
         label: tasks.length ? `${longDate}, ${taskCount(tasks.length)}` : longDate,
         hint: tasks.length ? taskCount(tasks.length) : null,
         hasTasks: tasks.length > 0,
+        allDone: tasks.length > 0 && tasks.every((task) => task.done),
         overdue: tasks.some((task) => !task.done && this.store.statusOf(task) === 'overdue'),
       };
     });
