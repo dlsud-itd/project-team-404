@@ -568,16 +568,10 @@ function canPeek(): boolean {
       }
     }
     a.unfinished-link {
-      display: inline;
-      min-height: 0;
-      margin: 0;
-      padding: 0;
-      border-radius: 0;
-      background: transparent;
+      all: unset;
       color: var(--theme-primary);
       font-weight: 600;
       text-decoration: underline;
-      text-underline-offset: 2px;
       cursor: pointer;
 
       &:hover {
