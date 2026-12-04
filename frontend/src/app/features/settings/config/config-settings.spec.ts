@@ -12,9 +12,13 @@ const SAVED: UserSettings = {
   ...DEFAULT_SETTINGS,
   dashboardTaskLimit: 8,
   todayTaskLimit: 3,
-  upcomingTaskLimit: 4,
-  overdueTaskLimit: 5,
+  upcomingTaskLimit: 3,
+  overdueTaskLimit: 3,
   dashboardProjectLimit: 3,
+  listTaskLimit: 15,
+  tableTaskLimit: 15,
+  boardTaskLimit: 15,
+  timelineTaskLimit: 15,
 };
 
 describe('ConfigSettings', () => {
@@ -28,7 +32,8 @@ describe('ConfigSettings', () => {
     [...page.querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
     )!;
-  const tasks = () => el<HTMLInputElement>('#today-task-limit')!;
+  const tasks = () => el<HTMLInputElement>('#dashboard-task-limit')!;
+  const views = () => el<HTMLInputElement>('#view-task-limit')!;
 
   function render(): void {
     fixture.detectChanges();
@@ -65,82 +70,64 @@ describe('ConfigSettings', () => {
     clearSettingsCache();
   });
 
-  it('shows split dashboard and all task-view limits without project-limit controls', () => {
+  it('shows one number for the dashboard and one for the task views', () => {
     open();
 
     expect(text('h2')).toBe('Productivity');
-    expect(text('label[for="today-task-limit"]')).toBe('Tasks shown in Today');
-    expect(text('label[for="upcoming-task-limit"]')).toBe('Tasks shown in Upcoming');
-    expect(text('label[for="overdue-task-limit"]')).toBe('Tasks shown in Overdue');
-    expect(text('label[for="table-task-limit"]')).toBe('Tasks shown in the Table view');
+    expect(page.querySelectorAll('input[type="number"]')).toHaveLength(2);
+    expect(text('label[for="dashboard-task-limit"]')).toBe('Tasks per section');
+    expect(text('#dashboard-task-limit-hint .visually-hidden')).toBe(
+      'Applies to Today, Upcoming and Overdue.',
+    );
+    expect(text('label[for="view-task-limit"]')).toBe('Tasks per view');
+    expect(text('#view-task-limit-hint .visually-hidden')).toBe(
+      'Applies to List, Table, Board columns and Timeline.',
+    );
     expect(tasks().type).toBe('number');
     expect(tasks().min).toBe('1');
     expect(tasks().hasAttribute('max')).toBe(false);
     expect(tasks().value).toBe('3');
-    expect(el('#dashboard-project-limit')).toBeNull();
-    expect(el('#default-project')).toBeNull();
+    expect(views().value).toBe('15');
     expect(tasks().getAttribute('aria-describedby')).toBe(
-      'today-task-limit-hint today-task-limit-error',
+      'dashboard-task-limit-hint dashboard-task-limit-error',
     );
-    expect(text('#today-task-limit-hint')).not.toMatch(/1\s*[–-]\s*\d|default/i);
-    expect(el('#dashboard-task-limit')).toBeNull();
+    for (const gone of ['#today-task-limit', '#list-task-limit', '#dashboard-project-limit']) {
+      expect(el(gone)).toBeNull();
+    }
   });
 
-  it('lets the user configure Vacation Mode and weekly days off', () => {
+  it('no longer offers Days off or Vacation mode, now that streaks are gone', () => {
     open();
-    const vacation = el<HTMLButtonElement>('#vacation-mode')!;
-    const sunday = [...page.querySelectorAll<HTMLInputElement>('.days input')][6]!;
-
-    expect(text('#vacation-mode-heading')).toBe('Vacation mode');
-    expect(
-      [...page.querySelectorAll('.productivity-section h3')].map((heading) =>
-        heading.textContent?.trim(),
-      ),
-    ).toEqual(['Days off', 'Vacation mode']);
-    expect(page.querySelectorAll('.productivity-section')).toHaveLength(2);
-    expect(vacation.getAttribute('role')).toBe('switch');
-    expect(vacation.getAttribute('aria-checked')).toBe('false');
-    expect(
-      [...page.querySelectorAll('.days label')].map((label) => label.textContent?.trim()),
-    ).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    vacation.click();
-    render();
-    expect(vacation.getAttribute('aria-checked')).toBe('true');
-    sunday.click();
-    render();
-    button('Save').click();
-
-    const req = http.expectOne(URL);
-    expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toMatchObject({
-      vacationMode: true,
-      daysOff: [7],
-    });
-    req.flush({ ...SAVED, vacationMode: true, daysOff: [7] });
-    render();
-
-    expect(TestBed.inject(SettingsStore).settings().vacationMode).toBe(true);
-    expect(TestBed.inject(SettingsStore).settings().daysOff).toEqual([7]);
+    expect(el('#vacation-mode')).toBeNull();
+    expect(el('.days')).toBeNull();
+    expect(page.textContent).not.toMatch(/streak|vacation|days off/i);
   });
 
-  it('explains where dashboard and task-view limits apply', () => {
+  it('explains where each number applies', () => {
     open();
     expect(text('.note')).toContain('each Dashboard widget');
-    expect(text('.limit-group:nth-of-type(2) .note')).toContain('Table');
+    expect(text('.limit-group:nth-of-type(2) .note')).toContain('Show more');
+    expect(
+      [...page.querySelectorAll('.limit-group')].map((group) =>
+        group.getAttribute('aria-labelledby'),
+      ),
+    ).toEqual(['dashboard-task-limit-title', 'view-task-limit-title']);
+    expect(text('#dashboard-task-limit-title')).toBe('Dashboard');
+    expect(text('#view-task-limit-title')).toBe('Task views');
   });
 
   it('steps a value with the − and + buttons, with no upper bound', () => {
-    open({ ...SAVED, todayTaskLimit: 2 });
+    open({ ...SAVED, todayTaskLimit: 2, upcomingTaskLimit: 2, overdueTaskLimit: 2 });
 
-    button('Decrease tasks shown in today').click();
+    button('Decrease tasks per section').click();
     render();
     expect(tasks().value).toBe('1');
-    expect(button('Decrease tasks shown in today').disabled).toBe(true);
+    expect(button('Decrease tasks per section').disabled).toBe(true);
 
-    button('Increase tasks shown in today').click();
+    button('Increase tasks per section').click();
     render();
     expect(tasks().value).toBe('2');
-    expect(button('Increase tasks shown in today').disabled).toBe(false);
+    expect(button('Increase tasks per section').disabled).toBe(false);
   });
 
   it('requires a whole number of at least one but allows values above 200', () => {
@@ -148,18 +135,18 @@ describe('ConfigSettings', () => {
     const save = () => button('Save');
 
     type(tasks(), '0');
-    expect(text('#today-task-limit-error')).toBe('Choose a number of at least 1.');
+    expect(text('#dashboard-task-limit-error')).toBe('Choose a number of at least 1.');
     expect(tasks().getAttribute('aria-invalid')).toBe('true');
     expect(save().disabled).toBe(true);
 
     type(tasks(), '');
-    expect(text('#today-task-limit-error')).toBe('Enter a number.');
+    expect(text('#dashboard-task-limit-error')).toBe('Enter a number.');
 
     type(tasks(), '2.5');
-    expect(text('#today-task-limit-error')).toBe('Use a whole number.');
+    expect(text('#dashboard-task-limit-error')).toBe('Use a whole number.');
 
     type(tasks(), '1000');
-    expect(text('#today-task-limit-error')).toBe('');
+    expect(text('#dashboard-task-limit-error')).toBe('');
     expect(save().disabled).toBe(false);
   });
 
@@ -170,33 +157,61 @@ describe('ConfigSettings', () => {
     expect(button('Save').disabled).toBe(true);
   });
 
-  it('saves the limits and confirms', () => {
+  it('saves each number to every setting in its group', () => {
     open();
-    type(tasks(), '1000');
+    type(tasks(), '7');
+    type(views(), '25');
     el<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
     render();
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
-      todayTaskLimit: 1000,
-      upcomingTaskLimit: 4,
-      overdueTaskLimit: 5,
-      listTaskLimit: 50,
-      tableTaskLimit: 50,
-      boardTaskLimit: 20,
-      timelineTaskLimit: 10,
-      vacationMode: false,
-      daysOff: [],
+      todayTaskLimit: 7,
+      upcomingTaskLimit: 7,
+      overdueTaskLimit: 7,
+      listTaskLimit: 25,
+      tableTaskLimit: 25,
+      boardTaskLimit: 25,
+      timelineTaskLimit: 25,
     });
     expect(button('Saving…').disabled).toBe(true);
-    req.flush({ ...SAVED, todayTaskLimit: 1000 });
+    req.flush({ ...SAVED, ...req.request.body });
     render();
 
     expect(text('[role="status"]')).toBe('Productivity settings saved.');
-    expect(TestBed.inject(SettingsStore).todayLimit()).toBe(1000);
-    expect(TestBed.inject(SettingsStore).settings().dashboardProjectLimit).toBe(3);
+    const store = TestBed.inject(SettingsStore);
+    expect([store.todayLimit(), store.upcomingLimit(), store.overdueLimit()]).toEqual([7, 7, 7]);
+    expect([
+      store.listLimit(),
+      store.tableLimit(),
+      store.boardLimit(),
+      store.timelineLimit(),
+    ]).toEqual([25, 25, 25, 25]);
+    expect(store.settings().dashboardProjectLimit).toBe(3);
     expect(button('Save').disabled).toBe(true);
+  });
+
+  it('shows the first value when older saves differ, and evens them out on the next save', () => {
+    open({ ...SAVED, todayTaskLimit: 3, upcomingTaskLimit: 4, overdueTaskLimit: 5 });
+    expect(tasks().value).toBe('3');
+    // Opening alone changes nothing.
+    expect(button('Save').disabled).toBe(true);
+
+    // Stepping away and back to 3 still saves 3 to all three.
+    button('Increase tasks per section').click();
+    button('Decrease tasks per section').click();
+    render();
+    expect(button('Save').disabled).toBe(false);
+    button('Save').click();
+    const req = http.expectOne(URL);
+    expect(req.request.body).toMatchObject({
+      todayTaskLimit: 3,
+      upcomingTaskLimit: 3,
+      overdueTaskLimit: 3,
+    });
+    req.flush({ ...SAVED, ...req.request.body });
+    render();
   });
 
   it('shows an error and keeps the edit when saving fails', () => {
@@ -213,7 +228,7 @@ describe('ConfigSettings', () => {
     expect(TestBed.inject(SettingsStore).todayLimit()).toBe(3);
   });
 
-  it('resets Productivity limits and preferences to the defaults', () => {
+  it('resets to one default per group', () => {
     open();
     button('Reset to defaults').click();
 
@@ -227,15 +242,16 @@ describe('ConfigSettings', () => {
       dashboardProjectLimit: 5,
       listTaskLimit: 50,
       tableTaskLimit: 50,
-      boardTaskLimit: 20,
-      timelineTaskLimit: 10,
+      boardTaskLimit: 50,
+      timelineTaskLimit: 50,
       vacationMode: false,
       daysOff: [],
     });
-    req.flush(DEFAULT_SETTINGS);
+    req.flush({ ...DEFAULT_SETTINGS, ...req.request.body });
     render();
 
     expect(tasks().value).toBe('20');
+    expect(views().value).toBe('50');
     expect(text('[role="status"]')).toBe('Productivity settings reset to the defaults.');
     expect(button('Reset to defaults').disabled).toBe(true);
   });

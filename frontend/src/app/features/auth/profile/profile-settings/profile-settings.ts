@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
   USERNAME_MAX_LENGTH,
@@ -27,7 +26,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-profile-settings',
-  imports: [ReactiveFormsModule, RouterLink, ChangePasswordForm],
+  imports: [ReactiveFormsModule, ChangePasswordForm],
   templateUrl: './profile-settings.html',
   styleUrl: './profile-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

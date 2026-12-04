@@ -50,7 +50,8 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
 
     // The dashboard shows the new name without asking the server again.
     const requests = api.log.length;
-    await app.click('a.back');
+    // Back to the Inbox through the sidebar, which stays beside the settings pages.
+    await app.click('app-navigation-sidebar a[href="/home?tab=inbox"]');
     expect(app.text('app-tasks-page h1')).toBe('Inbox');
     expect(api.log.slice(requests)).not.toContain('GET /me');
 

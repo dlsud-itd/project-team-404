@@ -177,12 +177,19 @@ describe('PrioritySettings', () => {
     expect(byLabel('Set Medium as default')).toBeTruthy();
   });
 
-  it('reorders with Alt+Up on its handle and keeps the new order everywhere', () => {
-    open();
-    el<HTMLButtonElement>('li[data-priority-id="13"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
-    );
+  /** A drop from the drag list: the level at `from` dragged to `to`. */
+  function dragLevel(from: number, to: number): void {
+    (
+      fixture.componentInstance as unknown as {
+        drop(event: { previousIndex: number; currentIndex: number }): void;
+      }
+    ).drop({ previousIndex: from, currentIndex: to });
     render();
+  }
+
+  it('reorders by dragging and keeps the new order everywhere', () => {
+    open();
+    dragLevel(2, 1); // High up one place.
     expect(names()).toEqual(['Low', 'High', 'Medium']);
     expect(
       TestBed.inject(PrioritiesStore)
@@ -211,12 +218,23 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
   });
 
+  it('does not reorder with Alt+Up or Alt+Down; dragging is the way', () => {
+    open();
+    const handle = el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!;
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true }));
+    }
+    render();
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    http.expectNone(`${URL}/reorder`);
+    expect(el('li[aria-keyshortcuts]')).toBeNull();
+    expect(handle.title).toBe('Drag to reorder');
+    expect(text('.intro')).not.toContain('Alt');
+  });
+
   it('rolls the order back with an error toast when saving it fails', () => {
     open();
-    el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
-    );
-    render();
+    dragLevel(0, 1); // Low down one place.
     expect(names()).toEqual(['Medium', 'Low', 'High']);
 
     http.expectOne(`${URL}/reorder`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -291,10 +309,7 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
     expect(page.textContent).toContain('Archive');
 
-    el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
-    );
-    render();
+    dragLevel(0, 1); // Low down one place.
     const req = http.expectOne(`${URL}/reorder`);
     expect(req.request.body).toEqual({ priorityIds: [12, 11, 13, 14] });
     req.flush({ priorityIds: [12, 11, 13, 14] });

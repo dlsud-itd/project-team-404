@@ -1,8 +1,7 @@
 <main class="management-page" aria-labelledby="page-title">
   <h1 id="page-title">Priorities</h1>
   <p class="intro">
-    Your priority levels, in the order tasks are sorted by. Set a custom order by dragging levels or
-    using Alt+Up and Alt+Down.
+    Your priority levels, in the order tasks are sorted by. Drag levels to set a custom order.
   </p>
 
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
@@ -53,17 +52,12 @@
       [cdkDropListDisabled]="!store.editable() || !customOrder()"
       (cdkDropListDropped)="drop($event)"
     >
-      @for (level of sortedLevels(); track level.id; let i = $index) {
+      @for (level of sortedLevels(); track level.id) {
         <li
           class="row"
           cdkDrag
           [cdkDragDisabled]="editingId() !== null || !store.editable() || !customOrder()"
           [attr.data-priority-id]="level.id"
-          [attr.aria-keyshortcuts]="
-            customOrder() && store.editable() ? 'Alt+ArrowUp Alt+ArrowDown' : null
-          "
-          (keydown.alt.arrowup)="moveByKey($event, level, i, i - 1)"
-          (keydown.alt.arrowdown)="moveByKey($event, level, i, i + 1)"
           animate.enter="row-enter"
           animate.leave="row-leave"
         >
@@ -90,7 +84,7 @@
                   cdkDragHandle
                   [id]="'priority-' + level.id + '-handle'"
                   [attr.aria-label]="'Reorder ' + level.name"
-                  title="Drag to reorder; use Alt+Up or Alt+Down"
+                  title="Drag to reorder"
                 >
                   ⠿
                 </button>

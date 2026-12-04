@@ -12,6 +12,84 @@
   @include chips.visually-hidden;
 }
 
+/* Holds the chart (or the empty month) and the arrow to the month beside it. */
+.frame {
+  position: relative;
+}
+
+/* Small square arrows: to the next or previous month, and to a task scrolled out of view. */
+.edge-arrow,
+.jump {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--theme-surface);
+  color: var(--ink-muted);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--theme-text) 12%, transparent);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  animation: arrow-in 160ms ease-out;
+
+  &:hover {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+  }
+
+  @include chips.focus-ring;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Offers the next or previous month after scrolling to an end once. */
+.edge-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: var(--text-base);
+  transform: translateY(-50%);
+
+  &.next {
+    right: 0.5rem;
+  }
+
+  &.prev {
+    left: 0.5rem;
+  }
+}
+
+/* At a row's edge while its task is scrolled out of view; stays at the edge of the screen. */
+.jump {
+  position: sticky;
+  z-index: 2;
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: var(--text-sm);
+
+  &.left {
+    left: 0.375rem;
+  }
+
+  &.right {
+    right: 0.375rem;
+    margin-left: auto;
+  }
+}
+
+@keyframes arrow-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Scrolls sideways when the days need more room than the screen has; the page never does. */
 .scroller {
   overflow-x: auto;
@@ -48,8 +126,46 @@
 
 /* An empty part of a row is where a new task can be dropped in by clicking. */
 .row {
+  display: flex;
+  align-items: center;
   min-height: var(--row-h);
   cursor: cell;
+}
+
+/* Month names above the days; each stays at the left of the view while its days are on screen. */
+.months {
+  display: flex;
+}
+
+.month-segment {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 0.5rem 0 0.125rem;
+
+  &.outside {
+    color: var(--ink-muted);
+  }
+}
+
+.month-name {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  padding: 0 0.75rem;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Days of the months either side, at the ends of the Month view. */
+.day.outside > span {
+  opacity: 0.5;
+}
+
+.outside-band {
+  background: color-mix(in srgb, var(--theme-text) 6%, transparent);
 }
 
 /* Day header */

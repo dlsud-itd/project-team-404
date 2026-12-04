@@ -1,4 +1,5 @@
 import type { TimelineZoom } from '../types/task-timeline.types';
+import { MIN_DAY_WIDTH } from './timeline-scale.util';
 
 /*
  * The day widths a viewer has dragged the timeline to. They are a per-browser convenience,
@@ -12,10 +13,13 @@ export interface WidthLimits {
   max: number;
 }
 
-/** One day's column, in pixels, at each zoom. */
+/**
+ * One day's column, in pixels, at each zoom. Resizing never goes narrower than the timeline
+ * draws on its own, so day names, dates and bars stay readable.
+ */
 export const DAY_WIDTH_LIMITS: Record<TimelineZoom, WidthLimits> = {
-  week: { min: 48, max: 320 },
-  month: { min: 20, max: 120 },
+  week: { min: MIN_DAY_WIDTH.week, max: 320 },
+  month: { min: MIN_DAY_WIDTH.month, max: 120 },
 };
 
 /** How far one arrow-key press moves a handle, in pixels. */

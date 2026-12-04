@@ -172,13 +172,6 @@ export class PrioritySettings {
     this.reorder(event.previousIndex, event.currentIndex);
   }
 
-  protected moveByKey(event: Event, level: PriorityLevel, from: number, to: number): void {
-    if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return;
-    if (!(event.target instanceof HTMLElement) || !event.target.closest('.handle')) return;
-    event.preventDefault();
-    if (this.reorder(from, to)) this.focusAfterRender(`priority-${level.id}-handle`);
-  }
-
   /** The store shows the new order at once and rolls it back, with a toast, if saving fails. */
   private reorder(from: number, to: number): boolean {
     if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return false;

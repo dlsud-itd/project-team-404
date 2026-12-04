@@ -1,5 +1,5 @@
 <h2>Productivity</h2>
-<p class="intro">Choose how much to show and when your streaks take a break.</p>
+<p class="intro">Choose how many tasks the dashboard and task views show.</p>
 
 @if (store.error() && !store.loaded()) {
   <div class="alert" role="alert">
@@ -18,97 +18,64 @@
 }
 
 <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
-  @for (group of groups; track group.title) {
-    <fieldset class="limit-group">
-      <legend>{{ group.title }}</legend>
-      <p class="note">{{ group.note }}</p>
-      @for (field of group.fields; track field.key) {
-        <div class="field">
-          <label [for]="field.id">{{ field.label }}</label>
-          <div class="stepper">
-            <button
-              type="button"
-              class="step"
-              [disabled]="!canStep(field.key, -1)"
-              [attr.aria-label]="'Decrease ' + field.label.toLowerCase()"
-              [attr.aria-controls]="field.id"
-              (click)="step(field.key, -1)"
-            >
-              −
-            </button>
-            <input
-              type="number"
-              inputmode="numeric"
-              [id]="field.id"
-              [formControlName]="field.key"
-              [min]="field.min"
-              step="1"
-              [attr.aria-invalid]="!!message(field.key)"
-              [attr.aria-describedby]="field.id + '-hint ' + field.id + '-error'"
-              (input)="saved.set(null)"
-            />
-            <button
-              type="button"
-              class="step"
-              [disabled]="!canStep(field.key, 1)"
-              [attr.aria-label]="'Increase ' + field.label.toLowerCase()"
-              [attr.aria-controls]="field.id"
-              (click)="step(field.key, 1)"
-            >
-              +
-            </button>
-          </div>
-          <p class="hint" [id]="field.id + '-hint'">
-            {{ field.hint }}
-          </p>
-          <p class="error" [id]="field.id + '-error'" aria-live="polite">
-            {{ message(field.key) }}
-          </p>
+  @for (group of groups; track group.key) {
+    <!-- One setting per row: what it is on the left, the number on the right. -->
+    <div class="limit-group" role="group" [attr.aria-labelledby]="group.id + '-title'">
+      <div class="about">
+        <h3 class="title" [id]="group.id + '-title'">{{ group.title }}</h3>
+        <p class="note">{{ group.note }}</p>
+        <p class="applies" [id]="group.id + '-hint'">
+          <span class="visually-hidden">{{ appliesTo(group) }}</span>
+          @for (place of group.applies; track place) {
+            <span class="chip" aria-hidden="true">{{ place }}</span>
+          }
+        </p>
+      </div>
+
+      <div class="control">
+        <label [for]="group.id">{{ group.label }}</label>
+        <div class="stepper">
+          <button
+            type="button"
+            class="step"
+            [disabled]="!canStep(group.key, -1)"
+            [attr.aria-label]="'Decrease ' + group.label.toLowerCase()"
+            [attr.aria-controls]="group.id"
+            (click)="step(group.key, -1)"
+          >
+            −
+          </button>
+          <input
+            type="number"
+            inputmode="numeric"
+            [id]="group.id"
+            [formControlName]="group.key"
+            [min]="group.min"
+            step="1"
+            [attr.aria-invalid]="!!message(group.key)"
+            [attr.aria-describedby]="group.id + '-hint ' + group.id + '-error'"
+            (input)="saved.set(null)"
+          />
+          <button
+            type="button"
+            class="step"
+            [disabled]="!canStep(group.key, 1)"
+            [attr.aria-label]="'Increase ' + group.label.toLowerCase()"
+            [attr.aria-controls]="group.id"
+            (click)="step(group.key, 1)"
+          >
+            +
+          </button>
         </div>
-      }
-    </fieldset>
+      </div>
+
+      <p class="error" [id]="group.id + '-error'" aria-live="polite">
+        {{ message(group.key) }}
+      </p>
+    </div>
   }
 
-  <section class="productivity-section" aria-labelledby="days-off-heading">
-    <h3 id="days-off-heading">Days off</h3>
-    <div class="days" role="group" aria-labelledby="days-off-heading">
-      @for (day of weekDays; track day.value) {
-        <label>
-          <input
-            type="checkbox"
-            [checked]="daysOff().includes(day.value)"
-            [disabled]="saving() || !store.loaded()"
-            (change)="toggleDayOff(day.value, $event)"
-          />
-          {{ day.label }}
-        </label>
-      }
-    </div>
-    <p class="hint">Streaks won't advance or break on your selected days.</p>
-  </section>
-
-  <section class="productivity-section" aria-labelledby="vacation-mode-heading">
-    <h3 id="vacation-mode-heading">Vacation mode</h3>
-    <div class="toggle">
-      <button
-        id="vacation-mode"
-        class="toggle-switch"
-        type="button"
-        role="switch"
-        aria-label="Vacation mode"
-        [attr.aria-checked]="vacationMode()"
-        [disabled]="saving() || !store.loaded()"
-        (click)="setVacationMode(!vacationMode())"
-      ></button>
-      <span class="toggle-state">{{ vacationMode() ? 'On' : 'Off' }}</span>
-    </div>
-    <p class="hint">Your streaks stay as they are while Vacation Mode is on.</p>
-  </section>
-
   <div class="actions">
-    <button type="submit" class="primary" [disabled]="!canSave()">
-      {{ saving() ? 'Saving…' : 'Save' }}
-    </button>
     <button
       type="button"
       class="secondary"
@@ -116,6 +83,9 @@
       (click)="resetToDefaults()"
     >
       Reset to defaults
+    </button>
+    <button type="submit" class="primary" [disabled]="!canSave()">
+      {{ saving() ? 'Saving…' : 'Save' }}
     </button>
   </div>
 </form>

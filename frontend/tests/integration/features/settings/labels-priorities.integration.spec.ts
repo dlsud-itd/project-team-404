@@ -204,16 +204,21 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     await settle();
   }
 
-  async function moveByKeyboard(name: string, direction: 'up' | 'down'): Promise<void> {
-    const handle = byLabel(`Reorder ${name}`);
-    expect(handle, `${name} reorder handle`).toBeTruthy();
-    handle.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
-        altKey: true,
-        bubbles: true,
-      }),
-    );
+  /** Drags a row one place up or down, as the CDK drop list reports a drop. */
+  async function moveByDrag(
+    list: 'Labels' | 'Priority levels',
+    name: string,
+    direction: 'up' | 'down',
+  ): Promise<void> {
+    const from = rows(list)
+      .map((row) => row.split(' (')[0])
+      .indexOf(name);
+    expect(from, `${name} in ${list}`).toBeGreaterThanOrEqual(0);
+    const to = direction === 'up' ? from - 1 : from + 1;
+    harness.fixture.debugElement
+      .query(By.css(`ul[aria-label="${list}"]`))
+      .injector.get(CdkDropList)
+      .dropped.emit({ previousIndex: from, currentIndex: to } as never);
     await settle();
   }
 
@@ -511,7 +516,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     });
 
     // FE-LPM-04
-    it('reorders by drag and by keyboard, sending PUT /labels/reorder each time', async () => {
+    it('reorders by dragging, sending PUT /labels/reorder each time', async () => {
       await startSignedIn();
       await openLabels();
 
@@ -531,7 +536,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Planning',
       ]);
 
-      await moveByKeyboard('Planning', 'up');
+      await moveByDrag('Labels', 'Planning', 'up');
       const moved = expectAuthorized(http.expectOne(`${LABELS_API}/reorder`), 'PUT');
       expect(moved.request.body).toEqual({ labelIds: [22, 21, 23] });
       moved.flush({ labelIds: [22, 21, 23] });
@@ -551,7 +556,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openLabels();
 
-      await moveByKeyboard('Ideas', 'up');
+      await moveByDrag('Labels', 'Ideas', 'up');
       expect(rows('Labels').map((row) => row.split(' (')[0])).toEqual([
         'Planning',
         'Ideas',
@@ -611,7 +616,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await settle();
       expect(rows('Priority levels')[0]).toBe('Critical (2 tasks)');
 
-      await moveByKeyboard('Someday', 'up');
+      await moveByDrag('Priority levels', 'Someday', 'up');
       const reorder = expectAuthorized(http.expectOne(`${PRIORITIES_API}/reorder`), 'PUT');
       expect(reorder.request.body).toEqual({ priorityIds: [11, 13, 12, 14] });
       // The backend answers with the reordered levels.

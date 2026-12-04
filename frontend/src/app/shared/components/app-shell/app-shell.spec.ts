@@ -38,7 +38,7 @@ describe('AppShell', () => {
   async function open(url: string): Promise<void> {
     await harness.navigateByUrl(url);
     flushProjects();
-    if (!url.startsWith('/settings')) flushCalendarTasks();
+    flushCalendarTasks();
     await settle();
   }
 
@@ -79,12 +79,13 @@ describe('AppShell', () => {
     },
   );
 
-  it('hides the global sidebar on settings pages', async () => {
+  it('keeps the sidebar on settings pages', async () => {
     await open('/settings/profile');
 
     expect(el('header.topbar')).toBeTruthy();
-    expect(el('app-navigation-sidebar')).toBeNull();
-    expect(el('.layout')?.classList).toContain('no-sidebar');
+    expect(el('app-navigation-sidebar')).toBeTruthy();
+    expect(el('.sidebar a[href="/dashboard"]')?.textContent?.trim()).toBe('Dashboard');
+    expect(el('.layout')?.classList).not.toContain('no-sidebar');
     expect(el('.page-content')).toBeTruthy();
   });
 

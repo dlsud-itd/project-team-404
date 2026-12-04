@@ -19,102 +19,198 @@
   </div>
 }
 
-@if (data(); as data) {
-  @if (data.projects.length === 0) {
-    <div class="empty">
-      @if (filtersActive()) {
-        <p class="empty-title">No dated tasks match these filters.</p>
-        <p>Try removing a filter, or clear them all.</p>
-        <button type="button" class="action" (click)="clearFilters.emit()">Clear filters</button>
-      } @else {
-        <p class="empty-title">Nothing scheduled this {{ zoom() }}.</p>
-        <p>Give a task a scheduled or due date to see it here, or move to another {{ zoom() }}.</p>
-      }
-    </div>
-  } @else {
-    <div class="scroller" [attr.aria-busy]="loading()">
+<!-- A month moved to by scrolling past an end shows the placeholder until it has loaded. -->
+@if (!edgeLoading() && data(); as data) {
+  <div class="frame">
+    @if (data.projects.length === 0) {
       <div
-        class="chart"
-        [class.resizing]="resizing()"
-        [attr.data-zoom]="zoom()"
-        [attr.data-fixed]="trackWidth() === null ? null : ''"
-        [style.--track-min.px]="minTrackWidth()"
-        [style.--track-w.px]="trackWidth()"
-        [style.--day-w.%]="dayShare()"
+        class="empty"
+        (wheel)="onEdgeWheel($event, null)"
+        (touchstart)="onEdgeTouchStart($event)"
+        (touchmove)="onEdgeTouchMove($event, null)"
       >
-        <!-- The header's text is hidden from screen readers; its resize handle is not. -->
-        <div #dayStrip class="days">
-          @for (day of days(); track day.date; let index = $index) {
-            <span class="day" [class.weekend]="day.isWeekend" [class.today]="day.date === today()">
-              <span aria-hidden="true">{{ zoom() === 'week' ? day.weekday : day.weekday[0] }}</span>
-              <span class="num" aria-hidden="true"
-                >{{ zoom() === 'week' && day.monthLabel ? day.monthLabel + ' ' : ''
-                }}{{ day.dayOfMonth }}</span
+        @if (filtersActive()) {
+          <p class="empty-title">No dated tasks match these filters.</p>
+          <p>Try removing a filter, or clear them all.</p>
+          <button type="button" class="action" (click)="clearFilters.emit()">Clear filters</button>
+        } @else {
+          <p class="empty-title">Nothing scheduled this {{ zoom() }}.</p>
+          <p>
+            Give a task a scheduled or due date to see it here, or move to another {{ zoom() }}.
+          </p>
+        }
+      </div>
+    } @else {
+      <!-- In the Month view, scrolling on past either end moves to the next or previous month. -->
+      <div
+        #scroller
+        class="scroller"
+        [attr.aria-busy]="loading()"
+        (scroll)="onEdgeScroll(scroller)"
+        (wheel)="onEdgeWheel($event, scroller)"
+        (touchstart)="onEdgeTouchStart($event)"
+        (touchmove)="onEdgeTouchMove($event, scroller)"
+      >
+        <div
+          class="chart"
+          [class.resizing]="resizing()"
+          [attr.data-zoom]="zoom()"
+          [attr.data-fixed]="trackWidth() === null ? null : ''"
+          [style.--track-min.px]="minTrackWidth()"
+          [style.--track-w.px]="trackWidth()"
+          [style.--day-w.%]="dayShare()"
+        >
+          <!-- Each month's name stays at the left of the view while its days are on screen. -->
+          <div class="months" aria-hidden="true">
+            @for (segment of monthSegments(); track segment.key) {
+              <span
+                class="month-segment"
+                [class.outside]="segment.outside"
+                [style.flex-basis.%]="dayShare() * segment.count"
               >
-              <!-- Any day's edge resizes every day; the first one is the keyboard stop. -->
-              <app-resize-handle
-                label="Resize day columns"
-                emptyText="Fit to screen"
-                [focusable]="index === 0"
-                [value]="dayWidth()"
-                [min]="dayLimits().min"
-                [max]="dayLimits().max"
-                (resizeStart)="startDayResize()"
-                (resizeBy)="resizeDays($event, index)"
-                (resizeEnd)="endResize()"
-                (resizeStep)="stepDays($event)"
-                (reset)="resetDays()"
-              />
-            </span>
-          }
-        </div>
-
-        <div class="body">
-          <div class="backdrop" aria-hidden="true">
-            @for (x of weekends(); track x) {
-              <span class="weekend" [style.left.%]="x"></span>
-            }
-            @if (todayX(); as x) {
-              <span class="today-line" [style.left.%]="x"></span>
+                <span class="month-name">{{ segment.label }}</span>
+              </span>
             }
           </div>
 
-          <!-- Clicking an empty part of a row adds a task to that row's project on that day. -->
-          @for (group of data.projects; track groupKey(group)) {
-            <section class="group" [attr.aria-label]="groupName(group)">
-              <div class="row group-row" (click)="addAt($event, group)">
-                <h4 class="group-label">
-                  <app-project-icon [icon]="groupIcon(group)" [color]="group.projectColor" />
-                  <span class="group-name">{{ groupName(group) }}</span>
-                  <span class="count">
-                    {{ group.bars.length }}
-                    <span class="visually-hidden">{{
-                      group.bars.length === 1 ? 'task' : 'tasks'
-                    }}</span>
-                  </span>
-                </h4>
-              </div>
-              <ul class="bars">
-                @for (bar of group.bars; track bar.id) {
-                  <li class="row" (click)="addAt($event, group)">
-                    <app-timeline-bar
-                      [bar]="bar"
-                      [window]="window()"
-                      [busy]="busyIds().has(bar.id)"
-                      (open)="edit(bar)"
-                      (toggleDone)="toggleDone(bar)"
-                      (archive)="archive(bar)"
-                      (changed)="reload(true)"
-                    />
-                  </li>
-                }
-              </ul>
-            </section>
-          }
+          <!-- The header's text is hidden from screen readers; its resize handle is not. -->
+          <div #dayStrip class="days">
+            @for (day of days(); track day.date; let index = $index) {
+              <span
+                class="day"
+                [class.outside]="day.outside"
+                [class.weekend]="day.isWeekend"
+                [class.today]="day.date === today()"
+              >
+                <span aria-hidden="true">{{
+                  zoom() === 'week' ? day.weekday : day.weekday[0]
+                }}</span>
+                <span class="num" aria-hidden="true"
+                  >{{ zoom() === 'week' && day.monthLabel ? day.monthLabel + ' ' : ''
+                  }}{{ day.dayOfMonth }}</span
+                >
+                <!-- Any day's edge resizes every day; the first one is the keyboard stop. -->
+                <app-resize-handle
+                  label="Resize day columns"
+                  emptyText="Fit to screen"
+                  [focusable]="index === 0"
+                  [value]="dayWidth()"
+                  [min]="dayLimits().min"
+                  [max]="dayLimits().max"
+                  (resizeStart)="startDayResize()"
+                  (resizeBy)="resizeDays($event, index)"
+                  (resizeEnd)="endResize()"
+                  (resizeStep)="stepDays($event)"
+                  (reset)="resetDays()"
+                />
+              </span>
+            }
+          </div>
+
+          <div class="body">
+            <div class="backdrop" aria-hidden="true">
+              @if (outsideBands(); as bands) {
+                <span class="outside-band" [style.left.%]="0" [style.width.%]="bands.start"></span>
+                <span
+                  class="outside-band"
+                  [style.left.%]="bands.end"
+                  [style.width.%]="100 - bands.end"
+                ></span>
+              }
+              @for (x of weekends(); track x) {
+                <span class="weekend" [style.left.%]="x"></span>
+              }
+              @if (todayX(); as x) {
+                <span class="today-line" [style.left.%]="x"></span>
+              }
+            </div>
+
+            <!-- Clicking an empty part of a row adds a task to that row's project on that day. -->
+            @for (group of data.projects; track groupKey(group)) {
+              <section class="group" [attr.aria-label]="groupName(group)">
+                <div class="row group-row" (click)="addAt($event, group)">
+                  <h4 class="group-label">
+                    <app-project-icon [icon]="groupIcon(group)" [color]="group.projectColor" />
+                    <span class="group-name">{{ groupName(group) }}</span>
+                    <span class="count">
+                      {{ group.bars.length }}
+                      <span class="visually-hidden">{{
+                        group.bars.length === 1 ? 'task' : 'tasks'
+                      }}</span>
+                    </span>
+                  </h4>
+                </div>
+                <ul class="bars">
+                  @for (bar of group.bars; track bar.id) {
+                    <li class="row" (click)="addAt($event, group)">
+                      <app-timeline-bar
+                        [bar]="bar"
+                        [window]="range()"
+                        [busy]="busyIds().has(bar.id)"
+                        (open)="edit(bar)"
+                        (toggleDone)="toggleDone(bar)"
+                        (archive)="archive(bar)"
+                        (changed)="reload(true)"
+                      />
+                      <!-- The task is scrolled out of view: a way back to it at the row's edge. -->
+                      @switch (offscreen().get(bar.id)) {
+                        @case ('left') {
+                          <button
+                            type="button"
+                            class="jump left"
+                            [attr.aria-label]="'Scroll to ' + bar.title"
+                            [attr.title]="'Scroll to ' + bar.title"
+                            (click)="jumpTo(bar, $event)"
+                          >
+                            <span aria-hidden="true">←</span>
+                          </button>
+                        }
+                        @case ('right') {
+                          <button
+                            type="button"
+                            class="jump right"
+                            [attr.aria-label]="'Scroll to ' + bar.title"
+                            [attr.title]="'Scroll to ' + bar.title"
+                            (click)="jumpTo(bar, $event)"
+                          >
+                            <span aria-hidden="true">→</span>
+                          </button>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          </div>
         </div>
       </div>
-    </div>
-    <p class="hint">Click an empty day to add a task. Right-click a task for more options.</p>
+    }
+
+    <!-- Offered after scrolling to an end once; scrolling there again or pressing it moves month. -->
+    @if (edgeArmed(); as direction) {
+      <button
+        type="button"
+        class="edge-arrow"
+        [class.next]="direction === 1"
+        [class.prev]="direction === -1"
+        [attr.aria-label]="'Go to ' + armedLabel()"
+        [attr.title]="'Go to ' + armedLabel()"
+        (click)="goToArmed()"
+      >
+        <span aria-hidden="true">{{ direction === 1 ? '→' : '←' }}</span>
+      </button>
+    }
+  </div>
+
+  @if (data.projects.length > 0) {
+    <p class="hint">
+      Click an empty day to add a task. Right-click a task for more options.{{
+        zoom() === 'month'
+          ? ' Scroll to either end, then scroll again or press the arrow to change month.'
+          : ''
+      }}
+    </p>
   }
 
   @if (data.undatedCount > 0) {
@@ -125,8 +221,12 @@
       >
     </p>
   }
-} @else if (loading()) {
-  <div class="skeleton" role="status" aria-label="Loading timeline">
+} @else if (loading() || edgeLoading()) {
+  <div
+    class="skeleton"
+    role="status"
+    [attr.aria-label]="edgeLoading() ? 'Loading ' + edgeLoading() : 'Loading timeline'"
+  >
     @for (row of [1, 2, 3, 4]; track row) {
       <span
         class="ghost-bar"

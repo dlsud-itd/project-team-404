@@ -89,6 +89,17 @@ describe('ProfileSettings', () => {
     expect(el<HTMLInputElement>('#profile-email').readOnly).toBe(true);
   });
 
+  it('reads as one Settings tab: a Profile header, no Home link, Password beneath', () => {
+    loadProfile();
+
+    // The Settings page owns the one h1; the sidebar leads home, so the page has no link of its own.
+    expect(el('h1')).toBeNull();
+    expect(text('h2.page-title')).toBe('Profile');
+    expect(page().querySelector('a[href="/home"]')).toBeNull();
+    expect(page().querySelector('main')).toBeNull();
+    expect(text('section[aria-labelledby="password-heading"] h3')).toBe('Password');
+  });
+
   it('labels every field', () => {
     loadProfile();
     for (const id of ['profile-email', 'profile-username', 'profile-timezone']) {
