@@ -191,13 +191,6 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     harness.detectChanges();
   }
 
-  function choose(selector: string, value: string): void {
-    const select = el<HTMLSelectElement>(selector);
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
-    harness.detectChanges();
-  }
-
   async function press(button: HTMLElement): Promise<void> {
     expect(button, 'button to press').toBeTruthy();
     button.click();
@@ -496,15 +489,15 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     });
 
     // FE-LPM-04
-    it('archives a label instead of deleting it; Delete is only on the Archive page', async () => {
+    it('deletes a label from the Labels page after confirmation', async () => {
       await startSignedIn();
       await openLabels();
 
-      expect(el('#label-21-delete')).toBeNull();
-      await press(el('button[aria-label="Archive Planning"]'));
-      const archive = expectAuthorized(http.expectOne(`${LABELS_API}/21/archive`), 'PUT');
-      expect(archive.request.body).toEqual({ isArchived: true });
-      archive.flush({ ...LABELS[0], isArchived: true, archivedAt: '2026-11-27T00:00:00.000Z' });
+      expect(el('button[aria-label="Archive Planning"]')).toBeNull();
+      await press(el('#label-21-delete'));
+      expect(text('#confirm-dialog-title')).toBe('Delete label “Planning”?');
+      await press(el('app-confirm-dialog .confirm'));
+      expectAuthorized(http.expectOne(`${LABELS_API}/21`), 'DELETE').flush(null);
       await settle();
 
       expect(rows('Labels')).toEqual(['Follow-up (1 task)', 'Ideas (0 tasks)']);
@@ -649,54 +642,25 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       expect(byLabel('Set Normal as default')).toBeTruthy();
     });
 
-    // FE-LPM-04
-    it('deletes an archived level from the Archive page, requiring a target for its tasks', async () => {
+    // FE-LPM-03, FE-LPM-04
+    it('deletes a non-default level from Priorities, reassigning its tasks to the default, and disables Delete on the default', async () => {
       await startSignedIn();
-      await harness.navigateByUrl('/archive?tab=priorities');
-      await settle();
-      const archived = { ...URGENT, isArchived: true, archivedAt: '2026-11-27T00:00:00.000Z' };
-      const empty = { items: [], total: 0 };
-      http
-        .match((r) => r.url === `${API}/archive`)
-        .forEach((r) =>
-          r.flush({
-            tasks: empty,
-            projects: empty,
-            labels: empty,
-            priorities: { items: [archived], total: 1 },
-            nextCursor: null,
-          }),
-        );
-      http.match((r) => r.url === PROJECTS_API).forEach((r) => r.flush([]));
-      await settle();
+      await openPriorities();
 
-      await press(el('button[aria-label="Delete priority Urgent permanently"]'));
-      expect(text('#delete-priority-impact')).toBe(
-        '2 tasks use this level and will move to the level you choose.',
-      );
-      const options = [...el<HTMLSelectElement>('#reassign-priority').options].map((o) =>
-        clean(o.textContent),
-      );
-      // Only levels still in use can take its tasks.
-      expect(options).toEqual(['Choose a level…', 'Normal (default)', 'Someday']);
-      const confirm = () =>
-        all('app-delete-priority-dialog button').find(
-          (b) => clean(b.textContent) === 'Delete level',
-        )!;
+      expect(el('#priority-13-archive')).toBeTruthy();
+      await press(el('#priority-11-delete'));
+      expect(text('#confirm-dialog-title')).toBe('Delete priority “Urgent”?');
+      expect(text('#confirm-dialog-message')).toContain('Normal');
+      await press(el('app-confirm-dialog .confirm'));
 
-      await press(confirm());
-      expect(text('#reassign-priority-status')).toBe('Choose where its tasks go.');
-      http.expectNone((r) => r.method === 'DELETE');
-
-      choose('#reassign-priority', '12');
-      await press(confirm());
       const req = expectAuthorized(
         http.expectOne((r) => r.url === `${PRIORITIES_API}/11`),
         'DELETE',
       );
       expect(req.request.params.get('reassignTo')).toBe('12');
-      req.flush(URGENT);
+      req.flush({ deletedId: 11, reassignedTo: 12, tasksReassigned: 2 });
       await settle();
+      expect(rows('Priority levels')).toEqual(['Normal [Default] (7 tasks)', 'Someday (0 tasks)']);
 
       expect(el('app-delete-priority-dialog')).toBeNull();
       expect(el('li.row[data-kind="priority"]')).toBeNull();
@@ -707,7 +671,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openPriorities();
 
-      expect(el('#priority-13-delete')).toBeNull();
+      expect(el('#priority-13-delete')).toBeTruthy();
       await press(el('#priority-13-archive'));
       const req = expectAuthorized(http.expectOne(`${PRIORITIES_API}/13/archive`), 'PUT');
       expect(req.request.body).toEqual({ isArchived: true });
@@ -718,6 +682,8 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       const archiveDefault = el<HTMLButtonElement>('#priority-12-archive');
       expect(archiveDefault.disabled).toBe(true);
       expect(archiveDefault.hasAttribute('title')).toBe(false);
+      const deleteDefault = el<HTMLButtonElement>('#priority-12-delete');
+      expect(deleteDefault.disabled).toBe(true);
     });
   });
 

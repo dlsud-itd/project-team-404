@@ -350,6 +350,7 @@ describe('Home navigation', () => {
       'Edit',
       'Set as default project',
       'Remove from favorites',
+      'Archive',
     ]);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });

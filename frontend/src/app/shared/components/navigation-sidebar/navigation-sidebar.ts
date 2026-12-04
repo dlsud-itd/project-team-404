@@ -10,6 +10,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -27,7 +28,10 @@ import type { Project } from '../../../features/projects/shared/types/project.ty
 import { settingsSaveError } from '../../../features/settings/services/settings.service';
 import { SettingsStore } from '../../../features/settings/state/settings.store';
 import { ToastService } from '../../services/toast.service';
+import { ConfirmDialog } from '../../../features/archive/components/confirm-dialog/confirm-dialog';
+import { ArchiveUndoService } from '../../../features/archive/services/archive-undo.service';
 import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
+import { TaskService } from '../../../features/tasks/task-crud/services/task.service';
 import type { ChoiceOption } from '../../../features/tasks/task-organization/components/choice-menu/choice-menu';
 import { SortMenu } from '../../../features/tasks/task-organization/components/sort-menu/sort-menu';
 import { DayTasksDialog } from '../../../features/home/sidebar/day-tasks-dialog';
@@ -58,6 +62,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     CdkDragHandle,
     SortMenu,
     MiniCalendar,
+    ConfirmDialog,
     DayTasksDialog,
     ProjectIcon,
     NewProjectDialog,
@@ -475,8 +480,42 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         <button type="button" class="item" cdkMenuItem (cdkMenuItemTriggered)="unfavorite(project)">
           Remove from favorites
         </button>
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="isDefaultProject(project) || checkingArchive()"
+          (cdkMenuItemTriggered)="archiveProject(project)"
+        >
+          Archive
+        </button>
       </div>
     </ng-template>
+
+    @if (archivingProject(); as target) {
+      <app-confirm-dialog
+        animate.leave="dialog-host-leave"
+        [title]="'Archive “' + target.project.name + '”?'"
+        confirmLabel="Archive"
+        busyLabel="Archiving…"
+        (confirmed)="confirmArchiveProject()"
+        (cancelled)="cancelArchiveProject()"
+      >
+        Are you sure? There {{ target.unfinishedCount === 1 ? 'is' : 'are' }}
+        <a
+          class="unfinished-link"
+          routerLink="/home"
+          [queryParams]="{ tab: 'tasks', project: target.project.projectId }"
+          (click)="cancelArchiveProject()"
+          >{{
+            target.unfinishedCount === 1
+              ? '1 unfinished task'
+              : target.unfinishedCount + ' unfinished tasks'
+          }}</a
+        >
+        in this project. Archiving it will also archive its tasks.
+      </app-confirm-dialog>
+    }
   `,
   styles: `
     .project-menu {
@@ -514,6 +553,30 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         height: 1px;
         margin: 0.25rem 0.375rem;
         background: var(--divider);
+      }
+    }
+    a.unfinished-link {
+      display: inline;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--theme-primary);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+
+      &:hover {
+        background: transparent;
+        filter: brightness(1.15);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 2px;
+        border-radius: 2px;
       }
     }
     :host {
@@ -945,6 +1008,14 @@ export class NavigationSidebar {
   private readonly organization = inject(ProjectOrganizationService);
   private readonly settings = inject(SettingsStore);
   private readonly toast = inject(ToastService);
+  private readonly tasksApi = inject(TaskService);
+  private readonly archiveUndo = inject(ArchiveUndoService);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly checkingArchive = signal(false);
+  protected readonly archivingProject = signal<{
+    project: Project;
+    unfinishedCount: number;
+  } | null>(null);
   private readonly projectLoadError = signal<string | null>(null);
   private projectLoadStarted = false;
   private readonly mainNavigationItems = [
@@ -1223,5 +1294,48 @@ export class NavigationSidebar {
       error: (error: unknown) =>
         this.toast.error(`Your change wasn't saved. ${mapProjectError(error).message}`),
     });
+  }
+
+  /** Checks for unfinished tasks before archiving; asks for confirmation when any exist. */
+  protected archiveProject(project: Project): void {
+    if (this.isDefaultProject(project)) {
+      this.toast.error('The default project cannot be archived.');
+      return;
+    }
+    if (this.checkingArchive()) return;
+    this.checkingArchive.set(true);
+    this.tasksApi
+      .list({ projectId: project.projectId, status: 'active' })
+      .pipe(
+        finalize(() => this.checkingArchive.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (tasks) => {
+          if (tasks.length > 0) {
+            this.archivingProject.set({ project, unfinishedCount: tasks.length });
+          } else {
+            this.performArchiveProject(project);
+          }
+        },
+        error: () => {
+          this.toast.error(`Couldn't check tasks for “${project.name}”. Please try again.`);
+        },
+      });
+  }
+
+  protected confirmArchiveProject(): void {
+    const target = this.archivingProject();
+    if (!target) return;
+    this.archivingProject.set(null);
+    this.performArchiveProject(target.project);
+  }
+
+  protected cancelArchiveProject(): void {
+    this.archivingProject.set(null);
+  }
+
+  private performArchiveProject(project: Project): void {
+    this.archiveUndo.archive({ kind: 'project', id: project.projectId, name: project.name });
   }
 }

@@ -259,7 +259,7 @@ describe('PrioritySettings', () => {
 
   it('archives a level instead of deleting it, with an Undo toast', () => {
     open();
-    expect(el('button[aria-label^="Delete"]')).toBeNull();
+    expect(byLabel('Delete Low')).toBeTruthy();
 
     byLabel('Archive Low').click();
     render();
@@ -275,14 +275,13 @@ describe('PrioritySettings', () => {
       expect.objectContaining({ message: 'Priority “Low” archived', kind: 'warning' }),
     );
 
-    // Undo brings it back.
     toast.action!.run();
     render();
     expect(names()).toEqual(['Low', 'Medium', 'High']);
     http.expectOne(`${URL}/11/archive`).flush({ ...LEVELS[0], isArchived: false });
   });
 
-  it('puts the level back when archiving fails', () => {
+  it('restores a level in the list when archiving fails', () => {
     open();
     byLabel('Archive High').click();
     http.expectOne(`${URL}/13/archive`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -294,11 +293,51 @@ describe('PrioritySettings', () => {
     ]);
   });
 
-  it('does not archive the default level or the last one', () => {
+  it('deletes a level after confirmation and reassigns its tasks to the default', () => {
+    open();
+    expect(byLabel('Archive Low')).toBeTruthy();
+
+    byLabel('Delete Low').click();
+    render();
+    const dialog = el('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Delete priority “Low”?');
+    expect(dialog.textContent).toContain('Medium');
+
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    render();
+
+    const req = http.expectOne((r) => r.url === `${URL}/11` && r.method === 'DELETE');
+    expect(req.request.params.get('reassignTo')).toBe('12');
+    req.flush({ deletedId: 11, reassignedTo: 12, tasksReassigned: 2 });
+    render();
+
+    expect(names()).toEqual(['Medium', 'High']);
+    expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
+      expect.objectContaining({ message: 'Priority “Low” deleted', kind: 'danger' }),
+    );
+  });
+
+  it('keeps the dialog open with an error when deleting fails', () => {
+    open();
+    byLabel('Delete High').click();
+    render();
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    http
+      .expectOne((r) => r.url === `${URL}/13` && r.method === 'DELETE')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    render();
+
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “High”");
+  });
+
+  it('does not allow archiving or deleting the default level', () => {
     open();
     const archiveDefault = byLabel('Archive Medium');
     expect(archiveDefault.disabled).toBe(true);
     expect(archiveDefault.hasAttribute('title')).toBe(false);
+    const deleteDefault = byLabel('Delete Medium');
+    expect(deleteDefault.disabled).toBe(true);
   });
 
   it('keeps archived levels out of the list and after the others when reordering', () => {
@@ -307,7 +346,6 @@ describe('PrioritySettings', () => {
       { id: 14, name: 'Someday', color: null, sortOrder: 3, isDefault: false, isArchived: true },
     ]);
     expect(names()).toEqual(['Low', 'Medium', 'High']);
-    expect(page.textContent).toContain('Archive');
 
     dragLevel(0, 1); // Low down one place.
     const req = http.expectOne(`${URL}/reorder`);

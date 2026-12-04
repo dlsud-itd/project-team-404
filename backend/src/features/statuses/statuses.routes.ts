@@ -312,7 +312,6 @@ export function createStatusesRouter(sessionService: SessionService): Router {
           });
           if (!status) return 'missing' as const;
           if (status.isDefault) return 'default' as const;
-          if (status.archivedAt === null) return 'not-archived' as const;
           const fallback = await transaction.taskStatus.findFirst({
             where: {
               userId: req.auth!.userId,
@@ -336,11 +335,6 @@ export function createStatusesRouter(sessionService: SessionService): Router {
           return res.status(409).json({
             code: 'default-status-protected',
             error: 'The default status for a category cannot be deleted.',
-          });
-        if (result === 'not-archived')
-          return res.status(409).json({
-            code: 'status-not-archived',
-            error: 'Only archived statuses can be permanently deleted.',
           });
         if (result === 'no-default')
           return res.status(409).json({

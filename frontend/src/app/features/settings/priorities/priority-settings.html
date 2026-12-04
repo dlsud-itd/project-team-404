@@ -135,6 +135,17 @@
                   </svg>
                   Archive
                 </button>
+                <button
+                  type="button"
+                  class="action danger"
+                  [id]="'priority-' + level.id + '-delete'"
+                  [disabled]="deleteBlocked(level) !== null"
+                  [title]="deleteBlocked(level) ?? ''"
+                  [attr.aria-label]="'Delete ' + level.name"
+                  (click)="askDelete(level)"
+                >
+                  Delete
+                </button>
               </div>
             }
           }
@@ -168,9 +179,22 @@
       />
     </section>
   }
-
-  <p class="archive-note">
-    Archived priorities are hidden from pickers and filters. Restore or delete them from the
-    <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
-  </p>
 </main>
+
+<p class="archive-note">
+  Archived priorities are hidden from pickers and filters. Restore or delete them from the
+  <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
+</p>
+
+@if (deletingPriority(); as level) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete priority “' + level.name + '”?'"
+    [message]="deleteMessage(level)"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

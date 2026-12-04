@@ -3,7 +3,6 @@ import type { LabelListRecord } from '../labels/shared/models/label.model';
 import type { ProjectRecord } from '../projects/shared/models/project.model';
 import type { TaskRecord } from '../tasks/shared/models/task.model';
 import type { ArchivedStatus } from './types/archive.types';
-import { decodeArchiveCursor } from './utils/archive-cursor';
 import { ArchiveService } from './archive.service';
 import type { ArchiveDependencies } from './archive.service';
 
@@ -129,10 +128,10 @@ describe('ArchiveService', () => {
     expect(response.labels.items).toEqual([]);
     expect(response.tasks.total).toBe(4);
     expect(response.projects.total).toBe(2);
-    expect(response.labels.total).toBe(3);
-    expect(response.priorities.total).toBe(1);
-    expect(response.statuses.total).toBe(1);
-    expect(decodeArchiveCursor(response.nextCursor!)?.type).toBe('projects');
+    expect(response.labels.total).toBe(0);
+    expect(response.priorities.total).toBe(0);
+    expect(response.statuses.total).toBe(0);
+    expect(response.nextCursor).toBeNull();
   });
 
   it('only queries the requested type and zeros the other group totals', async () => {

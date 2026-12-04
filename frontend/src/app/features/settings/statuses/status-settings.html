@@ -75,11 +75,17 @@
                   </button>
                   <button
                     type="button"
-                    class="action"
+                    class="action danger"
                     [disabled]="isBusy(status) || status.isDefault"
-                    (click)="setArchived(status)"
+                    [title]="
+                      status.isDefault
+                        ? 'Make another status the default before deleting this one'
+                        : ''
+                    "
+                    [attr.aria-label]="'Delete ' + status.name"
+                    (click)="askDelete(status)"
                   >
-                    Archive
+                    Delete
                   </button>
                 </div>
               }
@@ -137,4 +143,16 @@
       (cancelled)="createOpen.set(false)"
     />
   </section>
+}
+@if (deletingStatus(); as status) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete status “' + status.name + '”?'"
+    [message]="deleteMessage(status)"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
 }

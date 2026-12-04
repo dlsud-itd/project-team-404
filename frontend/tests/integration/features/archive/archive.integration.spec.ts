@@ -394,44 +394,31 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       ...OLD_CLASS,
       archivedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
     };
-    const ARCHIVED_IDEAS = {
-      ...IDEAS,
-      archivedAt: new Date(Date.now() - 20 * 60_000).toISOString(),
-      taskCount: 1,
-    };
 
     // FE-ARC-03
-    it('loads every type grouped with counts, sends the type for each tab and the cursor for Load more', async () => {
+    it('loads archived tasks and projects with counts, sends the type for each tab and the cursor for Load more', async () => {
       await startSignedIn();
       (await openArchive()).flush(
         archiveBody({
           tasks: [ARCHIVED_REPORT],
           projects: [ARCHIVED_OLD_CLASS],
-          labels: [ARCHIVED_IDEAS],
-          totals: { tasks: 3, projects: 1, labels: 1 },
+          totals: { tasks: 3, projects: 1 },
           nextCursor: 'cursor-page-2',
         }),
       );
       await settle();
 
       expect(text('app-archive-page h1')).toBe('Archive');
-      expect(rowNames()).toEqual(['Write report', 'Old class', 'Ideas']);
+      expect(rowNames()).toEqual(['Write report', 'Old class']);
       expect(all('app-archive-page li.row').map((row) => row.dataset['kind'])).toEqual([
         'task',
         'project',
-        'label',
       ]);
-      expect([
-        tabCount('All'),
-        tabCount('Tasks'),
-        tabCount('Projects'),
-        tabCount('Labels'),
-      ]).toEqual(['5', '3', '1', '1']);
-      const [taskRow, , labelRow] = all('app-archive-page li.row');
+      expect([tabCount('All'), tabCount('Tasks'), tabCount('Projects')]).toEqual(['4', '3', '1']);
+      const [taskRow] = all('app-archive-page li.row');
       const meta = (row: HTMLElement) =>
         [...row.querySelectorAll(':scope .meta > span')].map((span) => clean(span.textContent));
       expect(meta(taskRow)).toEqual(['Task', 'Capstone', 'Archived 5 minutes ago']);
-      expect(meta(labelRow)).toEqual(['Label', '1 task', 'Archived 20 minutes ago']);
 
       // Load more sends the cursor and appends the next page.
       const older = archived(NOTES, new Date(Date.now() - 60 * 60_000).toISOString());
@@ -439,26 +426,25 @@ describe('Archive integration (task list, task form, project switcher, Archive p
         all('app-archive-page .more button').find((b) => clean(b.textContent) === 'Load more'),
       );
       expectArchive({ type: 'all', limit: '20', cursor: 'cursor-page-2' }).flush(
-        archiveBody({ tasks: [older], totals: { tasks: 3, projects: 1, labels: 1 } }),
+        archiveBody({ tasks: [older], totals: { tasks: 3, projects: 1 } }),
       );
       await settle();
-      expect(rowNames()).toEqual(['Write report', 'Old class', 'Ideas', 'Read notes']);
+      expect(rowNames()).toEqual(['Write report', 'Old class', 'Read notes']);
       expect(el('app-archive-page .more')).toBeNull();
 
       // Each tab asks for its own type, and keeps the counts it already knows.
       for (const [name, type, body] of [
         ['Tasks', 'tasks', archiveBody({ tasks: [ARCHIVED_REPORT], totals: { tasks: 3 } })],
         ['Projects', 'projects', archiveBody({ projects: [ARCHIVED_OLD_CLASS] })],
-        ['Labels', 'labels', archiveBody({ labels: [ARCHIVED_IDEAS] })],
       ] as const) {
         await press(tab(name));
         expectArchive({ type, limit: '20' }).flush(body);
         await settle();
         expect(router.url).toBe(`/archive?tab=${type}`);
         expect(tab(name).getAttribute('aria-selected')).toBe('true');
-        expect(tabCount('All')).toBe('5');
+        expect(tabCount('All')).toBe('4');
       }
-      expect(rowNames()).toEqual(['Ideas']);
+      expect(rowNames()).toEqual(['Old class']);
     });
 
     // FE-ARC-01, FE-ARC-02
@@ -539,15 +525,15 @@ describe('Archive integration (task list, task form, project switcher, Archive p
     it('asks before deleting permanently and sends nothing until confirmed', async () => {
       await startSignedIn();
       (await openArchive()).flush(
-        archiveBody({ tasks: [ARCHIVED_REPORT], labels: [ARCHIVED_IDEAS] }),
+        archiveBody({ tasks: [ARCHIVED_REPORT], projects: [ARCHIVED_OLD_CLASS] }),
       );
       await settle();
 
-      await press(byLabel('Delete label Ideas permanently'));
+      await press(byLabel('Delete project Old class permanently'));
       const dialog = () => el('app-confirm-dialog [role="alertdialog"]');
-      expect(text('#confirm-dialog-title')).toBe('Delete label “Ideas” permanently?');
+      expect(text('#confirm-dialog-title')).toBe('Delete project “Old class” permanently?');
       expect(text('#confirm-dialog-message')).toBe(
-        "It will be removed from 1 task. This can't be undone.",
+        "Its tasks will move to your Inbox. This can't be undone.",
       );
       // Nothing is sent while the question is open.
       http.expectNone((r) => r.method === 'DELETE');
@@ -555,7 +541,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await press(all('app-confirm-dialog button').find((b) => clean(b.textContent) === 'Cancel'));
       expect(dialog()).toBeNull();
       http.expectNone((r) => r.method === 'DELETE');
-      expect(rowNames()).toEqual(['Write report', 'Ideas']);
+      expect(rowNames()).toEqual(['Write report', 'Old class']);
 
       await press(byLabel('Delete task Write report permanently'));
       await press(
@@ -566,14 +552,14 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await settle();
 
       expect(dialog()).toBeNull();
-      expect(rowNames()).toEqual(['Ideas']);
+      expect(rowNames()).toEqual(['Old class']);
       expect(toasts().map((t) => t.message)).toEqual(['Task “Write report” deleted']);
     });
   });
 
   // FE-ARC-02
-  describe('Archiving a label', () => {
-    it('takes it off the Labels page (archived labels live on the Archive page), and Undo restores it', async () => {
+  describe('Deleting a label', () => {
+    it('deletes a label from the Labels page after confirming in the modal', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/labels');
       await settle();
@@ -590,24 +576,16 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       await settle();
       const activeNames = () =>
         all('ul[aria-label="Labels"] .name').map((name) => clean(name.textContent));
-      // Archived labels are never listed in Settings.
       expect(activeNames()).toEqual(['Planning', 'Follow-up']);
       expect(page().textContent).not.toContain('Ideas');
 
-      await press(byLabel('Archive Planning'));
-      expectArchivePut(`labels/${PLANNING.id}`, true).flush({
-        ...archived(PLANNING),
-        taskCount: 2,
-      });
+      await press(byLabel('Delete Planning'));
+      expect(text('#confirm-dialog-title')).toBe('Delete label “Planning”?');
+      await press(all('app-confirm-dialog button').find((b) => clean(b.textContent) === 'Delete'));
+      expectAuthorized(http.expectOne(`${LABELS_API}/${PLANNING.id}`), 'DELETE').flush(null);
       await settle();
       expect(activeNames()).toEqual(['Follow-up']);
-      const [toast] = toasts();
-      expect(toast.message).toBe('Label “Planning” archived');
-
-      await press(toast.action);
-      expectArchivePut(`labels/${PLANNING.id}`, false).flush({ ...PLANNING, taskCount: 2 });
-      await settle();
-      expect(activeNames()).toEqual(['Planning', 'Follow-up']);
+      expect(toasts().map((t) => t.message)).toEqual(['Label “Planning” deleted']);
     });
   });
 
@@ -729,12 +707,12 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       expect(tabCount('All')).toBe('0');
       expect(el('app-archive-page .more')).toBeNull();
 
-      await press(tab('Labels'));
-      expectArchive({ type: 'labels', limit: '20' }).flush(archiveBody());
+      await press(tab('Projects'));
+      expectArchive({ type: 'projects', limit: '20' }).flush(archiveBody());
       await settle();
-      expect(text('app-archive-page .empty-title')).toBe('No archived labels');
+      expect(text('app-archive-page .empty-title')).toBe('No archived projects');
       expect(text('app-archive-page .empty-hint')).toBe(
-        'Archive a label from Settings → Labels to hide it from the picker.',
+        'Archive a project from the project switcher to put it away.',
       );
     });
 
