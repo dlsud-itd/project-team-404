@@ -2,13 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Test Matrix
 
 | Test ID         | Test type      | Test file (repository-relative)                                                        | Result | Coverage / notes                                                                                                                                                                                                                           |
 | --------------- | -------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SETTINGS-02-T01 | Unit           | `frontend/src/app/features/settings/config/config-settings.spec.ts`                    | Pass   | current values, step controls, min/max/whole-number validation, save, defaults, and failures                                                                                                                                               |
+| SETTINGS-02-T01 | Unit           | `frontend/src/app/features/settings/config/config-settings.spec.ts`                    | Pass   | per-section dashboard limits, per-view limits, minimum/whole-number validation, save, defaults, and failures                                                                                                                               |
 | SETTINGS-02-T02 | Unit           | `frontend/src/app/features/settings/state/settings.store.spec.ts`                      | Pass   | shared limit values and server updates                                                                                                                                                                                                     |
 | SETTINGS-02-T03 | Unit           | `frontend/src/app/features/settings/services/settings.service.spec.ts`                 | Pass   | PATCH payload and response                                                                                                                                                                                                                 |
 | SETTINGS-02-T04 | Integration    | `frontend/tests/integration/features/settings/settings.integration.spec.ts`            | Pass   | verifies protected settings routes and updates through the real settings store/service with mocked HTTP                                                                                                                                    |
@@ -16,5 +16,4 @@
 
 ## Coverage Notes
 
-There is no dedicated backend settings validator/service unit test file in the current inventory.
-Dashboard current/upcoming and overdue widgets, plus the Home sidebar, use these saved values. Their UI-specific coverage is listed under Dashboard/Home action docs.
+The backend validator tests are in `backend/src/features/settings/validators/update-settings.validator.test.ts`. Dashboard Today, Upcoming, and Overdue sections and the List, Table, Board, and Timeline views consume their corresponding saved limits.

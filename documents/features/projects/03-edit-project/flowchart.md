@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The person chooses Edit on a project card. HabitFlow loads that project into a form. The person can change its name, description, or color; the form sends only fields that actually changed. The Inbox is read-only and cannot be edited.
+The person chooses Edit on a project card. HabitFlow loads that project into a form. The person can change its name, description, color, or icon; the form sends only fields that actually changed. The Inbox is read-only and cannot be edited.
 
 ## Flowchart
 
@@ -48,6 +48,7 @@ protected load(): void {
         name: project.name,
         description: project.description ?? '',
         color: project.color ?? '',
+        icon: project.icon ?? '',
       });
       this.loadState.set('ready');
     },
@@ -67,6 +68,7 @@ private changes(): UpdateProjectRequest {
   if (values.name !== project.name) changes.name = values.name;
   if (values.description !== project.description) changes.description = values.description;
   if (values.color?.toLowerCase() !== project.color?.toLowerCase()) changes.color = values.color;
+  if (values.icon !== (project.icon ?? null)) changes.icon = values.icon;
   return changes;
 }
 ```
@@ -130,6 +132,11 @@ export const updateProjectValidator = z
     color: z
       .string()
       .regex(/^#[\da-fA-F]{6}$/)
+      .nullable()
+      .optional(),
+    icon: z
+      .string()
+      .regex(/^[a-z0-9-]{1,32}$/)
       .nullable()
       .optional(),
   })

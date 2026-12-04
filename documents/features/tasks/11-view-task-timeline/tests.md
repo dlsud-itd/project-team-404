@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Test Matrix
 
@@ -16,4 +16,4 @@
 
 ## Coverage Notes
 
-There is no frontend timeline component or frontend timeline test suite in the current app tree. The existing timeline behavior is API-only and is tested through backend unit tests and Postman.
+The timeline is a frontend task view as well as an API capability. Frontend timeline rendering, filters, date navigation, and view limits are covered by the timeline-view unit specs; backend range and response behavior is covered by unit tests and the Postman collection.

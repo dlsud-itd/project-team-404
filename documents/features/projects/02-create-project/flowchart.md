@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The person opens the New project dialog, enters a name, and may add a description and color. The form trims the name and turns empty optional fields into null values. HabitFlow creates the project for the signed-in account, adds the result to the shared project list, and closes the dialog.
+The person opens the New project dialog, enters a name, and may add a description, color, and icon. The form trims the name and turns empty optional fields into null values. HabitFlow creates the project for the signed-in account, adds the result to the shared project list, and closes the dialog.
 
 ## Flowchart
 
@@ -42,9 +42,9 @@ template: `
 
 ```ts
 private values(): CreateProjectRequest {
-  const { name, description, color } = this.form.getRawValue();
+  const { name, description, color, icon } = this.form.getRawValue();
   // Trim the required name and normalize blank optional values to null.
-  return { name: name.trim(), description: description.trim() || null, color: color || null };
+  return { name: name.trim(), description: description.trim() || null, color: color || null, icon: icon || null };
 }
 
 private create(): void {
@@ -62,7 +62,7 @@ private create(): void {
 ```ts
 create(request: CreateProjectRequest): Observable<Project> {
   // Send only user-editable fields; the server controls Inbox/favorite/archive flags.
-  const body = { name: request.name, description: request.description, color: request.color };
+  const body = { name: request.name, description: request.description, color: request.color, icon: request.icon };
   return this.http.post<ApiProject>(this.baseUrl, body).pipe(
     map(toProject),
     // Make the new card available to every project view without reloading.
@@ -92,6 +92,7 @@ export const createProjectValidator = z
     name: projectName,
     description: projectDescription.optional(),
     color: projectColor.optional(),
+    icon: projectIcon.optional(),
   })
   .strict(); // Reject client attempts to set system-owned project flags.
 ```
@@ -126,6 +127,7 @@ return prisma.project.create({
     name: input.name,
     description: input.description,
     color: input.color,
+    icon: input.icon,
   },
 });
 ```

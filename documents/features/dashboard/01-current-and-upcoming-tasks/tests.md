@@ -2,13 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Test Matrix
 
 | Test ID          | Test type      | Test file (repository-relative)                                                                                    | Result | Coverage / notes                                                                                                                                                                                                       |
 | ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DASHBOARD-01-T01 | Unit           | `frontend/src/app/features/dashboard/current-upcoming-tasks/current-upcoming-tasks.spec.ts`                        | Pass   | request states, grouping, user timezone, task limit, and retry                                                                                                                                                         |
+| DASHBOARD-01-T01 | Unit           | `frontend/src/app/features/dashboard/current-upcoming-tasks/current-upcoming-tasks.spec.ts`                        | Pass   | request states, grouping, user timezone, separate Today/Upcoming limits, and retry                                                                                                                                     |
 | DASHBOARD-01-T02 | Unit           | `frontend/src/app/features/dashboard/current-upcoming-tasks/utils/group-by-day.util.spec.ts`                       | Pass   | grouping by calendar day and limiting groups                                                                                                                                                                           |
 | DASHBOARD-01-T03 | Unit           | `frontend/src/app/features/dashboard/shared/services/dashboard.service.spec.ts`                                    | Pass   | query parameters and response mapping                                                                                                                                                                                  |
 | DASHBOARD-01-T04 | Unit           | `backend/src/features/dashboard/current-upcoming-tasks/current-upcoming-tasks.service.test.ts`                     | Pass   | date-window request/response behavior                                                                                                                                                                                  |

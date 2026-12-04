@@ -2,11 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Overview
 
 The Archive API lists archived tasks, projects, and labels for the authenticated user. Archiving, restoring, and permanently deleting an item use the owning resource's API rather than a separate Archive write endpoint.
+
+Priorities and task statuses can also be archived, but their archive/restore workflows are managed from Settings rather than the combined `/api/archive` listing.
 
 All paths below are rooted at `/api`. Except for public authentication endpoints, requests require the caller's bearer token. Resource access is scoped to the authenticated user.
 

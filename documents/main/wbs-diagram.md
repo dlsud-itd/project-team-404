@@ -1,8 +1,8 @@
 # Work Breakdown Structure Diagram
 
-**Version:** 2.2.0  
+**Version:** 2.3.0<br>
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 20, "rankSpacing": 28}}}%%
@@ -56,7 +56,7 @@ flowchart TB
         t3["5.4 Task Organization"]
         t0 --> td["Test Matrix + Ceremony"]
         t1 --> tc["DB + Seeds + API + CRUD UI + Integration + E2E + Regression"]
-        t2 --> ts["Dates + Deadlines + Recurrence + Reminders"]
+        t2 --> ts["Start/End Dates + Recurrence + Completion History"]
         t3 --> to["Priorities + Labels + Task-Label Links"]
     end
 
@@ -80,23 +80,27 @@ flowchart TB
         s1 --> sf["Indexes + Filters + URL State + Sort Menu"]
         s2 --> sa["Task, Project & Label Archive + Restore + Delete"]
         s3 --> sl["Custom Priorities + Ordered Labels + Task Counts"]
-        s4 --> ss["Limits + Font + Theme + Widgets"]
+        s4 --> ss["Limits + Theme Presets + Font + Vacation Mode + Days Off"]
         s5 --> sg["Trigram Search + Search API + Results UI"]
     end
 
-    subgraph sprint6["8. Sprint 6â€“6.6 Enhancements"]
+    subgraph sprint6["8. Sprint 6 and Recent Enhancements"]
         x0["8.1 Sprint 6 Views"]
         x1["8.2 Streaks"]
         x2["8.3 Task Reordering"]
         x3["8.4 Home & Kanban"]
         x4["8.5 Search, Archive & Theme"]
         x5["8.6 Timeline (Gantt)"]
+        x6["8.7 Configurable Task Statuses"]
+        x7["8.8 Productivity Settings + Sidebar Calendar"]
         x0 --> x01["API Spec + Test Matrix + Ceremony"]
-        x1 --> x11["Streak Series + Streak Page + Dashboard"]
+        x1 --> x11["Daily Streak + Streak Page + Dashboard"]
         x2 --> x21["List, Board & Project Position Reordering"]
         x3 --> x31["Home Tasks Tab + Kanban Board"]
         x4 --> x41["Global Search + Archive E2E + Theme Preference"]
         x5 --> x51["Gantt API + Day Bars + Zoom + Drag Dates"]
+        x6 --> x61["Status Categories + Defaults + Ordering + Archive"]
+        x7 --> x71["Vacation Mode + Days Off + View Limits + Date Navigation"]
     end
 
     subgraph infra["9. Infrastructure, QA & Delivery"]
@@ -140,6 +144,6 @@ flowchart TB
     class t0,t1,t2,t3,td,tc,ts,to tasks
     class h0,h1,h2,hd,hc,ho dashboard
     class s0,s1,s2,s3,s4,s5,sd,sf,sa,sl,ss,sg enhance
-    class x0,x1,x2,x3,x4,x5,x01,x11,x21,x31,x41,x51 enhance
+    class x0,x1,x2,x3,x4,x5,x6,x7,x01,x11,x21,x31,x41,x51,x61,x71 enhance
     class i1,i2,i3,i4,i5,i11,i21,i31,i41,i51 infra
 ```

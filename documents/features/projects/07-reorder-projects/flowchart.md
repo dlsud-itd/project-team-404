@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
@@ -26,21 +26,7 @@ flowchart TD
 
 Each numbered item describes one file. Comments explain how a gesture becomes persisted sort order.
 
-### 1. `frontend/src/app/features/projects/project-organization/project-switcher/project-switcher.ts`
-
-```ts
-protected move(group: ReorderableGroup, from: number, to: number): void {
-  const split = this.split();
-  // Build a request only when an item really changes position.
-  const payload = reorderPayload(split, group, from, to);
-  if (!payload || this.reordering()) return;
-  this.reordering.set(true);
-  // Send the complete requested project order and show any API failure.
-  this.organization.reorder(payload).subscribe({
-    error: (error: unknown) => this.failed(error),
-  });
-}
-```
+The Projects page renders reorderable project cards in Favorites and My Projects. Dragging a card or using its keyboard controls updates that section's order and persists the resulting project IDs through the organization service.
 
 ### 2. `frontend/src/app/features/projects/project-organization/utils/reorder-projects.util.ts`
 

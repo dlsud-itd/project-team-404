@@ -2,22 +2,23 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The authenticated timeline endpoint returns tasks as project-grouped bars between requested dates. It can include completed tasks or filter to a project/task state. The repository currently has no dedicated frontend timeline component, so the timeline is documented as an API capability rather than a visible Angular screen.
+The authenticated timeline endpoint returns tasks as project-grouped bars between requested dates. The Angular task view renders those bars and supports the configured task filters and display limit. The current view is date-range based; a separate deadline field is not used.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Client requests a date window] --> B[GET /api/tasks/timeline]
-    B --> C[Authenticate and validate date/filter query]
-    C --> D[Verify optional project belongs to user and is active]
-    D --> E[Load matching owned tasks and timezone]
-    E --> F[Convert task dates to timeline bars]
-    F --> G[Group bars by project and return window summary]
+    A[Person opens Timeline task view] --> B[Choose a date window and filters]
+    B --> C[GET /api/tasks/timeline]
+    C --> D[Authenticate and validate date/filter query]
+    D --> E[Verify optional project belongs to user and is active]
+    E --> F[Load matching owned tasks and timezone]
+    F --> G[Convert start/end dates to timeline bars]
+    G --> H[Group bars by project and render with the view limit]
 ```
 
 ## Data flow walkthrough
@@ -141,7 +142,6 @@ const tasks = await prisma.task.findMany({
     projectId: true,
     scheduledDate: true,
     dueDate: true,
-    deadline: true,
   },
 });
 return { tasks, timeZone, today };

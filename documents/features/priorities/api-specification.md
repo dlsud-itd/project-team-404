@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Overview
 
@@ -17,6 +17,7 @@ Priority endpoints are rooted at `/api/priorities`. All operations require a bea
 | `GET`    | `/api/priorities/:priorityId`         | Read a priority.                                                                      |
 | `PUT`    | `/api/priorities/:priorityId`         | Update a priority.                                                                    |
 | `PUT`    | `/api/priorities/:priorityId/default` | Set a priority as the default.                                                        |
+| `PUT`    | `/api/priorities/:priorityId/archive` | Archive or restore a priority using `isArchived`.                                     |
 | `PUT`    | `/api/priorities/reorder`             | Save the priority order.                                                              |
 | `DELETE` | `/api/priorities/:priorityId`         | Delete a priority; the request may specify a replacement priority for assigned tasks. |
 
@@ -32,3 +33,5 @@ Priority endpoints are rooted at `/api/priorities`. All operations require a bea
 | `409`  | Operation conflicts with current caller-owned priority/task state.                                                    |
 
 For field-level request and response contracts, see [Labels & Priorities](../../sprints/sprint-5/api-specification.md).
+
+New accounts receive High, Medium, and Low priorities in that order, with Low as the default. Archived priorities are hidden from active pickers; deleting a priority reassigns its tasks to the selected replacement.

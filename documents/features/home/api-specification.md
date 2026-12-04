@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Overview
 
-Home is a frontend route and does not expose a distinct `/api/home` endpoint. Its dashboard tab reads the Dashboard API and project/task data; the Tasks tab uses the task API.
+Home and the Dashboard are frontend routes and do not expose a distinct `/api/home` or calendar API. The restored `/dashboard` overview uses the Dashboard API; the sidebar calendar derives its date markers from task data and navigates to the Tasks view with the selected date.
 
 ## APIs Used
 

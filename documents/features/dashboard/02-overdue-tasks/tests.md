@@ -2,13 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Test Matrix
 
 | Test ID          | Test type      | Test file (repository-relative)                                                                    | Result | Coverage / notes                                                                                                                                                                   |
 | ---------------- | -------------- | -------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DASHBOARD-02-T01 | Unit           | `frontend/src/app/features/dashboard/overdue-tasks/overdue-tasks.spec.ts`                          | Pass   | request/loading/error, timezone deadline labels, task limits, retry, and edit links                                                                                                |
+| DASHBOARD-02-T01 | Unit           | `frontend/src/app/features/dashboard/overdue-tasks/overdue-tasks.spec.ts`                          | Pass   | request/loading/error, local end-date labels, overdue task limit, retry, and edit links                                                                                            |
 | DASHBOARD-02-T02 | Unit           | `frontend/src/app/features/dashboard/overdue-tasks/components/overdue-badge/overdue-badge.spec.ts` | Pass   | overdue age presentation                                                                                                                                                           |
 | DASHBOARD-02-T03 | Unit           | `frontend/src/app/features/dashboard/overdue-tasks/utils/overdue-duration.util.spec.ts`            | Pass   | overdue age presentation                                                                                                                                                           |
 | DASHBOARD-02-T04 | Unit           | `frontend/src/app/features/dashboard/shared/services/dashboard.service.spec.ts`                    | Pass   | overdue endpoint mapping                                                                                                                                                           |

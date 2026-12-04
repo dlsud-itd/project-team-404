@@ -1,8 +1,8 @@
 # Work Breakdown Structure â€“ Deliverable-Based
 
-**Version:** 2.2.0  
+**Version:** 2.3.0<br>
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 [Lucidspark board](https://lucid.app/lucidspark/ddfbe8a8-f1da-4edf-9057-ffbe3cc82e4c/view)
 
@@ -102,11 +102,11 @@
      - 5.2.7 Testing: End-to-End Tests
      - 5.2.8 Testing: Regression Tests
    - 5.3 Task Scheduling
-     - 5.3.1 Database: Migrations (due date, deadline, recurrence columns)
+     - 5.3.1 Database: Migrations (start date, end date, recurrence and completion history)
      - 5.3.2 Database: Seeds (scheduled tasks, seed verification update)
-     - 5.3.3 Backend: Code (due date and deadline validation, recurring task handling)
+     - 5.3.3 Backend: Code (start/end date validation and recurring task handling)
      - 5.3.4 Backend: Integration Tests (API + Supabase)
-     - 5.3.5 Frontend: Code (Due Date & Deadline Feature, Recurring Task Feature)
+     - 5.3.5 Frontend: Code (Start/End Date Feature, Recurring Task Feature)
      - 5.3.6 Frontend: Integration Tests (UI + services + API)
      - 5.3.7 Testing: End-to-End Tests
      - 5.3.8 Testing: Regression Tests
@@ -180,7 +180,7 @@
      - 7.5.2 Database: Seeds (user settings, seed verification update)
      - 7.5.3 Backend: Code (Settings API, dashboard and project list limits)
      - 7.5.4 Backend: Integration Tests (API + Supabase)
-     - 7.5.5 Frontend: Code (Settings > Config dashboard load limits, Settings > Preferences font size and font family, limited dashboard widgets)
+     - 7.5.5 Frontend: Code (dashboard and task-view limits, theme presets, font preferences, Vacation Mode and days off)
      - 7.5.6 Frontend: Integration Tests (UI + services + API)
      - 7.5.7 Testing: End-to-End Tests
      - 7.5.8 Testing: Regression Tests
@@ -193,6 +193,15 @@
      - 7.6.6 Frontend: Integration Tests (UI + services + API)
      - 7.6.7 Testing: End-to-End Tests
      - 7.6.8 Testing: Regression Tests (final full-suite run of all Sprint 1 to Sprint 5 tests; sign-off gate for the sprint)
+
+### Current implementation scope (Sprints 6–7)
+
+- Recurring task series with intervals and completion history, plus daily streaks and Vacation Mode/day-off settings.
+- Start/end date scheduling with overdue handling based on the end date; the former deadline field has been removed.
+- Configurable task statuses with To Do, In Progress, and Complete categories, category defaults, ordering, and archive/restore flows.
+- List, status-board, and timeline views with status/date filters and independently configurable view limits.
+- Sidebar calendar with task markers and navigation to tasks for a selected date.
+- Improved archive cascades, priority defaults, project selection/sorting, and label ordering.
 
 8. Backend Infrastructure
    - 8.1 Database

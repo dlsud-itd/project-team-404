@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 This diagram separates public account flows from authenticated task-management flows. All registered-user cases operate on data owned by that user.
 
@@ -28,9 +28,11 @@ flowchart LR
         profile(["Update Profile"])
         settings(["Configure Preferences"])
         theme(["Choose Theme"])
+        configureStatus(["Configure Task Statuses"])
         signOut(["Sign Out"])
 
         settings -. "<<include>>" .-> theme
+        settings -. "<<include>>" .-> configureStatus
     end
 
     subgraph projects["Project Management"]
@@ -62,14 +64,18 @@ flowchart LR
         search(["Global Search"])
         filter(["Filter & Sort"])
         listView(["List View"])
+        tableView(["Table View"])
         boardView(["Kanban Board"])
         timeline(["Gantt Timeline"])
-        streaks(["View Streaks"])
+        streaks(["View Daily Streak"])
+        calendar(["Navigate Tasks by Date"])
 
         dashboard -. "<<include>>" .-> listView
+        dashboard -. "<<extend>>" .-> tableView
         dashboard -. "<<extend>>" .-> boardView
         dashboard -. "<<extend>>" .-> timeline
         dashboard -. "<<extend>>" .-> streaks
+        dashboard -. "<<include>>" .-> calendar
     end
 
     subgraph archive["Archive"]
@@ -91,6 +97,7 @@ flowchart LR
     user --> projectsPage
     user --> tasksPage
     user --> dashboard
+    user --> calendar
     user --> search
     user --> filter
     user --> archivePage
@@ -99,5 +106,5 @@ flowchart LR
     classDef usecase fill:#F8FAFC,color:#17212B,stroke:#596579,stroke-width:1px
 
     class guest,user actor
-    class register,login,recover,validateEmail,verifyCredentials,profile,settings,theme,signOut,projectsPage,projectCrud,projectOrganize,tasksPage,taskCrud,schedule,organize,reorder,archiveTask,dashboard,search,filter,listView,boardView,timeline,streaks,archivePage,restore,purge usecase
+    class register,login,recover,validateEmail,verifyCredentials,profile,settings,theme,configureStatus,signOut,projectsPage,projectCrud,projectOrganize,tasksPage,taskCrud,schedule,organize,reorder,archiveTask,dashboard,search,filter,listView,tableView,boardView,timeline,streaks,calendar,archivePage,restore,purge usecase
 ```

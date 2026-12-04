@@ -1,8 +1,8 @@
 # HabitFlow
 
 HabitFlow is a web-based habit and task tracker from Team 404. It brings tasks,
-projects, start and end dates, and recurring routines together so users can organize their
-responsibilities and keep track of progress.
+projects, start and end dates, configurable workflows, and recurring routines
+together so users can organize responsibilities and keep track of progress.
 
 **Live preview:** [project-team-404.vercel.app](https://project-team-404.vercel.app/)
 
@@ -133,13 +133,14 @@ Feature API details are documented in the corresponding [feature specifications]
 | Feature | Capabilities | Specification |
 | --- | --- | --- |
 | Authentication and profile | Sign-up, availability checks, login, session protection, logout, password recovery, profile management, and password changes | [Authentication](documents/features/auth/api-specification.md) |
-| Landing and home | Landing-page auth actions, home tabs, and task creation from Home | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
-| Dashboard | Current and upcoming tasks, overdue tasks, and recurring-task streaks | [Dashboard](documents/features/dashboard/api-specification.md) |
-| Tasks | Create, list, filter, sort, edit, delete, schedule, prioritize, label, reorder, archive, restore, and view tasks as lists, boards, timelines, and streaks | [Tasks](documents/features/tasks/api-specification.md) |
-| Projects | Create, view, filter, sort, edit, delete, select, favorite, reorder, archive, and restore projects | [Projects](documents/features/projects/api-specification.md) |
-| Labels and priorities | Create, view, edit, reorder, archive, restore, and delete labels and priorities; configure defaults and reassign tasks when deleting a priority | [Labels](documents/features/labels/api-specification.md), [Priorities](documents/features/priorities/api-specification.md) |
+| Landing and home | Landing-page auth actions, Home task/project tabs, task creation, and shared sidebar navigation | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
+| Dashboard | Today, ongoing, upcoming, overdue, and completed task views; a separate daily Streak page; sidebar calendar navigation | [Dashboard](documents/features/dashboard/api-specification.md) |
+| Tasks | Create, filter by project/date, sort, schedule, repeat, use shared quick actions, reorder, archive, restore, and switch between List, Table, Board, and Timeline views | [Tasks](documents/features/tasks/api-specification.md) |
+| Projects | Create and organize projects with icons and colors; favorite, reorder, archive, restore, and open a project's filtered tasks | [Projects](documents/features/projects/api-specification.md) |
+| Labels and priorities | Create, view, edit, reorder, archive, restore, and delete labels and priorities; set default priorities | [Labels](documents/features/labels/api-specification.md), [Priorities](documents/features/priorities/api-specification.md) |
+| Task statuses | Create and order custom statuses, grouped into To Do, In Progress, and Complete categories with a default in each category | [Statuses](documents/features/statuses/api-specification.md) |
 | Search | Search tasks and projects | [Search](documents/features/search/api-specification.md) |
-| Settings | Configure appearance preferences and dashboard limits | [Settings](documents/features/settings/api-specification.md) |
+| Settings | Choose theme presets and fonts; configure dashboard and task-view limits, default project, Vacation Mode, and days off | [Settings](documents/features/settings/api-specification.md) |
 | Archive | Browse archived items, restore them, or permanently delete them | [Archive](documents/features/archive/api-specification.md) |
 
 ## Deployment configuration

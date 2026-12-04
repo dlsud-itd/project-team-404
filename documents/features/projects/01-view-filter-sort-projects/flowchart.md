@@ -2,22 +2,22 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The Projects page loads the signed-in person's active projects and archived projects. It shows the Inbox first, then favorites and other projects. The person can filter by favorites, archive status, or color, and can sort the visible list. These filters and sort choices are kept in the URL so they survive reloads and can be shared.
+The Projects page shows the signed-in person's active projects as Favorites and My projects cards. The Inbox leads My projects and cannot be archived or reordered; archived projects are managed from the Archive page. Project ordering and the default project are controlled by project preferences. The former color filter and grouped-project view have been removed.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person opens Projects] --> B[Request active and archived lists]
-    B --> C[Backend checks session and validates filters]
-    C --> D[Load only this person's non-deleted projects]
-    D --> E[Map results into shared project state]
-    E --> F[Apply URL filters and sort order]
-    F --> G[Show Inbox, Favorites, and My Projects]
+    A[Person opens Projects] --> B[Load this person's projects]
+    B --> C[Backend checks session and ownership]
+    C --> D[Map results into shared project state]
+    D --> E[Show active Favorites and My projects sections]
+    E --> F[Keep Inbox first in My projects]
+    F --> G[Show project cards; manage archived projects in Archive]
     B -. request fails .-> H[Show error and retry]
 ```
 
@@ -29,7 +29,7 @@ Each numbered item describes one file. Comments in the excerpts explain how the 
 
 ```ts
 constructor() {
-  // Load both active and archived projects when the page opens.
+  // Load projects for the shared project and Archive views.
   this.load();
 }
 
@@ -91,14 +91,9 @@ router.get(
 ```ts
 export const listProjectsQueryValidator = z
   .object({
-    // Convert URL booleans and allow supported color and sort choices only.
+    // Validate supported archive/favorite filters and sort choices.
     isFavorite: queryBoolean.optional(),
     isArchived: queryBoolean.optional(),
-    color: z
-      .string()
-      .regex(/^#[0-9a-fA-F]{6}$/)
-      .transform((value) => value.toUpperCase())
-      .optional(),
     orderBy: z.enum(['sortOrder', 'name', 'createdAt', 'updatedAt']).optional(),
     orderDirection: z.enum(['asc', 'desc']).optional(),
     limit: z
@@ -132,9 +127,6 @@ return {
   isArchived: filters.isArchived ?? false,
   ...(filters.isFavorite !== undefined
     ? { isFavorite: filters.isFavorite }
-    : {}),
-  ...(filters.color !== undefined
-    ? { color: { equals: filters.color, mode: 'insensitive' } }
     : {}),
 };
 ```

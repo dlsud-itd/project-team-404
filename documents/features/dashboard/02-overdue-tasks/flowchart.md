@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The dashboard shows open tasks whose deadlines have passed. HabitFlow compares deadlines with the current time, sorts the oldest deadline first, and caps the visible list using the saved task limit.
+The dashboard shows incomplete tasks whose end date (`dueDate`) is before the user's local today. The separate deadline field no longer exists. Tasks are ordered by end date, and the dashboard's saved task limit controls how many are shown.
 
 ## Flowchart
 
@@ -14,8 +14,8 @@ The dashboard shows open tasks whose deadlines have passed. HabitFlow compares d
 flowchart TD
     A[Dashboard opens overdue widget] --> B[GET /api/dashboard/overdue-tasks]
     B --> C[Read user's timezone and current time]
-    C --> D[Query owned open tasks with past deadlines]
-    D --> E[Sort oldest deadline first]
+    C --> D[Query owned incomplete tasks with dueDate before local today]
+    D --> E[Sort by earliest end date]
     E --> F[Apply UI limit and render overdue badges]
 ```
 
@@ -63,7 +63,7 @@ router.get(
 
 ```ts
 async list(userId: string) {
-  // The user's timezone determines the current local date/time boundary.
+  // The user's timezone determines the current local-date boundary.
   const timeZone = (await this.dependencies.findUserTimezone(userId)) ?? 'UTC';
   const tasks = await this.dependencies.listOverdueTasks(userId, this.now());
   return tasks.map(toDashboardTask);
@@ -73,17 +73,17 @@ async list(userId: string) {
 ### 5. `backend/src/features/dashboard/overdue-tasks/db/queries/list-overdue-tasks.query.ts`
 
 ```ts
-// Exclude done, deleted, archived, and archived-project tasks; sort oldest deadline first.
+// Exclude done, deleted, and archived tasks; match the end date against local today.
 return prisma.task.findMany({
   where: {
     userId,
     isDone: false,
     deletedAt: null,
     archivedAt: null,
-    deadline: { not: null, lt: before },
+    dueDate: { not: null, lt: before },
   },
-  orderBy: [{ deadline: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+  orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
 });
 ```
 
-See [tests.md](tests.md) for deadline, timezone, count, and filtering coverage.
+See [tests.md](tests.md) for end-date, timezone, count, and filtering coverage.

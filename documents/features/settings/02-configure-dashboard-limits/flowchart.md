@@ -2,24 +2,26 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The person chooses how many tasks each dashboard widget and how many projects the Home sidebar should show. Values must be whole numbers from 1 to 50. Save persists the limits; Reset to defaults saves the default values immediately.
+The person configures separate Today, Upcoming, and Overdue dashboard task limits, a dashboard project limit, and List, Table, Board, and Timeline task-view limits. Task limits must be at least 1 and are bounded only by the database integer maximum; the dashboard project limit is 1–50. The same Config page also supports Vacation Mode and weekly days off.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person opens Config] --> B[Load saved limits]
-    B --> C[Change task or project limit]
-    C --> D{Whole number from 1 to 50?}
+    A[Person opens Config] --> B[Load saved settings]
+    B --> C[Change dashboard section, project, or task-view limit]
+    C --> D{Value in the field's allowed range?}
     D -- No --> E[Show validation; disable Save]
     D -- Yes --> F[PATCH /api/settings]
-    B --> G[Choose Reset to defaults]
+    B --> G[Change Vacation Mode or days off]
     G --> F
-    F --> H[Persist settings and refresh shared store]
+    B --> H[Choose Reset to defaults]
+    H --> F
+    F --> I[Persist settings and refresh shared store]
 ```
 
 ## Data flow walkthrough
@@ -32,9 +34,8 @@ Each numbered item describes one file. Comments explain validation, persistence,
 protected save(): void {
   this.form.markAllAsTouched();
   if (!this.canSave()) return;
-  // Save both validated limits from the form.
-  const { dashboardTaskLimit, dashboardProjectLimit } = this.form.getRawValue();
-  this.persist({ dashboardTaskLimit: dashboardTaskLimit!, dashboardProjectLimit: dashboardProjectLimit! });
+  // Save changed dashboard/view limits and productivity preferences.
+  this.persist(this.form.getRawValue());
 }
 
 protected resetToDefaults(): void {
@@ -46,8 +47,14 @@ protected resetToDefaults(): void {
 ### 2. `frontend/src/app/features/settings/state/settings.store.ts`
 
 ```ts
-readonly taskLimit = computed(() => this.current().dashboardTaskLimit);
+readonly todayLimit = computed(() => this.current().todayTaskLimit);
+readonly upcomingLimit = computed(() => this.current().upcomingTaskLimit);
+readonly overdueLimit = computed(() => this.current().overdueTaskLimit);
 readonly projectLimit = computed(() => this.current().dashboardProjectLimit);
+readonly listLimit = computed(() => this.current().listTaskLimit);
+readonly tableLimit = computed(() => this.current().tableTaskLimit);
+readonly boardLimit = computed(() => this.current().boardTaskLimit);
+readonly timelineLimit = computed(() => this.current().timelineTaskLimit);
 
 save(changes: SettingsChanges): Observable<UserSettings> {
   // Persist through SettingsService and update cached shared settings on success.
@@ -70,9 +77,19 @@ router.patch(
 ### 4. `backend/src/features/settings/validators/update-settings.validator.ts`
 
 ```ts
-// Dashboard limits are integers from 1 through 50; no extra fields are accepted.
-dashboardTaskLimit: z.coerce.number().int().min(1).max(50).optional(),
+const taskLimit = z.coerce.number().int().min(1).max(2_147_483_647).optional();
+
+// The only upper bound is the database integer maximum.
+todayTaskLimit: taskLimit,
+upcomingTaskLimit: taskLimit,
+overdueTaskLimit: taskLimit,
 dashboardProjectLimit: z.coerce.number().int().min(1).max(50).optional(),
+listTaskLimit: taskLimit,
+tableTaskLimit: taskLimit,
+boardTaskLimit: taskLimit,
+timelineTaskLimit: taskLimit,
+vacationMode: z.boolean().optional(),
+daysOff: z.array(z.number().int().min(1).max(7)).optional(),
 ```
 
 ### 5. `backend/src/features/settings/db/queries/update-settings.query.ts`
@@ -85,6 +102,13 @@ return prisma.userSetting.upsert({
     userId,
     dashboardTaskLimit: input.dashboardTaskLimit ?? 5,
     dashboardProjectLimit: input.dashboardProjectLimit ?? 5,
+    todayTaskLimit: input.todayTaskLimit ?? 20,
+    upcomingTaskLimit: input.upcomingTaskLimit ?? 20,
+    overdueTaskLimit: input.overdueTaskLimit ?? 20,
+    listTaskLimit: input.listTaskLimit ?? 50,
+    tableTaskLimit: input.tableTaskLimit ?? 50,
+    boardTaskLimit: input.boardTaskLimit ?? 20,
+    timelineTaskLimit: input.timelineTaskLimit ?? 10,
   },
   update: {
     ...(input.dashboardTaskLimit !== undefined
@@ -93,8 +117,29 @@ return prisma.userSetting.upsert({
     ...(input.dashboardProjectLimit !== undefined
       ? { dashboardProjectLimit: input.dashboardProjectLimit }
       : {}),
+    ...(input.todayTaskLimit !== undefined
+      ? { todayTaskLimit: input.todayTaskLimit }
+      : {}),
+    ...(input.upcomingTaskLimit !== undefined
+      ? { upcomingTaskLimit: input.upcomingTaskLimit }
+      : {}),
+    ...(input.overdueTaskLimit !== undefined
+      ? { overdueTaskLimit: input.overdueTaskLimit }
+      : {}),
+    ...(input.listTaskLimit !== undefined
+      ? { listTaskLimit: input.listTaskLimit }
+      : {}),
+    ...(input.tableTaskLimit !== undefined
+      ? { tableTaskLimit: input.tableTaskLimit }
+      : {}),
+    ...(input.boardTaskLimit !== undefined
+      ? { boardTaskLimit: input.boardTaskLimit }
+      : {}),
+    ...(input.timelineTaskLimit !== undefined
+      ? { timelineTaskLimit: input.timelineTaskLimit }
+      : {}),
   },
 });
 ```
 
-The Dashboard widgets and Home project sidebar read the same SettingsStore limits. See [tests.md](tests.md).
+The dashboard widgets, project sidebar, and task views read their respective values from the shared SettingsStore. See [tests.md](tests.md).

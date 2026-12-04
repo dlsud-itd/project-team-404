@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Test Matrix
 
@@ -27,4 +27,4 @@
 
 ## Coverage Notes
 
-`backend/tests/integration/features/tasks` has no dedicated integration directory; task API behavior is exercised by Postman and E2E.
+`frontend/src/app/features/home/board/tasks-page.spec.ts` also covers selected-project filtering, project URL state, and date-filter bounds. `backend/tests/integration/features/tasks` has no dedicated integration directory; task API behavior is exercised by Postman and E2E.

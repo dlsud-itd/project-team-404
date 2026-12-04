@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-In Preferences, the person changes the app's font size or font family. The choice previews across the app immediately, but it is not saved until Save is pressed. Cancel or leaving the page removes the preview and restores the saved appearance.
+In Preferences, the person chooses a theme preset, font size, or font family. Theme colors are selected as presets rather than edited with individual color pickers. Appearance changes preview across the app and are persisted through the settings API.
 
 ## Flowchart
 

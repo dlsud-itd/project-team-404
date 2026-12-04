@@ -2,13 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Test Matrix
 
 | Test ID     | Test type  | Test file (repository-relative)                                                     | Result | Coverage / notes                                                                                                                   |
 | ----------- | ---------- | ----------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| HOME-01-T01 | Unit       | `frontend/src/app/features/home/home.spec.ts`                                       | Pass   | initial dashboard tab, URL-backed tab switching, keyboard navigation, Projects panel, and dashboard/task actions                   |
+| HOME-01-T01 | Unit       | `frontend/src/app/features/home/home.spec.ts`                                       | Pass   | initial Inbox section, URL-backed section switching, keyboard navigation, Projects page, and sidebar actions                       |
 | HOME-01-T02 | Unit       | `frontend/src/app/features/home/dashboard.store.spec.ts`                            | Pass   | dashboard task/project state and filtering                                                                                         |
 | HOME-01-T03 | Unit       | `frontend/src/app/features/home/sidebar/project-list.spec.ts`                       | Pass   | sidebar sections                                                                                                                   |
 | HOME-01-T04 | Unit       | `frontend/src/app/features/home/sidebar/priority-list.spec.ts`                      | Pass   | sidebar sections                                                                                                                   |

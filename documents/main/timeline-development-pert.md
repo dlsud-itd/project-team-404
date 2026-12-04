@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## Estimation Method
 
@@ -44,7 +44,7 @@ The most likely estimate receives four times the weight of either extreme, produ
 | 5.0  | Task Management Feature                         | N/A | N/A | N/A |          **16.50 days** |
 | 5.1  | Create, Edit, and Delete Task UI                | 3.0 | 4.0 | 6.0 |               4.25 days |
 | 5.2  | Task API Endpoints                              | 2.0 | 4.0 | 6.0 |               4.00 days |
-| 5.3  | Due Date and Deadline Feature                   | 1.0 | 2.0 | 3.0 |               2.00 days |
+| 5.3  | Start and End Date Scheduling                   | 1.0 | 2.0 | 3.0 |               2.00 days |
 | 5.4  | Recurring Task Feature                          | 2.0 | 3.0 | 5.0 |               3.25 days |
 | 5.5  | Priority Level Feature                          | 1.0 | 1.5 | 2.0 |               1.50 days |
 | 5.6  | Labels and Tags Feature                         | 1.0 | 1.5 | 2.0 |               1.50 days |
@@ -73,3 +73,7 @@ The most likely estimate receives four times the weight of either extreme, produ
 ## Summary
 
 The original baseline estimated **84.25 person-days** for one-time work packages, excluding recurring ceremonies. Sprint 5 and newer enhancements add work for filtering, archive management, customization, search, streaks, alternative views, reordering, and timeline planning. Recurring sprint planning, retrospectives, and stand-ups are estimated per occurrence and should be added for every applicable sprint.
+
+## Delivered Scope Since the Baseline
+
+The estimate above is the original planning baseline, not a current backlog. Subsequent implementation added configurable task statuses and status-based boards, recurring-task intervals and completion history, start/end-date scheduling, Vacation Mode and days off, task-view limits, sidebar-calendar navigation, and improvements to project and label ordering and archive behavior.

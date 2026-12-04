@@ -2,27 +2,27 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## 1. Problem Statement
 
-People often struggle to remain consistent with daily responsibilities because tasks, deadlines, and recurring routines can be difficult to manage. Traditional task lists help users record work, but they may not clearly show progress, priority, recurrence, or overdue obligations.
+People often struggle to remain consistent with daily responsibilities because tasks, schedules, and recurring routines can be difficult to manage. Traditional task lists help users record work, but they may not clearly show progress, priority, recurrence, or overdue obligations.
 
 HabitFlow combines task management with habit-building support in one application. It gives users a clear structure for organizing work, planning dates, tracking recurring behavior, and reviewing progress.
 
 ## 2. General Objective
 
-Develop a web-based habit and task tracker that helps users organize projects and tasks, manage deadlines, build recurring routines, and monitor their progress.
+Develop a web-based habit and task tracker that helps users organize projects and tasks, manage start and end dates, build recurring routines, and monitor their progress.
 
 ## 3. Specific Objectives
 
 - Allow users to create and manage projects and tasks.
-- Let users assign scheduled dates, due dates, deadlines, priorities, labels, and recurrence.
-- Display current, upcoming, overdue, recurring, and completed work.
-- Support list, board, Kanban, and Gantt-style timeline views.
+- Let users assign start and end dates, priorities, configurable statuses, labels, and recurrence.
+- Display today's, ongoing, upcoming, overdue, and completed work, daily streak progress, and date-based navigation.
+- Support filtered List, Table, status-based Board, and Timeline views.
 - Provide filtering, sorting, global search, archive, restore, and drag-and-drop organization.
-- Track streak progress and encourage consistent completion of recurring tasks.
-- Allow users to customize labels, priorities, font, theme, dashboard limits, and displayed widgets.
+- Track daily completion streaks and encourage consistent task completion.
+- Allow users to customize labels, priorities, statuses, theme presets, fonts, dashboard and task-view limits, and productivity settings.
 
 ## 4. Proposed Solution
 
@@ -32,17 +32,17 @@ Users can organize work in an Inbox or named projects, attach labels and priorit
 
 ## 5. Core Features
 
-| Area            | Included Features                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| Account         | Registration, login, session handling, password recovery, profile management, and sign out |
-| Projects        | Project CRUD, descriptions, colors, favorites, ordering, archiving, and restoration        |
-| Tasks           | Task CRUD, completion, scheduled dates, due dates, deadlines, and recurrence               |
-| Organization    | Custom priorities, labels, task-label assignments, and drag-and-drop reordering            |
-| Dashboard       | Current, upcoming, overdue, completed, and streak-oriented views                           |
-| Views           | List, Kanban board, and Gantt-style timeline views                                         |
-| Discovery       | Global search, filtering, sorting, and URL-persisted task filters                          |
-| Personalization | Theme selection, font size and family preferences, dashboard limits, and widget settings   |
-| Archive         | Archived task, project, and label pages with restore and permanent-delete operations       |
+| Area            | Included Features                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Account         | Registration, login, session handling, password recovery, profile management, and sign out              |
+| Projects        | Project CRUD, descriptions, icons, colors, favorites, ordering, archiving, and restoration              |
+| Tasks           | Task CRUD, completion, start and end dates, recurrence, configurable statuses, and shared quick actions |
+| Organization    | Custom priorities, labels, task-status workflows, and drag-and-drop reordering                          |
+| Dashboard       | Today, ongoing, upcoming, overdue, and completed task cards; daily streak; sidebar calendar             |
+| Views           | Filterable List, Table, status-based Board, and date-range Timeline views                               |
+| Discovery       | Global search, project/date filtering, sorting, and URL-persisted task filters                          |
+| Personalization | Theme presets, font preferences, per-widget/view limits, default project, and days off                  |
+| Archive         | Archived task, project, and label pages with restore and permanent-delete operations                    |
 
 ## 6. Technology and Delivery
 
@@ -54,13 +54,20 @@ Users can organize work in an Inbox or named projects, attach labels and priorit
 
 ## 7. Recent Implemented Enhancements
 
-- Streak tracking for recurring tasks and a dedicated streak view
+- Daily streak tracking based on completing any task, with current/best counts and a recent-days view
 - Drag-and-drop task reordering
 - Home Tasks tab and Kanban board view
 - Global search across tasks and projects
 - Archive workflows for tasks, projects, and labels
 - Light and dark theme preferences
 - Configurable dashboard limits and font preferences
+- Configurable task statuses with category defaults, ordering, and archive controls
+- Separate task-view limits, Vacation Mode, and weekly days-off preferences
+- Sidebar calendar with task markers and date-filtered navigation
+- Project icon and color picker; project cards navigate to that project's filtered task list
+- Shared task quick-actions menu, hold-to-start, and one-off/recurring reschedule actions
+- Separate task start/end date filters and project filtering on the Tasks page
+- Single-occurrence recurring tasks with configurable intervals and occurrence-aware scheduling
 - Gantt-style timeline with zoom, date bars, and timeline layout controls
 
 ## 8. Target Users
@@ -73,7 +80,6 @@ HabitFlow is intended for students, professionals, and individuals who want to m
 
 - [Features](https://www.todoist.com/features)
 - [Introduction to Projects](https://www.todoist.com/help/articles/introduction-to-projects-TLTjNftLM)
-- [Introduction to Deadlines](https://www.todoist.com/help/articles/introduction-to-deadlines-in-todoist-uMqbSLM6U)
 - [Introduction to Recurring Dates](https://www.todoist.com/help/articles/introduction-to-recurring-dates-YUYVJJAV)
 
 ### Atomic Habits
