@@ -122,7 +122,16 @@ describe('PreferencesSettings', () => {
     presets[2].click();
     render();
     expect(presets[2].getAttribute('aria-pressed')).toBe('true');
-    expect(rootStyle('--theme-primary')).toBe('#8ed0a4');
+    const forest = THEME_PRESETS.find((preset) => preset.id === 'forest')!;
+    expect(rootStyle('--theme-primary')).toBe(forest.colors.primary);
+    expect(rootStyle('--theme-success')).toBe(forest.colors.success);
+    expect(rootStyle('--theme-error')).toBe(forest.colors.error);
+
+    presets[3].click();
+    render();
+    const violet = THEME_PRESETS.find((preset) => preset.id === 'violet')!;
+    expect(rootStyle('--theme-success')).toBe(violet.colors.success);
+    expect(rootStyle('--theme-error')).toBe(violet.colors.error);
 
     expect(text('.unsaved')).toBe('Unsaved changes');
     // Colors come only from presets; there are no individual color pickers.
