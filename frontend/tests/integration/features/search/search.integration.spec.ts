@@ -241,6 +241,8 @@ describe('Search integration (top-bar search box, /search page + API)', () => {
     http
       .expectOne((r) => r.url === TASKS_API && r.params.get('projectId') === `${CAPSTONE.id}`)
       .flush([REPORT, SLIDES]);
+    // The sidebar beside the page loads the user's projects.
+    answerProjects();
     await settle();
     expect(box()).toBeTruthy();
   }

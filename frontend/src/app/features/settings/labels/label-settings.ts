@@ -197,13 +197,6 @@ export class LabelSettings {
     this.sortDirection.set(change.direction);
   }
 
-  protected moveByKey(event: Event, label: LabelSetting, from: number, to: number): void {
-    if (!this.customOrder() || this.reordering() || this.editingId() !== null) return;
-    if (!(event.target instanceof HTMLElement) || !event.target.closest('.handle')) return;
-    event.preventDefault();
-    if (this.reorder(from, to)) this.focusAfterRender(`label-${label.id}-handle`);
-  }
-
   /** Moves a label, saves the order, and puts it back with a toast if saving fails. */
   private reorder(from: number, to: number): boolean {
     if (!this.customOrder() || this.reordering() || this.editingId() !== null) return false;

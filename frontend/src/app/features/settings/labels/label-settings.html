@@ -1,8 +1,6 @@
 <main class="management-page" aria-labelledby="page-title">
   <h1 id="page-title">Labels</h1>
-  <p class="intro">
-    Tag tasks across projects. Set a custom order by dragging labels or using Alt+Up and Alt+Down.
-  </p>
+  <p class="intro">Tag tasks across projects. Drag labels to set a custom order.</p>
 
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
@@ -38,15 +36,12 @@
       [cdkDropListDisabled]="reordering() || !customOrder()"
       (cdkDropListDropped)="drop($event)"
     >
-      @for (label of sortedLabels(); track label.id; let i = $index) {
+      @for (label of sortedLabels(); track label.id) {
         <li
           class="row"
           cdkDrag
           [cdkDragDisabled]="editingId() !== null || reordering() || !customOrder()"
           [attr.data-label-id]="label.id"
-          [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"
-          (keydown.alt.arrowup)="moveByKey($event, label, i, i - 1)"
-          (keydown.alt.arrowdown)="moveByKey($event, label, i, i + 1)"
           animate.enter="row-enter"
           animate.leave="row-leave"
         >
@@ -72,7 +67,7 @@
                 cdkDragHandle
                 [id]="'label-' + label.id + '-handle'"
                 [attr.aria-label]="'Reorder ' + label.name"
-                title="Drag to reorder; use Alt+Up or Alt+Down"
+                title="Drag to reorder"
               >
                 ⠿
               </button>

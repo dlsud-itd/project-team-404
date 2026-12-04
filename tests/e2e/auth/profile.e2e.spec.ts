@@ -31,7 +31,7 @@ test('persists username and timezone, rejects duplicate names, and permits login
   await logIn(page);
   await page.goto(`${baseUrl}/settings/profile`);
   await expect(
-    page.getByRole('heading', { name: 'Profile settings' })
+    page.getByRole('heading', { name: 'Profile', exact: true })
   ).toBeVisible();
 
   const save = page.getByRole('button', { name: 'Save changes' });
@@ -100,7 +100,7 @@ test('keeps the changing session and revokes another device after a password cha
 
   await page.goto(`${baseUrl}/settings/profile`);
   await expect(
-    page.getByRole('heading', { name: 'Profile settings' })
+    page.getByRole('heading', { name: 'Profile', exact: true })
   ).toBeVisible();
   await secondPage.goto(`${baseUrl}/settings/profile`);
   await expect(secondPage).toHaveURL(/\/login(?:\?.*)?$/);

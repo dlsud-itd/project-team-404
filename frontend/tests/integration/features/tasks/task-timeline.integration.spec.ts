@@ -407,15 +407,16 @@ describe('Task timeline integration (Timeline view + API)', () => {
       await startSignedIn();
       await openWith();
 
-      await stepTo(zoomButton('Month'), { from: '2026-11-01', to: '2026-11-30' }, WEEK_BARS);
+      await stepTo(zoomButton('Month'), { from: '2026-10-25', to: '2026-12-07' }, WEEK_BARS);
 
       expect(zoomButton('Month').getAttribute('aria-pressed')).toBe('true');
       expect(zoomButton('Week').getAttribute('aria-pressed')).toBe('false');
       expect(rangeLabel()).toBe('November 2026');
-      expect(all('.days .day')).toHaveLength(30);
-      // Wed 18 is the 18th of 30 days.
-      expect(placement('Outline chapter').left).toBeCloseTo((17 / 30) * 100, 5);
-      expect(placement('Outline chapter').width).toBeCloseTo((2 / 30) * 100, 5);
+      // November, with a greyed week of October before and of December after.
+      expect(all('.days .day')).toHaveLength(30 + 14);
+      // Wed 18 is the 25th of the 44 days drawn (Oct 25 – Dec 7).
+      expect(placement('Outline chapter').left).toBeCloseTo((24 / 44) * 100, 5);
+      expect(placement('Outline chapter').width).toBeCloseTo((2 / 44) * 100, 5);
 
       await stepTo(zoomButton('Week'), WEEK, WEEK_BARS);
       expect(rangeLabel()).toBe('Nov 16 – 22, 2026');
@@ -448,15 +449,15 @@ describe('Task timeline integration (Timeline view + API)', () => {
     it('moves a month at a time on Month', async () => {
       await startSignedIn();
       await openWith();
-      await stepTo(zoomButton('Month'), { from: '2026-11-01', to: '2026-11-30' });
+      await stepTo(zoomButton('Month'), { from: '2026-10-25', to: '2026-12-07' });
 
-      await stepTo(navButton('Next month'), { from: '2026-12-01', to: '2026-12-31' });
+      await stepTo(navButton('Next month'), { from: '2026-11-24', to: '2027-01-07' });
       expect(rangeLabel()).toBe('December 2026');
-      await stepTo(navButton('Next month'), { from: '2027-01-01', to: '2027-01-31' });
+      await stepTo(navButton('Next month'), { from: '2026-12-25', to: '2027-02-07' });
       expect(rangeLabel()).toBe('January 2027');
-      await stepTo(navButton('Previous month'), { from: '2026-12-01', to: '2026-12-31' });
+      await stepTo(navButton('Previous month'), { from: '2026-11-24', to: '2027-01-07' });
 
-      await stepTo(navButton('Today'), { from: '2026-11-01', to: '2026-11-30' });
+      await stepTo(navButton('Today'), { from: '2026-10-25', to: '2026-12-07' });
       expect(rangeLabel()).toBe('November 2026');
     });
 
@@ -674,7 +675,7 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(el('app-timeline-bar')).toBeNull();
 
       await press(zoomButton('Month'));
-      expectTimeline().flush(timeline({ from: '2026-11-01', to: '2026-11-30' }, []));
+      expectTimeline().flush(timeline({ from: '2026-10-25', to: '2026-12-07' }, []));
       await settle();
       expect(text('.empty .empty-title')).toBe('Nothing scheduled this month.');
     });

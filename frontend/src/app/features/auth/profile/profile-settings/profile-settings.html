@@ -1,6 +1,5 @@
-<main class="page">
-  <a class="back" routerLink="/home">← Home</a>
-  <h1>Profile settings</h1>
+<div class="page">
+  <h2 class="page-title">Profile</h2>
   <p class="intro">Change how your name appears and the timezone your schedule follows.</p>
 
   @switch (loadState()) {
@@ -86,10 +85,10 @@
       </form>
 
       <section class="section" aria-labelledby="password-heading">
-        <h2 id="password-heading">Password</h2>
+        <h3 id="password-heading">Password</h3>
         <p class="section-intro">Changing your password signs you out on your other devices.</p>
         <app-change-password-form />
       </section>
     }
   }
-</main>
+</div>

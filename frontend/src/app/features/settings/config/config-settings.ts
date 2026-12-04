@@ -30,27 +30,48 @@ type LimitField =
   | 'boardTaskLimit'
   | 'timelineTaskLimit';
 
-const LIMIT_FIELDS: readonly LimitField[] = [
-  'todayTaskLimit',
-  'upcomingTaskLimit',
-  'overdueTaskLimit',
-  'listTaskLimit',
-  'tableTaskLimit',
-  'boardTaskLimit',
-  'timelineTaskLimit',
-];
+/** The form's two numbers; each one is saved to every setting in its group. */
+type GroupKey = 'dashboardLimit' | 'viewLimit';
 
-interface LimitFieldInfo {
-  key: LimitField;
+interface LimitGroup {
+  key: GroupKey;
   id: string;
+  title: string;
+  note: string;
   label: string;
-  hint: string;
+  /** Where the number applies, shown as chips. */
+  applies: readonly string[];
   min: number;
+  /** The saved settings this number applies to. The first one is shown when they differ. */
+  fields: readonly LimitField[];
 }
 
-/**
- * /settings/config: dashboard and task view limits, Vacation Mode and days off.
- */
+const GROUPS: readonly LimitGroup[] = [
+  {
+    key: 'dashboardLimit',
+    id: 'dashboard-task-limit',
+    title: 'Dashboard',
+    note: 'How many tasks each Dashboard widget and Home column shows.',
+    label: 'Tasks per section',
+    applies: ['Today', 'Upcoming', 'Overdue'],
+    min: TASK_LIMIT_MIN,
+    fields: ['todayTaskLimit', 'upcomingTaskLimit', 'overdueTaskLimit'],
+  },
+  {
+    key: 'viewLimit',
+    id: 'view-task-limit',
+    title: 'Task views',
+    note: 'How many tasks each view shows before “Show more”.',
+    label: 'Tasks per view',
+    applies: ['List', 'Table', 'Board columns', 'Timeline'],
+    min: TASK_LIMIT_MIN,
+    fields: ['listTaskLimit', 'tableTaskLimit', 'boardTaskLimit', 'timelineTaskLimit'],
+  },
+];
+
+const LIMIT_FIELDS: readonly LimitField[] = GROUPS.flatMap((group) => group.fields);
+
+/** /settings/config: one task limit for the dashboard and one for the task views. */
 @Component({
   selector: 'app-config-settings',
   imports: [ReactiveFormsModule],
@@ -63,85 +84,16 @@ export class ConfigSettings {
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
 
-  protected readonly dashboardFields: readonly LimitFieldInfo[] = [
-    {
-      key: 'todayTaskLimit',
-      id: 'today-task-limit',
-      label: 'Tasks shown in Today',
-      hint: 'Today dashboard widget and Current column.',
-      min: TASK_LIMIT_MIN,
-    },
-    {
-      key: 'upcomingTaskLimit',
-      id: 'upcoming-task-limit',
-      label: 'Tasks shown in Upcoming',
-      hint: 'Upcoming dashboard widget and Upcoming column.',
-      min: TASK_LIMIT_MIN,
-    },
-    {
-      key: 'overdueTaskLimit',
-      id: 'overdue-task-limit',
-      label: 'Tasks shown in Overdue',
-      hint: 'Overdue dashboard widget and Overdue column.',
-      min: TASK_LIMIT_MIN,
-    },
-  ];
-  protected readonly viewFields: readonly LimitFieldInfo[] = [
-    {
-      key: 'listTaskLimit',
-      id: 'list-task-limit',
-      label: 'Tasks shown in the List view',
-      hint: 'List view and completed task history.',
-      min: TASK_LIMIT_MIN,
-    },
-    {
-      key: 'tableTaskLimit',
-      id: 'table-task-limit',
-      label: 'Tasks shown in the Table view',
-      hint: 'Table view.',
-      min: TASK_LIMIT_MIN,
-    },
-    {
-      key: 'boardTaskLimit',
-      id: 'board-task-limit',
-      label: 'Tasks per Board column',
-      hint: 'Each Board column.',
-      min: TASK_LIMIT_MIN,
-    },
-    {
-      key: 'timelineTaskLimit',
-      id: 'timeline-task-limit',
-      label: 'Tasks shown in the Timeline',
-      hint: 'Timeline view.',
-      min: TASK_LIMIT_MIN,
-    },
-  ];
-  /** The form's two sections; one Save covers both. */
-  protected readonly groups = [
-    {
-      title: 'Dashboard',
-      note: 'Choose how many tasks each Dashboard widget and matching Home dashboard column shows.',
-      fields: this.dashboardFields,
-    },
-    {
-      title: 'Task views',
-      note: 'How many tasks the List, Table, Board and Timeline views show before “Show more”.',
-      fields: this.viewFields,
-    },
-  ];
-  private readonly fieldInfo = new Map(
-    [...this.dashboardFields, ...this.viewFields].map((field) => [field.key, field]),
-  );
+  protected readonly groups = GROUPS;
+  private readonly groupInfo = new Map(GROUPS.map((group) => [group.key, group]));
 
   private readonly taskLimit = limitValidators(TASK_LIMIT_MIN);
   protected readonly form = inject(FormBuilder).group({
-    todayTaskLimit: [this.store.todayLimit() as number | null, this.taskLimit],
-    upcomingTaskLimit: [this.store.upcomingLimit() as number | null, this.taskLimit],
-    overdueTaskLimit: [this.store.overdueLimit() as number | null, this.taskLimit],
-    listTaskLimit: [this.store.listLimit() as number | null, this.taskLimit],
-    tableTaskLimit: [this.store.tableLimit() as number | null, this.taskLimit],
-    boardTaskLimit: [this.store.boardLimit() as number | null, this.taskLimit],
-    timelineTaskLimit: [this.store.timelineLimit() as number | null, this.taskLimit],
+    dashboardLimit: [
+      groupValue(this.store.settings(), 'dashboardLimit') as number | null,
+      this.taskLimit,
+    ],
+    viewLimit: [groupValue(this.store.settings(), 'viewLimit') as number | null, this.taskLimit],
   });
   private readonly value = toSignal(
     this.form.valueChanges.pipe(startWith(this.form.getRawValue())),
@@ -154,38 +106,27 @@ export class ConfigSettings {
   protected readonly saving = signal(false);
   protected readonly saved = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly vacationMode = signal(this.store.settings().vacationMode);
-  protected readonly daysOff = signal([...this.store.settings().daysOff]);
-  protected readonly weekDays = [
-    { value: 1, label: 'Mon' },
-    { value: 2, label: 'Tue' },
-    { value: 3, label: 'Wed' },
-    { value: 4, label: 'Thu' },
-    { value: 5, label: 'Fri' },
-    { value: 6, label: 'Sat' },
-    { value: 7, label: 'Sun' },
-  ] as const;
 
-  /** Whether the fields differ from what is saved. */
+  /**
+   * Whether an edited number differs from what is saved for any setting in its group. Settings
+   * saved before they were combined may differ within a group; that alone does not count, but
+   * any edit saves the one number to them all.
+   */
   protected readonly changed = computed(() => {
     const value = this.value();
     const saved = this.store.settings();
-    return (
-      LIMIT_FIELDS.some((key) => value[key] !== saved[key]) ||
-      this.vacationMode() !== saved.vacationMode ||
-      this.daysOff().join(',') !== saved.daysOff.join(',')
-    );
+    if (!this.form.dirty) return false;
+    return GROUPS.some((group) => group.fields.some((field) => saved[field] !== value[group.key]));
   });
   protected readonly canSave = computed(
     () => this.store.loaded() && this.changed() && this.status() === 'VALID' && !this.saving(),
   );
   protected readonly atDefaults = computed(() => {
     const saved = this.store.settings();
+    const defaults = defaultChanges();
     return (
-      LIMIT_FIELDS.every((key) => saved[key] === DEFAULT_SETTINGS[key]) &&
-      saved.dashboardProjectLimit === DEFAULT_SETTINGS.dashboardProjectLimit &&
-      !saved.vacationMode &&
-      saved.daysOff.length === 0
+      LIMIT_FIELDS.every((field) => saved[field] === defaults[field]) &&
+      saved.dashboardProjectLimit === DEFAULT_SETTINGS.dashboardProjectLimit
     );
   });
 
@@ -195,63 +136,57 @@ export class ConfigSettings {
     effect(() => {
       const saved = this.store.settings();
       untracked(() => {
-        if (this.form.pristine) this.form.setValue(limitsOf(saved));
-        if (this.form.pristine) {
-          this.vacationMode.set(saved.vacationMode);
-          this.daysOff.set([...saved.daysOff]);
-        }
+        if (this.form.pristine) this.form.setValue(valuesOf(saved));
       });
     });
   }
 
-  protected control(key: LimitField): FormControl<number | null> {
+  /** "Applies to Today, Upcoming and Overdue.", read out in place of the chips. */
+  protected appliesTo(group: LimitGroup): string {
+    const places = [...group.applies];
+    const last = places.pop();
+    return `Applies to ${places.join(', ')} and ${last}.`;
+  }
+
+  protected control(key: GroupKey): FormControl<number | null> {
     return this.form.controls[key];
   }
 
   /** The validation message for a field, once the user has touched or changed it. */
-  protected message(key: LimitField): string | null {
+  protected message(key: GroupKey): string | null {
     const control = this.control(key);
     if (control.valid || (control.pristine && control.untouched)) return null;
     if (control.hasError('required')) return 'Enter a number.';
     if (control.hasError('pattern')) return 'Use a whole number.';
     if (control.hasError('min'))
-      return `Choose a number of at least ${this.fieldInfo.get(key)!.min}.`;
+      return `Choose a number of at least ${this.groupInfo.get(key)!.min}.`;
     return null;
   }
 
   /** The −/+ buttons: decrease no lower than one, with no configured upper limit. */
-  protected step(key: LimitField, delta: -1 | 1): void {
+  protected step(key: GroupKey, delta: -1 | 1): void {
     const control = this.control(key);
+    const group = this.groupInfo.get(key)!;
     const current = Number.isFinite(control.value)
       ? Math.round(control.value!)
-      : DEFAULT_SETTINGS[key];
-    const { min } = this.fieldInfo.get(key)!;
-    const next = Math.max(min, current + delta);
-    control.setValue(next);
+      : DEFAULT_SETTINGS[group.fields[0]];
+    control.setValue(Math.max(group.min, current + delta));
     control.markAsDirty();
     control.markAsTouched();
     this.saved.set(null);
   }
 
-  protected canStep(key: LimitField, delta: -1 | 1): boolean {
+  protected canStep(key: GroupKey, delta: -1 | 1): boolean {
     const value = this.control(key).value;
     if (value === null || !Number.isFinite(value)) return true;
-    const { min } = this.fieldInfo.get(key)!;
-    return delta < 0 ? value > min : true;
+    return delta < 0 ? value > this.groupInfo.get(key)!.min : true;
   }
 
   protected save(): void {
     this.form.markAllAsTouched();
     if (!this.canSave()) return;
     const value = this.form.getRawValue();
-    this.persist({
-      ...(Object.fromEntries(LIMIT_FIELDS.map((key) => [key, value[key]!])) as Record<
-        LimitField,
-        number
-      >),
-      vacationMode: this.vacationMode(),
-      daysOff: this.daysOff(),
-    });
+    this.persist(spread({ dashboardLimit: value.dashboardLimit!, viewLimit: value.viewLimit! }));
   }
 
   /** Saves the default limits right away. */
@@ -259,29 +194,15 @@ export class ConfigSettings {
     if (this.saving() || !this.store.loaded()) return;
     this.persist(
       {
-        ...limitsOf(DEFAULT_SETTINGS),
+        ...defaultChanges(),
         dashboardTaskLimit: DEFAULT_SETTINGS.dashboardTaskLimit,
         dashboardProjectLimit: DEFAULT_SETTINGS.dashboardProjectLimit,
+        // No longer shown here; reset so nothing left switched on is out of reach.
         vacationMode: DEFAULT_SETTINGS.vacationMode,
         daysOff: DEFAULT_SETTINGS.daysOff,
       },
       'Productivity settings reset to the defaults.',
     );
-  }
-
-  protected setVacationMode(enabled: boolean): void {
-    this.vacationMode.set(enabled);
-    this.form.markAsDirty();
-    this.saved.set(null);
-  }
-
-  protected toggleDayOff(day: number, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this.daysOff.update((days) =>
-      checked ? [...days, day].sort((a, b) => a - b) : days.filter((value) => value !== day),
-    );
-    this.form.markAsDirty();
-    this.saved.set(null);
   }
 
   private persist(changes: SettingsChanges, successMessage = 'Productivity settings saved.'): void {
@@ -296,9 +217,7 @@ export class ConfigSettings {
       )
       .subscribe({
         next: (settings) => {
-          this.form.reset(limitsOf(settings));
-          this.vacationMode.set(settings.vacationMode);
-          this.daysOff.set([...settings.daysOff]);
+          this.form.reset(valuesOf(settings));
           this.saved.set(successMessage);
           this.toast.neutral(successMessage.replace(/\.$/, ''));
         },
@@ -314,10 +233,27 @@ function limitValidators(min: number) {
   return [Validators.required, Validators.min(min), Validators.pattern(/^-?\d+$/)];
 }
 
-/** Just the limit fields of a settings object. */
-function limitsOf(settings: Pick<UserSettings, LimitField>): Record<LimitField, number> {
-  return Object.fromEntries(LIMIT_FIELDS.map((key) => [key, settings[key]])) as Record<
-    LimitField,
-    number
-  >;
+/** A group's number: its first setting's value. */
+function groupValue(settings: Pick<UserSettings, LimitField>, key: GroupKey): number {
+  const group = GROUPS.find((item) => item.key === key)!;
+  return settings[group.fields[0]];
+}
+
+function valuesOf(settings: Pick<UserSettings, LimitField>): Record<GroupKey, number> {
+  return {
+    dashboardLimit: groupValue(settings, 'dashboardLimit'),
+    viewLimit: groupValue(settings, 'viewLimit'),
+  };
+}
+
+/** Each group's number written to every setting in that group. */
+function spread(values: Record<GroupKey, number>): Record<LimitField, number> {
+  return Object.fromEntries(
+    GROUPS.flatMap((group) => group.fields.map((field) => [field, values[group.key]])),
+  ) as Record<LimitField, number>;
+}
+
+/** The defaults, one number per group: each group's first setting's default. */
+function defaultChanges(): Record<LimitField, number> {
+  return spread(valuesOf(DEFAULT_SETTINGS));
 }
