@@ -47,6 +47,11 @@
                   (cancelled)="cancelEdit(status)"
                 />
               } @else {
+                <span
+                  class="status-dot"
+                  [style.background]="statusColor(status)"
+                  aria-hidden="true"
+                ></span>
                 <span class="name">{{ status.name }}</span>
                 @if (status.isDefault) {
                   <span class="badge">Default</span>

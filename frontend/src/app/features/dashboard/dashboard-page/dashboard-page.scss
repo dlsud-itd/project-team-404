@@ -23,3 +23,13 @@ h1 {
   display: grid;
   gap: 2rem;
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: 1.25rem 0.75rem 3rem;
+  }
+
+  .sections {
+    gap: 1.25rem;
+  }
+}

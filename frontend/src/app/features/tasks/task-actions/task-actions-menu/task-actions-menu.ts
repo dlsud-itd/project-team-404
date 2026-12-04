@@ -21,7 +21,7 @@ import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { StatusesStore } from '../../../settings/state/statuses.store';
 import { LabelService, type Label } from '../../task-organization/services/label.service';
 import { TaskSchedulingService } from '../../task-scheduling/services/task-scheduling.service';
-import { STATUS_CATEGORIES } from '../../../settings/types/settings.types';
+import { STATUS_CATEGORIES, statusColor } from '../../../settings/types/settings.types';
 import { RescheduleCalendar } from '../reschedule-calendar/reschedule-calendar';
 import { TaskActionsService } from '../task-actions.service';
 import type { RescheduleChoice, TaskActionHooks, TaskActionTarget } from '../task-actions.types';
@@ -100,6 +100,7 @@ export class TaskActionsMenu {
     })).filter((group) => group.statuses.length),
   );
   protected readonly statusesLoaded = this.statusesStore.loaded;
+  protected readonly statusColor = statusColor;
 
   protected readonly priorityLevels = this.prioritiesStore.levels;
   protected readonly currentPriority = computed(() => {
@@ -215,8 +216,10 @@ export class TaskActionsMenu {
     const saved = this.savedLabelIds();
     if (saved === null || this.labelsSaving()) return;
     const next = new Set(this.selectedLabelIds());
-    if (next.has(labelId)) next.delete(labelId);
-    else next.add(labelId);
+    const added = !next.has(labelId);
+    if (added) next.add(labelId);
+    else next.delete(labelId);
+    const labelName = this.allLabels()?.find((label) => label.labelId === labelId)?.name;
     this.selectedLabelIds.set(next);
     this.labelsSaving.set(true);
     this.actions.setLabels(this.target(), saved, [...next]).subscribe({
@@ -226,6 +229,7 @@ export class TaskActionsMenu {
         this.selectedLabelIds.set(new Set(ids));
         this.labelsChanged = true;
         this.labelsSaving.set(false);
+        this.actions.labelsUpdated(this.target(), added, labelName);
       },
       error: (error: unknown) => {
         this.selectedLabelIds.set(new Set(saved));

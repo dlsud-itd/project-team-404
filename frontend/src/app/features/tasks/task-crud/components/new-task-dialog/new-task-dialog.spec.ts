@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../../../environments/environment';
+import { ProjectsStore } from '../../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../../shared/state/tasks.store';
 import { asApiTask } from '../../../shared/testing/api-task';
 import type { Task } from '../../../shared/types/task.types';
@@ -133,7 +134,7 @@ describe('NewTaskDialog', () => {
     http.expectOne(URL).flush(asApiTask(STUDY));
   });
 
-  it('closes after adding, reports the new task and opens it', async () => {
+  it('closes after adding, reports the new task and redirects to its project without opening edit', async () => {
     let created: Task | undefined;
     fixture.componentInstance.created.subscribe((task) => (created = task));
     typeTitle('Study');
@@ -142,9 +143,38 @@ describe('NewTaskDialog', () => {
 
     expect(store.creating()).toBeNull();
     expect(created?.taskId).toBe(1);
-    expect(navigate).toHaveBeenCalledWith(['/projects', 10, 'tasks']);
+    expect(navigate).toHaveBeenCalledWith(['/home'], {
+      queryParams: { tab: 'tasks', project: 10 },
+    });
     await navigate.mock.results[0].value;
-    expect(store.openRequest()).toBe(1);
+    expect(store.openRequest()).toBeNull();
+  });
+
+  it('redirects to the Inbox tab when the new task is created in Inbox', async () => {
+    const projectsStore = TestBed.inject(ProjectsStore);
+    projectsStore.setProjects([
+      {
+        projectId: 10,
+        name: 'Inbox',
+        description: null,
+        color: null,
+        icon: null,
+        isInbox: true,
+        isFavorite: false,
+        isArchived: false,
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        lastAccessedAt: null,
+      },
+    ]);
+    typeTitle('Study');
+    submit();
+    http.expectOne(URL).flush(asApiTask(STUDY));
+
+    expect(navigate).toHaveBeenCalledWith(['/home'], { queryParams: { tab: 'inbox' } });
+    await navigate.mock.results[0].value;
+    expect(store.openRequest()).toBeNull();
   });
 
   it('stays open and keeps the input when saving fails', () => {

@@ -60,6 +60,7 @@
                 [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
                 [checked]="task.done"
                 [disabled]="isBusy(task) || notDueLabel(task) !== null"
+                [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                 [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.id : null"
                 (change)="toggleTask(task)"
               />

@@ -45,11 +45,7 @@
         [cdkMenuItemChecked]="status.id === task.statusId"
         (cdkMenuItemTriggered)="setStatus(task, status.id)"
       >
-        <span
-          class="dot"
-          aria-hidden="true"
-          [style.background]="status.color ?? 'var(--priority-none-accent)'"
-        ></span>
+        <span class="dot" aria-hidden="true" [style.background]="statusColorOf(status)"></span>
         {{ status.name }}
       </button>
     } @empty {
@@ -116,6 +112,7 @@
                 [disabled]="
                   isBusy(row.task) || row.completionReadOnly || (!row.done && row.notDue !== null)
                 "
+                [title]="'Priority: ' + row.priority"
                 [attr.aria-describedby]="row.notDue ? 'table-not-due-' + row.task.taskId : null"
                 [attr.aria-label]="
                   row.done

@@ -145,6 +145,14 @@ import { SETTING_NAME_MAX_LENGTH, type NameAndColor } from '../../types/settings
       background: var(--theme-surface);
       box-shadow: var(--elevation-2);
     }
+    @media (max-width: 30rem) {
+      .palette {
+        right: 0;
+        left: auto;
+        grid-template-columns: repeat(5, 1.75rem);
+        max-width: calc(100vw - 2rem);
+      }
+    }
     button.option {
       width: 1.75rem;
       height: 1.75rem;

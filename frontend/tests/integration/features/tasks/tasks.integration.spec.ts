@@ -1,4 +1,4 @@
-import { answerDailyStreak, cancelDialog, clickTaskEdit } from '../../helpers';
+import { answerDailyStreak, clickTaskEdit } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -245,26 +245,21 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   }
 
   /**
-   * A new task opens in its edit popup over its project's list: checks the app went there,
-   * answers the list (with the new task) and the popup, then closes the popup so a test can
-   * check how the task shows in the list.
+   * A new task closes the popup and navigates to its project's Tasks tab (or Inbox) without
+   * opening the edit popup. Answers the list requests so tests can verify how the task renders.
    */
   async function followNewTask(created: ApiTask): Promise<void> {
     await settle();
-    expect(router.url).toBe(`/projects/${created.projectId}/tasks`);
+    expect(router.url).toBe(
+      created.projectId === INBOX.id
+        ? '/home?tab=inbox'
+        : `/home?tab=tasks&project=${created.projectId}`,
+    );
     answerTaskPages([created]);
-    await settle();
-    http
-      .match((r) => r.method === 'GET' && r.url === `${TASKS_API}/${created.id}`)
-      .forEach((r) => !r.cancelled && r.flush(created));
-    await settle();
-    answerTaskPages([created]);
-    await settle();
-    expect(el('[role="dialog"] app-task-form')).toBeTruthy();
-    cancelDialog();
     await settle();
     answerTaskPages([created]);
     await settle();
+    expect(el('[role="dialog"]')).toBeNull();
   }
 
   /** Opens a project's task list and answers its project and task requests. */
@@ -430,10 +425,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await followNewTask(created);
 
       expect(el('[role="dialog"]')).toBeNull();
-      expect(text('app-task-item .title')).toBe('Gym');
-      // A repeat is due on its occurrence day, as the task form labels it.
-      expect(itemMeta()).toContain('Due Dec 18');
-      expect(text('app-task-item .badge')).toBe('Every week on Mon and Fri, until Dec 31');
+      expect(text('app-tasks-page .task .title')).toBe('Gym');
+      // A repeat is due on its occurrence day.
+      expect(text('app-tasks-page .task .row-date')).toContain('Dec 18');
     });
 
     // FE-SCH-02, FE-SCH-05, FE-SCH-10
@@ -675,7 +669,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       const created = apiTask({ id: 9, title: 'Submit', dueDate: '2026-12-20' });
       req.flush(created, status(201, 'Created'));
       await followNewTask(created);
-      expect(itemMeta()).toContain('Ends Dec 20');
+      expect(text('app-tasks-page .task .row-date')).toContain('Dec 20');
     });
   });
 
@@ -844,11 +838,11 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       req.flush(created, status(201, 'Created'));
       await followNewTask(created);
 
-      // Priority shows as the task's tint and left accent, named by its tooltip.
-      const item = el('app-task-item .item');
-      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toBe('High priority');
-      expect(item.getAttribute('data-priority')).toBe('1');
-      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toBe('High priority');
+      // Priority shows on the task row.
+      const item = el('app-tasks-page .task');
+      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toContain(
+        'High priority',
+      );
     });
 
     // FE-ORG-01
@@ -1002,8 +996,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
           }),
         );
 
-        expect(text('app-task-item .title')).toBe('Review notes');
-        expect(text('app-task-item .label')).toBe('Study');
+        expect(text('app-tasks-page .task .title')).toBe('Review notes');
       });
     });
   });

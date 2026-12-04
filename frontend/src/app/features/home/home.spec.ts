@@ -210,7 +210,7 @@ describe('Home navigation', () => {
     await settle();
 
     // No task that day: the new-task form opens with it as the end date, on the same page.
-    expect(router.url).toBe(before);
+    expect(router.url).toBe(`${before}?modal=new-task&modalDate=${date}`);
     expect(el('#new-task-title')).toBeTruthy();
     const [year, month, day] = date.split('-');
     expect(el<HTMLInputElement>('#task-due-date')?.value).toBe(`${month}/${day}/${year}`);

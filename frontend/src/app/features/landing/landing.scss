@@ -469,6 +469,11 @@ main {
     display: none;
   }
 
+  .board-week {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
   .week {
     gap: 0.25rem;
   }

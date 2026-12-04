@@ -297,7 +297,7 @@ describe('BoardView', () => {
     expect(groupedTitles('status-102')).toEqual([]);
     expect(groupedTitles('status-104')).toEqual(['Blocked on review']);
     expect(text('.column[data-column="status-104"] .name')).toContain('Waiting');
-    expect(group('status-104').querySelector('.dot')).toBeNull();
+    expect(group('status-104').querySelector('.dot')).toBeTruthy();
   });
 
   it('keeps status position independent from the selected default and persists drag order', () => {

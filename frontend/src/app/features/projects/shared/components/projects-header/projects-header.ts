@@ -98,6 +98,17 @@ import { ProjectsStore } from '../../state/projects.store';
         color: var(--ink);
       }
     }
+    @media (max-width: 640px) {
+      .title-row {
+        align-items: stretch;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
     .new {
       &:focus-visible {
         outline: 2px solid var(--ink);

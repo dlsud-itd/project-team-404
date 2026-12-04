@@ -478,9 +478,9 @@ describe('Projects integration (Project CRUD screens + API)', () => {
 
       // The popup closes and the app opens the project just made.
       expect(el('[role="dialog"]')).toBeNull();
-      expect(router.url).toBe(`/projects/${THESIS.id}/tasks`);
+      expect(router.url).toBe(`/home?tab=tasks&project=${THESIS.id}`);
       await answerOpenedProject(THESIS);
-      expect(el('app-task-list')).toBeTruthy();
+      expect(el('app-tasks-page')).toBeTruthy();
     });
 
     // FE-CRT-12
@@ -532,7 +532,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       submit();
       http.expectOne(API).flush(THESIS, status(201, 'Created'));
       await answerOpenedProject(THESIS);
-      expect(router.url).toBe(`/projects/${THESIS.id}/tasks`);
+      expect(router.url).toBe(`/home?tab=tasks&project=${THESIS.id}`);
     });
 
     // FE-CRT-09

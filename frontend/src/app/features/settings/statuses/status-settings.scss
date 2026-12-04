@@ -11,6 +11,13 @@
   }
 }
 
+.status-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
 .category-section {
   margin-top: 1.5rem;
 }

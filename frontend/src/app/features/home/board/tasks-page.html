@@ -129,6 +129,7 @@
                   class="task-checkbox"
                   checked
                   [disabled]="!canToggleCompleted(task)"
+                  [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                   [attr.aria-label]="'Mark ' + task.title + ' incomplete'"
                   (change)="toggleCompleted(task, completion)"
                 />
@@ -248,6 +249,7 @@
                   [checked]="task.completedAt !== null"
                   #completion
                   [disabled]="!canToggleCompleted(task)"
+                  [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                   [attr.aria-describedby]="notDueLabel(task) ? 'not-due-' + task.taskId : null"
                   [attr.aria-label]="
                     task.completedAt !== null
@@ -265,8 +267,8 @@
                   <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
                 }
               </label>
-              <!-- The date sits under the title: the due date, or the start date when there is none. -->
-              @if (dueOf(task) ?? task.scheduledDate; as date) {
+              <!-- Only show the due date under the title; leave blank when there is none. -->
+              @if (dueOf(task); as date) {
                 <app-task-date-label
                   class="row-date"
                   [icon]="true"
@@ -283,6 +285,7 @@
               [statusId]="task.statusId ?? task.status?.id ?? null"
               [statusName]="task.status?.name ?? null"
               [statusColor]="task.status?.color ?? null"
+              [statusCategory]="task.status?.category ?? null"
               [taskTitle]="task.title"
               [disabled]="isBusy(task)"
               (changed)="changeStatus(task, $event)"
@@ -402,6 +405,7 @@
                           checked
                           [style.--priority-accent]="priorities.checkboxColorOf(task.priorityId)"
                           [disabled]="!canToggleCompleted(task)"
+                          [title]="'Priority: ' + priorities.nameOf(task.priorityId)"
                           [attr.aria-label]="'Mark ' + task.title + ' incomplete'"
                           (change)="toggleCompleted(task, reopen)"
                         />

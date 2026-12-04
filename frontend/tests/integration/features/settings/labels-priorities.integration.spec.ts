@@ -783,10 +783,14 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       create.flush(created, status(201, 'Created'));
       await settle();
 
-      // The app opens the new task in its edit popup, which shows the level it was given.
-      expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks`);
-      http.expectOne(`${TASKS_API}/34`).flush(created);
-      await settle();
+      // The popup closes and navigates to the project's Tasks tab without opening the edit popup.
+      expect(router.url).toBe(`/home?tab=tasks&project=${CAPSTONE.id}`);
+      http
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.has('projectId'))
+        .forEach((r) => !r.cancelled && r.flush([created]));
+      http
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') === 'all')
+        .forEach((r) => !r.cancelled && r.flush([]));
       http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush(LABELS));
       http
         .match((r) => r.url === PROJECTS_API)
@@ -796,9 +800,13 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
             r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
         );
       await settle();
-      // The popup opens in an overlay, outside the page.
-      const value = document.querySelector('[role="dialog"] #task-priority-value');
-      expect(clean(value?.textContent)).toBe('Normal');
+      http
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.has('projectId'))
+        .forEach((r) => !r.cancelled && r.flush([created]));
+      http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush(LABELS));
+      await settle();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(clean(el('app-tasks-page .task .title')?.textContent)).toBe('Plan sprint');
     });
   });
 

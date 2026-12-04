@@ -333,9 +333,18 @@ button:focus-visible {
 }
 
 @media (max-width: 40rem) {
+  .management-page {
+    padding: 1.25rem 0.75rem 3rem;
+  }
+
   .actions {
     flex-basis: 100%;
     justify-content: flex-end;
+  }
+
+  .dialog {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
   }
 }
 

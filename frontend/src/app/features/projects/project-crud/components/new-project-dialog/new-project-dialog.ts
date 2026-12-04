@@ -57,6 +57,15 @@ import { ProjectForm } from '../../project-form/project-form';
       color: var(--theme-text);
       box-shadow: var(--elevation-2);
     }
+    @media (max-width: 30rem) {
+      :host {
+        padding: 0.5rem;
+      }
+      .dialog {
+        max-height: calc(100dvh - 1rem);
+        padding: 1rem;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

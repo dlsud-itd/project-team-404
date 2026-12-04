@@ -55,6 +55,7 @@ import { LabelService } from '../../task-organization/services/label.service';
 import { TaskLabelsField } from '../components/task-labels-field/task-labels-field';
 import {
   STATUS_CATEGORIES,
+  statusColor,
   type StatusCategory,
   type StatusSetting,
 } from '../../../settings/types/settings.types';
@@ -150,6 +151,7 @@ export class TaskForm implements OnInit {
         value: String(status.id),
         label: status.name,
         group: category.label,
+        dotColor: statusColor(status),
       })),
     ),
   );

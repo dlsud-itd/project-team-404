@@ -14,6 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ModalUrlService } from '../../../shared/services/modal-url.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../archive/services/archive-undo.service';
@@ -93,6 +94,7 @@ export class PrioritySettings {
   constructor() {
     // Fresh task counts each time the page opens.
     this.store.load();
+    inject(ModalUrlService).bindBoolean('new-priority', this.createOpen);
   }
 
   /** Names a level may not take: every other level's, archived ones included. */

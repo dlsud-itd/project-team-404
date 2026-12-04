@@ -3,8 +3,9 @@
   <p class="intro">The levels you can give a task.</p>
   <ul class="how-to">
     <li>
-      <strong>Order:</strong> when tasks are sorted by priority, they follow this list. Drag a level
-      by its handle to move it.
+      <strong>Order:</strong> priorities are ranked from most important at the top to least
+      important at the bottom, and tasks sorted by priority follow this order. Drag a level by its
+      handle to move it.
     </li>
     <li>
       <strong>Default:</strong> new tasks get the level marked Default. Use Set as default to change
@@ -188,12 +189,11 @@
       />
     </section>
   }
+  <p class="archive-note">
+    Archived priorities are hidden from pickers and filters. Restore or delete them from the
+    <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
+  </p>
 </main>
-
-<p class="archive-note">
-  Archived priorities are hidden from pickers and filters. Restore or delete them from the
-  <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
-</p>
 
 @if (deletingPriority(); as level) {
   <app-confirm-dialog

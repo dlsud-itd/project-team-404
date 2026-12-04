@@ -29,6 +29,7 @@
     class="check"
     role="checkbox"
     [style.--priority-accent]="priorityAccent()"
+    [title]="'Priority: ' + priorityName()"
     [attr.aria-checked]="bar().isDone"
     [attr.aria-label]="checkLabel()"
     [attr.aria-busy]="busy() || null"
@@ -105,7 +106,7 @@
         </span>
       }
       @if (status(); as status) {
-        <span class="chip" [style.--chip-color]="status.color">
+        <span class="chip" [style.--chip-color]="statusColor()">
           <span class="chip-dot"></span>{{ status.name }}
         </span>
       }

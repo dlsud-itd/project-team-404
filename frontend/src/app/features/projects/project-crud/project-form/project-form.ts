@@ -246,7 +246,9 @@ export class ProjectForm implements OnInit {
           if (this.favorite()) this.markFavorite(project);
           this.closed.emit();
           // Take the user straight to the project they just made.
-          void this.router.navigate(['/projects', project.projectId, 'tasks']);
+          void this.router.navigate(['/home'], {
+            queryParams: { tab: 'tasks', project: project.projectId },
+          });
         },
         error: (error: unknown) => this.showError(error),
       });

@@ -231,7 +231,8 @@ describe('activeFilterCount', () => {
         }),
       ),
     ).toBe(5);
-    expect(activeFilterCount(query({ projectId: 12 }))).toBe(1);
+    expect(activeFilterCount(query({ projectId: 12 }))).toBe(0);
+    expect(activeFilterCount(query({ projectIds: [4, 7] }))).toBe(1);
   });
 
   it('does not count a custom range with no dates yet', () => {

@@ -11,9 +11,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -25,6 +29,7 @@ import { ProjectOrganizationService } from '../../../features/projects/project-o
 import type { Project } from '../../../features/projects/shared/types/project.types';
 import { settingsSaveError } from '../../../features/settings/services/settings.service';
 import { SettingsStore } from '../../../features/settings/state/settings.store';
+import { ModalUrlService } from '../../services/modal-url.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfirmDialog } from '../../../features/archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../../features/archive/services/archive-undo.service';
@@ -83,6 +88,7 @@ function canPeek(): boolean {
   ],
   template: `
     <aside
+      #aside
       class="sidebar"
       [class.collapsed]="sidebarState.collapsed()"
       [class.peek]="sidebarState.peeking()"
@@ -604,6 +610,14 @@ function canPeek(): boolean {
       align-items: center;
       padding-inline: 0.5rem;
     }
+    .collapse-toggle:focus-visible,
+    a:focus-visible,
+    .more-toggle:focus-visible,
+    .row-action:focus-visible,
+    .rail-link:focus-visible {
+      outline: 2px solid var(--theme-primary);
+      outline-offset: 1px;
+    }
     .collapse-toggle {
       display: grid;
       flex: 0 0 auto;
@@ -621,10 +635,6 @@ function canPeek(): boolean {
       &:hover {
         background: var(--hover-bg);
         color: var(--ink);
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 1px;
       }
       svg {
         width: 1.125rem;
@@ -756,10 +766,6 @@ function canPeek(): boolean {
         width: 1.125rem;
         height: 1.125rem;
       }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 1px;
-      }
     }
     .nav-list {
       display: flex;
@@ -784,10 +790,6 @@ function canPeek(): boolean {
       cursor: pointer;
       &:hover {
         background: var(--hover-bg);
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 1px;
       }
       .chevron {
         margin-left: auto;
@@ -820,6 +822,7 @@ function canPeek(): boolean {
       margin-right: 1.5rem;
     }
     .nav-row {
+      position: relative;
       display: flex;
       min-width: 0;
       align-items: center;
@@ -827,10 +830,6 @@ function canPeek(): boolean {
         flex: 1;
         min-width: 0;
       }
-    }
-    /* The + on the Projects row: shown on hover or keyboard focus, just left of the drag handle. */
-    .nav-row {
-      position: relative;
     }
     .row-action {
       position: absolute;
@@ -855,10 +854,6 @@ function canPeek(): boolean {
       &:hover {
         background: var(--hover-bg);
         color: var(--ink);
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 1px;
       }
       &:disabled {
         cursor: not-allowed;
@@ -922,10 +917,6 @@ function canPeek(): boolean {
       &:hover,
       &.active {
         color: var(--ink);
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 1px;
       }
       .nav-icon,
       app-project-icon {
@@ -1013,23 +1004,31 @@ function canPeek(): boolean {
       .sidebar {
         position: relative;
         height: auto;
-        max-height: 40dvh;
+        max-height: 55dvh;
         overflow-y: auto;
         border-right: 0;
         border-bottom: 1px solid var(--divider);
       }
       .sidebar.collapsed {
-        height: auto;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.5rem;
         max-height: none;
-        align-items: flex-start;
+        padding: 0.5rem 0.75rem;
+        overflow-x: auto;
       }
       .sidebar.collapsed .collapse-toggle {
-        margin-left: 0;
+        margin: 0;
       }
       .rail {
-        flex-flow: row wrap;
+        flex: 1 1 auto;
+        flex-flow: row nowrap;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
       }
       .rail-divider {
+        flex: none;
         width: 0;
         height: 1.25rem;
         margin: 0 0.375rem;
@@ -1051,6 +1050,7 @@ export class NavigationSidebar {
   private readonly organization = inject(ProjectOrganizationService);
   private readonly settings = inject(SettingsStore);
   private readonly toast = inject(ToastService);
+  private readonly modalUrl = inject(ModalUrlService);
   private readonly tasksApi = inject(TaskService);
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly destroyRef = inject(DestroyRef);
@@ -1154,8 +1154,13 @@ export class NavigationSidebar {
     this.filterNavigationItems.some((item) => item.id === this.activeSection()),
   );
 
+  private readonly aside = viewChild<ElementRef<HTMLElement>>('aside');
   private peekTimer: ReturnType<typeof setTimeout> | undefined;
   private hovering = false;
+
+  private isHovered(): boolean {
+    return this.hovering || Boolean(this.aside()?.nativeElement.matches(':hover'));
+  }
 
   /** Hovering the collapsed rail opens the sidebar after a moment, on a mouse only. */
   protected hoverIn(): void {
@@ -1196,15 +1201,17 @@ export class NavigationSidebar {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.peekTimer);
-      this.sidebarState.peeking.set(false);
+      if (!this.isHovered()) this.sidebarState.peeking.set(false);
     });
-    // Going somewhere closes the slid-out sidebar.
+    // Only close the slid-out sidebar on navigation when the pointer is no longer over it.
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.closePeek());
+      .subscribe(() => {
+        if (!this.isHovered()) this.closePeek();
+      });
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -1223,6 +1230,31 @@ export class NavigationSidebar {
             error: (error: unknown) => this.projectLoadError.set(mapProjectError(error).message),
           });
       });
+
+    // Keep the mini-calendar day dialog in sync with ?modal=day&modalDate=...
+    let urlDayWasOpen = false;
+    let daySignalWasOpen = false;
+    effect(() => {
+      const state = this.modalUrl.state();
+      untracked(() => {
+        const urlDate = state?.modal === 'day' ? (state.date ?? null) : null;
+        if (urlDate && this.dayOpen() !== urlDate) this.dayOpen.set(urlDate);
+        else if (!urlDate && urlDayWasOpen && this.dayOpen() !== null) this.dayOpen.set(null);
+        urlDayWasOpen = urlDate !== null;
+      });
+    });
+    effect(() => {
+      const day = this.dayOpen();
+      untracked(() => {
+        if (day !== null) {
+          daySignalWasOpen = true;
+          this.modalUrl.open({ modal: 'day', date: day });
+        } else if (daySignalWasOpen) {
+          daySignalWasOpen = false;
+          this.modalUrl.close('day');
+        }
+      });
+    });
   }
 
   protected sortMode(section: SidebarSection): SidebarSort {

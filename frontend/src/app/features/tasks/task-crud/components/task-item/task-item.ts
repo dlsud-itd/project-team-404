@@ -37,6 +37,7 @@ import { CompletionSaver } from '../../../shared/services/completion-saver';
         [style.--priority-accent]="checkboxColor()"
         [checked]="done()"
         [disabled]="busy() || notDue() !== null"
+        [title]="'Priority: ' + tone().name"
         [attr.aria-label]="'Mark ' + task().title + (done() ? ' incomplete' : ' complete')"
         (change)="toggleCompleted(box)"
       />
