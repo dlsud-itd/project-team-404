@@ -50,13 +50,69 @@ describe('listTasks query builders', () => {
           ],
         },
         {
+          OR: [
+            {
+              dueDate: {
+                gte: new Date('2026-11-10T00:00:00.000Z'),
+                lte: new Date('2026-11-30T00:00:00.000Z'),
+              },
+            },
+            {
+              recurrence: { not: 'none' },
+              scheduledDate: { lte: new Date('2026-11-30T00:00:00.000Z') },
+            },
+          ],
+        },
+        { dueDate: { not: null } },
+        { OR: [{ recurrence: 'none' }, { recurrence: null }] },
+      ],
+    });
+  });
+
+  it('matches a recurring task by its scheduled occurrence for an end-date filter only', () => {
+    const filters = listTasksQueryValidator.parse({
+      dueTo: '2026-11-30',
+    });
+
+    expect(buildListTasksWhere('user-123', filters).AND).toContainEqual({
+      OR: [
+        { dueDate: { lte: new Date('2026-11-30T00:00:00.000Z') } },
+        {
+          recurrence: { not: 'none' },
+          scheduledDate: { lte: new Date('2026-11-30T00:00:00.000Z') },
+        },
+      ],
+    });
+  });
+
+  it('does not use a recurring task scheduled date for a start-date-only filter', () => {
+    const filters = listTasksQueryValidator.parse({
+      dueFrom: '2026-11-10',
+    });
+
+    expect(buildListTasksWhere('user-123', filters).AND).toContainEqual({
+      dueDate: { gte: new Date('2026-11-10T00:00:00.000Z') },
+    });
+  });
+
+  it('keeps the start-date bound on due dates while allowing recurring tasks through the end bound', () => {
+    const filters = listTasksQueryValidator.parse({
+      dueFrom: '2026-11-10',
+      dueTo: '2026-11-30',
+    });
+
+    expect(buildListTasksWhere('user-123', filters).AND).toContainEqual({
+      OR: [
+        {
           dueDate: {
             gte: new Date('2026-11-10T00:00:00.000Z'),
             lte: new Date('2026-11-30T00:00:00.000Z'),
           },
         },
-        { dueDate: { not: null } },
-        { OR: [{ recurrence: 'none' }, { recurrence: null }] },
+        {
+          recurrence: { not: 'none' },
+          scheduledDate: { lte: new Date('2026-11-30T00:00:00.000Z') },
+        },
       ],
     });
   });
@@ -126,7 +182,14 @@ describe('listTasks query builders', () => {
       buildListTasksWhere('user-123', filters, '2026-11-14').AND
     ).toContainEqual({
       isDone: false,
-      dueDate: { lt: new Date('2026-11-14T00:00:00.000Z') },
+      OR: [
+        { dueDate: { lt: new Date('2026-11-14T00:00:00.000Z') } },
+        {
+          dueDate: null,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          scheduledDate: { lt: new Date('2026-11-14T00:00:00.000Z') },
+        },
+      ],
     });
   });
 
