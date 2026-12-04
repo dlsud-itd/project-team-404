@@ -80,6 +80,7 @@
             type="text"
             formControlName="title"
             autocomplete="off"
+            [attr.maxlength]="titleMax"
             placeholder="Task name, e.g. Buy groceries"
             [attr.aria-invalid]="!!fieldError('title')"
             aria-describedby="task-title-status"
@@ -105,12 +106,7 @@
           <p id="task-description-status" class="field-message" aria-live="polite">
             {{ fieldError('description') }}
           </p>
-          <!-- The count only appears near the limit, where it helps. -->
-          @if (form.controls.title.value.trim().length > titleMax - 40) {
-            <span class="count" [class.over]="form.controls.title.value.trim().length > titleMax">
-              {{ form.controls.title.value.trim().length }}/{{ titleMax }}
-            </span>
-          }
+          <!-- The description's count only appears near its limit, where it helps. -->
           @if (form.controls.description.value.length > descriptionMax - 100) {
             <span
               class="count"

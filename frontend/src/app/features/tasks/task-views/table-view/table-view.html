@@ -2,39 +2,6 @@
   <p class="error" role="alert">{{ message }}</p>
 }
 
-<div class="toolbar">
-  <button
-    type="button"
-    class="columns-trigger"
-    aria-haspopup="menu"
-    [cdkMenuTriggerFor]="columnsMenu"
-  >
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
-      <path d="M6.5 2.5v11M10 2.5v11" />
-    </svg>
-    Columns
-  </button>
-</div>
-
-<ng-template #columnsMenu>
-  <div class="menu" cdkMenu aria-label="Columns to show">
-    @for (column of allColumns; track column.key) {
-      <button
-        type="button"
-        class="item"
-        cdkMenuItemCheckbox
-        [cdkMenuItemChecked]="shows(column.key)"
-        [cdkMenuItemDisabled]="isFixed(column.key)"
-        (cdkMenuItemTriggered)="toggleColumn(column.key)"
-      >
-        <span class="tick" aria-hidden="true">{{ shows(column.key) ? '✓' : '' }}</span>
-        {{ column.label }}
-      </button>
-    }
-  </div>
-</ng-template>
-
 <ng-template #statusMenu let-task>
   <div class="menu" cdkMenu [attr.aria-label]="'Status of ' + task.title">
     @for (status of statuses(); track status.id) {
@@ -230,4 +197,9 @@
   </table>
 </div>
 
-<app-show-more [shown]="shown()" [total]="tasks().length" [step]="rowLimit()" (more)="showMore()" />
+<app-pager
+  [page]="page()"
+  [pageSize]="rowLimit()"
+  [total]="tasks().length"
+  (pageChange)="setPage($event)"
+/>

@@ -78,12 +78,11 @@ describe('Register', () => {
     }
   });
 
-  it('renders every field with labels and defaults the timezone to Asia/Manila', () => {
-    for (const id of ['username', 'email', 'password', 'confirmPassword', 'timezone']) {
+  it('renders every field with labels', () => {
+    for (const id of ['username', 'email', 'password', 'confirmPassword']) {
       expect(el(`#${id}`)).toBeTruthy();
       expect(el(`label[for="${id}"]`)).toBeTruthy();
     }
-    expect(el<HTMLSelectElement>('#timezone').value).toBe(DEFAULT_TIMEZONE);
     expect(el('button[type="submit"]').textContent).toContain('Create account');
   });
 

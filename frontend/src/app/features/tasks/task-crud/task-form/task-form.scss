@@ -354,6 +354,14 @@ textarea {
     outline-offset: 1px;
   }
 
+  /* Both dates can be left empty; said here, like the form's other optional fields. */
+  &::after {
+    content: '(optional)';
+    margin-left: -0.25rem;
+    color: var(--ink-muted);
+    opacity: 0.75;
+  }
+
   svg {
     flex: none;
     width: 0.875rem;

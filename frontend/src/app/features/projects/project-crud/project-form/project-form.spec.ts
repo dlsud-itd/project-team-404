@@ -151,11 +151,11 @@ describe('ProjectForm', () => {
 
     it('shows length errors while typing and blocks the submit', () => {
       type('project-name', 'a'.repeat(151));
-      type('project-description', 'b'.repeat(501));
+      type('project-description', 'b'.repeat(101));
 
       expect(messageFor('project-name')).toBe('Use 150 characters or fewer.');
-      expect(messageFor('project-description')).toBe('Use 500 characters or fewer.');
-      expect(text('.count')).toBe('501/500');
+      expect(messageFor('project-description')).toBe('Use 100 characters or fewer.');
+      expect(text('.count')).toBe('101/100');
 
       submit();
       http.expectNone(URL);

@@ -53,6 +53,8 @@ export class ChoiceMenu {
   readonly hint = input<string | null>(null);
   readonly disabled = input(false);
   readonly compact = input(false);
+  /** Keeps the full-size dropdown but leaves the label to screen readers, for a toolbar. */
+  readonly hideLabel = input(false);
   readonly inline = input(false);
   readonly changed = output<string>();
   readonly opened = output<void>();

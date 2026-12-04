@@ -79,12 +79,12 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
     }
     .tabs {
       position: sticky;
-      top: 4rem;
+      top: 1.5rem;
       grid-area: tabs;
       display: flex;
       flex-direction: column;
       align-self: start;
-      max-height: calc(100dvh - 5rem);
+      max-height: calc(100dvh - 8rem);
       overflow-y: auto;
       gap: 0.25rem;
     }

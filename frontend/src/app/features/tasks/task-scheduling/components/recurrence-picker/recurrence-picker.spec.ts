@@ -236,14 +236,14 @@ describe('RecurrencePicker', () => {
         render('monthly', { days: [1], interval: 2 });
 
         expect(page.querySelector('#task-recurrence-interval-value')?.textContent).toContain(
-          'other month',
+          'Every 2 months',
         );
         expect(summary()).toBe('Repeats every other month on the 1st day of the month');
       });
 
       it('shows a bounded numeric field for a custom monthly interval', () => {
         render('monthly', { days: [1] });
-        chooseMenu('task-recurrence-interval', 'X months');
+        chooseMenu('task-recurrence-interval', 'Custom interval…');
 
         const input = page.querySelector<HTMLInputElement>('#task-recurrence-custom-interval')!;
         expect(input.type).toBe('number');

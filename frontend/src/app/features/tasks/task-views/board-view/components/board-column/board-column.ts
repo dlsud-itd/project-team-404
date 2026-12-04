@@ -3,14 +3,17 @@ import { CdkDrag, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injectable,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
   untracked,
 } from '@angular/core';
-import { ShowMore } from '../../../../../../shared/components/show-more/show-more';
+import { Pager, clampPage } from '../../../../../../shared/components/pager/pager';
 import type {
   BoardCard as BoardCardModel,
   BoardColumnKey,
@@ -23,21 +26,32 @@ import { BoardCard } from '../board-card/board-card';
 /** Long-press before a touch drag starts, so a swipe still scrolls the board. */
 const DRAG_START_DELAY = { touch: 250, mouse: 0 };
 
+/** Whether a card is being dragged anywhere on the board; empty columns open while it is. */
+@Injectable()
+export class BoardDragState {
+  readonly cardDragging = signal(false);
+}
+
 function isBoardColumnKey(key: string): key is BoardColumnKey {
   return key === 'todo' || key === 'inProgress' || key === 'done';
 }
 
 /**
  * One board group. Status groups are draggable; Done can be collapsed while keeping a slim drop zone.
+ * An empty group folds to a slim strip with its name, and opens while a card is being dragged.
  */
 @Component({
   selector: 'app-board-column',
-  imports: [CdkDropList, CdkDrag, BoardCard, ShowMore, ProjectIcon],
+  imports: [CdkDropList, CdkDrag, BoardCard, Pager, ProjectIcon],
   templateUrl: './board-column.html',
   styleUrl: './board-column.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
 })
 export class BoardColumn {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dragState = inject(BoardDragState, { optional: true }) ?? new BoardDragState();
+
   readonly key = input.required<string>();
   /** Null for non-status groups, where cards cannot be moved between workflow columns. */
   readonly workflowColumn = input<BoardColumnKey | null>(null);
@@ -49,6 +63,11 @@ export class BoardColumn {
   readonly projectIcon = input<string | null | undefined>(undefined);
   readonly showAccent = input(true);
   readonly moveEnabled = input(true);
+  /**
+   * Priority, project and label groups: a card can be dragged to another group, which changes
+   * that field of the task. There is no order inside these groups.
+   */
+  readonly regroupable = input(false);
   readonly reorderable = input(false);
   readonly statusDragging = input(false);
   readonly cards = input.required<readonly BoardCardModel[]>();
@@ -62,20 +81,25 @@ export class BoardColumn {
   readonly collapsed = input(false);
   /** True while a move is saving; dragging and the Move menus wait for it. */
   readonly busy = input(false);
-  /** Cards shown before "Show more"; null shows them all. */
+  /** Cards on one page; null shows them all. */
   readonly limit = input<number | null>(null);
 
   readonly moved = output<BoardMove>();
+  /** A card dropped here from another priority, project or label group. */
+  readonly regrouped = output<{ taskId: number; from: string; to: string }>();
   readonly toggled = output<void>();
   /** A card's menu asked to archive it. */
   readonly archived = output<BoardCardModel>();
   /** A card's task changed through its actions menu; the board reloads. */
   readonly changed = output<void>();
-  readonly statusDragStarted = output<number>();
+  /** Column reordering by dragging the header; each carries the column's key. */
+  readonly statusDragStarted = output<string>();
   readonly statusDragEnded = output<void>();
-  readonly statusDropped = output<{ statusId: number; event: DragEvent }>();
+  readonly statusDropped = output<{ key: string; event: DragEvent }>();
 
   protected readonly statusDropTarget = signal(false);
+  /** Cards can be picked up: workflow moves, or a change of priority, project or label. */
+  protected readonly dragEnabled = computed(() => this.moveEnabled() || this.regroupable());
   protected readonly dragDelay = DRAG_START_DELAY;
   protected readonly name = computed(() => {
     const title = this.title();
@@ -97,26 +121,53 @@ export class BoardColumn {
   /** Done only returns the most recent tasks. */
   protected readonly truncated = computed(() => this.count() > this.cards().length);
 
-  /** Cards added by "Show more"; a new limit starts again from it. */
-  private readonly extra = signal(0);
-  private readonly resetExtra = effect(() => {
+  /** Folded to a slim strip: nothing in it, and no card is being dragged. */
+  protected readonly compact = computed(
+    () => this.count() === 0 && this.cards().length === 0 && !this.dragState.cardDragging(),
+  );
+
+  /** The page picked in the pager, like the list view; a new page size starts again at 1. */
+  private readonly pageWanted = signal(0);
+  private readonly resetPage = effect(() => {
     this.limit();
-    untracked(() => this.extra.set(0));
+    untracked(() => this.pageWanted.set(0));
   });
-  /** The cards on screen. Hidden ones are at the end, so drag positions still line up. */
+  /** Pulled back when moving cards out emptied the last page. */
+  protected readonly page = computed(() => {
+    const limit = this.limit();
+    return limit === null ? 0 : clampPage(this.pageWanted(), this.cards().length, limit);
+  });
+  /** Where this page starts in the whole column, so moves save the card's real position. */
+  protected readonly offset = computed(() => this.page() * (this.limit() ?? 0));
   protected readonly visibleCards = computed(() => {
     const limit = this.limit();
-    return limit === null ? this.cards() : this.cards().slice(0, limit + this.extra());
+    if (limit === null) return this.cards();
+    return this.cards().slice(this.offset(), this.offset() + limit);
   });
 
-  protected showMore(): void {
-    this.extra.update((extra) => extra + (this.limit() ?? 0));
+  protected setPage(page: number): void {
+    this.pageWanted.set(page);
+  }
+
+  /**
+   * Opens every folded column straight away, in the DOM, because the drag measures where each
+   * column is right after this and would miss a column that only widened on the next render.
+   */
+  protected cardDragStarted(): void {
+    this.host.nativeElement
+      .closest('.board')
+      ?.querySelectorAll('app-board-column.compact')
+      .forEach((column) => column.classList.remove('compact'));
+    this.dragState.cardDragging.set(true);
+  }
+
+  protected cardDragEnded(): void {
+    this.dragState.cardDragging.set(false);
   }
 
   protected startStatusDrag(event: DragEvent): void {
-    const statusId = this.statusId();
-    if (!this.reorderable() || statusId === null) return;
-    event.dataTransfer?.setData('text/plain', String(statusId));
+    if (!this.reorderable()) return;
+    event.dataTransfer?.setData('text/plain', this.key());
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
     const header = event.currentTarget;
     if (header instanceof HTMLElement && event.dataTransfer) {
@@ -131,11 +182,11 @@ export class BoardColumn {
         );
       }
     }
-    this.statusDragStarted.emit(statusId);
+    this.statusDragStarted.emit(this.key());
   }
 
   protected allowStatusDrop(event: DragEvent): void {
-    if (this.reorderable() && this.statusId() !== null) {
+    if (this.reorderable()) {
       event.preventDefault();
       this.statusDropTarget.set(true);
     }
@@ -151,10 +202,9 @@ export class BoardColumn {
 
   protected dropStatus(event: DragEvent): void {
     this.statusDropTarget.set(false);
-    const statusId = this.statusId();
-    if (!this.reorderable() || statusId === null) return;
+    if (!this.reorderable()) return;
     event.preventDefault();
-    this.statusDropped.emit({ statusId, event });
+    this.statusDropped.emit({ key: this.key(), event });
   }
 
   protected endStatusDrag(event: DragEvent): void {
@@ -166,6 +216,16 @@ export class BoardColumn {
   }
 
   protected drop(event: CdkDragDrop<string, string, number>): void {
+    if (this.regroupable() && !this.moveEnabled()) {
+      if (event.previousContainer !== event.container) {
+        this.regrouped.emit({
+          taskId: event.item.data,
+          from: event.previousContainer.data,
+          to: this.key(),
+        });
+      }
+      return;
+    }
     const column = this.actualWorkflowColumn();
     if (!this.moveEnabled() || column === null) return;
     if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
@@ -175,7 +235,7 @@ export class BoardColumn {
     this.moved.emit({
       taskId: event.item.data,
       to: column,
-      index: event.currentIndex,
+      index: this.offset() + event.currentIndex,
       ...(this.statusId() === null ? {} : { statusId: this.statusId()! }),
     });
   }
@@ -202,7 +262,12 @@ export class BoardColumn {
     const column = this.actualWorkflowColumn();
     if (!this.moveEnabled()) return;
     if (column === null) return;
-    this.moved.emit({ taskId: card.taskId, to: column, index: index + delta, fromMenu: true });
+    this.moved.emit({
+      taskId: card.taskId,
+      to: column,
+      index: this.offset() + index + delta,
+      fromMenu: true,
+    });
   }
 }
 

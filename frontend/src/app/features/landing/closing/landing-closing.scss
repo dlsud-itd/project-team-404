@@ -14,9 +14,17 @@
   max-width: 56rem;
   margin: 0 auto;
   padding: 2.5rem clamp(1.5rem, 5vw, 3rem);
-  border: 1px solid var(--divider);
+  border: 1px solid color-mix(in srgb, var(--theme-primary) 25%, var(--divider));
   border-radius: 1rem;
-  background: var(--theme-surface);
+  /* A soft wash of the theme color from one corner. */
+  background:
+    radial-gradient(
+      120% 140% at 100% 0%,
+      color-mix(in srgb, var(--theme-primary) 14%, transparent),
+      transparent 60%
+    ),
+    var(--theme-surface);
+  box-shadow: var(--elevation-1);
 }
 
 .heading {
@@ -69,6 +77,8 @@
   border-radius: 0.5rem;
   background: var(--theme-primary);
   color: var(--on-primary);
+
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--theme-primary) 70%, transparent);
 
   &:hover {
     background: color-mix(in srgb, var(--theme-primary) 88%, #000);

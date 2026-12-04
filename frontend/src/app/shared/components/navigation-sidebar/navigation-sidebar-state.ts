@@ -3,10 +3,22 @@ import { Injectable, signal } from '@angular/core';
 export type SidebarSection = 'main' | 'filters' | 'favorites';
 export type SidebarSort = 'custom' | 'alphabetical' | 'recently-accessed';
 
+/** Below this width the open sidebar covers the page, so it starts closed as a rail. */
+export const NARROW_SIDEBAR_QUERY = '(max-width: 760px)';
+
+export function isNarrowScreen(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(NARROW_SIDEBAR_QUERY).matches;
+}
+
 @Injectable({ providedIn: 'root' })
 export class NavigationSidebarState {
-  readonly collapsed = signal(false);
+  readonly collapsed = signal(isNarrowScreen());
   readonly peeking = signal(false);
+  /**
+   * Set once the pointer goes over the favorites list: the user has found it, so the "more below"
+   * arrows stop showing. Kept in memory only, so a reload brings them back.
+   */
+  readonly favoritesHintSeen = signal(false);
   readonly expandedSections = signal<Record<SidebarSection, boolean>>({
     main: true,
     filters: false,

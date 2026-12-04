@@ -11,8 +11,8 @@
 >
   <header
     class="head"
-    [attr.draggable]="reorderable() && statusId() !== null && !busy()"
-    [class.reorderable]="reorderable() && statusId() !== null && !busy()"
+    [attr.draggable]="reorderable() && !busy()"
+    [class.reorderable]="reorderable() && !busy()"
     (dragstart)="startStatusDrag($event)"
     (dragend)="endStatusDrag($event)"
   >
@@ -24,8 +24,9 @@
           <span class="dot" aria-hidden="true"></span>
         }
       }
-      {{ name() }}
-      <span class="count">{{ count() }}</span>
+      <!-- &ngsp; keeps the space between name and count, so it reads "In Progress 2". -->
+      <span class="label">{{ name() }}</span
+      >&ngsp;<span class="count">{{ count() }}</span>
     </h2>
     @if (collapsible()) {
       <button
@@ -50,7 +51,7 @@
     [attr.aria-labelledby]="headingId()"
     cdkDropList
     [cdkDropListData]="key()"
-    [cdkDropListDisabled]="busy() || !moveEnabled()"
+    [cdkDropListDisabled]="busy() || !dragEnabled()"
     (cdkDropListDropped)="drop($event)"
   >
     @if (collapsed()) {
@@ -64,8 +65,10 @@
           cdkDrag
           [cdkDragData]="card.taskId"
           [cdkDragStartDelay]="dragDelay"
-          [cdkDragDisabled]="busy() || !moveEnabled()"
+          [cdkDragDisabled]="busy() || !dragEnabled()"
           [attr.data-task-id]="card.taskId"
+          (cdkDragStarted)="cardDragStarted()"
+          (cdkDragEnded)="cardDragEnded()"
         >
           <app-board-card
             [card]="card"
@@ -74,8 +77,8 @@
             [statusTargets]="statusTargets()"
             [column]="cardColumn()"
             [allowMove]="moveEnabled()"
-            [canMoveUp]="moveEnabled() && !first"
-            [canMoveDown]="moveEnabled() && i < cards().length - 1"
+            [canMoveUp]="moveEnabled() && (offset() > 0 || !first)"
+            [canMoveDown]="moveEnabled() && offset() + i < cards().length - 1"
             [disabled]="busy()"
             (moveTo)="moveTo(card, $event)"
             (moveToStatus)="moveToStatus(card, $event)"
@@ -86,19 +89,19 @@
         </li>
       } @empty {
         <li class="hint">
-          {{ key() === 'done' ? 'Finished tasks land here.' : 'No tasks here.' }}
+          {{ key() === 'done' ? 'Drop a task here to mark it done' : 'Drop a task here' }}
         </li>
       }
     }
   </ul>
 
   @if (!collapsed() && limit(); as step) {
-    <app-show-more
-      class="show-more"
-      [shown]="visibleCards().length"
+    <app-pager
+      class="pager"
+      [page]="page()"
+      [pageSize]="step"
       [total]="cards().length"
-      [step]="step"
-      (more)="showMore()"
+      (pageChange)="setPage($event)"
     />
   }
 

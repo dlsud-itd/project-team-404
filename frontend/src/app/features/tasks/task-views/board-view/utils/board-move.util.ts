@@ -21,11 +21,7 @@ export function toApiStatus(column: BoardColumnKey): ApiBoardStatus {
 }
 
 /** Moves a status before the target in the board's persisted order. */
-export function reorderStatusIds(
-  statusIds: readonly number[],
-  movedId: number,
-  targetId: number,
-): number[] | null {
+export function reorderStatusIds<T>(statusIds: readonly T[], movedId: T, targetId: T): T[] | null {
   const from = statusIds.indexOf(movedId);
   const to = statusIds.indexOf(targetId);
   if (from < 0 || to < 0 || from === to) return null;

@@ -1,14 +1,17 @@
 <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
-<app-timeline-header
-  [zoom]="zoom()"
-  [window]="window()"
-  [includeCompleted]="includeCompleted()"
-  [showsToday]="showsToday()"
-  (navigate)="step($event)"
-  (zoomChange)="setZoom($event)"
-  (includeCompletedChange)="includeCompleted.set($event)"
-/>
+<!-- On the tasks pages these controls sit in the toolbar instead (TimelineControls). -->
+@if (!controlsInToolbar) {
+  <app-timeline-header
+    [zoom]="zoom()"
+    [window]="window()"
+    [includeCompleted]="includeCompleted()"
+    [showsToday]="showsToday()"
+    (navigate)="step($event)"
+    (zoomChange)="setZoom($event)"
+    (includeCompletedChange)="includeCompleted.set($event)"
+  />
+}
 
 @if (error(); as message) {
   <div class="load-error" role="alert">
@@ -60,51 +63,54 @@
           [style.--track-w.px]="trackWidth()"
           [style.--day-w.%]="dayShare()"
         >
-          <!-- Each month's name stays at the left of the view while its days are on screen. -->
-          <div class="months" aria-hidden="true">
-            @for (segment of monthSegments(); track segment.key) {
-              <span
-                class="month-segment"
-                [class.outside]="segment.outside"
-                [style.flex-basis.%]="dayShare() * segment.count"
-              >
-                <span class="month-name">{{ segment.label }}</span>
-              </span>
-            }
-          </div>
-
-          <!-- The header's text is hidden from screen readers; its resize handle is not. -->
-          <div #dayStrip class="days">
-            @for (day of days(); track day.date; let index = $index) {
-              <span
-                class="day"
-                [class.outside]="day.outside"
-                [class.weekend]="day.isWeekend"
-                [class.today]="day.date === today()"
-              >
-                <span aria-hidden="true">{{
-                  zoom() === 'week' ? day.weekday : day.weekday[0]
-                }}</span>
-                <span class="num" aria-hidden="true"
-                  >{{ zoom() === 'week' && day.monthLabel ? day.monthLabel + ' ' : ''
-                  }}{{ day.dayOfMonth }}</span
+          <!-- Months and days stay at the top while the rows scroll under them. -->
+          <div class="chart-head">
+            <!-- Each month's name stays at the left of the view while its days are on screen. -->
+            <div class="months" aria-hidden="true">
+              @for (segment of monthSegments(); track segment.key) {
+                <span
+                  class="month-segment"
+                  [class.outside]="segment.outside"
+                  [style.flex-basis.%]="dayShare() * segment.count"
                 >
-                <!-- Any day's edge resizes every day; the first one is the keyboard stop. -->
-                <app-resize-handle
-                  label="Resize day columns"
-                  emptyText="Fit to screen"
-                  [focusable]="index === 0"
-                  [value]="dayWidth()"
-                  [min]="dayLimits().min"
-                  [max]="dayLimits().max"
-                  (resizeStart)="startDayResize()"
-                  (resizeBy)="resizeDays($event, index)"
-                  (resizeEnd)="endResize()"
-                  (resizeStep)="stepDays($event)"
-                  (reset)="resetDays()"
-                />
-              </span>
-            }
+                  <span class="month-name">{{ segment.label }}</span>
+                </span>
+              }
+            </div>
+
+            <!-- The header's text is hidden from screen readers; its resize handle is not. -->
+            <div #dayStrip class="days">
+              @for (day of days(); track day.date; let index = $index) {
+                <span
+                  class="day"
+                  [class.outside]="day.outside"
+                  [class.weekend]="day.isWeekend"
+                  [class.today]="day.date === today()"
+                >
+                  <span aria-hidden="true">{{
+                    zoom() === 'week' ? day.weekday : day.weekday[0]
+                  }}</span>
+                  <span class="num" aria-hidden="true"
+                    >{{ zoom() === 'week' && day.monthLabel ? day.monthLabel + ' ' : ''
+                    }}{{ day.dayOfMonth }}</span
+                  >
+                  <!-- Any day's edge resizes every day; the first one is the keyboard stop. -->
+                  <app-resize-handle
+                    label="Resize day columns"
+                    emptyText="Fit to screen"
+                    [focusable]="index === 0"
+                    [value]="dayWidth()"
+                    [min]="dayLimits().min"
+                    [max]="dayLimits().max"
+                    (resizeStart)="startDayResize()"
+                    (resizeBy)="resizeDays($event, index)"
+                    (resizeEnd)="endResize()"
+                    (resizeStep)="stepDays($event)"
+                    (reset)="resetDays()"
+                  />
+                </span>
+              }
+            </div>
           </div>
 
           <div class="body">

@@ -47,6 +47,12 @@
         (changed)="changeQuery($event)"
         (cleared)="clearFilters()"
       />
+      @if (view() === 'board') {
+        <app-board-controls [projectId]="projectId()" />
+      }
+      @if (view() === 'timeline') {
+        <app-timeline-controls />
+      }
       <!-- The board keeps its own order and the timeline goes by date. The table's headers set
            this same sort. -->
       @if (view() === 'list' || view() === 'table') {
@@ -58,6 +64,9 @@
           [direction]="query.query().orderDirection"
           (changed)="setSort($event)"
         />
+      }
+      @if (view() === 'table') {
+        <app-table-columns-menu />
       }
     </section>
 

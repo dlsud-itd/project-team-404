@@ -10,7 +10,9 @@ import type { Task } from '../../shared/types/task.types';
 import { formatDate } from '../../task-scheduling/utils/date-format.util';
 import { clearSettingsCache, seedSettings } from '../../../settings/testing/settings-cache';
 import type { TableSort } from '../types/task-view.types';
-import { TABLE_COLUMNS, TABLE_COLUMNS_KEY } from '../utils/table-columns.util';
+import { TABLE_COLUMNS, TABLE_COLUMNS_KEY, loadTableColumns } from '../utils/table-columns.util';
+import { TableColumnsMenu } from './components/table-columns-menu/table-columns-menu';
+import { TableColumnsState } from './table-columns.state';
 import { TableView } from './table-view';
 
 const TASKS_URL = `${environment.apiBaseUrl}/api/tasks`;
@@ -122,8 +124,10 @@ describe('TableView', () => {
   });
 
   describe('columns', () => {
+    /** A new table that reads the saved columns again, like a new visit. */
     function fresh(): void {
       fixture.destroy();
+      TestBed.inject(TableColumnsState).visible.set(loadTableColumns());
       fixture = TestBed.createComponent(TableView);
     }
     const menuItem = (label: string) =>
@@ -150,13 +154,20 @@ describe('TableView', () => {
       fresh();
       render([CHAPTER]);
 
-      host().querySelector<HTMLButtonElement>('.columns-trigger')!.click();
-      fixture.detectChanges();
+      // The Columns button sits in the page's toolbar, beside the table.
+      const menu = TestBed.createComponent(TableColumnsMenu);
+      menu.detectChanges();
+      (menu.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.columns-trigger')!
+        .click();
+      menu.detectChanges();
       expect(menuItem('Title').getAttribute('aria-disabled')).toBe('true');
       menuItem('Priority').click();
+      menu.detectChanges();
       fixture.detectChanges();
 
       expect(headers().map((h) => h.textContent?.trim())).toContain('Priority');
+      menu.destroy();
       expect(JSON.parse(localStorage.getItem(TABLE_COLUMNS_KEY)!)).toContain('priority');
     });
   });
@@ -262,7 +273,7 @@ describe('TableView', () => {
     expect(rows()[2].classList).toContain('done');
   });
 
-  it('shows table rows in batches of 10', () => {
+  it('shows table rows in pages of 10', () => {
     const tasks = Array.from({ length: 15 }, (_, index) => ({
       ...base,
       taskId: index + 1,
@@ -271,12 +282,12 @@ describe('TableView', () => {
     render(tasks);
 
     expect(rows()).toHaveLength(10);
-    const more = host().querySelector<HTMLButtonElement>('app-show-more button')!;
-    expect(more.textContent).toContain('Show 5 more');
-    more.click();
+    const next = host().querySelectorAll<HTMLButtonElement>('app-pager .arrow')[1];
+    next.click();
     fixture.detectChanges();
 
-    expect(rows()).toHaveLength(15);
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0].textContent).toContain('Task 11');
   });
 
   it('describes a repeat', () => {

@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, type ValidatorFn, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { TasksStore } from '../../tasks/shared/state/tasks.store';
+import { TASK_TITLE_MAX_LENGTH } from '../../tasks/shared/types/task.types';
 import { NewTaskDialog } from '../../tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { ViewAllLink } from '../../../shared/components/view-all-link/view-all-link';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
@@ -80,7 +81,7 @@ export class AllTasks {
   readonly composing = model(false);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    title: ['', [notBlank, Validators.maxLength(200)]],
+    title: ['', [notBlank, Validators.maxLength(TASK_TITLE_MAX_LENGTH)]],
     projectId: [''],
     priorityId: [this.priorities.defaultLevel().id],
     due: [this.store.today(), Validators.required],

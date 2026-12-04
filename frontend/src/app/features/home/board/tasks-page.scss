@@ -1,8 +1,16 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  /* On a very short screen the whole page scrolls instead of squeezing the list to nothing. */
+  min-height: 24rem;
 }
 
+/* The heading and toolbar stay put; .panel-body under them is the only part that scrolls. */
 .panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   padding: 1.25rem 1rem 1rem;
   border-radius: 0.75rem;
   background: var(--theme-surface);
@@ -22,8 +30,16 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
+  /* One line, always this tall: a long name gets a smaller font (FitText), never a second line,
+     so nothing below moves. */
+  min-height: 1.2em;
   margin: 0;
   font-size: var(--text-title);
+  line-height: 1.2;
+
+  .heading-icon {
+    flex: none;
+  }
 
   /* Focused by "Back to top", not by the user, so no ring. */
   &:focus {
@@ -31,14 +47,31 @@
   }
 }
 
+/*
+ * One line on every screen, reserved even when empty, so the buttons below never move between
+ * projects. When the description doesn't fit, it ends in "…"; hovering shows all of it.
+ */
 .description {
+  min-height: 1lh;
   margin: 0.25rem 0 0;
+  overflow: hidden;
   color: var(--ink-muted);
   font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-// The title takes the space; the New task button stays at the end.
+.heading-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The title takes the space and shrinks before the buttons wrap; they stay at the end.
 .page-title {
+  flex: 1 1 16rem;
+  min-width: 0;
   margin-right: auto;
 }
 
@@ -288,7 +321,6 @@ button:disabled {
   }
 
   .heading {
-    flex-wrap: wrap;
     font-size: var(--text-xl);
   }
 
@@ -342,6 +374,47 @@ button:disabled {
   margin: 0 0 0.75rem;
 }
 
+.heading-row,
+.toolbar,
+.panel > .error,
+.completed-note {
+  flex: none;
+}
+
+.panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  > * {
+    flex: none;
+  }
+
+  /* The timeline scrolls its own rows, so its month and day header can stay on top. */
+  > app-timeline-view {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
+
+/* Phones and short screens: no fixed heading; the whole page scrolls (see home.scss). */
+@media (max-width: 640px), (max-height: 520px) {
+  :host {
+    display: block;
+    min-height: 0;
+  }
+
+  .panel,
+  .panel-body {
+    display: block;
+    overflow: visible;
+  }
+}
+
 .list[aria-busy='true'] {
   opacity: 0.6;
   transition: opacity var(--duration-fast) var(--ease-out);
@@ -393,158 +466,6 @@ button:disabled {
   }
 }
 
-// ── Completed section, below the open tasks ──────────────────────────────────────────────────
-
-.completed-section {
-  margin-top: 1.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--divider);
-}
-
-.completed-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.375rem;
-}
-
-.completed-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
-  border: 0;
-  border-radius: 0.375rem;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--hover-bg);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--theme-primary);
-    outline-offset: 2px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--text-md);
-    font-weight: 600;
-  }
-
-  .chevron {
-    width: 1rem;
-    height: 1rem;
-    fill: none;
-    stroke: var(--ink-muted);
-    stroke-width: 1.75;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transform: rotate(-90deg);
-    transition: transform var(--duration-fast) var(--ease-out);
-  }
-
-  &[aria-expanded='true'] .chevron {
-    transform: none;
-  }
-}
-
-.completed-count {
-  min-width: 1.5rem;
-  padding: 0 0.4375rem;
-  border-radius: 999px;
-  background: var(--active-bg);
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.375rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.archive-all {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: var(--btn-sm-height);
-  padding: 0 var(--btn-sm-padding-x);
-  border: 1px solid var(--divider);
-  border-radius: var(--btn-radius);
-  background: var(--theme-surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--btn-sm-font-size);
-  font-weight: var(--btn-weight);
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out);
-
-  svg {
-    width: 0.9375rem;
-    height: 0.9375rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  &:hover:not(:disabled) {
-    background: var(--hover-bg);
-  }
-
-  &:disabled {
-    cursor: progress;
-    opacity: 0.6;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--theme-primary);
-    outline-offset: 2px;
-  }
-}
-
-.completed-note {
-  margin: 0.5rem 0 0;
-  padding: 0.75rem 0.875rem;
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
-}
-
-.completed-task.historical,
-.completed-list .task {
-  color: var(--ink-muted);
-}
-
-:is(.completed-task, .completed-list .task) .title {
-  text-decoration: line-through;
-  text-decoration-color: var(--ink-muted);
-}
-
-// The Archive button shows while its row is hovered or focused, like the task menu button.
-.archive-one svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.completed-list .task:is(:hover, :focus-within) .archive-one {
-  opacity: 1;
-}
-
-// Touch screens have no hover, so the button stays visible there.
-@media (hover: none) {
-  .completed-list .archive-one {
-    display: inline-grid;
-    opacity: 1;
-  }
-}
-
 // ── Page changes ─────────────────────────────────────────────────────────────────────────────
 // The old page's rows leave at once, so the list never holds two pages, and the new rows slide
 // in from the side the user is moving to.
@@ -571,8 +492,7 @@ button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .project,
-  .list[aria-busy='true'],
-  .completed-toggle .chevron {
+  .list[aria-busy='true'] {
     transition: none;
   }
 
