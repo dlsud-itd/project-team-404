@@ -40,6 +40,7 @@ export interface ApiTask {
     category?: TaskStatusCategory;
   } | null;
   position?: number;
+  manualPosition?: number;
   title: string;
   description: string | null;
   priority: ApiTaskPriority | ApiTaskPriorityLevel;
@@ -101,6 +102,7 @@ export interface Task {
   /** Completion timestamp, or null while the task is open. */
   completedAt: string | null;
   sortOrder: number;
+  manualPosition?: number;
   isRecurring: boolean;
   isArchived: boolean;
   /** ISO instant the task was archived; left out while it is active. */

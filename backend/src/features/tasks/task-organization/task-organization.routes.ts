@@ -15,6 +15,7 @@ import {
 import { detachTaskLabel } from './db/queries/detach-task-label.query';
 import { setTaskArchived } from './db/queries/set-task-archived.query';
 import { updateTaskPositions } from './db/queries/update-task-positions.query';
+import { updateManualTaskPositions } from './db/queries/update-manual-task-positions.query';
 import { findOwnedLabels } from './db/queries/find-owned-labels.query';
 import { createTaskOrganizationController } from './task-organization.controller';
 import { TaskOrganizationService } from './task-organization.service';
@@ -38,6 +39,7 @@ export function createTaskOrganizationRouter(
     findOwnedLabel,
     setTaskArchived,
     updateTaskPositions,
+    updateManualTaskPositions,
   }
 ): Router {
   const router = Router();

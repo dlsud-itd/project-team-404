@@ -232,22 +232,37 @@ export class TaskService {
   }
 
   /**
-   * PUT /api/tasks/reorder. `taskIds` must be every open task of the project, in the new order.
-   * The store shows the new order straight away and is put back if the request fails.
+   * PUT /api/tasks/reorder. Project ordering takes every open task in that project; All Tasks
+   * ordering takes every active task and persists its independent manual position.
    */
-  reorder(projectId: number, taskIds: number[]): Observable<void> {
-    const previous = taskIds.map((taskId) => [taskId, this.store.byId(taskId)?.sortOrder] as const);
-    taskIds.forEach((taskId, sortOrder) => this.store.patch(taskId, { sortOrder }));
+  reorder(
+    projectId: number | null,
+    taskIds: number[],
+    scope: 'project' | 'all' = 'project',
+  ): Observable<void> {
+    const previous =
+      scope === 'project'
+        ? taskIds.map((taskId) => [taskId, this.store.byId(taskId)?.sortOrder] as const)
+        : [];
+    if (scope === 'project') {
+      taskIds.forEach((taskId, sortOrder) => this.store.patch(taskId, { sortOrder }));
+    }
 
-    return this.http.put(`${this.baseUrl}/reorder`, { projectId, taskIds }).pipe(
-      map(() => undefined),
-      catchError((error: unknown) => {
-        for (const [taskId, sortOrder] of previous) {
-          if (sortOrder !== undefined) this.store.patch(taskId, { sortOrder });
-        }
-        return throwError(() => error);
-      }),
-    );
+    return this.http
+      .put(`${this.baseUrl}/reorder`, {
+        projectId,
+        taskIds,
+        ...(scope === 'all' ? { scope } : {}),
+      })
+      .pipe(
+        map(() => undefined),
+        catchError((error: unknown) => {
+          for (const [taskId, sortOrder] of previous) {
+            if (sortOrder !== undefined) this.store.patch(taskId, { sortOrder });
+          }
+          return throwError(() => error);
+        }),
+      );
   }
 
   /** Green toast for a completion, grey for reopening; generic when the task isn't loaded here. */

@@ -194,10 +194,22 @@
         <span class="col-actions"></span>
       </div>
     }
-    <ul class="list" [class.no-project]="oneProject()" [attr.aria-busy]="refreshing()">
+    <ul
+      class="list"
+      [class.no-project]="oneProject()"
+      [attr.aria-busy]="refreshing()"
+      cdkDropList
+      cdkDropListLockAxis="y"
+      [cdkDropListDisabled]="!canReorder() || reordering()"
+      [cdkDropListData]="visibleTasks()"
+      (cdkDropListDropped)="moveTask($event)"
+    >
       @for (task of visibleTasks(); track task.taskId) {
         <li
           class="task"
+          cdkDrag
+          [cdkDragData]="task"
+          [cdkDragDisabled]="!canReorderTask(task) || reordering()"
           appTaskPress
           (taskMenu)="openTaskMenu(task, $event)"
           (taskHold)="startTask(task)"
@@ -207,6 +219,28 @@
         >
           <!-- The badge sits beside the label, not in it, so clicking it never ticks the task. -->
           <span class="name">
+            @if (canReorderTask(task)) {
+              <button
+                type="button"
+                class="drag-handle"
+                cdkDragHandle
+                [attr.aria-label]="'Reorder ' + task.title"
+                [title]="
+                  isAllTasksManual()
+                    ? 'Drag to reorder tasks'
+                    : 'Drag to reorder within this project'
+                "
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="9" cy="6" r="1.5" />
+                  <circle cx="15" cy="6" r="1.5" />
+                  <circle cx="9" cy="12" r="1.5" />
+                  <circle cx="15" cy="12" r="1.5" />
+                  <circle cx="9" cy="18" r="1.5" />
+                  <circle cx="15" cy="18" r="1.5" />
+                </svg>
+              </button>
+            }
             <span class="task-main">
               <label class="check" [attr.title]="notDueLabel(task)">
                 <input

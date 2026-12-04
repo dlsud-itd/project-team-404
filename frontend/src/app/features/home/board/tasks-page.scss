@@ -165,6 +165,21 @@ button:disabled {
   gap: 0.5rem;
 }
 
+.drag-handle {
+  display: grid;
+  place-items: center;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
 .task-main {
   display: grid;
   flex: 1 1 auto;
