@@ -148,8 +148,7 @@ resolved_tasks as (
       when fixture.task_number % 6 = 1 then 'daily'
       when fixture.task_number % 6 = 2 then 'weekly'
       else 'none'
-    end as recurrence,
-    fixture.task_number
+    end as recurrence
   from fixture_users
   join public.tbl_user as profile on profile.email = fixture_users.email
   join public.tbl_project as project
@@ -228,11 +227,13 @@ select
 from resolved_tasks as fixture
 join public.tbl_task_status as status
   on status.user_id = fixture.user_id
-  and status.category = case fixture.board_status
-    when 'in_progress' then 'in_progress'
-    when 'done' then 'complete'
-    else 'todo'
-  end
+  and status.category = (
+    case fixture.board_status
+      when 'in_progress' then 'in_progress'
+      when 'done' then 'complete'
+      else 'todo'
+    end
+  )::public.task_status_category
   and status.archived_at is null
   and status.is_default
 where not exists (
@@ -309,11 +310,13 @@ set
 from resolved_tasks as fixture
 join public.tbl_task_status as status
   on status.user_id = fixture.user_id
-  and status.category = case fixture.board_status
-    when 'in_progress' then 'in_progress'
-    when 'done' then 'complete'
-    else 'todo'
-  end
+  and status.category = (
+    case fixture.board_status
+      when 'in_progress' then 'in_progress'
+      when 'done' then 'complete'
+      else 'todo'
+    end
+  )::public.task_status_category
   and status.archived_at is null
   and status.is_default
 where task.user_id = fixture.user_id
