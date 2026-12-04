@@ -131,7 +131,7 @@
               type="button"
               class="item"
               role="menuitemradio"
-              [attr.aria-checked]="status.id === target().statusId"
+              [attr.aria-checked]="status.id === currentStatusId()"
               (click)="setStatus(status.id)"
             >
               <span
@@ -140,10 +140,7 @@
                 aria-hidden="true"
               ></span>
               <span class="label">{{ status.name }}</span>
-              @if (status.isDefault) {
-                <span class="hint">Default</span>
-              }
-              @if (status.id === target().statusId) {
+              @if (status.id === currentStatusId()) {
                 <svg class="check" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
                 </svg>

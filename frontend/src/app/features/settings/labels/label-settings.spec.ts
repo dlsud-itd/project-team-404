@@ -103,11 +103,10 @@ describe('LabelSettings', () => {
     expect(first.classList).toContain('cdk-drag');
   });
 
-  it('keeps archived labels off this page and points to the Archive instead', () => {
+  it('keeps archived labels off this page', () => {
     flushLists();
     expect(el('#archived-labels-heading')).toBeNull();
     expect(page.textContent).not.toContain('Old stuff');
-    expect(el('.archive-note a')?.getAttribute('href')).toBe('/archive?tab=labels');
   });
 
   it('offers to try again when the labels fail to load', () => {
@@ -296,41 +295,36 @@ describe('LabelSettings', () => {
     http.expectNone(`${URL}/reorder`);
   });
 
-  it('archives and restores a label', () => {
+  it('deletes a label after confirmation', () => {
     flushLists();
-    byLabel('Archive Errands').click();
-    const archive = http.expectOne(`${URL}/9/archive`);
-    expect(archive.request.method).toBe('PUT');
-    expect(archive.request.body).toEqual({ isArchived: true });
-    archive.flush({ ...label(9, 'Errands', 1, 1), isArchived: true, archivedAt: 'now' });
+    byLabel('Delete Errands').click();
+    render();
+    const dialog = el('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Delete label “Errands”?');
+
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    const req = http.expectOne(`${URL}/9`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
     render();
     expect(activeNames()).toEqual(['Planning', 'Reading']);
-
-    // The toast's Undo restores it.
-    const toast = TestBed.inject(ToastService).toasts()[0];
-    expect(toast.message).toBe('Label “Errands” archived');
-    toast.action!.run();
-    const restore = http.expectOne(`${URL}/9/archive`);
-    expect(restore.request.body).toEqual({ isArchived: false });
-    restore.flush(label(9, 'Errands', 1, 1));
-    render();
-    expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
+    expect(TestBed.inject(ToastService).toasts()[0].message).toBe('Label “Errands” deleted');
   });
 
-  it('shows a toast when archiving fails', () => {
+  it('shows an error in the dialog when deleting fails', () => {
     flushLists();
-    byLabel('Archive Errands').click();
-    http.expectOne(`${URL}/9/archive`).flush(null, { status: 500, statusText: 'x' });
+    byLabel('Delete Errands').click();
+    render();
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    http.expectOne(`${URL}/9`).flush(null, { status: 500, statusText: 'x' });
     render();
     expect(activeNames()).toContain('Errands');
-    expect(TestBed.inject(ToastService).toasts()[0].message).toBe(
-      "Couldn't archive label “Errands”. Please try again.",
-    );
+    expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “Errands”");
   });
 
-  it('has no Delete buttons; labels are deleted for good from the Archive', () => {
+  it('has Delete buttons instead of Archive buttons', () => {
     flushLists();
-    expect(el('button[aria-label^="Delete"]')).toBeNull();
-    expect(page.textContent).not.toContain('Delete');
+    expect(el('button[aria-label^="Archive"]')).toBeNull();
+    expect(el('button[aria-label^="Delete"]')).not.toBeNull();
   });
 });

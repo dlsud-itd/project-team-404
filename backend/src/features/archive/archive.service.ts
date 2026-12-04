@@ -73,7 +73,9 @@ export class ArchiveService {
   async list(userId: string, query: ArchiveQuery): Promise<ArchiveResponse> {
     const includes = (
       type: 'tasks' | 'projects' | 'labels' | 'priorities' | 'statuses'
-    ) => query.type === 'all' || query.type === type;
+    ) =>
+      query.type === type ||
+      (query.type === 'all' && (type === 'tasks' || type === 'projects'));
     const [tasks, projects, labels, priorities, statuses] = await Promise.all([
       includes('tasks')
         ? this.dependencies.listArchivedTasks(userId, query.limit, query.cursor)

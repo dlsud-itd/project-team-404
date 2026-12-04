@@ -12,10 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../shared/services/toast.service';
-import { ArchiveUndoService } from '../../archive/services/archive-undo.service';
+import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
+import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { PrioritiesStore } from '../state/priorities.store';
 import { NO_COLOR, type NameAndColor, type PriorityLevel } from '../types/settings.types';
@@ -32,20 +32,20 @@ const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'name', label: 'Name' },
 ];
 /**
- * /priorities: the user's priority levels, their order, colors and default. Levels are
- * archived here; they are deleted for good from the Archive page.
+ * /priorities: the user's priority levels, their order, colors and default. Non-default levels
+ * can be deleted after confirmation; their tasks move back to the default priority.
  */
 @Component({
   selector: 'app-priority-settings',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, RouterLink, SortMenu],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, ConfirmDialog, NameColorEditor, SortMenu],
   templateUrl: './priority-settings.html',
   styleUrl: '../components/settings-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PrioritySettings {
   protected readonly store = inject(PrioritiesStore);
+  private readonly tasksStore = inject(TasksStore);
   private readonly toast = inject(ToastService);
-  private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly createEditor = viewChild<NameColorEditor>('createEditor');
@@ -57,6 +57,9 @@ export class PrioritySettings {
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly defaultingId = signal<number | null>(null);
+  protected readonly deletingPriority = signal<PriorityLevel | null>(null);
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   protected readonly announcement = signal('');
   protected readonly countLabel = taskCountLabel;
@@ -183,28 +186,53 @@ export class PrioritySettings {
   }
 
   /**
-   * Why a level can't be archived, or null when it can. New tasks get the default level, and at
+   * Why a level can't be deleted, or null when it can. New tasks get the default level, and at
    * least one level has to stay in use.
    */
-  protected archiveBlocked(level: PriorityLevel): string | null {
-    if (level.isDefault) return 'Make another level the default before archiving this one';
+  protected deleteBlocked(level: PriorityLevel): string | null {
+    if (level.isDefault) return 'Make another level the default before deleting this one';
     if (this.store.levels().length === 1) return 'You need at least one priority level';
     return null;
   }
 
-  /** Hides the level at once and offers Undo; it can be deleted for good from the Archive. */
-  protected archive(level: PriorityLevel): void {
-    if (this.archiveBlocked(level)) return;
-    this.archiveUndo.archive(
-      { kind: 'priority', id: level.id, name: level.name },
-      {
-        apply: () => {
-          this.store.setArchivedLocal(level.id, true);
-          this.announcement.set(`Priority “${level.name}” archived.`);
+  protected deleteMessage(level: PriorityLevel): string {
+    const fallback = this.store.defaultLevel();
+    return `Deleting “${level.name}” will permanently remove it. All tasks under this priority will return to the default priority (${fallback.name}).`;
+  }
+
+  protected askDelete(level: PriorityLevel): void {
+    if (this.deleteBlocked(level)) return;
+    this.deleteError.set(null);
+    this.deletingPriority.set(level);
+  }
+
+  protected cancelDelete(): void {
+    if (this.deleting()) return;
+    this.deletingPriority.set(null);
+    this.deleteError.set(null);
+  }
+
+  protected confirmDelete(): void {
+    const level = this.deletingPriority();
+    if (!level || this.deleting() || this.deleteBlocked(level)) return;
+    const fallback = this.store.defaultLevel();
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    this.store
+      .remove(level.id, fallback.id)
+      .pipe(
+        finalize(() => this.deleting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.tasksStore.reassignPriority(level.id, fallback.id, fallback.sortOrder);
+          this.deletingPriority.set(null);
+          this.announcement.set(`Priority “${level.name}” deleted.`);
+          this.toast.danger(`Priority “${level.name}” deleted`);
         },
-        rollback: () => this.store.setArchivedLocal(level.id, false),
-      },
-    );
+        error: () => this.deleteError.set(`Couldn't delete “${level.name}”. Please try again.`),
+      });
   }
 
   private focusAfterRender(elementId: string): void {

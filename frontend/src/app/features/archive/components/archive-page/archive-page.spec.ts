@@ -94,52 +94,37 @@ describe('ArchivePage', () => {
 
   afterEach(() => http.verify());
 
-  it('shows loading, then every archived item with its project, color and date', async () => {
+  it('shows loading, then every archived task and project with its project, color and date', async () => {
     await create();
     expect(el('[role="status"]')?.textContent).toContain('Loading');
 
     expectList().flush(body());
     await settle();
 
-    expect(rows()).toEqual(['Buy milk', 'Old', 'Work']);
+    expect(rows()).toEqual(['Buy milk', 'Old']);
     const task = el('.row[data-kind="task"]')!;
     expect(task.querySelector('.chip')?.textContent?.trim()).toBe('Home');
     expect(task.querySelector('.when')?.textContent?.trim()).toBe('Archived just now');
-    expect(el('.row[data-kind="label"]')?.textContent).toContain('2 tasks');
   });
 
   it('shows the count on every tab', async () => {
     await create();
     expectList().flush(body());
     await settle();
-    expect(tabs()).toEqual([
-      'All 3',
-      'Tasks 1',
-      'Projects 1',
-      'Labels 1',
-      'Priorities 0',
-      'Statuses 0',
-    ]);
+    expect(tabs()).toEqual(['All 2', 'Tasks 1', 'Projects 1']);
     expect(el('[role="tab"][aria-selected="true"]')?.textContent).toContain('All');
   });
 
   it('opens on the tab in the URL and fetches the other counts once', async () => {
-    await create('labels');
-    expectList('labels').flush(body({ tasks: empty, projects: empty }));
+    await create('projects');
+    expectList('projects').flush(body({ tasks: empty, labels: empty }));
     http
       .expectOne((r) => r.url === `${API}/archive` && r.params.get('limit') === '1')
-      .flush(body({ tasks: { items: [], total: 4 }, labels: { items: [], total: 1 } }));
+      .flush(body({ tasks: { items: [], total: 4 }, labels: empty }));
     await settle();
 
-    expect(rows()).toEqual(['Work']);
-    expect(tabs()).toEqual([
-      'All 6',
-      'Tasks 4',
-      'Projects 1',
-      'Labels 1',
-      'Priorities 0',
-      'Statuses 0',
-    ]);
+    expect(rows()).toEqual(['Old']);
+    expect(tabs()).toEqual(['All 5', 'Tasks 4', 'Projects 1']);
   });
 
   it('moves between tabs with the arrow keys', async () => {
@@ -158,52 +143,13 @@ describe('ArchivePage', () => {
     expect(document.activeElement?.id).toBe('archive-tab-tasks');
   });
 
-  it('shows an empty state for the tab', async () => {
+  it('shows an empty state for the tab and disables Restore all / Delete all when empty', async () => {
     await create();
     expectList().flush(body({ tasks: empty, projects: empty, labels: empty }));
     await settle();
     expect(el('.empty-title')?.textContent).toBe('Nothing archived yet');
-  });
-
-  it('shows archived statuses with their workflow category', async () => {
-    await create('statuses');
-    expectList('statuses').flush(
-      body({
-        tasks: empty,
-        projects: empty,
-        labels: empty,
-        statuses: {
-          items: [
-            {
-              id: 12,
-              name: 'Waiting',
-              color: '#54A6A1',
-              category: 'in_progress',
-              archivedAt: NOW,
-            },
-          ],
-          total: 1,
-        },
-      }),
-    );
-    http
-      .expectOne(
-        (request) => request.url === `${API}/archive` && request.params.get('limit') === '1',
-      )
-      .flush(
-        body({
-          tasks: { items: [], total: 0 },
-          projects: { items: [], total: 0 },
-          labels: { items: [], total: 0 },
-          priorities: { items: [], total: 0 },
-          statuses: { items: [], total: 1 },
-        }),
-      );
-    await settle();
-
-    expect(rows()).toEqual(['Waiting']);
-    expect(el('.row[data-kind="status"] .meta')?.textContent).toContain('In progress');
-    expect(tabs()).toContain('Statuses 1');
+    expect((el('.bulk-restore') as HTMLButtonElement).disabled).toBe(true);
+    expect((el('.bulk-delete') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows an error with a way to retry', async () => {
@@ -216,7 +162,7 @@ describe('ArchivePage', () => {
     await settle();
     expectList().flush(body());
     await settle();
-    expect(rows()).toEqual(['Buy milk', 'Old', 'Work']);
+    expect(rows()).toEqual(['Buy milk', 'Old']);
   });
 
   it('restores at once and confirms with a toast', async () => {
@@ -226,15 +172,8 @@ describe('ArchivePage', () => {
 
     button('Restore task Buy milk')!.click();
     await settle();
-    expect(rows()).toEqual(['Old', 'Work']);
-    expect(tabs()).toEqual([
-      'All 2',
-      'Tasks 0',
-      'Projects 1',
-      'Labels 1',
-      'Priorities 0',
-      'Statuses 0',
-    ]);
+    expect(rows()).toEqual(['Old']);
+    expect(tabs()).toEqual(['All 1', 'Tasks 0', 'Projects 1']);
 
     const req = http.expectOne(`${API}/tasks/9/archive`);
     expect(req.request.body).toEqual({ isArchived: false });
@@ -247,25 +186,18 @@ describe('ArchivePage', () => {
     expectList().flush(body());
     await settle();
 
-    button('Restore label Work')!.click();
+    button('Restore task Buy milk')!.click();
     await settle();
     http
-      .expectOne(`${API}/labels/3/archive`)
+      .expectOne(`${API}/tasks/9/archive`)
       .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
     await settle();
 
-    expect(rows()).toEqual(['Buy milk', 'Old', 'Work']);
-    expect(tabs()).toEqual([
-      'All 3',
-      'Tasks 1',
-      'Projects 1',
-      'Labels 1',
-      'Priorities 0',
-      'Statuses 0',
-    ]);
+    expect(rows()).toEqual(['Buy milk', 'Old']);
+    expect(tabs()).toEqual(['All 2', 'Tasks 1', 'Projects 1']);
     const toast = toasts.toasts().at(-1)!;
     expect(toast.kind).toBe('error');
-    expect(toast.message).toBe("Couldn't restore label “Work”. Please try again.");
+    expect(toast.message).toBe("Couldn't restore task “Buy milk”. Please try again.");
   });
 
   it('deletes permanently only after confirming', async () => {
@@ -293,7 +225,7 @@ describe('ArchivePage', () => {
     await settle();
 
     expect(el('[role="alertdialog"]')).toBeNull();
-    expect(rows()).toEqual(['Buy milk', 'Work']);
+    expect(rows()).toEqual(['Buy milk']);
     expect(toasts.toasts().at(-1)?.message).toBe('Project “Old” deleted');
   });
 
@@ -312,7 +244,7 @@ describe('ArchivePage', () => {
     await settle();
 
     expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete task");
-    expect(rows()).toEqual(['Buy milk', 'Old', 'Work']);
+    expect(rows()).toEqual(['Buy milk', 'Old']);
   });
 
   it('loads more with the cursor and appends the next page', async () => {
@@ -339,7 +271,7 @@ describe('ArchivePage', () => {
     );
     await settle();
 
-    expect(rows()).toEqual(['Buy milk', 'Old', 'Work', 'Older task']);
+    expect(rows()).toEqual(['Buy milk', 'Old', 'Older task']);
     expect(el('.more')).toBeNull();
   });
 });

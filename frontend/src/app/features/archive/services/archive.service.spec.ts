@@ -104,7 +104,7 @@ describe('ArchiveService', () => {
       req.flush(response());
     });
 
-    it('flattens the groups newest first, tasks before labels at the same instant', () => {
+    it('flattens tasks and projects newest first and excludes labels/priorities/statuses', () => {
       projects.setProjects([PROJECT]);
       let items: unknown[] = [];
       let counts: unknown;
@@ -135,20 +135,12 @@ describe('ArchiveService', () => {
           color: '#2563EB',
           icon: null,
         },
-        {
-          kind: 'label',
-          id: 3,
-          name: 'Work',
-          archivedAt: '2026-11-20T10:00:00.000Z',
-          color: null,
-          taskCount: 2,
-        },
       ]);
       expect(counts).toEqual({
-        all: 7,
+        all: 5,
         tasks: 4,
         projects: 1,
-        labels: 2,
+        labels: 0,
         priorities: 0,
         statuses: 0,
       });

@@ -186,4 +186,52 @@ describe('TaskActionsMenu', () => {
 
     expect(taskMenuItem('Custom date')).toBeUndefined();
   });
+
+  it('checks Done for a completed task and omits the Default tag in Change status', () => {
+    const changed = vi.fn();
+    open({ ...TARGET, statusId: 1, isDone: true }, changed);
+    choose('Change status');
+    http
+      .expectOne((req) => req.url.endsWith('/api/statuses'))
+      .flush([
+        {
+          id: 1,
+          name: 'Not started',
+          color: null,
+          category: 'todo',
+          isDefault: true,
+          sortOrder: 0,
+        },
+        {
+          id: 2,
+          name: 'In progress',
+          color: null,
+          category: 'in_progress',
+          isDefault: true,
+          sortOrder: 1,
+        },
+        { id: 3, name: 'Done', color: null, category: 'complete', isDefault: true, sortOrder: 2 },
+      ]);
+    TestBed.tick();
+
+    expect(taskMenuItem('Done')!.getAttribute('aria-checked')).toBe('true');
+    expect(taskMenuItem('Not started')!.getAttribute('aria-checked')).toBe('false');
+    expect(document.querySelector('app-task-actions-menu')!.textContent).not.toContain('Default');
+
+    // Picking Not started still saves, even though the stale target had statusId: 1.
+    choose('Not started');
+    const request = http.expectOne((req) => req.url.endsWith('/api/tasks/7'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ statusId: 1 });
+    request.flush({
+      id: 7,
+      isDone: false,
+      doneAt: null,
+      position: 0,
+      updatedAt: '',
+      statusId: 1,
+      status: { id: 1, name: 'Not started', color: null, category: 'todo' },
+    });
+    expect(changed).toHaveBeenCalled();
+  });
 });

@@ -178,44 +178,20 @@ export class ArchiveService {
         color: project.color,
         icon: project.icon ?? null,
       })),
-      ...body.labels.items.map((label): ArchiveItem => ({
-        kind: 'label',
-        id: label.id,
-        name: label.name,
-        archivedAt: label.archivedAt ?? '',
-        color: label.color,
-        taskCount: label.taskCount ?? null,
-      })),
-      ...(body.priorities?.items ?? []).map((level): ArchiveItem => ({
-        kind: 'priority',
-        id: level.id,
-        name: level.name,
-        archivedAt: level.archivedAt ?? '',
-        color: level.color,
-        taskCount: level.taskCount ?? null,
-      })),
-      ...(body.statuses?.items ?? []).map((status): ArchiveItem => ({
-        kind: 'status',
-        id: status.id,
-        name: status.name,
-        archivedAt: status.archivedAt ?? '',
-        color: status.color,
-        category: status.category,
-      })),
     ].sort(newestFirst);
 
     const counts = {
       tasks: body.tasks.total,
       projects: body.projects.total,
-      labels: body.labels.total,
-      priorities: body.priorities?.total ?? 0,
-      statuses: body.statuses?.total ?? 0,
+      labels: 0,
+      priorities: 0,
+      statuses: 0,
     };
     return {
       items,
       counts: {
         ...counts,
-        all: counts.tasks + counts.projects + counts.labels + counts.priorities + counts.statuses,
+        all: counts.tasks + counts.projects,
       },
       nextCursor: body.nextCursor,
     };

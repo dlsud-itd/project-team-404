@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
 import { ToastService } from '../../../shared/services/toast.service';
+import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { StatusesService } from '../services/statuses.service';
 import { StatusesStore } from '../state/statuses.store';
@@ -24,13 +25,14 @@ import {
 
 @Component({
   selector: 'app-status-settings',
-  imports: [NameColorEditor],
+  imports: [ConfirmDialog, NameColorEditor],
   templateUrl: './status-settings.html',
   styleUrl: './status-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatusSettings {
   private readonly api = inject(StatusesService);
+  private readonly statusesStore = inject(StatusesStore);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -48,14 +50,16 @@ export class StatusSettings {
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly deletingStatus = signal<StatusSetting | null>(null);
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
   protected readonly announcement = signal('');
   protected readonly categories = STATUS_CATEGORIES;
 
   constructor() {
     this.load();
     // Quick task actions cache the statuses; refetch them after any edits made here.
-    const statusesStore = inject(StatusesStore);
-    this.destroyRef.onDestroy(() => statusesStore.invalidate());
+    this.destroyRef.onDestroy(() => this.statusesStore.invalidate());
   }
 
   protected load(): void {
@@ -170,23 +174,57 @@ export class StatusSettings {
       });
   }
 
-  protected setArchived(status: StatusSetting): void {
-    if (this.busyIds().has(status.id) || status.isDefault) return;
-    this.busyIds.update((ids) => new Set(ids).add(status.id));
+  protected deleteMessage(status: StatusSetting): string {
+    const categoryLabel =
+      this.categories.find((item) => item.value === status.category)?.label ?? status.category;
+    const fallback = this.statuses().find(
+      (item) => item.category === status.category && item.isDefault && item.id !== status.id,
+    );
+    const target = fallback ? ` (${fallback.name})` : '';
+    return `Deleting “${status.name}” will permanently remove it. All tasks under this status will return to the default ${categoryLabel} status${target}.`;
+  }
+
+  protected askDelete(status: StatusSetting): void {
+    if (this.isBusy(status) || status.isDefault) return;
+    this.deleteError.set(null);
+    this.deletingStatus.set(status);
+  }
+
+  protected cancelDelete(): void {
+    if (this.deleting()) return;
+    this.deletingStatus.set(null);
+    this.deleteError.set(null);
+  }
+
+  protected confirmDelete(): void {
+    const status = this.deletingStatus();
+    if (!status || this.deleting() || status.isDefault) return;
+    this.deleting.set(true);
+    this.deleteError.set(null);
     this.api
-      .setArchived(status.id, true)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .delete(status.id)
+      .pipe(
+        finalize(() => this.deleting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (archived) => {
-          this.statuses.update((items) => items.filter((item) => item.id !== status.id));
-          this.archivedStatuses.update((items) => [...items, archived]);
-          this.announcement.set(`Status “${status.name}” archived.`);
-          this.clearBusy(status.id);
+        next: () => {
+          const moved = status.taskCount ?? 0;
+          this.statuses.update((items) =>
+            items
+              .filter((item) => item.id !== status.id)
+              .map((item) =>
+                item.category === status.category && item.isDefault && moved > 0
+                  ? { ...item, taskCount: (item.taskCount ?? 0) + moved }
+                  : item,
+              ),
+          );
+          this.statusesStore.invalidate();
+          this.deletingStatus.set(null);
+          this.announcement.set(`Status “${status.name}” deleted.`);
+          this.toast.danger(`Status “${status.name}” deleted`);
         },
-        error: () => {
-          this.toast.error(`Couldn't archive “${status.name}”. Please try again.`);
-          this.clearBusy(status.id);
-        },
+        error: () => this.deleteError.set(`Couldn't delete “${status.name}”. Please try again.`),
       });
   }
 

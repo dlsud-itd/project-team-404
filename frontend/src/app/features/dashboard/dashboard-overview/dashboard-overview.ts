@@ -137,20 +137,21 @@ export class DashboardOverview implements OnInit {
     const byDay = (a: Task, b: Task) =>
       (taskDay(a) ?? '9999').localeCompare(taskDay(b) ?? '9999') || this.byPriority(a, b);
 
-    const overdue = open
+    const ongoing = open.filter((task) => task.status?.category === 'in_progress').sort(byDay);
+    const notStarted = open.filter((task) => task.status?.category !== 'in_progress');
+    const overdue = notStarted
       .filter((task) => {
         const day = taskDay(task);
         return day !== null && day < today;
       })
       .sort(byDay);
-    const dueToday = open.filter((task) => taskDay(task) === today).sort(this.byPriority);
-    const upcoming = open
+    const dueToday = notStarted.filter((task) => taskDay(task) === today).sort(this.byPriority);
+    const upcoming = notStarted
       .filter((task) => {
         const day = taskDay(task);
         return day !== null && day > today && daysBetween(today, day) <= UPCOMING_DAYS;
       })
       .sort(byDay);
-    const ongoing = open.filter((task) => task.status?.category === 'in_progress').sort(byDay);
     const completed = this.active()
       .filter((task) => {
         if (!task.completedAt) return false;
@@ -211,7 +212,13 @@ export class DashboardOverview implements OnInit {
     }
     this.taskService.completions
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ taskId, completedAt }) => this.patch(taskId, { completedAt }));
+      .subscribe(({ taskId, completedAt, statusId, status }) =>
+        this.patch(taskId, {
+          completedAt,
+          ...(statusId === undefined ? {} : { statusId }),
+          ...(status === undefined ? {} : { status }),
+        }),
+      );
     this.load();
   }
 

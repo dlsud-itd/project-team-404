@@ -144,17 +144,43 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       <app-confirm-dialog
         animate.leave="dialog-host-leave"
         [title]="'Archive “' + project().name + '”?'"
-        [message]="archiveConfirmMessage(count)"
         confirmLabel="Archive"
         busyLabel="Archiving…"
         (confirmed)="confirmArchive()"
         (cancelled)="cancelArchive()"
-      />
+      >
+        Are you sure? There {{ count === 1 ? 'is' : 'are' }}
+        <a
+          class="unfinished-link"
+          routerLink="/home"
+          [queryParams]="{ tab: 'tasks', project: project().projectId }"
+          (click)="cancelArchive()"
+          >{{ count === 1 ? '1 unfinished task' : count + ' unfinished tasks' }}</a
+        >
+        in this project. Archiving it will also archive its tasks.
+      </app-confirm-dialog>
     }
   `,
   styles: `
     :host {
       display: block;
+    }
+    .unfinished-link {
+      color: var(--theme-primary);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+
+      &:hover {
+        filter: brightness(1.15);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--theme-primary);
+        outline-offset: 2px;
+        border-radius: 2px;
+      }
     }
     .card {
       position: relative;
@@ -444,11 +470,6 @@ export class ProjectCard {
           this.toast.error(`Couldn't check tasks for “${project.name}”. Please try again.`);
         },
       });
-  }
-
-  protected archiveConfirmMessage(count: number): string {
-    const noun = count === 1 ? 'is 1 unfinished task' : `are ${count} unfinished tasks`;
-    return `Are you sure? There ${noun} in this project. Archiving it will also archive its tasks.`;
   }
 
   protected confirmArchive(): void {

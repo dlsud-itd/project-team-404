@@ -6,14 +6,7 @@ export type ArchiveKind = 'task' | 'project' | 'label' | 'priority' | 'status';
 /** The tabs of the Archive page; also the `type` filter of GET /api/archive. */
 export type ArchiveTab = 'all' | 'tasks' | 'projects' | 'labels' | 'priorities' | 'statuses';
 
-export const ARCHIVE_TABS: readonly ArchiveTab[] = [
-  'all',
-  'tasks',
-  'projects',
-  'labels',
-  'priorities',
-  'statuses',
-];
+export const ARCHIVE_TABS: readonly ArchiveTab[] = ['all', 'tasks', 'projects'];
 
 /** One row of the Archive page. */
 export interface ArchiveItem {

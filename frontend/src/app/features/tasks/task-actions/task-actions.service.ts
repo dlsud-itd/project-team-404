@@ -159,19 +159,29 @@ export class TaskActionsService {
 
   /** Moves the task to a status, marking it done or not done to match the status's category. */
   setStatus(target: TaskActionTarget, statusId: number, hooks: TaskActionHooks = {}): void {
-    if (statusId === target.statusId) return;
+    const status = this.statuses.byId(statusId);
+    if (
+      statusId === target.statusId &&
+      (!status || (status.category === 'complete') === target.isDone)
+    ) {
+      return;
+    }
     if (hooks.overrideStatus) {
       hooks.overrideStatus(statusId);
       return;
     }
-    const status = this.statuses.byId(statusId);
     this.tasks.update(target.taskId, { statusId }).subscribe({
       next: (response) => {
         this.tasksStore.patch(target.taskId, {
           completedAt: response.isDone ? (response.doneAt ?? new Date().toISOString()) : null,
         });
         if (response.isDone !== target.isDone) {
-          this.tasks.announceCompletion({ taskId: target.taskId, completedAt: response.doneAt });
+          this.tasks.announceCompletion({
+            taskId: target.taskId,
+            completedAt: response.doneAt,
+            ...(response.statusId === undefined ? {} : { statusId: response.statusId }),
+            ...(response.status === undefined ? {} : { status: response.status }),
+          });
         } else if (status) {
           this.toast.neutral(`“${target.title}” moved to ${status.name}`);
         }
