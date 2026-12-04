@@ -10,11 +10,12 @@ import { SearchBox } from '../../../features/search/components/search-box/search
 import { NewTaskDialog } from '../../../features/tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { ThemeSwitcher } from '../theme-switcher/theme-switcher';
 import { DailyStreakStore } from '../../../features/dashboard/shared/state/daily-streak.store';
+import { HpPetFloat } from '../../../features/dashboard/streak-pet/hp-pet-float';
 
 /** The bar above every signed-in page: search and account actions. */
 @Component({
   selector: 'app-top-bar',
-  imports: [RouterLink, Logo, NewTaskDialog, SearchBox, ThemeSwitcher],
+  imports: [RouterLink, Logo, NewTaskDialog, SearchBox, ThemeSwitcher, HpPetFloat],
   templateUrl: './top-bar.html',
   styleUrl: './top-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +24,8 @@ export class TopBar {
   protected readonly session = inject(SessionService);
   protected readonly tasksStore = inject(TasksStore);
   protected readonly dailyStreak = inject(DailyStreakStore);
+  /** All habit points (HP) earned, for the link to the Habit points page. */
+  protected readonly totalHp = computed(() => this.dailyStreak.streak()?.totalPoints ?? 0);
   private readonly router = inject(Router);
 
   constructor() {

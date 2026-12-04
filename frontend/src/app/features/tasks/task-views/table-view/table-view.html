@@ -59,7 +59,6 @@
                 [disabled]="
                   isBusy(row.task) || row.completionReadOnly || (!row.done && row.notDue !== null)
                 "
-                [attr.title]="row.notDue"
                 [attr.aria-describedby]="row.notDue ? 'table-not-due-' + row.task.taskId : null"
                 [attr.aria-label]="
                   row.done
@@ -80,7 +79,6 @@
                 class="task-more"
                 aria-haspopup="menu"
                 [attr.aria-label]="'Actions for ' + row.task.title"
-                title="Actions"
                 (click)="openMenu(row.task, more)"
               >
                 <svg viewBox="0 0 16 16" aria-hidden="true">

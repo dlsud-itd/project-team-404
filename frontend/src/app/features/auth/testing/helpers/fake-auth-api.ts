@@ -112,6 +112,9 @@ export class FakeAuthApi {
                   currentStreak: 0,
                   longestStreak: 0,
                   doneToday: false,
+                  pointsToday: 0,
+                  totalPoints: 0,
+                  dailyQuota: 5,
                   days: [],
                   timezone: 'UTC',
                 })

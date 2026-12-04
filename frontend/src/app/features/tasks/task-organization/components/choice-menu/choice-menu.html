@@ -28,6 +28,12 @@
     <div
       [id]="fieldId() + '-options'"
       class="panel"
+      [style.top.px]="placement()?.top ?? null"
+      [style.bottom.px]="placement()?.bottom ?? null"
+      [style.left.px]="placement()?.left ?? null"
+      [style.width.px]="placement()?.width ?? null"
+      [style.max-height.px]="placement()?.maxHeight ?? null"
+      [class.above]="placement()?.bottom !== undefined"
       role="dialog"
       [attr.aria-label]="label()"
       (keydown.escape)="closeAndFocus(trigger, $event)"

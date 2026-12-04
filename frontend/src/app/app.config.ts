@@ -4,6 +4,7 @@ import { provideRouter, withInMemoryScrolling, withViewTransitions } from '@angu
 import { routes } from './app.routes';
 import { provideSessionRestore } from './features/auth/session/auth.guards';
 import { authInterceptor } from './features/auth/session/auth.interceptor';
+import { sharedGetInterceptor } from './shared/http/shared-get.interceptor';
 import { providePriorityLevels } from './features/settings/state/priorities.store';
 import { provideUserSettings } from './features/settings/state/settings.store';
 
@@ -15,7 +16,8 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ anchorScrolling: 'enabled' }),
       withViewTransitions(),
     ),
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    // The auth interceptor runs first, so shared GETs are keyed by the token they carry.
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, sharedGetInterceptor])),
     provideSessionRestore(),
     providePriorityLevels(),
     provideUserSettings(),

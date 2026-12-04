@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  type OnInit,
   computed,
   inject,
   input,
@@ -51,7 +52,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProjectForm {
+export class ProjectForm implements OnInit {
   private readonly projects = inject(ProjectService);
   private readonly organization = inject(ProjectOrganizationService);
   private readonly projectsStore = inject(ProjectsStore);
@@ -60,20 +61,22 @@ export class ProjectForm {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot;
 
-  /** True inside the new-project popup, which creates; `closed` then replaces navigating away. */
+  /** True inside the project popup; `closed` then replaces navigating away. */
   readonly dialog = input(false);
+  /** The project the popup edits; without it the popup creates one. */
+  readonly editProjectId = input<number | null>(null);
   readonly closed = output<void>();
 
-  /** The `projects/:projectId/edit` route edits; without its data, the form creates. */
-  protected readonly mode: ProjectFormMode = this.route.data['mode'] === 'edit' ? 'edit' : 'create';
-  private readonly projectId = Number(this.route.paramMap.get('projectId'));
+  /** The popup with a project, or the `projects/:projectId/edit` route, edits; otherwise it creates. */
+  protected mode: ProjectFormMode = 'create';
+  private projectId = NaN;
 
   protected readonly nameMax = PROJECT_NAME_MAX_LENGTH;
   protected readonly descriptionMax = PROJECT_DESCRIPTION_MAX_LENGTH;
 
   /** The project being edited, as last saved. */
   protected readonly project = signal<Project | null>(null);
-  protected readonly loadState = signal<LoadState>(this.mode === 'edit' ? 'loading' : 'ready');
+  protected readonly loadState = signal<LoadState>('ready');
   protected readonly readOnly = computed(() => {
     const project = this.project();
     return project !== null && isReadOnlyProject(project);
@@ -98,11 +101,16 @@ export class ProjectForm {
     name: ['', projectNameValidator],
     description: ['', Validators.maxLength(PROJECT_DESCRIPTION_MAX_LENGTH)],
     color: ['', Validators.pattern(HEX_COLOR)],
-    icon: [this.mode === 'create' ? DEFAULT_PROJECT_ICON : ''],
+    icon: [DEFAULT_PROJECT_ICON],
   });
 
-  constructor() {
-    if (this.mode === 'edit') this.load();
+  ngOnInit(): void {
+    const popupProjectId = this.editProjectId();
+    this.mode = popupProjectId !== null || this.route.data['mode'] === 'edit' ? 'edit' : 'create';
+    if (this.mode === 'create') return;
+    this.projectId = popupProjectId ?? Number(this.route.paramMap.get('projectId'));
+    this.form.controls.icon.setValue('');
+    this.load();
   }
 
   protected load(): void {
@@ -263,8 +271,10 @@ export class ProjectForm {
             color: updated.color ?? '',
             icon: updated.icon ?? '',
           });
-          this.saved.set('Changes saved.');
           this.toast.neutral(`Changes to “${updated.name}” saved`);
+          // The popup closes once saved; the page stays, with a note.
+          if (this.dialog()) this.closed.emit();
+          else this.saved.set('Changes saved.');
         },
         error: (error: unknown) => this.showError(error),
       });
@@ -284,6 +294,7 @@ export class ProjectForm {
     if (notFound) {
       // The projects list may render after a tab redirect, so preserve the notice in its store.
       this.projectsStore.setNavigationError(message);
+      if (this.dialog()) this.closed.emit();
       void this.router.navigateByUrl('/projects', { state: { error: message } });
       return;
     }

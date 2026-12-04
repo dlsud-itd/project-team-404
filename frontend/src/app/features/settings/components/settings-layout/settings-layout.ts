@@ -11,7 +11,6 @@ export interface SettingsTab {
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { path: 'profile', label: 'Profile' },
   { path: 'preferences', label: 'Preferences' },
-  { path: 'config', label: 'Productivity' },
 ];
 
 /** The /settings frame: side tabs (a select on small screens) around the open settings page. */

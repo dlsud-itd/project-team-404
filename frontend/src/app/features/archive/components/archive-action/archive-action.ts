@@ -19,7 +19,6 @@ import { kindNoun } from '../../utils/archive-labels.util';
         [class]="buttonClass()"
         [attr.role]="variant() === 'menuitem' ? 'menuitem' : null"
         [attr.aria-label]="ariaLabel()"
-        [attr.title]="label()"
         [disabled]="disabled()"
         (click)="run($event)"
       >

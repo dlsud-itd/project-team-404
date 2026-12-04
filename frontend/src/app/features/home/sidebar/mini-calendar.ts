@@ -114,7 +114,6 @@ export function taskCount(count: number): string {
                       [attr.data-date]="cell.key"
                       [attr.aria-label]="cell.label"
                       [attr.aria-current]="cell.today ? 'date' : null"
-                      [attr.title]="cell.hint"
                       [tabIndex]="cell.key === tabKey() ? 0 : -1"
                       (click)="select(cell.key)"
                       (keydown)="onKey($event, cell.key)"

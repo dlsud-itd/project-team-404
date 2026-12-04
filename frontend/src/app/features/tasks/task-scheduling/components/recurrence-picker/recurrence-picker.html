@@ -20,7 +20,7 @@
       <legend>Repeat on</legend>
       <div class="days">
         @for (day of weekdays; track day.value) {
-          <label class="day" [title]="day.name">
+          <label class="day">
             <input
               type="checkbox"
               [attr.aria-label]="day.name"

@@ -228,7 +228,7 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
     http.expectNone(`${URL}/reorder`);
     expect(el('li[aria-keyshortcuts]')).toBeNull();
-    expect(handle.title).toBe('Drag to reorder');
+    expect(handle.hasAttribute('title')).toBe(false);
     expect(text('.intro')).not.toContain('Alt');
   });
 
@@ -298,7 +298,7 @@ describe('PrioritySettings', () => {
     open();
     const archiveDefault = byLabel('Archive Medium');
     expect(archiveDefault.disabled).toBe(true);
-    expect(archiveDefault.title).toBe('Make another level the default before archiving this one');
+    expect(archiveDefault.hasAttribute('title')).toBe(false);
   });
 
   it('keeps archived levels out of the list and after the others when reordering', () => {

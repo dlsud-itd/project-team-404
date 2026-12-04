@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -10,9 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
 import { ShowMore } from '../../../../shared/components/show-more/show-more';
 import { SessionService } from '../../../auth/session/session.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
@@ -27,7 +24,6 @@ import { TaskActionsService } from '../../task-actions/task-actions.service';
 import type { TaskMenuOrigin } from '../../task-actions/task-actions.types';
 import { taskActionTarget } from '../../task-actions/utils/task-action-target.util';
 import { mapTaskError } from '../../task-crud/mappers/task-error.mapper';
-import { TaskService } from '../../task-crud/services/task.service';
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../task-scheduling/utils/recurrence-label.util';
 import type { TableColumn, TableSort } from '../types/task-view.types';
@@ -37,6 +33,7 @@ import {
   nextTableSort,
   sortButtonLabel,
 } from '../utils/table-columns.util';
+import { CompletionSaver } from '../../shared/services/completion-saver';
 
 /** One row's cells, worked out once per task rather than on every check. */
 interface TableRow {
@@ -75,12 +72,11 @@ export class TableView {
   readonly sort = input.required<TableSort>();
   readonly sortChange = output<TableSort>();
 
-  private readonly tasksApi = inject(TaskService);
   private readonly priorities = inject(PrioritiesStore);
   private readonly projects = inject(ProjectsStore);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly completion = inject(CompletionSaver);
   private readonly actions = inject(TaskActionsService);
   private readonly settings = inject(SettingsStore);
 
@@ -188,22 +184,17 @@ export class TableView {
       restore();
       return;
     }
-    const completedAt = row.done ? null : new Date().toISOString();
-    this.setBusy(task.taskId, true);
     this.error.set(null);
-    // TaskService patches TasksStore, so the page's tasks, and these rows, update on success.
-    this.tasksApi
-      .update(task.taskId, { completedAt })
-      .pipe(
-        finalize(() => this.setBusy(task.taskId, false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        error: (error: unknown) => {
-          restore();
-          this.error.set(mapTaskError(error).message);
-        },
-      });
+    // The save waits until the user stops clicking the box. TaskService patches TasksStore, so
+    // the page's tasks, and these rows, update once it's saved.
+    this.completion.set(task.taskId, checkbox.checked, row.done, {
+      sending: () => this.setBusy(task.taskId, true),
+      finished: () => this.setBusy(task.taskId, false),
+      failed: (error) => {
+        restore();
+        this.error.set(mapTaskError(error).message);
+      },
+    });
   }
 
   private setBusy(taskId: number, busy: boolean): void {

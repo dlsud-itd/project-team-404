@@ -22,11 +22,8 @@ export const SETTINGS_ROUTES: Routes = [
         loadComponent: () =>
           import('./preferences/preferences-settings').then((m) => m.PreferencesSettings),
       },
-      {
-        path: 'config',
-        title: 'Productivity · HabitFlow',
-        loadComponent: () => import('./config/config-settings').then((m) => m.ConfigSettings),
-      },
+      // The Productivity page was removed; old links land on Profile.
+      { path: 'config', pathMatch: 'full', redirectTo: 'profile' },
       { path: 'labels', pathMatch: 'full', redirectTo: '/labels' },
       { path: 'priorities', pathMatch: 'full', redirectTo: '/priorities' },
       { path: 'statuses', pathMatch: 'full', redirectTo: '/statuses' },

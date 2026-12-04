@@ -42,14 +42,13 @@ let nextId = 0;
       class="icon-trigger"
       aria-haspopup="dialog"
       [attr.aria-label]="'View: ' + currentLabel()"
-      [title]="'View: ' + currentLabel()"
       (click)="open()"
     >
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: view() }" />
     </button>
 
     <ng-template #dialog>
-      <app-options-dialog title="Task view" (saved)="save()" (cancelled)="close()">
+      <app-options-dialog [title]="'Task view'" (saved)="save()" (cancelled)="close()">
         <fieldset class="options-section">
           <legend>Show tasks as</legend>
           <div class="views">

@@ -131,15 +131,9 @@ describe('StatusColumns with a dashboard task limit', () => {
     clearSettingsCache();
   });
 
-  it('lists at most the saved number of tasks per column, with View all for the rest', () => {
-    expect(titles('upcoming')).toEqual(['Study for quiz', 'Prepare sprint demo']);
-    const viewAll = section('upcoming').querySelector<HTMLAnchorElement>('a.view-all')!;
-    expect(viewAll.textContent?.trim()).toBe('View all (4)');
-    expect(viewAll.getAttribute('href')).toBe('/home?tab=tasks');
-    expect(viewAll.getAttribute('aria-label')).toBe('View all 4 upcoming tasks');
-
-    // Columns that fit show no link.
-    expect(titles('current')).toHaveLength(2);
+  it('ignores a saved limit: each column holds up to 10 tasks', () => {
+    expect(titles('upcoming')).toHaveLength(4);
+    expect(section('upcoming').querySelector('a.view-all')).toBeNull();
     expect(section('current').querySelector('a.view-all')).toBeNull();
     expect(section('overdue').querySelector('a.view-all')).toBeNull();
   });

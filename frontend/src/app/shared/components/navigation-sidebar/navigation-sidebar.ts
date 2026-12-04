@@ -5,6 +5,7 @@ import {
   moveItemInArray,
   type CdkDragDrop,
 } from '@angular/cdk/drag-drop';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -21,6 +22,11 @@ import { filter, finalize, map, startWith } from 'rxjs';
 import { ProjectService } from '../../../features/projects/project-crud/services/project.service';
 import { mapProjectError } from '../../../features/projects/project-crud/mappers/project-error.mapper';
 import { ProjectsStore } from '../../../features/projects/shared/state/projects.store';
+import { ProjectOrganizationService } from '../../../features/projects/project-organization/services/project-organization.service';
+import type { Project } from '../../../features/projects/shared/types/project.types';
+import { settingsSaveError } from '../../../features/settings/services/settings.service';
+import { SettingsStore } from '../../../features/settings/state/settings.store';
+import { ToastService } from '../../services/toast.service';
 import { TasksStore } from '../../../features/tasks/shared/state/tasks.store';
 import type { ChoiceOption } from '../../../features/tasks/task-organization/components/choice-menu/choice-menu';
 import { SortMenu } from '../../../features/tasks/task-organization/components/sort-menu/sort-menu';
@@ -55,6 +61,9 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     DayTasksDialog,
     ProjectIcon,
     NewProjectDialog,
+    CdkContextMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
   ],
   template: `
     <aside
@@ -67,7 +76,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         class="collapse-toggle"
         [attr.aria-expanded]="!sidebarState.collapsed()"
         [attr.aria-label]="sidebarState.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
-        [title]="sidebarState.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
         (click)="sidebarState.toggle()"
       >
         <!-- A panel icon: the left column is the sidebar, the arrow says which way it will move. -->
@@ -132,11 +140,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                   type="button"
                   class="row-action"
                   aria-label="New project"
-                  [title]="
-                    projects.atProjectLimit()
-                      ? 'Project limit reached: archive one to add another'
-                      : 'New project'
-                  "
                   [disabled]="projects.atProjectLimit()"
                   (click)="projects.creating.set(true)"
                 >
@@ -149,7 +152,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                   type="button"
                   class="row-action"
                   [attr.aria-label]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
-                  [title]="item.id === 'inbox' ? 'New task in Inbox' : 'New task'"
                   (click)="
                     tasksStore.creating.set({
                       projectId: item.id === 'tasks' ? openProjectId() : null,
@@ -160,7 +162,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                 </button>
               }
               @if (sortMode('main') === 'custom') {
-                <span class="drag-handle" cdkDragHandle aria-hidden="true" title="Drag to reorder">
+                <span class="drag-handle" cdkDragHandle aria-hidden="true">
                   <ng-container *ngTemplateOutlet="dragIcon"></ng-container>
                 </span>
               }
@@ -217,12 +219,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                   <span>{{ item.label }}</span>
                 </a>
                 @if (sortMode('filters') === 'custom') {
-                  <span
-                    class="drag-handle"
-                    cdkDragHandle
-                    aria-hidden="true"
-                    title="Drag to reorder"
-                  >
+                  <span class="drag-handle" cdkDragHandle aria-hidden="true">
                     <ng-container *ngTemplateOutlet="dragIcon"></ng-container>
                   </span>
                 }
@@ -270,6 +267,8 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                   class="nav-row"
                   cdkDrag
                   [cdkDragData]="project.projectId"
+                  [cdkContextMenuTriggerFor]="favoriteMenu"
+                  [cdkContextMenuTriggerData]="{ $implicit: project }"
                   [cdkDragDisabled]="sortMode('favorites') !== 'custom'"
                   (keydown.alt.arrowup)="moveByKey($event, 'favorites', index, index - 1)"
                   (keydown.alt.arrowdown)="moveByKey($event, 'favorites', index, index + 1)"
@@ -289,12 +288,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                     <span>{{ project.name }}</span>
                   </a>
                   @if (sortMode('favorites') === 'custom') {
-                    <span
-                      class="drag-handle"
-                      cdkDragHandle
-                      aria-hidden="true"
-                      title="Drag to reorder"
-                    >
+                    <span class="drag-handle" cdkDragHandle aria-hidden="true">
                       <ng-container *ngTemplateOutlet="dragIcon"></ng-container>
                     </span>
                   }
@@ -330,7 +324,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             [class.active]="activeSection() === 'dashboard'"
             [attr.aria-current]="activeSection() === 'dashboard' ? 'page' : null"
             aria-label="Dashboard"
-            title="Dashboard"
           >
             <ng-container
               *ngTemplateOutlet="navIcon; context: { icon: 'dashboard' }"
@@ -344,7 +337,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
               [class.active]="activeSection() === item.id"
               [attr.aria-current]="activeSection() === item.id ? 'page' : null"
               [attr.aria-label]="item.label"
-              [title]="item.label"
               (click)="markAccessed('main', item.id)"
             >
               <ng-container
@@ -360,7 +352,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
               [class.active]="activeSection() === item.id"
               [attr.aria-current]="activeSection() === item.id ? 'page' : null"
               [attr.aria-label]="item.label"
-              [title]="item.label"
               (click)="markAccessed('filters', item.id)"
             >
               <ng-container
@@ -378,7 +369,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
                 [class.active]="favoriteIsActive(project.projectId)"
                 [attr.aria-current]="favoriteIsActive(project.projectId) ? 'page' : null"
                 [attr.aria-label]="project.name"
-                [title]="project.name"
                 (click)="markFavoriteAccessed(project.projectId)"
               >
                 <app-project-icon [icon]="project.icon" [color]="project.color" />
@@ -392,7 +382,6 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
             [class.active]="activeSection() === 'archive'"
             [attr.aria-current]="activeSection() === 'archive' ? 'page' : null"
             aria-label="Archive"
-            title="Archive"
           >
             <ng-container *ngTemplateOutlet="navIcon; context: { icon: 'archive' }"></ng-container>
           </a>
@@ -407,7 +396,7 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         (closed)="dayOpen.set(null)"
       />
     }
-    @if (projects.creating()) {
+    @if (projects.creating() || projects.editing() !== null) {
       <app-new-project-dialog animate.leave="dialog-host-leave" />
     }
     <ng-template #navIcon let-icon="icon">
@@ -461,8 +450,72 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
         <circle cx="11" cy="12" r="1" />
       </svg>
     </ng-template>
+
+    <!-- Right-clicking a favorite project: the same actions as its card on the Projects page. -->
+    <ng-template #favoriteMenu let-project>
+      <div class="project-menu" cdkMenu [attr.aria-label]="'Actions for ' + project.name">
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          (cdkMenuItemTriggered)="editProject(project)"
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="isDefaultProject(project)"
+          (cdkMenuItemTriggered)="setDefaultProject(project)"
+        >
+          {{ isDefaultProject(project) ? 'Default project' : 'Set as default project' }}
+        </button>
+        <div class="separator" role="separator"></div>
+        <button type="button" class="item" cdkMenuItem (cdkMenuItemTriggered)="unfavorite(project)">
+          Remove from favorites
+        </button>
+      </div>
+    </ng-template>
   `,
   styles: `
+    .project-menu {
+      min-width: 13rem;
+      padding: 0.25rem;
+      border-radius: 0.5rem;
+      background: var(--theme-surface);
+      box-shadow: var(--elevation-2);
+      .item {
+        display: block;
+        width: 100%;
+        padding: 0.5rem 0.625rem;
+        border: 0;
+        border-radius: 0.25rem;
+        background: none;
+        color: var(--ink);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        &:hover,
+        &:focus {
+          background: var(--hover-bg);
+          outline: none;
+        }
+        &.cdk-keyboard-focused {
+          outline: 2px solid var(--theme-primary);
+          outline-offset: -2px;
+        }
+        &[aria-disabled='true'] {
+          color: var(--ink-muted);
+          cursor: default;
+        }
+      }
+      .separator {
+        height: 1px;
+        margin: 0.25rem 0.375rem;
+        background: var(--divider);
+      }
+    }
     :host {
       display: block;
       min-width: 0;
@@ -810,7 +863,9 @@ const SORT_OPTIONS: readonly ChoiceOption[] = [
     }
     .archive-row {
       position: sticky;
-      bottom: 0;
+      /* Sticky offsets count from inside the sidebar's 1.25rem bottom padding; this pins the row
+         to the very edge instead, so nothing scrolls by in a gap beneath it. */
+      bottom: -1.25rem;
       z-index: 1;
       /* At the foot of the sidebar when there's room; pinned there when the rest scrolls. */
       margin-top: auto;
@@ -887,6 +942,9 @@ export class NavigationSidebar {
   protected readonly sidebarState = inject(NavigationSidebarState);
   protected readonly projects = inject(ProjectsStore);
   private readonly projectService = inject(ProjectService);
+  private readonly organization = inject(ProjectOrganizationService);
+  private readonly settings = inject(SettingsStore);
+  private readonly toast = inject(ToastService);
   private readonly projectLoadError = signal<string | null>(null);
   private projectLoadStarted = false;
   private readonly mainNavigationItems = [
@@ -1135,5 +1193,35 @@ export class NavigationSidebar {
   protected favoriteIsActive(projectId: number): boolean {
     const tree = this.router.parseUrl(this.url());
     return this.activeSection() === 'tasks' && Number(tree.queryParams['project']) === projectId;
+  }
+
+  protected editProject(project: Project): void {
+    this.projects.editing.set(project.projectId);
+  }
+
+  protected isDefaultProject(project: Project): boolean {
+    return this.projects.defaultProject()?.projectId === project.projectId;
+  }
+
+  protected setDefaultProject(project: Project): void {
+    this.settings.save({ defaultProjectId: project.projectId }).subscribe({
+      next: () => this.toast.info(`New tasks will go to “${project.name}”.`),
+      error: (error: unknown) =>
+        this.toast.error(
+          settingsSaveError(
+            error,
+            `Couldn't make “${project.name}” the default. Please try again.`,
+          ),
+        ),
+    });
+  }
+
+  /** Unstars the project, which takes it out of this list. */
+  protected unfavorite(project: Project): void {
+    this.organization.setFavorite(project, false).subscribe({
+      next: () => this.toast.neutral(`“${project.name}” removed from favorites`),
+      error: (error: unknown) =>
+        this.toast.error(`Your change wasn't saved. ${mapProjectError(error).message}`),
+    });
   }
 }

@@ -101,18 +101,16 @@ describe('ProjectCard', () => {
     expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
-  it('links the project name and details to its filtered Tasks page', () => {
+  it('opens the project in the Tasks tab, not a separate task page', () => {
     render(CAPSTONE);
-    expect(el<HTMLAnchorElement>('.project-link')?.getAttribute('href')).toBe(
-      '/home?tab=tasks&project=10',
-    );
-    expect(el('.name-text')?.textContent?.trim()).toBe('Capstone');
+    const link = el<HTMLAnchorElement>('a.open-link')!;
+    expect(link.textContent?.trim()).toBe('Capstone');
+    expect(link.getAttribute('href')).toBe('/home?tab=tasks&project=10');
 
     render(INBOX);
-    expect(el<HTMLAnchorElement>('.project-link')?.getAttribute('href')).toBe(
+    expect(el<HTMLAnchorElement>('a.open-link')!.getAttribute('href')).toBe(
       '/home?tab=tasks&project=1',
     );
-    expect(el('.name-text')?.textContent?.trim()).toBe('Inbox');
   });
 
   it('offers Edit, Set as default and Archive in its menu, and never Delete', () => {
@@ -124,6 +122,18 @@ describe('ProjectCard', () => {
     expect(menuItem('Archive')).toBeTruthy();
     expect(menuItem('Delete')).toBeUndefined();
     expect(page.textContent).not.toContain('Delete');
+  });
+
+  it('opens the same menu on a right-click anywhere on the card, and Edit opens the popup', () => {
+    render(CAPSTONE);
+    el('.description')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }),
+    );
+    fixture.detectChanges();
+
+    expect(menuItem('Set as default project')).toBeTruthy();
+    menuItem('Edit')!.click();
+    expect(store.editing()).toBe(CAPSTONE.projectId);
   });
 
   it('marks the Inbox read-only: no star, edit or archive', () => {

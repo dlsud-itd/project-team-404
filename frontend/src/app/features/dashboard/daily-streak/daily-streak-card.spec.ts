@@ -8,12 +8,16 @@ import { DailyStreakCard } from './daily-streak-card';
 
 const URL = `${environment.apiBaseUrl}/api/dashboard/daily-streak`;
 
-function days(done: string[], paused: string[] = []): DailyStreak['days'] {
-  return ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((date) => ({
-    date,
-    done: done.includes(date),
-    paused: paused.includes(date),
-  }));
+/** Four days; `done` gives each done day 1 point, `points` overrides a day's points. */
+function days(
+  done: string[],
+  paused: string[] = [],
+  points: Record<string, number> = {},
+): DailyStreak['days'] {
+  return ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((date) => {
+    const earned = points[date] ?? (done.includes(date) ? 1 : 0);
+    return { date, done: earned > 0, points: earned, paused: paused.includes(date) };
+  });
 }
 
 describe('DailyStreakCard', () => {
@@ -38,6 +42,9 @@ describe('DailyStreakCard', () => {
       currentStreak: 0,
       longestStreak: 0,
       doneToday: false,
+      pointsToday: 0,
+      totalPoints: 0,
+      dailyQuota: 5,
       days: [],
       timezone: 'UTC',
       ...streak,
@@ -47,7 +54,7 @@ describe('DailyStreakCard', () => {
 
   afterEach(() => http.verify());
 
-  it('shows the streak in days, the best run and the last days with today marked', () => {
+  it('shows the last days with today marked, and no streak', () => {
     const el = render();
     answer(el, {
       currentStreak: 3,
@@ -56,47 +63,68 @@ describe('DailyStreakCard', () => {
       days: days(['2026-12-02', '2026-12-03', '2026-12-04'], ['2026-12-01']),
     });
 
-    expect(el.querySelector('.count')?.textContent?.trim()).toBe('3 days');
-    expect(el.querySelector('.best')?.textContent?.trim()).toBe('Best: 8 days');
-    expect(el.querySelector('.note')?.textContent).toContain('Today is done');
+    expect(el.textContent).not.toMatch(/streak/i);
     const squares = [...el.querySelectorAll('.days .day')];
     expect(squares.map((day) => day.classList.contains('done'))).toEqual([false, true, true, true]);
     expect(squares[0].classList).toContain('paused');
     expect(squares.at(-1)?.classList).toContain('today');
   });
 
-  it('asks for a task today while the streak is still alive', () => {
+  it("shows today's HP (habit points) out of the quota of 5, and the HP in all", () => {
     const el = render();
-    answer(el, { currentStreak: 4, longestStreak: 4, doneToday: false });
+    answer(el, {
+      pointsToday: 3,
+      totalPoints: 42,
+      days: days([], [], { '2026-12-03': 5, '2026-12-04': 3 }),
+    });
 
-    expect(el.querySelector('.note')?.textContent).toContain('Tick off a task today');
+    expect(el.querySelector('.points-today')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '3/5 HP today',
+    );
+    expect(el.querySelector('.points-total')?.textContent?.trim()).toBe('42 HP in all');
+    const meter = el.querySelector('[role="meter"]')!;
+    expect(meter.getAttribute('aria-valuenow')).toBe('3');
+    expect(meter.getAttribute('aria-valuemax')).toBe('5');
+    expect(el.querySelectorAll('.meter .step.earned')).toHaveLength(3);
+    expect(el.querySelector('.points-note')?.textContent).toContain('Tick off 2 more tasks');
+    const squares = [...el.querySelectorAll<HTMLElement>('.days .day')];
+    expect(squares[2].querySelector('.visually-hidden')?.textContent).toContain('5 HP');
+    expect(squares[2].hasAttribute('title')).toBe(false);
+    expect(squares[2].style.getPropertyValue('--fill')).toBe('1');
+    expect(squares[3].style.getPropertyValue('--fill')).toBe('0.6');
   });
 
-  it('hides the count under three days and says how to start one', () => {
+  it('says the pet is full once the daily goal is reached', () => {
     const el = render();
-    answer(el, { currentStreak: 2, longestStreak: 2 });
+    answer(el, { pointsToday: 5, totalPoints: 5 });
 
-    expect(el.querySelector('.count')).toBeNull();
-    expect(el.querySelector('.title')?.textContent).toContain('Tick off one task a day');
-    expect(el.querySelector('.note')?.textContent).toContain("You're on 2 days so far.");
-    expect(el.querySelector('.best')).toBeNull();
+    expect(el.querySelectorAll('.meter .step.earned')).toHaveLength(5);
+    expect(el.querySelector('.points-note')?.textContent).toContain(
+      'Daily goal reached, your pet is full for today.',
+    );
+    expect(el.querySelector('svg.heart')!.classList).toContain('full');
   });
 
-  it('offers Try again when the streak cannot load', () => {
+  it('offers Try again when the HP cannot load', () => {
     const el = render();
     http.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
     TestBed.tick();
 
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain("couldn't load your streak");
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      "couldn't load your habit points",
+    );
     el.querySelector<HTMLButtonElement>('.retry')!.click();
     http.expectOne(URL).flush({
       currentStreak: 3,
       longestStreak: 3,
       doneToday: true,
+      pointsToday: 1,
+      totalPoints: 3,
+      dailyQuota: 5,
       days: [],
       timezone: 'UTC',
     });
     TestBed.tick();
-    expect(el.querySelector('.count')?.textContent?.trim()).toBe('3 days');
+    expect(el.querySelector('.points-today')?.textContent).toContain('1/5 HP today');
   });
 });

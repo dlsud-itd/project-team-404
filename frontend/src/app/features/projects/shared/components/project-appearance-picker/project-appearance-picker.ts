@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  type OnInit,
   computed,
   inject,
   input,
@@ -16,6 +17,13 @@ import {
   type ProjectColorOption,
 } from '../../project-appearance';
 import { ProjectIcon } from '../project-icon/project-icon';
+
+/**
+ * Whether the intro hint has been shown since the page loaded. It lives in the module, so it
+ * resets only when the browser reloads the app: the hint shows on the first New project popup
+ * after each reload, and not again until the next one.
+ */
+let introHintSeen = false;
 
 /** Fixed-panel position: a top or a bottom edge (in px from the viewport), plus left. */
 interface Placement {
@@ -37,15 +45,26 @@ interface Placement {
       #trigger
       type="button"
       class="trigger"
+      [class.pulse]="introShown() && !open()"
       aria-haspopup="dialog"
       [attr.aria-expanded]="open()"
       aria-controls="project-appearance-panel"
       aria-label="Choose an icon and color"
-      title="Choose an icon and color"
+      aria-describedby="project-appearance-hint"
       (click)="toggle()"
     >
       <app-project-icon [icon]="icon()" [color]="color()" />
     </button>
+    <!-- A short hint that the icon can be changed: on hover or keyboard focus, and for a few
+         seconds after the picker appears when introHint is set. -->
+    <span
+      id="project-appearance-hint"
+      class="hint"
+      role="tooltip"
+      [class.shown]="introShown() && !open()"
+    >
+      Click to change the icon and color
+    </span>
 
     @if (open()) {
       <div
@@ -84,7 +103,6 @@ interface Placement {
               [class.selected]="option.id === icon()"
               [attr.aria-pressed]="option.id === icon()"
               [attr.aria-label]="option.label"
-              [title]="option.label"
               (click)="iconChange.emit(option.id)"
             >
               <app-project-icon [icon]="option.id" />
@@ -104,7 +122,6 @@ interface Placement {
               [attr.aria-pressed]="isColor(option.value)"
               [attr.aria-label]="option.label"
               [attr.data-color]="option.value"
-              [title]="option.label"
               (click)="colorChange.emit(option.value)"
             >
               <span class="swatch" [style.background]="option.value"></span>
@@ -147,6 +164,64 @@ interface Placement {
       &:hover,
       &[aria-expanded='true'] {
         background: var(--active-bg);
+      }
+    }
+    /* While the intro hint is up, the icon pulses. */
+    .trigger.pulse {
+      app-project-icon {
+        animation: icon-pulse 1.2s ease-in-out 3;
+      }
+    }
+    @keyframes icon-pulse {
+      50% {
+        transform: scale(1.18);
+      }
+    }
+    /* In the theme's primary color, like the primary button, so it stands out on the dialog. */
+    .hint {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      left: -0.375rem;
+      z-index: 10;
+      padding: 0.375rem 0.625rem;
+      border-radius: 0.5rem;
+      background: var(--theme-primary);
+      color: var(--on-primary);
+      font-weight: 500;
+      font-size: var(--text-sm);
+      line-height: 1.35;
+      box-shadow: var(--elevation-2);
+      white-space: nowrap;
+      /* A small arrow pointing up at the icon. */
+      &::before {
+        content: '';
+        position: absolute;
+        top: -0.3125rem;
+        left: 1.25rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        background: var(--theme-primary);
+        transform: rotate(45deg);
+      }
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-2px);
+      transition:
+        opacity var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out),
+        visibility var(--duration-fast);
+    }
+    .hint.shown,
+    .trigger:is(:hover, :focus-visible):not([aria-expanded='true']) + .hint {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      transition-delay: 150ms;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .trigger.pulse app-project-icon {
+        animation: none;
       }
     }
     /* Fixed, so a dialog or card that clips its overflow can't cut the panel off. */
@@ -242,14 +317,27 @@ interface Placement {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProjectAppearancePicker {
+export class ProjectAppearancePicker implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() =>
-      document.removeEventListener('scroll', this.onScroll, { capture: true }),
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('scroll', this.onScroll, { capture: true });
+      this.introTimers.forEach(clearTimeout);
+    });
+  }
+
+  ngOnInit(): void {
+    if (!this.introHint() || introHintSeen) return;
+    introHintSeen = true;
+    // Shown once the popup has settled, then gone on its own.
+    this.introTimers.push(
+      setTimeout(() => this.introShown.set(true), 300),
+      setTimeout(() => this.introShown.set(false), 3800),
     );
   }
+
+  private readonly introTimers: ReturnType<typeof setTimeout>[] = [];
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
 
@@ -259,6 +347,11 @@ export class ProjectAppearancePicker {
   readonly color = input<string | null>(null);
   /** A color the project already has that isn't in the palette; shown last so it stays pickable. */
   readonly extraColor = input<ProjectColorOption | null>(null);
+  /**
+   * Show the "click to change" hint for a few seconds when the picker appears, the first time
+   * only after each page load.
+   */
+  readonly introHint = input(false);
 
   readonly iconChange = output<string>();
   readonly colorChange = output<string>();
@@ -266,6 +359,7 @@ export class ProjectAppearancePicker {
   readonly opened = output<void>();
 
   protected readonly open = signal(false);
+  protected readonly introShown = signal(false);
   protected readonly query = signal('');
   protected readonly icons = computed(() => searchProjectIcons(this.query()));
   protected readonly colorOptions = computed(() => {
@@ -285,6 +379,7 @@ export class ProjectAppearancePicker {
       this.open.set(false);
       return;
     }
+    this.introShown.set(false);
     this.query.set('');
     this.placement.set(this.placeBelowOrAbove());
     this.open.set(true);

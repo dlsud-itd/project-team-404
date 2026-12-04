@@ -3,7 +3,6 @@
     type="button"
     class="step"
     [attr.aria-label]="'Previous ' + unit()"
-    title="Previous"
     (click)="navigate.emit('prev')"
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
@@ -15,7 +14,6 @@
     type="button"
     class="step"
     [attr.aria-label]="'Next ' + unit()"
-    title="Next"
     (click)="navigate.emit('next')"
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>

@@ -170,21 +170,21 @@ describe('TableView', () => {
     expect(rows()[2].classList).toContain('done');
   });
 
-  it('shows table rows in batches using the Table view setting', () => {
-    const tasks = Array.from({ length: 55 }, (_, index) => ({
+  it('shows table rows in batches of 10', () => {
+    const tasks = Array.from({ length: 15 }, (_, index) => ({
       ...base,
       taskId: index + 1,
       title: `Task ${index + 1}`,
     }));
     render(tasks);
 
-    expect(rows()).toHaveLength(50);
+    expect(rows()).toHaveLength(10);
     const more = host().querySelector<HTMLButtonElement>('app-show-more button')!;
     expect(more.textContent).toContain('Show 5 more');
     more.click();
     fixture.detectChanges();
 
-    expect(rows()).toHaveLength(55);
+    expect(rows()).toHaveLength(15);
   });
 
   it('describes a repeat', () => {

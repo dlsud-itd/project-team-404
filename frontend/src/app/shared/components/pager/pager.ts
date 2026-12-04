@@ -25,7 +25,6 @@ import {
         class="arrow"
         [disabled]="page() === 0"
         [attr.aria-label]="'Previous ' + noun()"
-        title="Previous"
         (click)="pageChange.emit(page() - 1)"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 4-4 4 4 4" /></svg>
@@ -51,7 +50,6 @@ import {
             type="button"
             class="current"
             [style.width]="numberWidth()"
-            title="Go to page…"
             [attr.aria-label]="'Page ' + (page() + 1) + ' of ' + pages() + '. Go to page'"
             (click)="edit()"
           >
@@ -66,7 +64,6 @@ import {
         class="arrow"
         [disabled]="page() >= pages() - 1"
         [attr.aria-label]="'Next ' + noun()"
-        title="Next"
         (click)="pageChange.emit(page() + 1)"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>

@@ -11,16 +11,17 @@
     </div>
     @if (section() !== 'completed') {
       @if (scopedProject(); as project) {
-        <a
+        <button
+          type="button"
           class="edit-project"
-          [routerLink]="['/projects', project.projectId, 'edit']"
           [attr.aria-label]="'Edit project ' + project.name"
+          (click)="projectsStore.editing.set(project.projectId)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M10.5 2.5 13.5 5.5 6 13H3v-3l7.5-7.5Z" />
           </svg>
           Edit project
-        </a>
+        </button>
       }
       <button type="button" class="new" [disabled]="loading()" (click)="openNewTaskDialog()">
         + New task
@@ -117,7 +118,6 @@
             class="task completed-task"
             [class.historical]="!isCompletedToday(task)"
             [class.done]="task.completedAt !== null"
-            [attr.title]="!isCompletedToday(task) ? 'Earlier completion — read only' : null"
           >
             <span class="name">
               <label class="check">
@@ -134,7 +134,7 @@
               </label>
             </span>
             <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
-            <span class="project" title="">
+            <span class="project">
               <app-project-icon
                 [icon]="projectIcon(task.projectId)"
                 [color]="projectColor(task.projectId)"
@@ -187,6 +187,7 @@
     @if (tasks().length > 0) {
       <div class="list-header" [class.no-project]="oneProject()" aria-hidden="true">
         <span class="col-title">Task Title</span>
+        <span class="col-status">Status</span>
         <!-- Every Inbox task is in the Inbox, so the quick list leaves the column out. -->
         @if (!oneProject()) {
           <span class="col-project">Project</span>
@@ -225,11 +226,6 @@
                 class="drag-handle"
                 cdkDragHandle
                 [attr.aria-label]="'Reorder ' + task.title"
-                [title]="
-                  isAllTasksManual()
-                    ? 'Drag to reorder tasks'
-                    : 'Drag to reorder within this project'
-                "
               >
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <circle cx="9" cy="6" r="1.5" />
@@ -242,7 +238,7 @@
               </button>
             }
             <span class="task-main">
-              <label class="check" [attr.title]="notDueLabel(task)">
+              <label class="check">
                 <input
                   type="checkbox"
                   class="task-checkbox"
@@ -276,9 +272,20 @@
               }
             </span>
           </span>
+          <!-- The status as a pill; clicking it opens a menu to change it, like a Notion select. -->
+          <span class="status-cell">
+            <app-status-select
+              [statusId]="task.statusId ?? task.status?.id ?? null"
+              [statusName]="task.status?.name ?? null"
+              [statusColor]="task.status?.color ?? null"
+              [taskTitle]="task.title"
+              [disabled]="isBusy(task)"
+              (changed)="changeStatus(task, $event)"
+            />
+          </span>
           <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
           @if (!oneProject()) {
-            <span class="project" title="">
+            <span class="project">
               <app-project-icon
                 [icon]="projectIcon(task.projectId)"
                 [color]="projectColor(task.projectId)"
@@ -293,7 +300,6 @@
               class="task-more"
               aria-haspopup="menu"
               [attr.aria-label]="'Actions for ' + task.title"
-              title="Actions"
               [disabled]="isBusy(task)"
               (click)="openTaskMenu(task, more)"
             >
@@ -379,12 +385,7 @@
                 @for (task of visibleCompleted(); track task.taskId) {
                   <li class="task done" [animate.enter]="rowEnter()" [animate.leave]="rowLeave()">
                     <span class="name">
-                      <label
-                        class="check"
-                        [attr.title]="
-                          canToggleCompleted(task) ? null : 'Only today’s completions can be undone'
-                        "
-                      >
+                      <label class="check">
                         <input
                           #reopen
                           type="checkbox"
@@ -399,7 +400,7 @@
                       </label>
                     </span>
                     @if (!oneProject()) {
-                      <span class="project" title="">
+                      <span class="project">
                         <app-project-icon
                           [icon]="projectIcon(task.projectId)"
                           [color]="projectColor(task.projectId)"
@@ -417,7 +418,6 @@
                         type="button"
                         class="task-more archive-one"
                         [attr.aria-label]="'Archive ' + task.title"
-                        title="Archive"
                         [disabled]="isBusy(task) || archivingAll()"
                         (click)="archiveCompleted(task)"
                       >

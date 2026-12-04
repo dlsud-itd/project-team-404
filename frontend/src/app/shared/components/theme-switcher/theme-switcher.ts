@@ -27,7 +27,6 @@ export { PUBLIC_THEME_STORAGE_KEY } from '../../utils/theme.util';
       (click)="toggle()"
       [disabled]="saving()"
       [attr.aria-label]="mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-      [attr.title]="mode() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
     >
       @if (mode() === 'dark') {
         <svg viewBox="0 0 24 24" aria-hidden="true">

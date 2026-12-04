@@ -67,7 +67,7 @@ describe('TaskItem', () => {
 
     expect(text('.title')).toBe('Study ILT Module 4');
     expect(text('.description')).toBe('Read all lessons');
-    expect(el('.item')?.getAttribute('title')).toBe('Priority: High');
+    expect(el('.item')?.hasAttribute('title')).toBe(false);
     expect(text('.visually-hidden')).toBe('High priority');
     expect(text('.label')).toBe('Study');
   });
@@ -211,7 +211,7 @@ describe('TaskItem', () => {
 
     const item = el<HTMLElement>('.item')!;
     expect(item.classList).not.toContain('priority-tint');
-    expect(item.getAttribute('title')).toMatch(/^Priority: /);
+    expect(item.hasAttribute('title')).toBe(false);
     expect(item.style.getPropertyValue('--priority-accent')).not.toBe('');
     expect(item.style.getPropertyValue('--priority-bg')).toBe('');
     expect(el('.priority')).toBeNull();

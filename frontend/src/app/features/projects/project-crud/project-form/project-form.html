@@ -1,6 +1,17 @@
 <div class="page" [attr.role]="dialog() ? null : 'main'">
   @if (dialog()) {
-    <h2 id="new-project-title">New project</h2>
+    <header class="dialog-head">
+      <h2 id="new-project-title">{{ mode === 'create' ? 'New project' : 'Edit project' }}</h2>
+      <button
+        type="button"
+        class="close"
+        aria-label="Close"
+        [disabled]="submitting()"
+        (click)="cancel()"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </header>
   } @else {
     <a class="back" routerLink="/projects">← Projects</a>
     <h1>Edit project</h1>
@@ -13,7 +24,7 @@
     @case ('not-found') {
       <div class="message" role="alert">
         <p>Project not found.</p>
-        <a routerLink="/projects">Back to your projects</a>
+        <a routerLink="/projects" (click)="dialog() && closed.emit()">Back to your projects</a>
       </div>
     }
     @case ('error') {
@@ -26,7 +37,7 @@
       @if (readOnly()) {
         <div class="message" role="status">
           <p>Your Inbox is read-only, so it can't be renamed or changed.</p>
-          <a routerLink="/projects">Back to your projects</a>
+          <a routerLink="/projects" (click)="dialog() && closed.emit()">Back to your projects</a>
         </div>
       } @else {
         @if (saved(); as message) {
@@ -50,6 +61,7 @@
                 [icon]="form.controls.icon.value || null"
                 [color]="form.controls.color.value || null"
                 [extraColor]="extraColor()"
+                [introHint]="mode === 'create'"
                 (iconChange)="pickIcon($event)"
                 (colorChange)="pickColor($event)"
                 (opened)="pickerOpened()"
@@ -71,7 +83,6 @@
                   [class.on]="favorite()"
                   [attr.aria-pressed]="favorite()"
                   aria-label="Add to favorites"
-                  [title]="favorite() ? 'Will be added to favorites' : 'Add to favorites'"
                   (click)="favorite.set(!favorite())"
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true">

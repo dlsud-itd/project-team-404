@@ -4,7 +4,6 @@
   (taskMenu)="openMenu($event)"
   (taskHold)="start()"
   [class.done]="card().isDone"
-  [attr.title]="tone() ? 'Priority: ' + tone()!.name : null"
 >
   <div class="top">
     @if (showProject() && project(); as project) {
@@ -20,7 +19,6 @@
       aria-haspopup="menu"
       [id]="menuButtonId()"
       [attr.aria-label]="menuLabel()"
-      [title]="legacyMenu() ? 'Move' : 'Actions'"
       [cdkMenuTriggerFor]="legacyMenu() ? menu : null"
       (click)="legacyMenu() || openMenu(more)"
     >
@@ -62,11 +60,7 @@
   @if (labels().length) {
     <ul class="labels" aria-label="Labels">
       @for (label of labels(); track label.labelId) {
-        <li
-          class="label"
-          [class.archived]="label.isArchived"
-          [attr.title]="label.isArchived ? label.name + ' (archived)' : null"
-        >
+        <li class="label" [class.archived]="label.isArchived">
           {{ label.name }}
         </li>
       }

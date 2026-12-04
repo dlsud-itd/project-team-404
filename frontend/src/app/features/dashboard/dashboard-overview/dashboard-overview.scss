@@ -277,10 +277,6 @@ h1 {
   white-space: nowrap;
 }
 
-a.title:hover {
-  color: var(--theme-primary);
-}
-
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -353,7 +349,7 @@ a.title:hover {
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
-  cursor: pointer;
+  text-decoration: none;
 
   &:hover {
     background: color-mix(in srgb, var(--kind) 10%, transparent);

@@ -13,7 +13,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       [attr.aria-expanded]="!collapsed()"
       [attr.aria-controls]="controls()"
       [attr.aria-label]="(collapsed() ? 'Show ' : 'Hide ') + name()"
-      [title]="collapsed() ? 'Show' : 'Hide'"
       (click)="toggled.emit()"
     >
       <svg viewBox="0 0 12 12" aria-hidden="true" [class.flipped]="collapsed()">

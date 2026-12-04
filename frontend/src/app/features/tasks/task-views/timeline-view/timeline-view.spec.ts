@@ -578,7 +578,7 @@ describe('TimelineView', () => {
       wheel(150);
       expect(arrowParts()).toEqual(['→']);
       expect(arrow()?.getAttribute('aria-label')).toBe('Go to December 2026');
-      expect(arrow()?.getAttribute('title')).toBe('Go to December 2026');
+      expect(arrow()?.hasAttribute('title')).toBe(false);
       expect(arrow()?.classList).toContain('next');
       expect(text('.visually-hidden[aria-live]')).toBe(
         'Scroll again or press the arrow to go to December 2026.',

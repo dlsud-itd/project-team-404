@@ -40,3 +40,8 @@ Object.defineProperty(globalThis, 'sessionStorage', {
   configurable: true,
   value: new MemoryStorage(),
 });
+
+// Ticks normally wait a moment before saving (the user may change their mind); tests that click
+// a task's box expect the request straight away. completion-saver.spec.ts covers the wait.
+import { completionSave } from './app/features/tasks/shared/services/completion-saver';
+completionSave.delayMs = 0;

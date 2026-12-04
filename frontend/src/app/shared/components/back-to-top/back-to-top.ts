@@ -13,7 +13,6 @@ import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core
         type="button"
         class="to-top"
         aria-label="Back to top"
-        title="Back to top"
         animate.enter="to-top-enter"
         animate.leave="to-top-leave"
         (click)="scrollToTop()"

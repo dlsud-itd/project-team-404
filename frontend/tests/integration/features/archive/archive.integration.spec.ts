@@ -660,7 +660,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       const chips = [...slides.querySelectorAll<HTMLElement>('.labels .label')];
       expect(chips.map((chip) => clean(chip.textContent))).toEqual(['Planning', 'Ideas']);
       expect(chips[1].classList).toContain('archived');
-      expect(chips[1].title).toBe('Ideas (archived)');
+      expect(chips[1].hasAttribute('title')).toBe(false);
 
       // The picker for a new task offers only active labels.
       await press(el('app-task-list button.new'));
@@ -683,7 +683,7 @@ describe('Archive integration (task list, task form, project switcher, Archive p
       expect(options.map((option) => clean(option.textContent))).toEqual(['Planning', 'Follow-up']);
       const ideas = all('app-task-form .selected-label.archived')[0];
       expect(clean(ideas.textContent)).toContain('Ideas');
-      expect(ideas.title).toBe('Ideas is archived');
+      expect(ideas.hasAttribute('title')).toBe(false);
       expect((options[0].querySelector('input') as HTMLInputElement).disabled).toBe(false);
     });
   });
