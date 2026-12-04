@@ -84,7 +84,7 @@ describe('StatusSettings', () => {
     expect(el('button[aria-label="Set Doing as default"]')).toBeNull();
     expect(
       all('[data-status-id="2"] button.action').some(
-        (button) => button.textContent?.trim() === 'Make default',
+        (button) => button.textContent?.trim() === 'Set as default',
       ),
     ).toBe(true);
   });

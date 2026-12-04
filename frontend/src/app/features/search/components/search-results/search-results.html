@@ -66,18 +66,6 @@
         />
       }
     </div>
-
-    @if (mode() === 'dropdown' && !empty()) {
-      <button
-        type="button"
-        class="see-all"
-        (mousedown)="$event.preventDefault()"
-        (click)="seeAll.emit()"
-      >
-        {{ hasMore() ? 'See all results' : 'Open search page' }}
-        <span aria-hidden="true">→</span>
-      </button>
-    }
   }
 </div>
 

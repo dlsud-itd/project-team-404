@@ -351,10 +351,6 @@ export class DashboardOverview implements OnInit {
     return project.isInbox ? 'Inbox' : project.name;
   }
 
-  protected priorityName(task: Task): string {
-    return this.priorities.nameOf(task.priorityId);
-  }
-
   protected priorityColor(task: Task): string | null {
     return this.priorities.byId(task.priorityId)?.color ?? null;
   }

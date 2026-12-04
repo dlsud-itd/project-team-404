@@ -6,17 +6,18 @@ export interface HpPetStage {
   name: string;
   /** The HP it takes to reach this stage. */
   minHp: number;
-  /** The stage's GIF in frontend/public/pet/, or null for the egg, which is drawn in SVG. */
+  /** The stage's GIF in frontend/public/pet/, or null for the mystery stage (a silhouette). */
   gif: string | null;
 }
 
 /**
- * The stages in order. An egg until 10 HP, when the pet is adopted as a baby; it grows into a
+ * The stages in order. A mystery until 10 HP, when the pet is adopted as a baby; it grows into a
  * teen at 25 HP and reaches its final, adult form at 50 HP.
  */
 export const HP_PET_STAGES: readonly HpPetStage[] = [
-  // The egg is drawn in SVG (no GIF); the other stages use GIFs from frontend/public/pet/.
-  { id: 'egg', name: 'Egg', minHp: 0, gif: null },
+  // Before adoption it's a mystery silhouette (no GIF); the other stages use GIFs from
+  // frontend/public/pet/.
+  { id: 'egg', name: 'Mystery', minHp: 0, gif: null },
   { id: 'baby', name: 'Baby', minHp: 10, gif: '/pet/baby.gif' },
   { id: 'teen', name: 'Teen', minHp: 25, gif: '/pet/teen.gif' },
   { id: 'adult', name: 'Adult', minHp: 50, gif: '/pet/adult.gif' },

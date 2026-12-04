@@ -20,7 +20,7 @@
   padding: 0.125rem 0.625rem;
   border-radius: 0.375rem;
   background: var(--ink);
-  color: #fff;
+  color: var(--theme-surface);
   font-size: var(--text-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -38,14 +38,14 @@
   place-items: center;
   width: 7rem;
   height: 7rem;
-  border: 2px dashed #ecb6f2;
+  border: 2px dashed color-mix(in srgb, var(--theme-primary) 40%, transparent);
   border-radius: 50%;
-  background: #fbf0fc;
+  background: color-mix(in srgb, var(--theme-primary) 8%, transparent);
   overflow: hidden;
 
-  svg {
-    width: 3.5rem;
-    height: auto;
+  app-hp-pet-silhouette {
+    width: 4.5rem;
+    height: 3.6rem;
   }
 
   img {
@@ -57,7 +57,6 @@
 
 .growth {
   height: 0.5rem;
-  max-width: 16rem;
   margin-top: 0.625rem;
   overflow: hidden;
   border-radius: 999px;
@@ -110,27 +109,95 @@
   opacity: 0.7;
 }
 
-.egg {
-  fill: #fff;
-  stroke: var(--theme-primary);
-  stroke-width: 3;
-}
-
-.crack {
-  fill: none;
-  stroke: var(--theme-primary);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .text {
+  flex: 1;
   min-width: 0;
 }
 
 .title {
   margin: 0;
   font-weight: 500;
+}
+
+.title strong {
+  font-weight: 700;
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+// A text button beside the title, so it doesn't compete with the pet.
+.edit-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--theme-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// Ready to adopt: the circle is a button, with an "Adopt" pill over its bottom edge.
+.pet-button {
+  position: relative;
+  flex: none;
+  padding: 0 0 0.625rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+
+  .pet {
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out);
+  }
+
+  &:hover .pet {
+    border-color: var(--theme-primary);
+    scale: 1.03;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    .pet {
+      outline: 2px solid var(--theme-primary);
+      outline-offset: 3px;
+    }
+  }
+}
+
+.adopt {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.25rem 0.875rem;
+  border: 2px solid var(--theme-surface);
+  border-radius: 999px;
+  background: var(--theme-primary);
+  color: var(--on-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: var(--elevation-1);
+}
+
+.edit-name:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 2px;
 }
 
 .note {
@@ -143,5 +210,9 @@
   .body {
     flex-direction: column;
     text-align: center;
+  }
+
+  .title-row {
+    justify-content: center;
   }
 }

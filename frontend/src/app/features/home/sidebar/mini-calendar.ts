@@ -66,6 +66,17 @@ function monthStart(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
+/** Remembers whether the calendar shows the whole month or just one week. */
+export const MINI_CALENDAR_EXPANDED_KEY = 'mini-calendar-expanded';
+
+function storedExpanded(): boolean {
+  try {
+    return localStorage.getItem(MINI_CALENDAR_EXPANDED_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
 export function taskCount(count: number): string {
   return count === 1 ? '1 task' : `${count} tasks`;
 }
@@ -80,8 +91,31 @@ export function taskCount(count: number): string {
           @if (!showingToday()) {
             <button type="button" class="today-button" (click)="goToday()">Today</button>
           }
-          <button type="button" aria-label="Previous month" (click)="shift(-1)">‹</button>
-          <button type="button" aria-label="Next month" (click)="shift(1)">›</button>
+          <button
+            type="button"
+            [attr.aria-label]="expanded() ? 'Previous month' : 'Previous week'"
+            (click)="expanded() ? shift(-1) : shiftWeek(-1)"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            [attr.aria-label]="expanded() ? 'Next month' : 'Next week'"
+            (click)="expanded() ? shift(1) : shiftWeek(1)"
+          >
+            ›
+          </button>
+          <!-- Collapse to one week when the full month does not fit the sidebar. -->
+          <button
+            type="button"
+            class="expand"
+            [attr.aria-expanded]="expanded()"
+            [attr.aria-label]="expanded() ? 'Show one week' : 'Show the whole month'"
+            [title]="expanded() ? 'Show one week' : 'Show the whole month'"
+            (click)="toggleExpanded()"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
         </div>
       </header>
 
@@ -101,14 +135,14 @@ export function taskCount(count: number): string {
                 }}</span>
               }
             </div>
-            @for (week of weeks(); track $index) {
+            @for (week of visibleWeeks(); track week[0].key) {
               <div class="row" role="row">
                 @for (cell of week; track cell.key) {
                   <span class="cell" role="gridcell" [attr.aria-selected]="cell.selected">
                     <button
                       type="button"
                       class="day"
-                      [class.outside]="!cell.inMonth"
+                      [class.outside]="!cell.inMonth && expanded()"
                       [class.today]="cell.today"
                       [class.selected]="cell.selected"
                       [attr.data-date]="cell.key"
@@ -195,6 +229,24 @@ export function taskCount(count: number): string {
       font-size: var(--text-md);
       &:hover {
         background: var(--hover-bg);
+      }
+    }
+    .nav .expand {
+      display: grid;
+      place-items: center;
+      margin-left: 0.125rem;
+      svg {
+        width: 0.875rem;
+        height: 0.875rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.75;
+        transition: transform var(--duration-fast) var(--ease-out);
+      }
+      &[aria-expanded='true'] svg {
+        transform: rotate(180deg);
       }
     }
     .nav .today-button {
@@ -368,6 +420,8 @@ export class MiniCalendar implements OnInit {
   private readonly focusKey = signal<string | null>(null);
   /** Which side a new month slides in from; null until the month first changes. */
   protected readonly slideFrom = signal<'left' | 'right' | null>(null);
+  /** The whole month, or just the week containing the keyboard, selection or today. */
+  protected readonly expanded = signal(storedExpanded());
 
   ngOnInit(): void {
     this.store.startLoading();
@@ -393,15 +447,17 @@ export class MiniCalendar implements OnInit {
     this.month().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
   );
 
-  /** Six full weeks, Monday first, padded with days of the months around it. */
+  /** Enough full weeks for the month, Monday first, padded with adjacent-month days. */
   protected readonly weeks = computed(() => {
     const first = this.month();
     const leading = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const weekCount = Math.ceil((leading + daysInMonth) / 7);
     const today = this.store.today();
     const selected = this.selectedKey();
     const byDay = this.store.tasksByDay();
 
-    const cells = Array.from({ length: 42 }, (_, i): Cell => {
+    const cells = Array.from({ length: weekCount * 7 }, (_, i): Cell => {
       const date = new Date(first.getFullYear(), first.getMonth(), 1 - leading + i);
       const key = toDateKey(date);
       const tasks = byDay.get(key) ?? [];
@@ -422,7 +478,15 @@ export class MiniCalendar implements OnInit {
         overdue: tasks.some((task) => !task.done && this.store.statusOf(task) === 'overdue'),
       };
     });
-    return Array.from({ length: 6 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+    return Array.from({ length: weekCount }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+  });
+
+  /** The rows shown: the whole month, or the one holding the Tab day. */
+  protected readonly visibleWeeks = computed(() => {
+    const weeks = this.weeks();
+    if (this.expanded()) return weeks;
+    const key = this.tabKey();
+    return weeks.filter((week) => week.some((cell) => cell.key === key)).slice(0, 1);
   });
 
   /** The one day reachable with Tab: where the keyboard was, else the selected day, today or the 1st. */
@@ -466,6 +530,23 @@ export class MiniCalendar implements OnInit {
   protected shift(months: number): void {
     const m = this.month();
     this.setMonth(new Date(m.getFullYear(), m.getMonth() + months, 1));
+  }
+
+  /** A week back or forward, in the one-week view; it crosses into the next month as needed. */
+  protected shiftWeek(weeks: number): void {
+    const next = addDays(this.tabKey(), weeks * 7);
+    this.showMonthOf(next);
+    this.focusKey.set(next);
+  }
+
+  protected toggleExpanded(): void {
+    const next = !this.expanded();
+    this.expanded.set(next);
+    try {
+      localStorage.setItem(MINI_CALENDAR_EXPANDED_KEY, String(next));
+    } catch {
+      // Not remembered when storage is blocked.
+    }
   }
 
   protected goToday(): void {

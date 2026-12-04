@@ -12,7 +12,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
-import { CreatedUpdatedTimestamps } from '../../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import { ConfirmDialog } from '../../../../archive/components/confirm-dialog/confirm-dialog';
 import { ArchiveUndoService } from '../../../../archive/services/archive-undo.service';
 import { settingsSaveError } from '../../../../settings/services/settings.service';
@@ -39,7 +38,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
     CdkMenu,
     CdkMenuItem,
     ConfirmDialog,
-    CreatedUpdatedTimestamps,
     ProjectIcon,
     RouterLink,
   ],
@@ -65,12 +63,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
         </h3>
         @if (project().description; as description) {
           <p class="description">{{ description }}</p>
-        }
-        @if (!project().isInbox) {
-          <app-created-updated-timestamps
-            class="updated"
-            [updatedAt]="project().updatedAt ?? project().createdAt ?? null"
-          />
         }
       </div>
 
@@ -264,10 +256,6 @@ import { ProjectIcon } from '../../../shared/components/project-icon/project-ico
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       line-clamp: 2;
-    }
-    .updated {
-      display: block;
-      margin-top: 0.5rem;
     }
     /* Above the card-wide link, so the star and ⋯ stay their own buttons. */
     .actions {

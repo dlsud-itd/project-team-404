@@ -12,7 +12,11 @@ import { TopBar } from '../top-bar/top-bar';
   selector: 'app-shell',
   imports: [RouterOutlet, TopBar, NavigationSidebar],
   template: `
-    <div class="layout" [class.collapsed]="sidebarState.collapsed()">
+    <div
+      class="layout"
+      [class.collapsed]="sidebarState.collapsed()"
+      [class.peek]="sidebarState.peeking()"
+    >
       <app-navigation-sidebar />
       <div class="content">
         <app-top-bar />
@@ -39,6 +43,9 @@ import { TopBar } from '../top-bar/top-bar';
     }
     .layout.collapsed {
       grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
+    }
+    .layout.collapsed.peek {
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     }
     .content {
       min-width: 0;

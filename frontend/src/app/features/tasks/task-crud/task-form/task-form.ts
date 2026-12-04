@@ -14,7 +14,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, map, of, switchMap, tap } from 'rxjs';
 import { ProjectService } from '../../../projects/project-crud/services/project.service';
@@ -22,6 +22,7 @@ import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../shared/state/tasks.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import {
+  TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
   type CreateTaskRequest,
   type Task,
@@ -123,6 +124,7 @@ export class TaskForm implements OnInit {
   protected listUrl = '/projects';
 
   protected readonly titleMax = TASK_TITLE_MAX_LENGTH;
+  protected readonly descriptionMax = TASK_DESCRIPTION_MAX_LENGTH;
   protected readonly today = dateKey(new Date());
   /** The user's levels in their order, plus the edited task's level if it is no longer among them. */
   protected readonly priorities = computed(() => {
@@ -204,7 +206,7 @@ export class TaskForm implements OnInit {
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
       title: ['', taskTitleValidator],
-      description: [''],
+      description: ['', Validators.maxLength(TASK_DESCRIPTION_MAX_LENGTH)],
       priorityId: [this.prioritiesStore.defaultLevel().id],
       projectId: [this.projectId],
       statusId: [null as number | null],
@@ -549,7 +551,10 @@ export class TaskForm implements OnInit {
       // Not just for clicking past the title: only once saving was tried, or text was deleted.
       return this.triedSubmit || control.dirty ? 'Task title is required.' : null;
     }
-    if (errors['maxlength']) return `Use ${TASK_TITLE_MAX_LENGTH} characters or fewer.`;
+    if (errors['maxlength']) {
+      const max = field === 'description' ? TASK_DESCRIPTION_MAX_LENGTH : TASK_TITLE_MAX_LENGTH;
+      return `Use ${max} characters or fewer.`;
+    }
     return null;
   }
 
@@ -736,8 +741,10 @@ export class TaskForm implements OnInit {
     const { message, field, notFound } = mapTaskError(error);
     if (notFound) {
       this.formError.set(message);
-      // The list is out of date; reload it so the missing task disappears.
-      this.tasks.refresh(this.projectId).subscribe({ error: () => {} });
+      // The list is out of date; reload it so the missing task disappears. The edit popup has no
+      // project in its route, so it reloads the task's own project.
+      const projectId = this.task()?.projectId || this.projectId;
+      if (projectId) this.tasks.refresh(projectId).subscribe({ error: () => {} });
       return;
     }
     if (field) this.serverErrors.set({ [field]: message });

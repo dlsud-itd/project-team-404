@@ -17,7 +17,13 @@
 
     <app-theme-switcher />
 
-    <div class="account">
+    <!-- The menu closes a moment after the pointer leaves, on Escape, or on a click outside. -->
+    <div
+      #account
+      class="account"
+      (mouseleave)="scheduleMenuClose()"
+      (mouseenter)="cancelMenuClose()"
+    >
       <button
         type="button"
         class="avatar"
@@ -62,8 +68,12 @@
 </header>
 
 @if (tasksStore.creating() && !onTaskPage() && path() !== '/dashboard') {
-  <app-new-task-dialog animate.leave="dialog-host-leave" (created)="showTask($event)" />
+  <!-- The popup opens the new task itself once it is saved. -->
+  <app-new-task-dialog animate.leave="dialog-host-leave" />
 }
 
-<!-- The HP Pet floats in the lower right of every signed-in page. -->
-<app-hp-pet-float />
+<!-- The HP Pet floats in the lower right of every signed-in page once there's enough HP to
+     adopt it: a mystery silhouette until it's named, then the pet itself. -->
+@if (pet.hatched()) {
+  <app-hp-pet-float />
+}

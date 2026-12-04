@@ -49,9 +49,9 @@ describe('BoardView', () => {
   const group = (id: string) =>
     host.querySelector<HTMLElement>(`app-board-column .column[data-column="${id}"]`)!;
   const titles = (key: BoardColumnKey) =>
-    [...column(key).querySelectorAll('.open')].map((n) => n.textContent?.trim());
+    [...column(key).querySelectorAll('.card-title')].map((n) => n.textContent?.trim());
   const groupedTitles = (id: string) =>
-    [...group(id).querySelectorAll('.open')].map((n) => n.textContent?.trim());
+    [...group(id).querySelectorAll('.card-title')].map((n) => n.textContent?.trim());
   const isBoardGet = (url: string) => url === BOARD_URL;
 
   function render(

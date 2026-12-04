@@ -43,6 +43,8 @@
         <li
           class="task"
           [class.done]="task.done"
+          [class.overdue-row]="store.statusOf(task) === 'overdue'"
+          [style.--row-accent]="priorities.checkboxColorOf(task.priorityId)"
           animate.enter="row-enter"
           animate.leave="row-leave"
           appTaskPress
@@ -65,6 +67,9 @@
               <span class="visually-hidden"
                 >, {{ priorities.toneOf(task.priorityId).name }} priority</span
               >
+              @if (store.statusOf(task) === 'overdue') {
+                <span class="visually-hidden">, overdue</span>
+              }
               @if (notDueLabel(task); as label) {
                 <span class="not-due" [id]="'not-due-' + task.id">{{ label }}</span>
               }

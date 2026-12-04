@@ -183,6 +183,7 @@ describe('TaskFilterBar', () => {
     expect(changes).toEqual([
       {
         projectId: null,
+        projectIds: [],
         priorities: ['high', 'low'],
         labelIds: [4, 9],
         labelMatch: 'all',
@@ -213,6 +214,27 @@ describe('TaskFilterBar', () => {
     open();
     optionsInput('All projects', '#task-filter-project')!.click();
     fixture.detectChanges();
+    saveOptionsDialog();
+
+    expect(cleared).toBe(1);
+  });
+
+  it('picks several projects at once, and All projects clears them', () => {
+    open();
+    optionsInput('Home', '#task-filter-project')!.click();
+    optionsInput('Design', '#task-filter-project')!.click();
+    fixture.detectChanges();
+    expect(checkedChoices('#task-filter-project')).toEqual(['Design', 'Home']);
+    saveOptionsDialog();
+
+    expect(changes).toEqual([expect.objectContaining({ projectId: null, projectIds: [3, 2] })]);
+
+    render({ projectIds: [3, 2] });
+    open();
+    expect(checkedChoices('#task-filter-project')).toEqual(['Design', 'Home']);
+    optionsInput('All projects', '#task-filter-project')!.click();
+    fixture.detectChanges();
+    expect(checkedChoices('#task-filter-project')).toEqual(['All projects']);
     saveOptionsDialog();
 
     expect(cleared).toBe(1);

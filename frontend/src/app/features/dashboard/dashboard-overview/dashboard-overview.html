@@ -79,22 +79,27 @@
                     </button>
 
                     <div class="row-body">
-                      <span class="title">{{ task.title }}</span>
-                      <div class="meta">
-                        <span class="project">
+                      <!-- The checkbox's color already shows the priority; the icon names the
+                           project on hover. -->
+                      <div class="title-line">
+                        <span class="title">{{ task.title }}</span>
+                        <span
+                          class="project"
+                          role="img"
+                          [attr.aria-label]="projectName(task)"
+                          [title]="projectName(task)"
+                        >
                           <app-project-icon
                             [icon]="project(task)?.icon"
                             [color]="project(task)?.color"
                           />
-                          {{ projectName(task) }}
                         </span>
-                        @if (section.key !== 'completed') {
-                          <span class="priority">{{ priorityName(task) }}</span>
-                        }
-                        @if (section.key !== 'ongoing' && isOngoing(task)) {
-                          <span class="pill ongoing">In progress</span>
-                        }
                       </div>
+                      @if (section.key !== 'ongoing' && isOngoing(task)) {
+                        <div class="meta">
+                          <span class="pill ongoing">In progress</span>
+                        </div>
+                      }
                     </div>
 
                     @if (dateLabel(task, section.key); as date) {

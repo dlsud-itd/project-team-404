@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { SessionService } from '../../../../auth/session/session.service';
 import { PrioritiesStore } from '../../../../settings/state/priorities.store';
@@ -18,7 +17,7 @@ import { CompletionSaver } from '../../../shared/services/completion-saver';
 
 @Component({
   selector: 'app-task-item',
-  imports: [RouterLink, TaskDateLabel, TaskPressDirective],
+  imports: [TaskDateLabel, TaskPressDirective],
   template: `
     <article
       class="item"
@@ -26,6 +25,8 @@ import { CompletionSaver } from '../../../shared/services/completion-saver';
       (taskMenu)="openMenu($event)"
       (taskHold)="start()"
       [class.done]="done()"
+      [class.overdue-row]="isOverdue()"
+      [style.--row-accent]="checkboxColor()"
       [attr.data-priority]="task().priorityId"
       [style.--priority-accent]="tone().accent"
     >
@@ -40,17 +41,14 @@ import { CompletionSaver } from '../../../shared/services/completion-saver';
         (change)="toggleCompleted(box)"
       />
       <div class="body">
-        <h3 class="title">
-          <a
-            class="open strike-sweep"
-            [routerLink]="['/projects', task().projectId, 'tasks', task().taskId, 'edit']"
-            >{{ task().title }}</a
-          >
-        </h3>
+        <h3 class="title strike-sweep">{{ task().title }}</h3>
         @if (notDue(); as label) {
           <p class="not-due">{{ label }}</p>
         }
         <span class="visually-hidden">{{ tone().name }} priority</span>
+        @if (isOverdue()) {
+          <span class="visually-hidden">Overdue</span>
+        }
         @if (task().description; as description) {
           <p class="description">{{ description }}</p>
         }
@@ -131,6 +129,26 @@ import { CompletionSaver } from '../../../shared/services/completion-saver';
       &:hover {
         background-color: color-mix(in srgb, var(--theme-surface), var(--theme-text) 3%);
       }
+      /* Overdue: a wash of its priority color (the checkbox's) fading out to the right, and a
+         short rounded bar inset at the left, so it reads on light and dark themes alike. */
+      &.overdue-row {
+        position: relative;
+        background-image: linear-gradient(
+          90deg,
+          color-mix(in srgb, var(--row-accent) 16%, transparent),
+          transparent 60%
+        );
+        &::before {
+          position: absolute;
+          top: 0.625rem;
+          bottom: 0.625rem;
+          left: 0.25rem;
+          width: 3px;
+          border-radius: 999px;
+          background: var(--row-accent);
+          content: '';
+        }
+      }
     }
     .body {
       flex: 1;
@@ -202,19 +220,6 @@ import { CompletionSaver } from '../../../shared/services/completion-saver';
     }
     .check {
       margin-top: 0.1875rem;
-    }
-    .open {
-      color: inherit;
-      text-decoration: none;
-      &:hover {
-        text-decoration: underline;
-        text-underline-offset: 2px;
-      }
-      &:focus-visible {
-        outline: 2px solid var(--theme-primary);
-        outline-offset: 2px;
-        border-radius: 2px;
-      }
     }
     .done .title {
       color: var(--ink-muted);

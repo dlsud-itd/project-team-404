@@ -47,7 +47,6 @@ export class SearchResults {
   readonly activated = output<SearchResult>();
   readonly includeArchivedChange = output<boolean>();
   readonly retry = output<void>();
-  readonly seeAll = output<void>();
 
   protected readonly highlight = highlightMatch;
   protected readonly rowId = (result: SearchResult) => resultId(this.idPrefix(), result);
@@ -60,10 +59,5 @@ export class SearchResults {
   );
   protected readonly empty = computed(
     () => this.state() === 'done' && !this.showTasks() && !this.showProjects(),
-  );
-  /** More matches on the server than the dropdown shows. */
-  protected readonly hasMore = computed(
-    () =>
-      this.counts().tasks > this.tasks().length || this.counts().projects > this.projects().length,
   );
 }

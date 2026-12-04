@@ -119,6 +119,33 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
   });
 
+  it('picks the color from a fixed palette, not a color wheel', () => {
+    open();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
+    expect(el('input[type="color"]')).toBeNull();
+
+    const trigger = el<HTMLButtonElement>('#new-priority-color')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Teal');
+    trigger.click();
+    render();
+    expect(document.querySelectorAll('.palette button.option')).toHaveLength(20);
+    el<HTMLButtonElement>('.palette [data-color="#B8255F"]')!.click();
+    render();
+    expect(el('.palette')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Berry');
+
+    type('#new-priority-name', 'Urgent');
+    submit('#new-priority-name');
+    const req = http.expectOne(URL);
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#B8255F' });
+    req.flush(
+      { id: 14, name: 'Urgent', color: '#B8255F', sortOrder: 3, isDefault: false, taskCount: 0 },
+      { status: 201, statusText: 'Created' },
+    );
+    render();
+  });
+
   it('creates a level in the modal, checking duplicate names live', () => {
     open();
     el<HTMLButtonElement>('button.action')!.click();
@@ -130,7 +157,7 @@ describe('PrioritySettings', () => {
     submit('#new-priority-name');
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ name: 'Urgent', color: '#54A6A1' });
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#158FAD' });
     req.flush(
       { id: 14, name: 'Urgent', color: '#54A6A1', sortOrder: 3, isDefault: false, taskCount: 0 },
       { status: 201, statusText: 'Created' },
@@ -257,9 +284,45 @@ describe('PrioritySettings', () => {
     http.expectOne(`${URL}/reorder`).flush({ priorityIds: [12, 13, 11] });
   });
 
+  it('archives a level instead of deleting it, with an Undo toast', () => {
+    open();
+    expect(byLabel('Delete Low')).toBeTruthy();
+
+    byLabel('Archive Low').click();
+    render();
+    expect(names()).toEqual(['Medium', 'High']);
+
+    const req = http.expectOne(`${URL}/11/archive`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ isArchived: true });
+    req.flush({ ...LEVELS[0], isArchived: true, archivedAt: '2026-11-27T00:00:00.000Z' });
+
+    const toast = TestBed.inject(ToastService).toasts()[0];
+    expect(toast).toEqual(
+      expect.objectContaining({ message: 'Priority “Low” archived', kind: 'warning' }),
+    );
+
+    toast.action!.run();
+    render();
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    http.expectOne(`${URL}/11/archive`).flush({ ...LEVELS[0], isArchived: false });
+  });
+
+  it('restores a level in the list when archiving fails', () => {
+    open();
+    byLabel('Archive High').click();
+    http.expectOne(`${URL}/13/archive`).flush(null, { status: 500, statusText: 'Server Error' });
+    render();
+
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    expect(TestBed.inject(ToastService).toasts()).toEqual([
+      expect.objectContaining({ kind: 'error' }),
+    ]);
+  });
+
   it('deletes a level after confirmation and reassigns its tasks to the default', () => {
     open();
-    expect(el('button[aria-label^="Archive"]')).toBeNull();
+    expect(byLabel('Archive Low')).toBeTruthy();
 
     byLabel('Delete Low').click();
     render();
@@ -295,8 +358,11 @@ describe('PrioritySettings', () => {
     expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “High”");
   });
 
-  it('does not allow deleting the default level', () => {
+  it('does not allow archiving or deleting the default level', () => {
     open();
+    const archiveDefault = byLabel('Archive Medium');
+    expect(archiveDefault.disabled).toBe(true);
+    expect(archiveDefault.hasAttribute('title')).toBe(false);
     const deleteDefault = byLabel('Delete Medium');
     expect(deleteDefault.disabled).toBe(true);
   });

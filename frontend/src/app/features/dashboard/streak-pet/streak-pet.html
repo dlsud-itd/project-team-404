@@ -2,37 +2,56 @@
   <h2 id="streak-pet-heading" class="pill">HP Pet</h2>
 
   <div class="body">
-    <div class="pet" aria-hidden="true">
-      @if (!pet().stage.gif || gifFailed() === pet().stage.gif) {
-        <svg viewBox="0 0 64 80" focusable="false">
-          <path
-            class="egg"
-            d="M32 4C18 4 6 28 6 48c0 16 11.6 28 26 28s26-12 26-28C58 28 46 4 32 4z"
-          />
-          <path class="crack" d="M18 44l6-5 5 6 6-6 5 5 6-5" />
-        </svg>
-      } @else {
-        <img [src]="pet().stage.gif!" alt="" (error)="gifFailed.set(pet().stage.gif)" />
-      }
-    </div>
+    <ng-template #petPicture>
+      <!-- A mystery silhouette until the pet is adopted (named); then its stage GIF. -->
+      <span class="pet" aria-hidden="true">
+        @if (!adopted() || !pet().stage.gif || gifFailed() === pet().stage.gif) {
+          <app-hp-pet-silhouette />
+        } @else {
+          <img [src]="pet().stage.gif!" alt="" (error)="gifFailed.set(pet().stage.gif)" />
+        }
+      </span>
+    </ng-template>
+
+    @if (canAdopt()) {
+      <!-- Ready to adopt: the whole circle opens the naming popup, its pill says so. -->
+      <button type="button" class="pet-button" (click)="dialog.set('adopt')">
+        <ng-container [ngTemplateOutlet]="petPicture" />
+        <span class="adopt">Adopt</span>
+      </button>
+    } @else {
+      <ng-container [ngTemplateOutlet]="petPicture" />
+    }
 
     <div class="text">
-      <p class="title">
-        @switch (pet().stage.id) {
-          @case ('egg') {
-            Your HP Pet is still an egg
+      @if (canAdopt()) {
+        <p class="title">Your HP Pet is ready!</p>
+      } @else {
+        <div class="title-row">
+          <p class="title">
+            @switch (pet().stage.id) {
+              @case ('egg') {
+                A mystery HP Pet is waiting for you
+              }
+              @case ('baby') {
+                You adopted <strong>{{ name() }}</strong
+                >, a baby HP Pet
+              }
+              @case ('teen') {
+                <strong>{{ name() }}</strong> is a teen
+              }
+              @case ('adult') {
+                <strong>{{ name() }}</strong> is fully grown
+              }
+            }
+          </p>
+          @if (name()) {
+            <button type="button" class="edit-name" (click)="dialog.set('rename')">
+              Edit name
+            </button>
           }
-          @case ('baby') {
-            You adopted a baby HP Pet
-          }
-          @case ('teen') {
-            Your HP Pet is a teen
-          }
-          @case ('adult') {
-            Your HP Pet is fully grown
-          }
-        }
-      </p>
+        </div>
+      }
       <p class="note">
         @if (pet().next; as next) {
           @if (pet().stage.id === 'egg') {
@@ -75,3 +94,11 @@
     </div>
   </div>
 </section>
+
+@if (dialog(); as mode) {
+  <app-hp-pet-adopt-dialog
+    animate.leave="dialog-host-leave"
+    [mode]="mode"
+    (closed)="dialog.set(null)"
+  />
+}

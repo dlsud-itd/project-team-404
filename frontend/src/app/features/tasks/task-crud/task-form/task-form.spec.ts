@@ -452,6 +452,20 @@ describe('TaskForm', () => {
       http.expectNone(URL);
     });
 
+    it('caps the description at 1000 characters and counts near the limit', () => {
+      const box = el<HTMLTextAreaElement>('#task-description')!;
+      expect(box.getAttribute('maxlength')).toBe('1000');
+      type('task-title', 'Watch');
+      type('task-description', 'a'.repeat(950));
+      expect(text('.count')).toBe('Description 950/1000');
+
+      // Text over the limit (e.g. set without typing) is refused before it is sent.
+      type('task-description', 'a'.repeat(1001));
+      expect(messageFor('task-description')).toBe('Use 1000 characters or fewer.');
+      submit();
+      http.expectNone(URL);
+    });
+
     it('sends a trimmed title with no dates and empty optional fields as null', () => {
       expect(el('#task-scheduled-date')).toBeNull();
       expect(el('#task-due-date')).toBeNull();

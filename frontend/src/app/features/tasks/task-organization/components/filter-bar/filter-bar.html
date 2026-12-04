@@ -30,57 +30,63 @@
 
     @if (projects().length > 0) {
       <fieldset id="task-filter-project" class="options-section">
-        <legend>Project</legend>
-        <label class="options-choice">
-          <input
-            type="radio"
-            name="task-filter-project"
-            [checked]="draft().projectId === null"
-            (change)="setProject(null)"
-          />
-          All projects
-        </label>
-        @for (project of projects(); track project.projectId) {
+        <legend>Projects</legend>
+        <div class="chips">
           <label class="options-choice">
+            <!-- Picking it clears the others; it can't be unticked by itself. -->
             <input
-              type="radio"
-              name="task-filter-project"
-              [checked]="draft().projectId === project.projectId"
-              (change)="setProject(project.projectId)"
+              #allProjects
+              type="checkbox"
+              [checked]="draft().projectIds.length === 0"
+              (change)="toggleProject(null); allProjects.checked = true"
             />
-            {{ project.name }}
+            All projects
           </label>
-        }
+          @for (project of projects(); track project.projectId) {
+            <label class="options-choice">
+              <input
+                type="checkbox"
+                [checked]="isProject(project.projectId)"
+                (change)="toggleProject(project.projectId)"
+              />
+              {{ project.name }}
+            </label>
+          }
+        </div>
       </fieldset>
     }
 
     <fieldset id="task-filter-priority" class="options-section">
       <legend>Priority</legend>
-      @for (level of levels(); track level.id) {
-        <label class="options-choice">
-          <input type="checkbox" [checked]="isPriority(level)" (change)="togglePriority(level)" />
-          <span class="options-swatch" [style.background]="level.color ?? 'transparent'"></span>
-          {{ level.name }}
-        </label>
-      }
+      <div class="chips">
+        @for (level of levels(); track level.id) {
+          <label class="options-choice">
+            <input type="checkbox" [checked]="isPriority(level)" (change)="togglePriority(level)" />
+            <span class="options-swatch" [style.background]="level.color ?? 'transparent'"></span>
+            {{ level.name }}
+          </label>
+        }
+      </div>
     </fieldset>
 
     <fieldset id="task-filter-labels" class="options-section">
       <legend>Labels</legend>
-      @for (label of labels(); track label.labelId) {
-        <label class="options-choice">
-          <input
-            type="checkbox"
-            [checked]="draft().labelIds.includes(label.labelId)"
-            (change)="toggleLabel(label.labelId)"
-          />
-          {{ label.name }}
-        </label>
-      } @empty {
-        <p class="options-hint">You have no labels yet.</p>
-      }
+      <div class="chips">
+        @for (label of labels(); track label.labelId) {
+          <label class="options-choice">
+            <input
+              type="checkbox"
+              [checked]="draft().labelIds.includes(label.labelId)"
+              (change)="toggleLabel(label.labelId)"
+            />
+            {{ label.name }}
+          </label>
+        } @empty {
+          <p class="options-hint">You have no labels yet.</p>
+        }
+      </div>
       @if (draft().labelIds.length > 1) {
-        <div class="match" role="radiogroup" aria-label="Show tasks with">
+        <div class="match chips" role="radiogroup" aria-label="Show tasks with">
           <label class="options-choice">
             <input
               type="radio"
@@ -105,17 +111,19 @@
 
     <fieldset id="task-filter-start-date" class="options-section">
       <legend>Start date</legend>
-      @for (option of startDateOptions; track option.label) {
-        <label class="options-choice">
-          <input
-            type="radio"
-            name="task-filter-start-date"
-            [checked]="startDateCustom() === option.value"
-            (change)="setStartDateMode(option.value)"
-          />
-          {{ option.label }}
-        </label>
-      }
+      <div class="chips">
+        @for (option of startDateOptions; track option.label) {
+          <label class="options-choice">
+            <input
+              type="radio"
+              name="task-filter-start-date"
+              [checked]="startDateCustom() === option.value"
+              (change)="setStartDateMode(option.value)"
+            />
+            {{ option.label }}
+          </label>
+        }
+      </div>
       @if (startDateCustom()) {
         <app-date-picker
           #customStartDate
@@ -132,24 +140,26 @@
 
     <fieldset id="task-filter-end-date" class="options-section">
       <legend>End date</legend>
-      @for (option of dueOptions; track option.label) {
-        <label class="options-choice">
-          <input
-            type="radio"
-            name="task-filter-end-date"
-            [disabled]="startDateCustom() && option.value !== 'custom'"
-            [checked]="
-              option.value === 'custom'
-                ? endDateCustom()
-                : option.value === null
-                  ? draft().due === null || (draft().due === 'custom' && !endDateCustom())
-                  : draft().due === option.value
-            "
-            (change)="setEndDate(option.value)"
-          />
-          {{ option.label }}
-        </label>
-      }
+      <div class="chips">
+        @for (option of dueOptions; track option.label) {
+          <label class="options-choice">
+            <input
+              type="radio"
+              name="task-filter-end-date"
+              [disabled]="startDateCustom() && option.value !== 'custom'"
+              [checked]="
+                option.value === 'custom'
+                  ? endDateCustom()
+                  : option.value === null
+                    ? draft().due === null || (draft().due === 'custom' && !endDateCustom())
+                    : draft().due === option.value
+              "
+              (change)="setEndDate(option.value)"
+            />
+            {{ option.label }}
+          </label>
+        }
+      </div>
       @if (endDateCustom()) {
         <app-date-picker
           #customEndDate
@@ -166,17 +176,19 @@
 
     <fieldset id="task-filter-repeat" class="options-section">
       <legend>Repeat</legend>
-      @for (option of repeatOptions; track option.label) {
-        <label class="options-choice">
-          <input
-            type="radio"
-            name="task-filter-repeat"
-            [checked]="draft().recurring === option.value"
-            (change)="setRecurring(option.value)"
-          />
-          {{ option.label }}
-        </label>
-      }
+      <div class="chips">
+        @for (option of repeatOptions; track option.label) {
+          <label class="options-choice">
+            <input
+              type="radio"
+              name="task-filter-repeat"
+              [checked]="draft().recurring === option.value"
+              (change)="setRecurring(option.value)"
+            />
+            {{ option.label }}
+          </label>
+        }
+      </div>
     </fieldset>
 
     <div
@@ -194,24 +206,34 @@
       } @else if (statuses().length === 0) {
         <p class="options-hint">No active statuses are available.</p>
       } @else {
-        @for (category of statusCategories; track category.value) {
-          @if (statusesFor(category.value).length > 0) {
-            <fieldset class="status-group">
-              <legend>{{ category.label }}</legend>
-              @for (status of statusesFor(category.value); track status.id) {
-                <label class="options-choice">
-                  <input
-                    type="checkbox"
-                    [checked]="isStatusSelected(status.id)"
-                    [disabled]="!canSelectStatus(status.id)"
-                    (change)="toggleStatus(status.id)"
-                  />
-                  {{ status.name }}
-                </label>
-              }
-            </fieldset>
+        <!-- A column per category (to do, in progress, complete), its statuses stacked under it. -->
+        <div class="status-columns">
+          @for (category of statusCategories; track category.value) {
+            @if (statusesFor(category.value).length > 0) {
+              <fieldset class="status-column">
+                <legend>{{ category.label }}</legend>
+                <div class="chips stacked">
+                  @for (status of statusesFor(category.value); track status.id) {
+                    <label class="options-choice">
+                      <input
+                        type="checkbox"
+                        [checked]="isStatusSelected(status.id)"
+                        [disabled]="!canSelectStatus(status.id)"
+                        (change)="toggleStatus(status.id)"
+                      />
+                      <span
+                        class="options-swatch"
+                        aria-hidden="true"
+                        [style.background]="status.color ?? categoryColor(status.category)"
+                      ></span>
+                      {{ status.name }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
+            }
           }
-        }
+        </div>
         @if (draft().statusIds.length >= statusSelectionLimit) {
           <p class="options-hint">You can select up to {{ statusSelectionLimit }} statuses.</p>
         }

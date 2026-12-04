@@ -47,25 +47,44 @@
     </div>
 
     @if (days().length) {
-      <h3 class="days-title" id="daily-streak-days">Last 4 weeks</h3>
+      <h3 class="days-title" id="daily-streak-days">
+        Last 4 weeks <span class="range">{{ range() }}</span>
+      </h3>
+      <!-- A box a day, oldest first: its date top-left, the HP it earned bottom-right. -->
       <ol class="days" aria-labelledby="daily-streak-days">
         @for (day of days(); track day.date) {
           <li
             class="day"
             [class.done]="day.points > 0"
+            [class.strong]="fill(day) >= 0.6"
             [class.paused]="day.paused && day.points === 0"
             [class.today]="day.date === today()"
             [style.--fill]="fill(day)"
+            [title]="dayLabel(day)"
           >
+            <span class="date" aria-hidden="true">{{ dayOfMonth(day) }}</span>
+            @if (day.points > 0) {
+              <span class="points" aria-hidden="true">{{ day.points }}</span>
+            }
             <span class="visually-hidden">{{ dayLabel(day) }}</span>
           </li>
         }
       </ol>
       <p class="legend" aria-hidden="true">
-        <span><i class="day done" style="--fill: 0.2"></i>1 HP</span>
-        <span><i class="day done" style="--fill: 1"></i>{{ quota() }} HP</span>
-        <span><i class="day paused"></i>Day off</span>
-        <span><i class="day"></i>Nothing done</span>
+        <span>Each box is a day:</span>
+        <!-- The shades from 1 HP to the goal, lightest to fullest. -->
+        <span class="scale">
+          1
+          @for (step of scale(); track $index) {
+            <i class="day done" [style.--fill]="step"></i>
+          }
+          {{ quota() }} HP
+        </span>
+        @if (hasDaysOff()) {
+          <span><i class="day paused"></i>Day off</span>
+        }
+        <span><i class="day"></i>No HP</span>
+        <span><i class="day today"></i>Today</span>
       </p>
     }
   }

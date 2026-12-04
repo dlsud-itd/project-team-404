@@ -106,6 +106,9 @@ export class ProjectsStore {
     this.navigationError.set(message);
   }
 
+  /** True while a notice waits to be shown, so a list already on screen can pick it up. */
+  readonly hasNavigationError = computed(() => this.navigationError() !== null);
+
   consumeNavigationError(): string | null {
     const message = this.navigationError();
     this.navigationError.set(null);

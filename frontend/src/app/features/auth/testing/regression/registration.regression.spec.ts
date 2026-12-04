@@ -37,7 +37,8 @@ describe('Registration regression', { timeout: REGRESSION_TIMEOUT_MS }, () => {
     expect(app.url).toBe('/login');
 
     await app.logIn(NEW_USER.email, NEW_USER.password);
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
+    await app.open('/home');
     expect(app.text('app-tasks-page h1')).toBe('Inbox');
 
     await app.restart();
@@ -66,7 +67,7 @@ describe('Registration regression', { timeout: REGRESSION_TIMEOUT_MS }, () => {
     expect(app.el('.success[role="status"]')).toBeTruthy();
     await app.click('.success a[href="/login"]');
     await app.logIn('maria.santos', NEW_USER.password);
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
   });
 
   it('shows the 409 on the email field when the email is registered between check and submit', async () => {

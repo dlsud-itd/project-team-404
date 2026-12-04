@@ -346,6 +346,10 @@ describe('TasksPage filters and sort', () => {
     );
     expect(fixture.nativeElement.querySelector('.list-header .col-project')).toBeNull();
     expect(fixture.nativeElement.querySelector('li.task .project')).toBeNull();
+
+    openFilters();
+    expect(optionsDialog()?.querySelector('#task-filter-project')).toBeNull();
+    cancelOptionsDialog();
   });
 
   it('switches sections without showing the last one’s tasks, and shows a seen list at once', async () => {
@@ -712,12 +716,9 @@ describe('TasksPage board view', () => {
         option.textContent?.trim(),
       ),
     ).toContain('All Projects');
-    expect(el('app-board-column .open')?.textContent?.trim()).toBe(TASK.title);
-    // Each card shows its project on the all-projects board, and links through it.
+    expect(el('app-board-column .card-title')?.textContent?.trim()).toBe(TASK.title);
+    // Each card shows its project on the all-projects board.
     expect(el('app-board-card .project')?.textContent?.trim()).toBe('Design');
-    expect(el('app-board-column .open')?.getAttribute('href')).toBe(
-      `/projects/${DESIGN.projectId}/tasks/${TASK.taskId}/edit`,
-    );
     expect(el('app-sort-menu')).toBeNull();
     expect(el('li.task')).toBeNull();
   });

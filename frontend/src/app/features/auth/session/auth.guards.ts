@@ -2,8 +2,8 @@ import { inject, provideAppInitializer } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
 import { SessionService } from './session.service';
 
-// TODO(Sprint 2): navigate to the user's Inbox once that page exists.
-export const POST_LOGIN_REDIRECT = '/home';
+/** Where users land after signing in, and where signed-in users are sent from guest pages. */
+export const POST_LOGIN_REDIRECT = '/dashboard';
 
 /** Lets only signed-in users through; everyone else goes to /login. */
 export const authGuard: CanActivateFn = async () => {

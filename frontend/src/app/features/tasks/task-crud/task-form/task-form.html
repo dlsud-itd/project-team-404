@@ -91,6 +91,7 @@
             class="description-input"
             formControlName="description"
             rows="2"
+            [attr.maxlength]="descriptionMax"
             placeholder="Add a description (optional)"
             [attr.aria-invalid]="!!fieldError('description')"
             aria-describedby="task-description-status"
@@ -108,6 +109,15 @@
           @if (form.controls.title.value.trim().length > titleMax - 40) {
             <span class="count" [class.over]="form.controls.title.value.trim().length > titleMax">
               {{ form.controls.title.value.trim().length }}/{{ titleMax }}
+            </span>
+          }
+          @if (form.controls.description.value.length > descriptionMax - 100) {
+            <span
+              class="count"
+              aria-live="polite"
+              [class.over]="form.controls.description.value.length >= descriptionMax"
+            >
+              Description {{ form.controls.description.value.length }}/{{ descriptionMax }}
             </span>
           }
         </div>

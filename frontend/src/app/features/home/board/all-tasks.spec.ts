@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { DASHBOARD_PROJECTS, DASHBOARD_TASKS, task } from '../testing/dashboard-fixture';
 import { DashboardStore } from '../dashboard.store';
@@ -86,6 +86,8 @@ describe('AllTasks', () => {
     store = TestBed.inject(DashboardStore);
     store.setData(DASHBOARD_PROJECTS, DASHBOARD_TASKS);
     http = TestBed.inject(HttpTestingController);
+    // Adding a task opens it; stubbed, as this test has no pages.
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(AllTasks);
     page = fixture.nativeElement;
     render();

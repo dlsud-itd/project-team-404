@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { DailyStreakStore } from '../shared/state/daily-streak.store';
+import { HpPetNameStore } from './hp-pet-name.store';
+import { HpPetSilhouette } from './hp-pet-silhouette';
 import { hpPetProgress } from './hp-pet-stage';
 
 const STORAGE_KEY = 'hp-pet';
@@ -36,16 +38,16 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
  * The HP Pet, floating in the lower right of every signed-in page. Drag it anywhere (or focus
  * it and use the arrow keys); a click (or Enter) opens the Habit points page; the × hides it to a small tab at the right edge that brings it
  * back. Where it sits and whether it's hidden are remembered on this device. It shows the GIF of
- * its stage (see hp-pet-stage.ts); an egg drawing stands in for a GIF not added yet.
+ * its stage (see hp-pet-stage.ts). It appears once there's enough HP to adopt it: until the
+ * user names it, it's a mystery silhouette whose badge says it's ready to adopt.
  */
 @Component({
   selector: 'app-hp-pet-float',
+  imports: [HpPetSilhouette],
   template: `
     @if (state().hidden) {
       <button type="button" class="show-tab" aria-label="Show HP Pet" (click)="setHidden(false)">
-        <svg viewBox="0 0 64 80" aria-hidden="true">
-          <path d="M32 4C18 4 6 28 6 48c0 16 11.6 28 26 28s26-12 26-28C58 28 46 4 32 4z" />
-        </svg>
+        <app-hp-pet-silhouette />
       </button>
     } @else {
       <div
@@ -65,14 +67,8 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
           (pointerdown)="startDrag($event)"
           (keydown)="moveByKey($event)"
         >
-          @if (!gif() || gifFailed() === gif()) {
-            <svg class="egg" viewBox="0 0 64 80" aria-hidden="true">
-              <path
-                class="shell"
-                d="M32 4C18 4 6 28 6 48c0 16 11.6 28 26 28s26-12 26-28C58 28 46 4 32 4z"
-              />
-              <path class="crack" d="M18 44l6-5 5 6 6-6 5 5 6-5" />
-            </svg>
+          @if (mystery() || !gif() || gifFailed() === gif()) {
+            <app-hp-pet-silhouette class="fallback" />
           } @else {
             <img [src]="gif()!" alt="" draggable="false" (error)="gifFailed.set(gif() ?? null)" />
           }
@@ -104,7 +100,7 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
       cursor: grabbing;
     }
     img,
-    .egg {
+    .fallback {
       display: block;
       width: 10rem;
       height: 10rem;
@@ -112,37 +108,34 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
       filter: drop-shadow(0 4px 10px rgb(0 0 0 / 18%));
       pointer-events: none;
     }
-    /* The egg is smaller than the GIF pets: room above it for the level badge. */
-    .egg {
-      width: 4.5rem;
-      height: 5.5rem;
+    /* Stands in for a stage GIF that fails to load. */
+    .fallback {
+      width: 5rem;
+      height: 4rem;
       margin-top: 1.5rem;
-      .shell {
-        fill: var(--theme-surface);
-        stroke: var(--streak);
-        stroke-width: 3;
-      }
-      .crack {
-        fill: none;
-        stroke: var(--streak);
-        stroke-width: 2.5;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
     }
-    /* The pet's level, over its head: its stage and HP toward the next one. It shows for a
+    /* The pet's level, below it: its stage and HP toward the next one. It shows for a
        moment after the page loads, then fades, and comes back while the pet is hovered. */
     .hp {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translate(-50%, -0.25rem);
+      /* Above the pet image, whose drop-shadow filter would otherwise paint over it. */
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      height: 1.375rem;
+      line-height: 1;
+      margin-top: 0.25rem;
+      transform: translateY(-0.25rem);
+      /* The GIFs carry empty space around the pet: pull the badge up to sit just under it. */
+      img + & {
+        margin-top: -1.75rem;
+      }
       opacity: 0;
       pointer-events: none;
       transition:
         opacity var(--duration-slow) var(--ease-out),
         transform var(--duration-slow) var(--ease-out);
-      padding: 0.125rem 0.5rem;
+      padding: 0 0.625rem;
       border-radius: 999px;
       background: var(--theme-primary);
       color: var(--on-primary);
@@ -156,7 +149,7 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
     .body:focus-visible .hp,
     .dragging .hp {
       opacity: 1;
-      transform: translate(-50%, 0);
+      transform: none;
     }
     @media (prefers-reduced-motion: reduce) {
       .hp {
@@ -174,9 +167,9 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
     /* Shows on hover or keyboard focus, so it stays out of the way. */
     .hide {
       position: absolute;
-      /* Below the level badge (which sits over the top edge), so the two never overlap. */
-      top: 1.75rem;
-      right: 0.25rem;
+      /* The GIFs have empty space around the pet: sit near its top-right, not the box corner. */
+      top: 2.25rem;
+      right: 1.25rem;
       z-index: 1;
       display: grid;
       place-items: center;
@@ -227,10 +220,9 @@ const DEFAULT_STATE: PetState = { right: 20, bottom: 20, hidden: false };
       border-radius: 0.5rem 0 0 0.5rem;
       background: var(--theme-surface);
       box-shadow: var(--elevation-1);
-      svg {
-        width: 1rem;
-        height: 1.25rem;
-        fill: var(--streak);
+      app-hp-pet-silhouette {
+        width: 1.25rem;
+        height: 1rem;
       }
       &:hover {
         width: 2.5rem;
@@ -243,28 +235,36 @@ export class HpPetFloat {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly hp = inject(DailyStreakStore);
   private readonly router = inject(Router);
+  private readonly names = inject(HpPetNameStore);
 
-  /** The pet's stage from all the HP earned: egg, baby, teen or adult. */
+  /** The pet's stage from all the HP earned: mystery, baby, teen or adult. */
   protected readonly pet = computed(() => hpPetProgress(this.hp.streak()?.totalPoints ?? 0));
+  /** Not adopted (named) yet: a silhouette, and its badge invites the user to adopt it. */
+  protected readonly mystery = computed(() => !this.names.adopted());
   protected readonly gif = computed(() => this.pet().stage.gif);
-  /** The GIF that failed to load, if any; an egg drawing stands in until it's added. */
+  /** The GIF that failed to load, if any; a silhouette stands in for it. */
   protected readonly gifFailed = signal<string | null>(null);
   protected readonly state = signal<PetState>(loadState());
   protected readonly dragging = signal(false);
 
   protected readonly pointsToday = computed(() => this.hp.streak()?.pointsToday ?? 0);
   protected readonly quota = computed(() => this.hp.streak()?.dailyQuota ?? 5);
-  /** Like a level: "Baby · 16/25 HP", the HP earned out of what the next stage needs. */
+  /** The name the user gave it; adopted pets always have one. */
+  private readonly petName = computed(() => this.names.name() ?? 'HP Pet');
+  /** Like a level: "Mochi · 16/25 HP", the HP earned out of what the next stage needs. */
   protected readonly level = computed(() => {
-    const { stage, next } = this.pet();
+    if (this.mystery()) return 'HP Pet is ready to adopt!';
+    const { next } = this.pet();
     const total = Math.max(0, Math.floor(this.hp.streak()?.totalPoints ?? 0));
-    return next ? `${stage.name} · ${total}/${next.minHp} HP` : `${stage.name} · ${total} HP`;
+    const name = this.petName();
+    return next ? `${name} · ${total}/${next.minHp} HP` : `${name} · ${total} HP`;
   });
   protected readonly label = computed(() => {
+    if (this.mystery()) return 'HP Pet is ready to adopt: open the Habit points page to name it';
     const { stage, next, hpToNext } = this.pet();
     const growth = next ? `, ${hpToNext} HP to ${next.name.toLowerCase()}` : ', fully grown';
     return (
-      `HP Pet (${stage.name.toLowerCase()}${growth}): ` +
+      `${this.petName()}, your HP Pet (${stage.name.toLowerCase()}${growth}): ` +
       `${this.pointsToday()} of ${this.quota()} habit points today`
     );
   });

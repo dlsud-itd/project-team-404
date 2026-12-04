@@ -17,7 +17,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
   NavigationEnd,
@@ -37,6 +37,7 @@ import {
   map,
   mergeMap,
   of,
+  skip,
   switchMap,
   toArray,
   Subscription,
@@ -315,9 +316,22 @@ export class TasksPage {
         return 'Your finished tasks, with earlier completions preserved as read-only history.';
       case 'tasks': {
         const projectId = this.requestedProject();
-        return projectId
-          ? `Tasks in ${this.projectsStore.byId(projectId)?.name ?? 'this project'}.`
-          : 'All active tasks across your projects. Choose List, Table, Board, or Timeline.';
+        const picked = this.query.query().projectIds;
+        if (!projectId && picked.length > 1) {
+          // Several projects picked in the filter: name them, the first few in full.
+          const names = picked.map((id) => this.projectsStore.byId(id)?.name ?? 'a project');
+          const shown = names.slice(0, 3);
+          const more = names.length - shown.length;
+          return more > 0
+            ? `Tasks in ${shown.join(', ')} and ${more} more.`
+            : `Tasks in ${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}.`;
+        }
+        if (!projectId) {
+          return 'All active tasks across your projects. Choose List, Table, Board, or Timeline.';
+        }
+        // A project shows its own description, the one on its card; otherwise a plain line.
+        const project = this.projectsStore.byId(projectId);
+        return project?.description?.trim() || `Tasks in ${project?.name ?? 'this project'}.`;
       }
       default:
         return 'Your active tasks.';
@@ -352,6 +366,10 @@ export class TasksPage {
 
   constructor() {
     this.syncRouteState(false);
+    // A task edited in a popup opened from elsewhere (search, a new task): reload the list.
+    toObservable(this.tasksStore.edits)
+      .pipe(skip(1), takeUntilDestroyed())
+      .subscribe(() => this.reloadView());
     if (this.view() === 'board' || this.view() === 'timeline') {
       this.boardFilter.set(toBoardFilter(this.filter()));
     }
@@ -755,6 +773,20 @@ export class TasksPage {
     this.taskActions.openMenu(taskActionTarget(task), origin, {
       archive: this.archiveHooks(task.taskId),
       changed: () => this.reloadView(),
+    });
+  }
+
+  /**
+   * A completed task's menu (right-click or long press): same actions; afterwards both the open
+   * list and the completed list load again, as either may now hold the task.
+   */
+  protected openCompletedMenu(task: Task, origin: TaskMenuOrigin): void {
+    if (this.isBusy(task)) return;
+    this.taskActions.openMenu(taskActionTarget(task), origin, {
+      changed: () => {
+        this.reloadView();
+        this.loadCompleted();
+      },
     });
   }
 

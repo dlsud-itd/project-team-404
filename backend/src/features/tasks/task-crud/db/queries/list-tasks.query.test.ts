@@ -85,6 +85,14 @@ describe('listTasks query builders', () => {
     });
   });
 
+  it('matches a task in any of several projects', () => {
+    const filters = listTasksQueryValidator.parse({ projectIds: '3,5' });
+
+    expect(buildListTasksWhere('user-123', filters)).toMatchObject({
+      projectId: { in: [3, 5] },
+    });
+  });
+
   it('filters tasks by the selected configured status IDs', () => {
     const filters = listTasksQueryValidator.parse({ statusIds: '7,9' });
 

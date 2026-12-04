@@ -170,7 +170,7 @@ describe(
         expect(storedToken()).toBe(TOKEN);
         expect(session.currentUser()).toEqual(USER);
         expect(router.url).toBe(POST_LOGIN_REDIRECT);
-        expect(el('app-tasks-page h1').textContent?.trim()).toBe('Inbox');
+        expect(el('app-dashboard-overview')).toBeTruthy();
       });
 
       // FE-LOG-05
@@ -369,7 +369,7 @@ describe(
       await logIn();
       http.expectOne(`${API}/login`).flush(LOGIN_OK);
       await settle();
-      expect(router.url).toBe('/home');
+      expect(router.url).toBe('/dashboard');
 
       // A refresh starts a new app that only has the stored token.
       const saved = storedToken()!;

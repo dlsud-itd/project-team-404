@@ -245,6 +245,8 @@ export class ProjectForm implements OnInit {
           this.toast.info(`Project “${project.name}” created`);
           if (this.favorite()) this.markFavorite(project);
           this.closed.emit();
+          // Take the user straight to the project they just made.
+          void this.router.navigate(['/projects', project.projectId, 'tasks']);
         },
         error: (error: unknown) => this.showError(error),
       });

@@ -44,7 +44,9 @@
       [query]="query.query()"
       [levels]="priorities.levels()"
       [labels]="labels()"
-      [projects]="section() === 'tasks' ? projectsStore.active() : []"
+      [projects]="
+        section() === 'tasks' && query.query().projectId === null ? projectsStore.active() : []
+      "
       (changed)="query.set($event)"
       (cleared)="query.clear()"
     />
@@ -133,14 +135,12 @@
                 <span class="title strike-sweep">{{ task.title }}</span>
               </label>
             </span>
-            <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
-            <span class="project">
-              <app-project-icon
-                [icon]="projectIcon(task.projectId)"
-                [color]="projectColor(task.projectId)"
-              />
-              <span class="project-label">{{ projectName(task.projectId) }}</span>
-            </span>
+            <app-project-icon
+              class="project"
+              [icon]="projectIcon(task.projectId)"
+              [color]="projectColor(task.projectId)"
+              [tooltip]="projectName(task.projectId)"
+            />
             <span class="due" [class.overdue]="isOverdue(task)">
               @if (dueOf(task); as date) {
                 <app-task-date-label [date]="date" [today]="today()" />
@@ -215,6 +215,8 @@
           (taskMenu)="openTaskMenu(task, $event)"
           (taskHold)="startTask(task)"
           [class.done]="task.completedAt !== null"
+          [class.overdue-row]="isOverdue(task)"
+          [style.--row-accent]="priorities.checkboxColorOf(task.priorityId)"
           [animate.enter]="rowEnter()"
           [animate.leave]="rowLeave()"
         >
@@ -256,6 +258,9 @@
                 />
                 <span class="title strike-sweep">{{ task.title }}</span>
                 <span class="visually-hidden">, {{ tone(task.priorityId).name }} priority</span>
+                @if (isOverdue(task)) {
+                  <span class="visually-hidden">, overdue</span>
+                }
                 @if (notDueLabel(task); as label) {
                   <span class="not-due" [id]="'not-due-' + task.taskId">{{ label }}</span>
                 }
@@ -283,15 +288,13 @@
               (changed)="changeStatus(task, $event)"
             />
           </span>
-          <!-- Icon only; hovering widens it to show the name. The empty title keeps the row's tooltip away. -->
           @if (!oneProject()) {
-            <span class="project">
-              <app-project-icon
-                [icon]="projectIcon(task.projectId)"
-                [color]="projectColor(task.projectId)"
-              />
-              <span class="project-label">{{ projectName(task.projectId) }}</span>
-            </span>
+            <app-project-icon
+              class="project"
+              [icon]="projectIcon(task.projectId)"
+              [color]="projectColor(task.projectId)"
+              [tooltip]="projectName(task.projectId)"
+            />
           }
           <div class="row-actions">
             <button
@@ -383,7 +386,13 @@
                 [attr.aria-busy]="completedLoading()"
               >
                 @for (task of visibleCompleted(); track task.taskId) {
-                  <li class="task done" [animate.enter]="rowEnter()" [animate.leave]="rowLeave()">
+                  <li
+                    class="task done"
+                    appTaskPress
+                    (taskMenu)="openCompletedMenu(task, $event)"
+                    [animate.enter]="rowEnter()"
+                    [animate.leave]="rowLeave()"
+                  >
                     <span class="name">
                       <label class="check">
                         <input
@@ -400,13 +409,12 @@
                       </label>
                     </span>
                     @if (!oneProject()) {
-                      <span class="project">
-                        <app-project-icon
-                          [icon]="projectIcon(task.projectId)"
-                          [color]="projectColor(task.projectId)"
-                        />
-                        <span class="project-label">{{ projectName(task.projectId) }}</span>
-                      </span>
+                      <app-project-icon
+                        class="project"
+                        [icon]="projectIcon(task.projectId)"
+                        [color]="projectColor(task.projectId)"
+                        [tooltip]="projectName(task.projectId)"
+                      />
                     }
                     <span class="due completed-on">
                       @if (completionDate(task); as date) {

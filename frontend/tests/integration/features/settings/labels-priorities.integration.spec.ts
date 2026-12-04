@@ -590,7 +590,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       type('#new-priority-name', 'Blocker');
       await submit('[role="dialog"]');
       const create = expectAuthorized(http.expectOne(PRIORITIES_API), 'POST');
-      expect(create.request.body).toEqual({ name: 'Blocker', color: '#54A6A1' });
+      expect(create.request.body).toEqual({ name: 'Blocker', color: '#158FAD' });
       create.flush(priority(14, 'Blocker', '#54A6A1', 4), status(201, 'Created'));
       await settle();
       expect(rows('Priority levels').at(-1)).toBe('Blocker (0 tasks)');
@@ -647,7 +647,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openPriorities();
 
-      expect(el('#priority-13-archive')).toBeNull();
+      expect(el('#priority-13-archive')).toBeTruthy();
       await press(el('#priority-11-delete'));
       expect(text('#confirm-dialog-title')).toBe('Delete priority “Urgent”?');
       expect(text('#confirm-dialog-message')).toContain('Normal');
@@ -662,6 +662,26 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await settle();
       expect(rows('Priority levels')).toEqual(['Normal [Default] (7 tasks)', 'Someday (0 tasks)']);
 
+      expect(el('app-delete-priority-dialog')).toBeNull();
+      expect(el('li.row[data-kind="priority"]')).toBeNull();
+    });
+
+    // FE-LPM-03
+    it('archives a level from Settings, but never the default or the last level', async () => {
+      await startSignedIn();
+      await openPriorities();
+
+      expect(el('#priority-13-delete')).toBeTruthy();
+      await press(el('#priority-13-archive'));
+      const req = expectAuthorized(http.expectOne(`${PRIORITIES_API}/13/archive`), 'PUT');
+      expect(req.request.body).toEqual({ isArchived: true });
+      req.flush({ ...SOMEDAY, isArchived: true, archivedAt: '2026-11-27T00:00:00.000Z' });
+      await settle();
+      expect(rows('Priority levels')).toEqual(['Urgent (2 tasks)', 'Normal [Default] (5 tasks)']);
+
+      const archiveDefault = el<HTMLButtonElement>('#priority-12-archive');
+      expect(archiveDefault.disabled).toBe(true);
+      expect(archiveDefault.hasAttribute('title')).toBe(false);
       const deleteDefault = el<HTMLButtonElement>('#priority-12-delete');
       expect(deleteDefault.disabled).toBe(true);
     });
@@ -759,12 +779,26 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         expect.objectContaining({ title: 'Plan sprint', priorityId: NORMAL.id }),
       );
       expect(create.request.body).not.toHaveProperty('priority');
-      create.flush(apiTask(34, 'Plan sprint', NORMAL), status(201, 'Created'));
+      const created = apiTask(34, 'Plan sprint', NORMAL);
+      create.flush(created, status(201, 'Created'));
       await settle();
 
-      expect(el('app-task-item .item .visually-hidden').textContent?.trim()).toBe(
-        'Normal priority',
-      );
+      // The app opens the new task in its edit popup, which shows the level it was given.
+      expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks`);
+      http.expectOne(`${TASKS_API}/34`).flush(created);
+      await settle();
+      http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush(LABELS));
+      http
+        .match((r) => r.url === PROJECTS_API)
+        .forEach(
+          (r) =>
+            !r.cancelled &&
+            r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+        );
+      await settle();
+      // The popup opens in an overlay, outside the page.
+      const value = document.querySelector('[role="dialog"] #task-priority-value');
+      expect(clean(value?.textContent)).toBe('Normal');
     });
   });
 

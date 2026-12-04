@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../../../environments/environment';
 import { TasksStore } from '../../../shared/state/tasks.store';
 import { asApiTask } from '../../../shared/testing/api-task';
@@ -34,6 +34,8 @@ describe('NewTaskDialog', () => {
   let page: HTMLElement;
   let store: TasksStore;
   let http: HttpTestingController;
+  /** Creating opens the new item's page; stubbed, as this test has no pages. */
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   const el = <T extends HTMLElement>(selector: string) => page.querySelector(selector) as T;
   const titleInput = () => el<HTMLInputElement>('#task-title');
@@ -60,6 +62,7 @@ describe('NewTaskDialog', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     store = TestBed.inject(TasksStore);
     store.creating.set({ projectId: 10 });
     fixture = TestBed.createComponent(NewTaskDialog);
@@ -130,7 +133,7 @@ describe('NewTaskDialog', () => {
     http.expectOne(URL).flush(asApiTask(STUDY));
   });
 
-  it('closes after adding and reports the new task', () => {
+  it('closes after adding, reports the new task and opens it', async () => {
     let created: Task | undefined;
     fixture.componentInstance.created.subscribe((task) => (created = task));
     typeTitle('Study');
@@ -139,6 +142,9 @@ describe('NewTaskDialog', () => {
 
     expect(store.creating()).toBeNull();
     expect(created?.taskId).toBe(1);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 10, 'tasks']);
+    await navigate.mock.results[0].value;
+    expect(store.openRequest()).toBe(1);
   });
 
   it('stays open and keeps the input when saving fails', () => {

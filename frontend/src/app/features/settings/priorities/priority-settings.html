@@ -1,8 +1,17 @@
 <main class="management-page" aria-labelledby="page-title">
   <h1 id="page-title">Priorities</h1>
-  <p class="intro">
-    Your priority levels, in the order tasks are sorted by. Drag levels to set a custom order.
-  </p>
+  <p class="intro">The levels you can give a task.</p>
+  <ul class="how-to">
+    <li>
+      <strong>Order:</strong> when tasks are sorted by priority, they follow this list. Drag a level
+      by its handle to move it.
+    </li>
+    <li>
+      <strong>Default:</strong> new tasks get the level marked Default. Use Set as default to change
+      it.
+    </li>
+    <li><strong>Color:</strong> each task's checkbox is drawn in its level's color.</li>
+  </ul>
 
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
@@ -123,6 +132,20 @@
                 }
                 <button
                   type="button"
+                  class="action archive"
+                  [id]="'priority-' + level.id + '-archive'"
+                  [disabled]="archiveBlocked(level) !== null"
+                  [attr.aria-label]="'Archive ' + level.name"
+                  (click)="archive(level)"
+                >
+                  <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="5" rx="1" />
+                    <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+                  </svg>
+                  Archive
+                </button>
+                <button
+                  type="button"
                   class="action danger"
                   [id]="'priority-' + level.id + '-delete'"
                   [disabled]="deleteBlocked(level) !== null"
@@ -166,6 +189,11 @@
     </section>
   }
 </main>
+
+<p class="archive-note">
+  Archived priorities are hidden from pickers and filters. Restore or delete them from the
+  <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
+</p>
 
 @if (deletingPriority(); as level) {
   <app-confirm-dialog
