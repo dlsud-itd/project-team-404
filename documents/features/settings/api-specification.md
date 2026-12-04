@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## Overview
 
@@ -10,10 +10,10 @@ Settings endpoints are rooted at `/api/settings`. Both operations require a bear
 
 ## Endpoints
 
-| Method  | Endpoint        | Purpose                                                                                                                  |
-| ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET`   | `/api/settings` | Read settings, creating defaults when none exist.                                                                        |
-| `PATCH` | `/api/settings` | Partially update appearance, project defaults/order, dashboard and task-view limits, Vacation Mode, and weekly days off. |
+| Method  | Endpoint        | Purpose                                                                 |
+| ------- | --------------- | ----------------------------------------------------------------------- |
+| `GET`   | `/api/settings` | Read settings, creating defaults when none exist.                       |
+| `PATCH` | `/api/settings` | Partially update appearance and retained project/productivity settings. |
 
 ### Supported settings
 
@@ -25,7 +25,7 @@ Settings endpoints are rooted at `/api/settings`. Both operations require a bear
 - `vacationMode`: boolean; `daysOff`: unique ISO weekday numbers from 1 (Monday) through 7 (Sunday).
 - `dashboardTaskLimit` is a legacy setting retained for older clients; the current dashboard uses the three per-section task limits.
 
-Custom task statuses are managed separately by the [Statuses API](../statuses/api-specification.md). Priority and label configuration also have their own APIs.
+The current Settings UI exposes theme and font preferences on `/settings/preferences`; `/settings/config` redirects to the Profile page. Dashboard/task-view limits and productivity fields remain accepted by the API and persisted for compatibility, but no current Settings screen edits them. Project defaults/order are managed from project/navigation controls. Custom statuses, priorities, and labels have their own APIs and screens.
 
 ## Common Responses
 

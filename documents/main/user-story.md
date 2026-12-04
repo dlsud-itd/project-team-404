@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## Account and Access
 
@@ -34,41 +34,39 @@
 | US-23 | User     | Assign or change a priority                                                      | I can identify the work that needs attention first         | Must     |
 | US-24 | User     | Create labels and attach multiple labels to a task                               | I can categorize and filter work across projects           | Must     |
 | US-25 | User     | Archive, restore, or permanently remove a task                                   | I can separate inactive work without losing it by accident | Should   |
-| US-26 | User     | Reorder tasks by drag and drop                                                   | I can express personal task order and importance           | Should   |
+| US-26 | User     | Reorder tasks by drag and drop in a project or across all tasks                  | I can express personal task order and importance           | Should   |
 | US-28 | User     | Use a shared quick-actions menu or hold a task to start it                       | I can update tasks from any view without opening a form    | Should   |
 
 ## Views and Planning
 
-| ID    | As a ... | I want to ...                                              | So that ...                                             | Priority |
-| ----- | -------- | ---------------------------------------------------------- | ------------------------------------------------------- | -------- |
-| US-30 | User     | View current, upcoming, and overdue tasks on the dashboard | I can monitor responsibilities at a glance              | Must     |
-| US-31 | User     | Switch between List, Table, Board, and Timeline views      | I can choose the most useful representation for my work | Should   |
-| US-32 | User     | Inspect scheduled and due tasks on a timeline              | I can understand schedules and date overlap             | Should   |
-| US-33 | User     | Drag timeline dates to reschedule tasks                    | I can make date changes visually                        | Could    |
-| US-34 | User     | Organize board columns by configured task statuses         | I can use a workflow that matches my process            | Should   |
-| US-35 | User     | Select a date in the sidebar calendar                      | I can see tasks due on that date                        | Should   |
+| ID    | As a ... | I want to ...                                                                      | So that ...                                             | Priority |
+| ----- | -------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- | -------- |
+| US-30 | User     | View Today, Overdue, Ongoing, Upcoming, and Completed dashboard cards              | I can monitor responsibilities at a glance              | Must     |
+| US-31 | User     | Switch between List, Table, Board, and Timeline views                              | I can choose the most useful representation for my work | Should   |
+| US-32 | User     | Inspect scheduled and due tasks in week or month timeline views, with detail cards | I can understand schedules and date overlap             | Should   |
+| US-33 | User     | Drag timeline dates to reschedule tasks                                            | I can make date changes visually                        | Could    |
+| US-34 | User     | Organize board columns by configured task statuses                                 | I can use a workflow that matches my process            | Should   |
+| US-35 | User     | Select a date in the sidebar calendar                                              | I can see tasks due on that date                        | Should   |
 
 ## Search, Filtering, and Personalization
 
-| ID    | As a ... | I want to ...                                              | So that ...                                                   | Priority |
-| ----- | -------- | ---------------------------------------------------------- | ------------------------------------------------------------- | -------- |
-| US-40 | User     | Search tasks and projects globally                         | I can find work quickly                                       | Must     |
-| US-41 | User     | Filter tasks by project, priority, label, status, and date | I can narrow my view to relevant work                         | Must     |
-| US-42 | User     | Sort tasks and keep filter choices in the URL              | I can repeat or share a useful view                           | Should   |
-| US-43 | User     | Customize labels and priority levels                       | I can align organization with my workflow                     | Should   |
-| US-44 | User     | Configure dashboard and task-view limits                   | I can control how much work is shown at once                  | Should   |
-| US-45 | User     | Choose a theme preset and font preferences                 | I can use HabitFlow in my preferred visual mode               | Should   |
-| US-46 | User     | View an archive of inactive tasks, projects, and labels    | I can recover or review items without cluttering active views | Should   |
-| US-47 | User     | Configure Vacation Mode and weekly days off                | Streaks respect planned breaks from my routine                | Should   |
-| US-48 | User     | Create, order, archive, and restore task statuses          | I can maintain task workflows that fit my needs               | Should   |
+| ID    | As a ... | I want to ...                                                                 | So that ...                                                   | Priority |
+| ----- | -------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
+| US-40 | User     | Search tasks and projects globally                                            | I can find work quickly                                       | Must     |
+| US-41 | User     | Filter tasks by project, priority, label, status, and date                    | I can narrow my view to relevant work                         | Must     |
+| US-42 | User     | Sort tasks and keep filter choices in the URL                                 | I can repeat or share a useful view                           | Should   |
+| US-43 | User     | Customize labels and priority levels                                          | I can align organization with my workflow                     | Should   |
+| US-45 | User     | Choose a theme preset and font preferences                                    | I can use HabitFlow in my preferred visual mode               | Should   |
+| US-46 | User     | View an archive of inactive tasks, projects, labels, priorities, and statuses | I can recover or review items without cluttering active views | Should   |
+| US-48 | User     | Create, order, archive, and restore task statuses                             | I can maintain task workflows that fit my needs               | Should   |
 
 ## Habits and Progress
 
-| ID    | As a ... | I want to ...                                             | So that ...                                      | Priority |
-| ----- | -------- | --------------------------------------------------------- | ------------------------------------------------ | -------- |
-| US-50 | User     | Build a daily streak by completing at least one task      | I can see my consistency across all tasks        | Should   |
-| US-51 | User     | View my current and longest daily streaks and recent days | I can understand my recent progress and best run | Should   |
-| US-52 | User     | Open the dedicated Streak page                            | I can review daily streak progress in one place  | Should   |
+| ID    | As a ... | I want to ...                                                      | So that ...                                      | Priority |
+| ----- | -------- | ------------------------------------------------------------------ | ------------------------------------------------ | -------- |
+| US-50 | User     | Earn Habit points by completing tasks, up to the daily cap         | I can recognize consistent progress across tasks | Should   |
+| US-51 | User     | View my current and longest daily streaks and recent point history | I can understand my recent progress and best run | Should   |
+| US-52 | User     | Open the dedicated Habit points page and grow an HP Pet            | I can celebrate long-term progress               | Should   |
 
 ## Acceptance Notes
 

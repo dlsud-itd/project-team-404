@@ -2,7 +2,7 @@
 
 **Version:** 1.4.0<br>
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 [Lucidchart document](https://lucid.app/lucidchart/f9bc6885-894c-41a6-a764-e8d6f279449a/view)
 
@@ -127,6 +127,7 @@ erDiagram
         integer project_id FK
         integer status_id FK
         integer position
+        integer manual_position
         task_board_status board_status
         uuid recurrence_series_id
         integer priority_id FK
@@ -176,6 +177,8 @@ erDiagram
         integer label_id PK, FK
     }
 ```
+
+`manual_position` stores the separate all-Tasks manual order; project-scoped task order continues to use `position`. Daily Habit points are derived from completion events for tasks that remain completed. The HP Pet's chosen name is stored in browser local storage per account, not in the database.
 
 ## auth.users (Supabase managed)
 

@@ -2,11 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
 The person filters tasks by project, configured status, priority, label, date range, recurrence, or archive state. The Tasks filter dialog has separate Start date and End date controls; choosing a custom start date requires a custom end date at or after it. Sort and filter choices are reflected in the URL, and opening a project card navigates to Tasks with that project selected.
+
+In the unfiltered all-Tasks List view, drag-and-drop saves a global manual order across projects. A project-scoped List saves that project's order; applying filters or a custom sort disables reordering.
 
 ## Flowchart
 

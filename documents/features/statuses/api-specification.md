@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0
 **Created:** 2026-12-03
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## Overview
 
@@ -24,8 +24,9 @@ Status endpoints are rooted at `/api/statuses`. Every endpoint requires a bearer
 
 - Status names are unique per user. Colors, when supplied, must be six-digit hex values.
 - A new status becomes its category's default only when that category has no active default.
-- A default status cannot be archived or deleted. Before permanently deleting an archived status, its tasks are reassigned to the active default in the same category.
+- A default status cannot be archived or deleted. Archiving another status moves its tasks to the active default in the same category. Before permanently deleting an archived status, its tasks are reassigned to that active default.
 - Reordering must include every active status exactly once; a stale/incomplete order returns `409`.
+- Archived statuses can be listed with `GET /api/archive?type=statuses` (the current Archive UI does not expose a statuses tab).
 - Successful reads and updates return `200`; creation returns `201`; successful reordering or deletion returns `204`.
 - Invalid input returns `400`, missing or non-owned statuses return `404`, and conflicting state/name changes return `409`.
 

@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The person searches from the top bar or Search page. HabitFlow waits until the query has at least two characters, then searches the person's tasks and projects. Results are ranked by exact/prefix/contains matches, grouped by type, and archived items are excluded unless the person opts in.
+The person searches from the top bar. HabitFlow waits until the query has at least two characters, then searches the person's tasks and projects. Results are ranked by exact/prefix/contains matches, grouped by type, and archived items are excluded unless the person opts in. There is no standalone Search page.
 
 ## Flowchart
 
@@ -17,7 +17,7 @@ flowchart TD
     C --> D[Authenticate and validate query]
     D --> E[Search owned tasks and projects in parallel]
     E --> F[Rank results, add snippets and totals]
-    F --> G[Show dropdown or Search page results]
+    F --> G[Show grouped top-bar results]
     G --> H[Person opens a task or project result]
 ```
 
@@ -113,20 +113,6 @@ where task.user_id = ${userId}::uuid
   and (${includeArchived}::boolean or (task.archived_at is null and not project.is_archived))
 // Exact matches rank ahead of prefixes, then other contains matches.
 order by case when task.title ilike ${exactPattern} then ${SEARCH_RANK.exact} else ${SEARCH_RANK.contains} end
-```
-
-### 6. `frontend/src/app/features/search/components/search-page/search-page.ts`
-
-```ts
-// Keep query, result type, and archived toggle in the URL for reload/Back behavior.
-protected select(type: SearchType): void {
-  this.setParams({ type: type === 'all' ? null : type }, true);
-}
-
-protected open(result: SearchResult): void {
-  // SearchService routes a task to its editor and a project to its task list.
-  void this.search.open(result);
-}
 ```
 
 See [tests.md](tests.md) for search ranking, query, result, and navigation coverage.

@@ -2,23 +2,26 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The authenticated timeline endpoint returns tasks as project-grouped bars between requested dates. The Angular task view renders those bars and supports the configured task filters and display limit. The current view is date-range based; a separate deadline field is not used.
+The authenticated timeline endpoint returns tasks as project-grouped bars between requested dates. The Angular task view renders those bars and supports task filters, Week/Month zoom, and persisted column widths. In Month view, scrolling beyond an edge offers adjacent-month navigation. Hover or keyboard focus on a bar opens its task details card.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person opens Timeline task view] --> B[Choose a date window and filters]
+    A[Person opens Timeline task view] --> B[Choose Week or Month and task filters]
     B --> C[GET /api/tasks/timeline]
     C --> D[Authenticate and validate date/filter query]
     D --> E[Verify optional project belongs to user and is active]
     E --> F[Load matching owned tasks and timezone]
     F --> G[Convert start/end dates to timeline bars]
-    G --> H[Group bars by project and render with the view limit]
+    G --> H[Group bars by project and render with timeline layout]
+    H --> I[Hover or focus a bar to show task details]
+    H --> J[Scroll to a Month edge to offer adjacent month]
+    J --> K[Scroll again or choose arrow to load that month]
 ```
 
 ## Data flow walkthrough
@@ -147,4 +150,6 @@ const tasks = await prisma.task.findMany({
 return { tasks, timeZone, today };
 ```
 
-See [tests.md](tests.md) for API, date-window, and query coverage.
+In Month view, the chart shows a greyed week from adjacent months at each edge. Scrolling past one edge arms an adjacent-month arrow; a second scroll or selecting that arrow loads the month. A bar's detail card shows project, title, dates/span, completion/overdue state, status, priority, and recurrence.
+
+See [tests.md](tests.md) for API, month navigation, detail cards, and date-window coverage.

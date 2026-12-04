@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## Test Matrix
 
@@ -10,7 +10,7 @@
 | ------------ | -------------- | ----------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TASKS-05-T01 | Unit           | `frontend/src/app/features/tasks/task-scheduling/services/task-scheduling.service.spec.ts`                  | Pass   | start/end-date and recurrence requests with ordered saves                                                                                                                   |
 | TASKS-05-T02 | Unit           | `frontend/src/app/features/tasks/task-scheduling/components/date-picker/date-picker.spec.ts`                | Pass   | start/end date controls                                                                                                                                                     |
-| TASKS-05-T03 | Unit           | `frontend/src/app/features/tasks/task-scheduling/components/recurrence-picker/recurrence-picker.spec.ts`    | Pass   | recurrence frequency, interval, and selected-day controls                                                                                                                   |
+| TASKS-05-T03 | Unit           | `frontend/src/app/features/tasks/task-scheduling/components/recurrence-picker/recurrence-picker.spec.ts`    | Pass   | recurrence frequency/interval, weekday controls, and multiple monthly dates including the last day                                                                          |
 | TASKS-05-T04 | Unit           | `frontend/src/app/features/tasks/task-scheduling/utils/task-date-label.util.spec.ts`                        | Pass   | scheduled and due-date label formatting                                                                                                                                     |
 | TASKS-05-T05 | Unit           | `frontend/src/app/features/tasks/task-scheduling/validators/end-after-start.validator.spec.ts`              | Pass   | cross-field start/end date constraints                                                                                                                                      |
 | TASKS-05-T06 | Unit           | `frontend/src/app/features/tasks/task-scheduling/validators/recurrence-requires-due-date.validator.spec.ts` | Pass   | cross-field schedule constraints                                                                                                                                            |

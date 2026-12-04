@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The task form lets a person set optional start (`scheduledDate`) and end (`dueDate`) dates for one-off tasks. Repeating tasks require a start date. The separate deadline field has been removed. Recurrence supports daily, weekly, and monthly rules with an interval, selected days where relevant, and an optional end date. Empty date fields clear the saved value.
+The task form lets a person set optional start (`scheduledDate`) and end (`dueDate`) dates for one-off tasks. Repeating tasks require a start date. The separate deadline field has been removed. Recurrence supports daily, weekly, and monthly rules with an interval, selected weekdays or multiple month days (including the last day), and an optional end date. Empty date fields clear the saved value.
 
 ## Flowchart
 

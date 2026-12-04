@@ -1,29 +1,33 @@
-# 03. View the Daily Streak
+# 03. View Habit Points and Grow the HP Pet
 
 **Version:** 1.0.0
 **Created:** 2026-09-24
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The Streak page shows how many consecutive days the user has completed at least one task, the longest such streak, and a 28-day history. Vacation periods and configured days off are paused and neither break nor extend the streak. A task completion later undone does not count.
+The `/streak` Habit points page shows the current and longest streak, points earned today and over time, and a 28-day history. Each currently completed task earns one point on its first completion date, up to five points per day. Vacation periods and days off pause the streak. At 10 lifetime points, the user can adopt and name an HP Pet; it grows at 25 and 50 points.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person opens the Streak page] --> B[GET /api/dashboard/daily-streak]
-    B --> C[Load completed task events and the owner's pause calendar]
-    C --> D[Calculate daily streaks in the owner's timezone]
-    D --> E[Return current/best streak and 28-day history]
-    E --> F[Render daily streak card]
-    G[Task completion changes] --> H[Refresh daily streak data]
+    A[Person opens /streak] --> B[GET /api/dashboard/daily-streak]
+    B --> C[Read still-completed tasks and first completion dates]
+    C --> D[Apply five-point daily cap and pause calendar]
+    D --> E[Return streaks, points, and 28 local dates]
+    E --> F[Render Habit points card and HP Pet progress]
+    F --> G{At least 10 lifetime HP and no name?}
+    G -- Yes --> H[Offer adoption and naming dialog]
+    G -- No --> I[Show current pet stage and growth]
+    H --> J[Save pet name per account in local storage]
+    G --> K[After adoption, show floating pet across signed-in pages]
 ```
 
 ## Data flow walkthrough
 
-- The frontend requests `/api/dashboard/daily-streak` and refreshes the displayed streak after a task completion.
-- The backend counts dates with at least one still-completed task, using the account timezone and the same vacation/day-off calendar as streak calculations.
-- The response includes current and longest streaks, whether a task was completed today, and the most recent 28 dates with completion and pause flags.
+- The frontend requests `/api/dashboard/daily-streak`; its response includes the streaks, daily and lifetime points, quota, timezone, and 28 days of `done`, `points`, and `paused` values.
+- A task contributes one HP on its earliest completion-event date only while the task remains completed. Each date earns at most five HP; paused days do not break or extend a streak.
+- Pet names are stored in browser local storage, keyed by signed-in account. Adoption begins at 10 HP, Teen at 25 HP, Adult at 50 HP.
 
 See [tests.md](tests.md) for the current checked-in daily-streak test coverage.

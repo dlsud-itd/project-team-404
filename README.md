@@ -134,14 +134,14 @@ Feature API details are documented in the corresponding [feature specifications]
 | --- | --- | --- |
 | Authentication and profile | Sign-up, availability checks, login, session protection, logout, password recovery, profile management, and password changes | [Authentication](documents/features/auth/api-specification.md) |
 | Landing and home | Landing-page auth actions, Home task/project tabs, task creation, and shared sidebar navigation | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
-| Dashboard | Today, ongoing, upcoming, overdue, and completed task views; a separate daily Streak page; sidebar calendar navigation | [Dashboard](documents/features/dashboard/api-specification.md) |
-| Tasks | Create, filter by project/date, sort, schedule, repeat, use shared quick actions, reorder, archive, restore, and switch between List, Table, Board, and Timeline views | [Tasks](documents/features/tasks/api-specification.md) |
+| Dashboard and habits | Today, overdue, ongoing, upcoming, and completed task cards; a separate Habit points page with daily streaks and a growable HP Pet | [Dashboard](documents/features/dashboard/api-specification.md) |
+| Tasks | Create, filter by project/date, sort or manually reorder, schedule, repeat, use shared quick actions, archive, restore, and switch between List, Table, Board, and Timeline views; Timeline supports month navigation and task detail cards | [Tasks](documents/features/tasks/api-specification.md) |
 | Projects | Create and organize projects with icons and colors; favorite, reorder, archive, restore, and open a project's filtered tasks | [Projects](documents/features/projects/api-specification.md) |
 | Labels and priorities | Create, view, edit, reorder, archive, restore, and delete labels and priorities; set default priorities | [Labels](documents/features/labels/api-specification.md), [Priorities](documents/features/priorities/api-specification.md) |
 | Task statuses | Create and order custom statuses, grouped into To Do, In Progress, and Complete categories with a default in each category | [Statuses](documents/features/statuses/api-specification.md) |
-| Search | Search tasks and projects | [Search](documents/features/search/api-specification.md) |
-| Settings | Choose theme presets and fonts; configure dashboard and task-view limits, default project, Vacation Mode, and days off | [Settings](documents/features/settings/api-specification.md) |
-| Archive | Browse archived items, restore them, or permanently delete them | [Archive](documents/features/archive/api-specification.md) |
+| Search | Search tasks and projects from the top bar | [Search](documents/features/search/api-specification.md) |
+| Settings | Choose theme presets and font preferences | [Settings](documents/features/settings/api-specification.md) |
+| Archive | Browse archived tasks and projects; restore or permanently delete them individually or in bulk. The API also supports archive state for labels, priorities, and statuses. | [Archive](documents/features/archive/api-specification.md) |
 
 ## Deployment configuration
 
