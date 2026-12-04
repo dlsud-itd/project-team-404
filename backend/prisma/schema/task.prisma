@@ -21,6 +21,7 @@ model Task {
   projectId     Int?            @db.Integer @map("project_id")
   statusId      Int?            @db.Integer @map("status_id")
   position      Int             @default(0) @db.Integer
+  manualPosition Int            @default(0) @db.Integer @map("manual_position")
   boardStatus   TaskBoardStatus @default(todo) @map("board_status")
   recurrenceSeriesId String?   @db.Uuid @map("recurrence_series_id")
   title         String          @db.VarChar(200)

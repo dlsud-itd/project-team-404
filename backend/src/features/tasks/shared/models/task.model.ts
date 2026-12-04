@@ -9,12 +9,14 @@ type PrismaTaskRecord = Prisma.TaskGetPayload<{
 export type TaskRecord = Omit<
   PrismaTaskRecord,
   | 'recurrenceSeriesId'
+  | 'manualPosition'
   | 'boardStatus'
   | 'recurrenceInterval'
   | 'recurrenceAnchorDate'
   | 'statusId'
 > & {
   recurrenceSeriesId?: string | null;
+  manualPosition?: number;
   recurrenceInterval?: number;
   recurrenceAnchorDate?: Date | null;
   statusId?: number | null;
@@ -82,6 +84,9 @@ export function toTaskModel(task: TaskRecord): Task {
     projectId: task.projectId,
     statusId: task.statusId,
     position: task.position,
+    ...(task.manualPosition !== undefined
+      ? { manualPosition: task.manualPosition }
+      : {}),
     title: task.title,
     description: task.description,
     priority: {

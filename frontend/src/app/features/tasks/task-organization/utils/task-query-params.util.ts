@@ -30,11 +30,12 @@ export const TASK_SORT_OPTIONS: readonly SortOption[] = [
   { value: 'updatedAt', label: 'Updated' },
 ];
 
-/** The All Tasks sort menu's choices; default sorts by priority, so Priority isn't repeated. */
+/** The All Tasks sort menu's choices. Manual order is available for a single project. */
 export const ALL_TASKS_SORT_OPTIONS: readonly SortOption[] = [
-  { value: '', label: 'Default (Priority)' },
+  { value: '', label: 'Manual' },
   { value: 'dueDate', label: 'Due Date' },
   { value: 'scheduledDate', label: 'Start date' },
+  { value: 'priority', label: 'Priority' },
   { value: 'title', label: 'Title' },
   { value: 'createdAt', label: 'Created' },
   { value: 'updatedAt', label: 'Updated' },

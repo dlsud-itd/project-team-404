@@ -8,6 +8,7 @@ export function asApiTask(task: Task): ApiTask {
     projectId: task.projectId,
     ...(task.statusId === undefined ? {} : { statusId: task.statusId }),
     ...(task.status ? { status: task.status } : {}),
+    ...(task.manualPosition === undefined ? {} : { manualPosition: task.manualPosition }),
     title: task.title,
     description: task.description,
     priority: PRIORITY_NAMES[task.priorityId],

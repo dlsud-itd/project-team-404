@@ -27,8 +27,8 @@ function priorityField(priorityId: number, legacyName: LegacyPriorityLookup): Pr
 }
 
 /**
- * Turns a task from the API into the shape the app uses. The API has no sort order for tasks,
- * so the list falls back to id order. Older servers leave out the archive fields.
+ * Turns a task from the API into the shape the app uses. Older servers leave out archive and
+ * manual-position fields.
  */
 export function toTask(task: ApiTask): Task {
   const recurrence = task.recurrence ?? 'none';
@@ -62,6 +62,7 @@ export function toTask(task: ApiTask): Task {
     recurrenceEndDate: recurrence === 'none' ? null : (task.recurrenceEndDate ?? null),
     completedAt: task.doneAt ?? (task.isDone ? task.updatedAt : null),
     sortOrder: 0,
+    ...(task.manualPosition !== undefined ? { manualPosition: task.manualPosition } : {}),
     isRecurring: recurrence !== 'none',
     isArchived: task.isArchived ?? Boolean(task.archivedAt),
     ...(task.archivedAt ? { archivedAt: task.archivedAt } : {}),

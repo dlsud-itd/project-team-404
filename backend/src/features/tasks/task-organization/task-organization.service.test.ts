@@ -62,6 +62,9 @@ function dependencies() {
     updateTaskPositions: vi
       .fn()
       .mockResolvedValue([{ taskId: 7, position: 1 }]),
+    updateManualTaskPositions: vi
+      .fn()
+      .mockResolvedValue([{ taskId: 7, position: 1 }]),
   };
 }
 
@@ -170,5 +173,27 @@ describe('TaskOrganizationService', () => {
       { taskId: 7, position: 1 },
     ]);
     expect(deps.updateTaskPositions).toHaveBeenCalledWith(3, [7], 'user-1');
+  });
+
+  it('delegates Inbox task reordering with a null project', async () => {
+    const deps = dependencies();
+    const service = new TaskOrganizationService(deps);
+
+    await service.reorder(null, [7], 'user-1');
+
+    expect(deps.updateTaskPositions).toHaveBeenCalledWith(null, [7], 'user-1');
+  });
+
+  it('delegates All Tasks reordering to the global manual order', async () => {
+    const deps = dependencies();
+    const service = new TaskOrganizationService(deps);
+
+    await service.reorder(null, [7, 8], 'user-1', 'all');
+
+    expect(deps.updateManualTaskPositions).toHaveBeenCalledWith(
+      [7, 8],
+      'user-1'
+    );
+    expect(deps.updateTaskPositions).not.toHaveBeenCalled();
   });
 });

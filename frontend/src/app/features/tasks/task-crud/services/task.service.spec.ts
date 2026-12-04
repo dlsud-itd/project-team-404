@@ -377,6 +377,21 @@ describe('TaskService', () => {
       expect(order()).toEqual([3, 1, 2]);
     });
 
+    it('sends the global manual-order scope when reordering All Tasks', () => {
+      let done = false;
+      service.reorder(null, [3, 1, 2], 'all').subscribe(() => (done = true));
+
+      const request = http.expectOne(`${URL}/reorder`);
+      expect(request.request.body).toEqual({
+        projectId: null,
+        taskIds: [3, 1, 2],
+        scope: 'all',
+      });
+      request.flush({});
+
+      expect(done).toBe(true);
+    });
+
     it('puts the old order back and passes the error on when the request fails', () => {
       let failed: unknown;
       service.reorder(10, [3, 1, 2]).subscribe({ error: (error: unknown) => (failed = error) });

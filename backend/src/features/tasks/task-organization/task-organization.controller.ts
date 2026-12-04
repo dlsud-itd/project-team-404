@@ -123,10 +123,19 @@ export function createTaskOrganizationController(
     },
     reorder: async (req, res, next) => {
       try {
-        const { projectId, taskIds } = res.locals
-          .validated as ReorderTasksInput;
-        await service.reorder(projectId, taskIds, req.auth!.userId);
-        res.status(200).json({ projectId, taskIds });
+        const {
+          projectId,
+          taskIds,
+          scope = 'project',
+        } = res.locals.validated as ReorderTasksInput;
+        await service.reorder(projectId, taskIds, req.auth!.userId, scope);
+        res
+          .status(200)
+          .json(
+            scope === 'all'
+              ? { projectId, taskIds, scope }
+              : { projectId, taskIds }
+          );
       } catch (error) {
         respondToError(error, res, next);
       }

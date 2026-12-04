@@ -1,3 +1,10 @@
+import {
+  CdkDrag,
+  type CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import { Logo } from '../../../shared/components/logo/logo';
 import {
@@ -72,6 +79,10 @@ import {
   taskSortField,
   toTaskListFilter,
 } from '../../tasks/task-organization/utils/task-query-params.util';
+import {
+  reorderBlockedReason,
+  withPositionOrder,
+} from '../../tasks/task-organization/utils/reorder-tasks.util';
 import { instantToDate, userTimeZone } from '../../tasks/task-scheduling/utils/date-format.util';
 import {
   availableOnLabel,
@@ -100,6 +111,9 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
 @Component({
   selector: 'app-tasks-page',
   imports: [
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
     Logo,
     NewTaskDialog,
     RouterLink,
@@ -151,15 +165,39 @@ export class TasksPage {
           left.taskId - right.taskId,
       );
     }
-    return this.query.query().orderBy
-      ? visible
-      : [...visible].sort(
+    if (this.query.query().orderBy) return visible;
+    if (this.view() === 'list') {
+      if (this.isAllTasksManual()) {
+        const taskOrder = new Map(visible.map((task, index) => [task.taskId, index]));
+        return [...visible].sort(
           (left, right) =>
-            (left.prioritySortOrder ?? left.priorityId) -
-              (right.prioritySortOrder ?? right.priorityId) ||
-            (taskDueDate(left) ?? '9999-12-31').localeCompare(taskDueDate(right) ?? '9999-12-31') ||
-            left.taskId - right.taskId,
+            (left.manualPosition || Number.MAX_SAFE_INTEGER) -
+              (right.manualPosition || Number.MAX_SAFE_INTEGER) ||
+            taskOrder.get(left.taskId)! - taskOrder.get(right.taskId)!,
         );
+      }
+      // Project-scoped lists retain their saved project order.
+      const projectOrder = new Map(
+        this.projectsStore.active().map((project, index) => [project.projectId, index]),
+      );
+      const taskOrder = new Map(visible.map((task, index) => [task.taskId, index]));
+      const orderOf = (task: Task) =>
+        task.projectId === 0
+          ? (projectOrder.get(this.projectsStore.inbox()?.projectId ?? 0) ?? -1)
+          : (projectOrder.get(task.projectId) ?? Number.MAX_SAFE_INTEGER);
+      return [...visible].sort(
+        (left, right) =>
+          orderOf(left) - orderOf(right) ||
+          taskOrder.get(left.taskId)! - taskOrder.get(right.taskId)!,
+      );
+    }
+    return [...visible].sort(
+      (left, right) =>
+        (left.prioritySortOrder ?? left.priorityId) -
+          (right.prioritySortOrder ?? right.priorityId) ||
+        (taskDueDate(left) ?? '9999-12-31').localeCompare(taskDueDate(right) ?? '9999-12-31') ||
+        left.taskId - right.taskId,
+    );
   });
   private readonly settings = inject(SettingsStore);
   /** Rows per page: Settings → Config's list limit. */
@@ -317,7 +355,7 @@ export class TasksPage {
     this.reloads
       .pipe(
         switchMap((reason) => {
-          const filter = this.filter();
+          const filter = this.taskFilter();
           this.loadError.set(null);
           if (reason === 'switch') {
             const cached = this.cache.get(filter);
@@ -362,7 +400,7 @@ export class TasksPage {
     effect(() => {
       const settled =
         !this.loading() && !this.switching() && !this.refreshing() && !this.loadError();
-      if (settled) this.cache.set(this.filter(), this.taskList());
+      if (settled) this.cache.set(this.taskFilter(), this.taskList());
     });
     effect(() => {
       const filter = this.completedFilter();
@@ -389,14 +427,14 @@ export class TasksPage {
   protected load(): void {
     this.loadError.set(null);
     // Back on a list seen before (say, from the Dashboard): show it while a fresh copy loads.
-    const cached = this.projectsStore.loaded() ? this.cache.get(this.filter()) : undefined;
+    const cached = this.projectsStore.loaded() ? this.cache.get(this.taskFilter()) : undefined;
     if (cached) this.taskList.set([...cached]);
     this.loading.set(!cached);
     const projects = this.projectsStore.loaded()
       ? of(this.projectsStore.projects())
       : this.projects.refresh();
     projects
-      .pipe(switchMap(() => this.tasksApi.listAll(this.filter())))
+      .pipe(switchMap(() => this.tasksApi.listAll(this.taskFilter())))
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -487,6 +525,94 @@ export class TasksPage {
     };
     const projectId = this.projectScope();
     return projectId === null ? filter : { ...filter, projectId };
+  }
+
+  private taskFilter() {
+    const filter = this.filter();
+    return this.section() !== 'completed' && this.view() === 'list'
+      ? withPositionOrder(filter)
+      : filter;
+  }
+
+  protected readonly reordering = signal(false);
+  protected readonly isAllTasksManual = computed(
+    () => this.section() === 'tasks' && this.projectScope() === null,
+  );
+  protected readonly canReorder = computed(() => {
+    const query = { ...this.query.query(), projectId: null };
+    return (
+      this.section() !== 'completed' &&
+      this.view() === 'list' &&
+      !this.loading() &&
+      !this.refreshing() &&
+      !this.switching() &&
+      this.taskList().length > 1 &&
+      reorderBlockedReason(query, this.taskList().length) === null
+    );
+  });
+  protected readonly reorderableProjectIds = computed(() => {
+    if (!this.canReorder()) return new Set<number>();
+    const counts = new Map<number, number>();
+    for (const task of this.taskList()) {
+      counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1);
+    }
+    return new Set([...counts].filter(([, count]) => count > 1).map(([projectId]) => projectId));
+  });
+
+  protected canReorderTask(task: Task): boolean {
+    return (
+      this.canReorder() &&
+      (this.isAllTasksManual() || this.reorderableProjectIds().has(task.projectId))
+    );
+  }
+
+  protected moveTask(event: CdkDragDrop<Task[]>): void {
+    if (!this.canReorder() || this.reordering()) return;
+
+    const previous = this.taskList();
+    const currentOrder = this.tasks();
+    const next = [...currentOrder];
+    const offset = this.listPage() * this.listLimit();
+    const from = offset + event.previousIndex;
+    const to = offset + event.currentIndex;
+    if (from === to || from < 0 || to < 0 || from >= next.length || to >= next.length) return;
+
+    const currentFrom = currentOrder[from];
+    const currentTo = currentOrder[to];
+    if (
+      !currentFrom ||
+      !currentTo ||
+      (!this.isAllTasksManual() && currentFrom.projectId !== currentTo.projectId) ||
+      !this.canReorderTask(currentFrom)
+    ) {
+      return;
+    }
+
+    moveItemInArray(next, from, to);
+    const allTasks = this.isAllTasksManual();
+    const projectId = currentFrom.projectId;
+    const reorderProjectId = allTasks || projectId === 0 ? null : projectId;
+    const nextTaskIds = allTasks
+      ? next.map((task) => task.taskId)
+      : next.filter((task) => task.projectId === projectId).map((task) => task.taskId);
+    const reorderedTasks = allTasks
+      ? next.map((task, index) => ({ ...task, manualPosition: index + 1 }))
+      : next;
+    this.taskList.set(reorderedTasks);
+    this.reordering.set(true);
+    this.actionError.set(null);
+    this.tasksApi
+      .reorder(reorderProjectId, nextTaskIds, allTasks ? 'all' : 'project')
+      .pipe(
+        finalize(() => this.reordering.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        error: (error: unknown) => {
+          this.taskList.set(previous);
+          this.actionError.set(`Your new order wasn't saved. ${mapTaskError(error).message}`);
+        },
+      });
   }
 
   protected projectName(projectId: number): string {
