@@ -1,62 +1,69 @@
 <section class="card" aria-labelledby="daily-streak-heading">
-  <h2 id="daily-streak-heading" class="pill">Daily streak</h2>
+  <h2 id="daily-streak-heading" class="pill">Habit points (HP)</h2>
 
   @if (!store.loaded()) {
-    <p class="status" role="status">Loading your streak…</p>
+    <p class="status" role="status">Loading your habit points…</p>
   } @else if (store.error() && !streak()) {
     <div class="status" role="alert">
-      <p>We couldn't load your streak.</p>
+      <p>We couldn't load your habit points.</p>
       <button type="button" class="retry" (click)="store.refresh()">Try again</button>
     </div>
   } @else {
-    <div class="body">
-      <svg class="flame" [class.lit]="current() >= minDays" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M12 2c1 3.6-1.6 5.2-1.6 7.7 0 1.4 1 2.5 2.4 2.5 1.6 0 2.7-1.4 2.3-3.5 2.4 1.7 3.9 4.3 3.9 6.8 0 3.6-3.1 6.5-7 6.5s-7-2.9-7-6.5C5 10 10.5 7.6 12 2z"
-        />
+    <!-- Today's HP first: one per task ticked off, up to the daily goal. -->
+    <div class="today">
+      <svg class="heart" [class.full]="goalReached()" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20.5S3 15 3 9a4.5 4.5 0 0 1 9-1.6A4.5 4.5 0 0 1 21 9c0 6-9 11.5-9 11.5z" />
       </svg>
 
-      <div class="text">
-        @if (current() >= minDays) {
-          <p class="count">{{ plural(current()) }}</p>
-          <p class="note">
-            @if (streak()?.doneToday) {
-              Today is done. Come back tomorrow to keep it going.
-            } @else {
-              Tick off a task today to keep it going.
-            }
+      <div class="today-main">
+        <div class="points-head">
+          <p class="points-today">
+            <strong>{{ pointsToday() }}</strong
+            >/{{ quota() }} HP today
           </p>
-        } @else {
-          <p class="title">Tick off one task a day to build a streak</p>
-          <p class="note">
-            Your streak shows here and in the top bar from day {{ minDays }}.
-            @if (current() > 0) {
-              You're on {{ plural(current()) }} so far.
-            }
-          </p>
-        }
-        @if ((streak()?.longestStreak ?? 0) >= minDays) {
-          <p class="best">Best: {{ plural(streak()!.longestStreak) }}</p>
-        }
+          <p class="points-total">{{ totalPoints() }} HP in all</p>
+        </div>
+        <div
+          class="meter"
+          role="meter"
+          aria-label="Habit points today"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="quota()"
+          [attr.aria-valuenow]="pointsToday()"
+        >
+          @for (earned of meter(); track $index) {
+            <span class="step" [class.earned]="earned"></span>
+          }
+        </div>
+        <p class="points-note" [class.reached]="goalReached()">
+          @if (goalReached()) {
+            Daily goal reached, your pet is full for today.
+          } @else {
+            Tick off {{ quota() - pointsToday() }} more
+            {{ quota() - pointsToday() === 1 ? 'task' : 'tasks' }} to reach today's goal.
+          }
+        </p>
       </div>
     </div>
 
     @if (days().length) {
-      <ol class="days" aria-label="The last four weeks">
+      <h3 class="days-title" id="daily-streak-days">Last 4 weeks</h3>
+      <ol class="days" aria-labelledby="daily-streak-days">
         @for (day of days(); track day.date) {
           <li
             class="day"
-            [class.done]="day.done"
-            [class.paused]="day.paused && !day.done"
+            [class.done]="day.points > 0"
+            [class.paused]="day.paused && day.points === 0"
             [class.today]="day.date === today()"
-            [attr.title]="dayLabel(day)"
+            [style.--fill]="fill(day)"
           >
             <span class="visually-hidden">{{ dayLabel(day) }}</span>
           </li>
         }
       </ol>
       <p class="legend" aria-hidden="true">
-        <span><i class="day done"></i>Done</span>
+        <span><i class="day done" style="--fill: 0.2"></i>1 HP</span>
+        <span><i class="day done" style="--fill: 1"></i>{{ quota() }} HP</span>
         <span><i class="day paused"></i>Day off</span>
         <span><i class="day"></i>Nothing done</span>
       </p>

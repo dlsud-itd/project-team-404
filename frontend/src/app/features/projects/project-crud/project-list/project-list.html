@@ -81,7 +81,6 @@
         [class.draggable]="customOrder()"
         cdkDrag
         [cdkDragData]="project"
-        [attr.title]="customOrder() ? 'Drag to reorder' : null"
         animate.enter="row-enter"
         animate.leave="row-leave"
         [attr.aria-keyshortcuts]="customOrder() ? 'Alt+ArrowUp Alt+ArrowDown' : null"

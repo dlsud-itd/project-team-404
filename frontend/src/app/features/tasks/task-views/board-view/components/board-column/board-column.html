@@ -13,7 +13,6 @@
     class="head"
     [attr.draggable]="reorderable() && statusId() !== null && !busy()"
     [class.reorderable]="reorderable() && statusId() !== null && !busy()"
-    [attr.title]="reorderable() ? 'Drag to reorder this status column' : null"
     (dragstart)="startStatusDrag($event)"
     (dragend)="endStatusDrag($event)"
   >

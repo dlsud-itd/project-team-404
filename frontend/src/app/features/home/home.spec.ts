@@ -337,6 +337,23 @@ describe('Home navigation', () => {
     expect(navLink('Priorities')).toBeUndefined();
   });
 
+  it('opens a project menu when a favorite project is right-clicked', async () => {
+    await openHome('/home', [INBOX, FAVORITE]);
+
+    navLink('Studio')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }),
+    );
+    harness.detectChanges();
+
+    const items = [...document.querySelectorAll('.cdk-overlay-container .project-menu .item')];
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      'Edit',
+      'Set as default project',
+      'Remove from favorites',
+    ]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+
   it('collapses Favorite projects', async () => {
     await openHome('/home', [INBOX, FAVORITE]);
 

@@ -28,7 +28,7 @@ import { environment } from '../../../../src/environments/environment';
 /**
  * Settings > Productivity and Settings > Preferences frontend integration tests.
  *
- * The app runs through its real app shell, /login, /settings/config, /settings/preferences,
+ * The app runs through its real app shell, /login, /settings/preferences,
  * /dashboard redirect and /home routes behind authGuard, with the real SettingsService,
  * SettingsStore, SessionService, Home page, and authInterceptor. providePriorityLevels() and
  * provideUserSettings() are registered as in app.config.ts, so signing in loads the user's
@@ -116,7 +116,7 @@ const SAVED_SERIF = { size: '1', family: css('serif') };
 
 const status = (code: number, statusText = 'Error') => ({ status: code, statusText });
 
-describe('Settings integration (Productivity and Preferences + API)', () => {
+describe('Settings integration (Preferences + API)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let router: Router;
@@ -241,17 +241,12 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
   }
 
   /** Opens a settings page; each one asks for fresh settings. */
-  async function openSettings(path: 'config' | 'preferences', saved = settings()): Promise<void> {
+  async function openSettings(path: 'preferences', saved = settings()): Promise<void> {
     await harness.navigateByUrl(`/settings/${path}`);
     await settle();
     expectSettingsGet().flush(saved);
     answerSidebar();
     await settle();
-  }
-
-  /** The Productivity tab's two numbers: one for the dashboard, one for the task views. */
-  function limitField(id: 'dashboard-task-limit' | 'view-task-limit'): HTMLInputElement {
-    return el<HTMLInputElement>(`#${id}`);
   }
 
   function saveButton(): HTMLButtonElement {
@@ -407,66 +402,6 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
     });
   });
 
-  // Case 3
-  describe('Config', () => {
-    // FE-SET-03
-    it('requires positive limits but allows values above 200', async () => {
-      await startSignedIn();
-      await openSettings('config');
-      expect(limitField('dashboard-task-limit').value).toBe('20');
-
-      type('#dashboard-task-limit', '0');
-      await settle();
-      expect(text('#dashboard-task-limit-error')).toBe('Choose a number of at least 1.');
-      expect(limitField('dashboard-task-limit').getAttribute('aria-invalid')).toBe('true');
-      expect(saveButton().disabled).toBe(true);
-
-      type('#dashboard-task-limit', '1000');
-      await settle();
-      expect(text('#dashboard-task-limit-error')).toBe('');
-      expect(saveButton().disabled).toBe(false);
-
-      el<HTMLFormElement>('app-config-settings form').dispatchEvent(new Event('submit'));
-      await settle();
-      expectSettingsPatch().flush(
-        settings({ todayTaskLimit: 1000, upcomingTaskLimit: 1000, overdueTaskLimit: 1000 }),
-      );
-      await settle();
-    });
-
-    // FE-SET-02, FE-SET-04
-    it('saves 3 tasks with PATCH /settings', async () => {
-      await startSignedIn();
-      await openSettings('config');
-
-      type('#dashboard-task-limit', '3');
-      await settle();
-      expect(saveButton().disabled).toBe(false);
-      await press(saveButton());
-
-      const req = expectSettingsPatch();
-      // One number for the dashboard is saved to Today, Upcoming and Overdue alike; the
-      // task-view number goes to every view.
-      expect(req.request.body).toEqual({
-        todayTaskLimit: 3,
-        upcomingTaskLimit: 3,
-        overdueTaskLimit: 3,
-        listTaskLimit: 50,
-        tableTaskLimit: 50,
-        boardTaskLimit: 50,
-        timelineTaskLimit: 50,
-      });
-      req.flush(settings({ ...req.request.body, updatedAt: NOW }));
-      await settle();
-
-      expect(text('.form-notice')).toBe('Productivity settings saved.');
-      expect(limitField('dashboard-task-limit').value).toBe('3');
-      expect(cached()).toEqual(
-        expect.objectContaining({ todayTaskLimit: 3, dashboardProjectLimit: 5 }),
-      );
-    });
-  });
-
   // Case 4
   describe('Home navigation', () => {
     it('opens the restored Dashboard route', async () => {
@@ -478,38 +413,6 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
 
       expect(router.url).toBe('/dashboard');
       expect(el('app-dashboard-overview')).toBeTruthy();
-    });
-  });
-
-  // Case 5
-  describe('Reset to defaults', () => {
-    // FE-SET-02
-    it('saves 5 and 5 straight away', async () => {
-      const limited = settings({ dashboardTaskLimit: 3, dashboardProjectLimit: 4 });
-      await startSignedIn(limited);
-      await openSettings('config', limited);
-
-      await press(button('Reset to defaults'));
-      const req = expectSettingsPatch();
-      expect(req.request.body).toEqual({
-        dashboardTaskLimit: 5,
-        todayTaskLimit: 20,
-        upcomingTaskLimit: 20,
-        overdueTaskLimit: 20,
-        dashboardProjectLimit: 5,
-        listTaskLimit: 50,
-        tableTaskLimit: 50,
-        boardTaskLimit: 50,
-        timelineTaskLimit: 50,
-        vacationMode: false,
-        daysOff: [],
-      });
-      req.flush(settings({ ...req.request.body, updatedAt: NOW }));
-      await settle();
-
-      expect(text('.form-notice')).toBe('Productivity settings reset to the defaults.');
-      expect(limitField('dashboard-task-limit').value).toBe('20');
-      expect(button('Reset to defaults')?.disabled).toBe(true);
     });
   });
 
@@ -536,32 +439,6 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
 
   // Case 7
   describe('Failures', () => {
-    // FE-SET-03, FE-SET-05
-    it('shows the server message for a 400 and keeps the saved limits', async () => {
-      await startSignedIn();
-      await openSettings('config');
-
-      type('#dashboard-task-limit', '7');
-      await settle();
-      await press(saveButton());
-      expectSettingsPatch().flush(
-        {
-          error: 'Invalid settings update',
-          details: [{ field: 'todayTaskLimit', message: 'Unexpected server rejection' }],
-        },
-        status(400, 'Bad Request'),
-      );
-      await settle();
-
-      expect(text('app-config-settings p.alert[role="alert"]')).toBe(
-        'Invalid settings update: Unexpected server rejection',
-      );
-      expect(el('.form-notice')).toBeNull();
-      expect(cached()).toEqual(expect.objectContaining({ todayTaskLimit: 20 }));
-      // The edit is kept so the user can correct it.
-      expect(limitField('dashboard-task-limit').value).toBe('7');
-    });
-
     // FE-SET-05
     it('shows Try again when loading the settings returns 500, and the retry loads them', async () => {
       localStorage.setItem(TOKEN_STORAGE_KEY, TOKEN);
@@ -594,9 +471,11 @@ describe('Settings integration (Productivity and Preferences + API)', () => {
     // FE-SET-05
     it('sends the user to /login when saving returns 401', async () => {
       await startSignedIn();
-      await openSettings('config');
+      await openSettings('preferences');
 
-      type('#dashboard-task-limit', '3');
+      const family = el<HTMLSelectElement>('#font-family');
+      family.value = 'serif';
+      family.dispatchEvent(new Event('change'));
       await settle();
       await press(saveButton());
       expectSettingsPatch().flush({ error: 'Unauthorized' }, status(401, 'Unauthorized'));

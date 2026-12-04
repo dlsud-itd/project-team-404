@@ -82,7 +82,7 @@ describe('SettingsStore', () => {
     const store = createStore();
 
     expect(store.settings()).toEqual(DEFAULT_SETTINGS);
-    expect(store.taskLimit()).toBe(5);
+    expect(store.taskLimit()).toBe(10);
     expect(store.projectLimit()).toBe(5);
     expect(store.loaded()).toBe(false);
     // Applied in the constructor, before any effect has run.
@@ -140,7 +140,8 @@ describe('SettingsStore', () => {
     expect(store.loading()).toBe(false);
     expect(store.loaded()).toBe(true);
     expect(store.settings()).toEqual(SAVED);
-    expect(store.taskLimit()).toBe(8);
+    // Task limits are fixed at 10; a saved limit changes nothing.
+    expect(store.taskLimit()).toBe(10);
     expect(cached()).toEqual(SAVED);
     expect(rootStyle(FONT_SIZE_PROPERTY)).toBe('1');
   });
@@ -167,7 +168,7 @@ describe('SettingsStore', () => {
     req.flush({ ...DEFAULT_SETTINGS, dashboardTaskLimit: 8, updatedAt: SAVED.updatedAt });
 
     expect(result?.dashboardTaskLimit).toBe(8);
-    expect(store.taskLimit()).toBe(8);
+    expect(store.taskLimit()).toBe(10);
     expect(store.loaded()).toBe(true);
     expect(cached()).toMatchObject({ dashboardTaskLimit: 8 });
   });
@@ -254,7 +255,7 @@ describe('provideUserSettings', () => {
     TestBed.tick();
     await Promise.resolve();
     http.expectOne(URL).flush({ ...SAVED, dashboardTaskLimit: 12 });
-    expect(store.taskLimit()).toBe(12);
+    expect(store.settings().dashboardTaskLimit).toBe(12);
   });
 
   it('drops cached settings at start-up when nobody is signed in', () => {

@@ -29,9 +29,12 @@ import {
   EMPTY,
   Subject,
   catchError,
+  defer,
   filter,
   finalize,
+  forkJoin,
   from,
+  map,
   mergeMap,
   of,
   switchMap,
@@ -40,6 +43,7 @@ import {
 } from 'rxjs';
 import { SessionService } from '../../auth/session/session.service';
 import { TaskListCache } from './task-list-cache';
+import { AllTasksSnapshot } from '../../tasks/shared/state/all-tasks-snapshot';
 import { mapProjectError } from '../../projects/project-crud/mappers/project-error.mapper';
 import { ProjectService } from '../../projects/project-crud/services/project.service';
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
@@ -89,6 +93,7 @@ import {
   occurrenceAvailableOn,
 } from '../../tasks/shared/utils/occurrence-due.util';
 import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
+import { StatusSelect } from '../../tasks/shared/components/status-select/status-select';
 import { BoardView } from '../../tasks/task-views/board-view/board-view';
 import { toBoardFilter } from '../../tasks/task-views/board-view/services/task-board.service';
 import type { BoardFilter } from '../../tasks/task-views/board-view/types/task-board.types';
@@ -100,6 +105,7 @@ import {
   toTaskView,
   type TaskView,
 } from '../../tasks/task-views/view-switcher/view-switcher';
+import { CompletionSaver } from '../../tasks/shared/services/completion-saver';
 
 /**
  * The query parameters for the Tasks tab's view and board project. Home already uses `view`
@@ -121,6 +127,7 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     TaskFilterBar,
     SortMenu,
     TaskDateLabel,
+    StatusSelect,
     BoardView,
     TableView,
     TimelineView,
@@ -143,9 +150,11 @@ export class TasksPage {
   private readonly tasksApi = inject(TaskService);
   private readonly taskActions = inject(TaskActionsService);
   protected readonly tasksStore = inject(TasksStore);
+  private readonly completion = inject(CompletionSaver);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
   private readonly cache = inject(TaskListCache);
+  private readonly allTasks = inject(AllTasksSnapshot);
   private readonly labelsApi = inject(LabelService);
   /** Filters and sort, kept in the URL next to ?tab=tasks. */
   protected readonly query = inject(TaskQueryStore);
@@ -358,7 +367,7 @@ export class TasksPage {
           const filter = this.taskFilter();
           this.loadError.set(null);
           if (reason === 'switch') {
-            const cached = this.cache.get(filter);
+            const cached = this.instantList(filter);
             this.taskList.set(cached ? [...cached] : []);
             this.switching.set(!cached);
           } else {
@@ -426,15 +435,22 @@ export class TasksPage {
 
   protected load(): void {
     this.loadError.set(null);
-    // Back on a list seen before (say, from the Dashboard): show it while a fresh copy loads.
-    const cached = this.projectsStore.loaded() ? this.cache.get(this.taskFilter()) : undefined;
+    // Back on a list seen before (say, from the Dashboard), or one the app already has the tasks
+    // for: show it while a fresh copy loads.
+    const cached = this.projectsStore.loaded() ? this.instantList(this.taskFilter()) : undefined;
     if (cached) this.taskList.set([...cached]);
     this.loading.set(!cached);
     const projects = this.projectsStore.loaded()
       ? of(this.projectsStore.projects())
       : this.projects.refresh();
-    projects
-      .pipe(switchMap(() => this.tasksApi.listAll(this.taskFilter())))
+    const tasks = defer(() => this.tasksApi.listAll(this.taskFilter()));
+    // Only the Inbox needs the projects first, to know which project is the Inbox. Everywhere
+    // else both load at once, so the list waits one round trip instead of two.
+    const needsProjectsFirst = this.section() === 'inbox' && !this.projectsStore.loaded();
+    (needsProjectsFirst
+      ? projects.pipe(switchMap(() => tasks))
+      : forkJoin([projects, tasks]).pipe(map(([, list]) => list))
+    )
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -511,6 +527,21 @@ export class TasksPage {
 
   protected setTableSort(sort: TableSort): void {
     this.query.set(sort);
+  }
+
+  /**
+   * A list to show at once for this filter while the server's copy loads: the one shown last
+   * time, or else, for a plain list of open tasks (no filters, the default order), the project's
+   * open tasks from the tasks the app downloaded at start. Undefined when there's neither.
+   */
+  private instantList(filter: ReturnType<TasksPage['filter']>): readonly Task[] | undefined {
+    const cached = this.cache.get(filter);
+    if (cached) return cached;
+    const plain =
+      filter.status === 'active' &&
+      Object.keys(filter).every((key) => key === 'status' || key === 'projectId');
+    if (!plain) return undefined;
+    return this.allTasks.activeTasks('projectId' in filter ? filter.projectId : undefined);
   }
 
   /** The API filter for the current query and page scope. */
@@ -674,22 +705,17 @@ export class TasksPage {
 
   protected toggleCompleted(task: Task, checkbox: HTMLInputElement): void {
     if (!this.canToggleCompleted(task)) return;
+    // The box shows the click at once; the save waits until the user stops clicking it.
     const wasCompleted = task.completedAt !== null;
-    const completedAt = wasCompleted ? null : new Date().toISOString();
-    this.setBusy(task.taskId, true);
     this.actionError.set(null);
-    this.tasksApi
-      .update(task.taskId, { completedAt })
-      .pipe(
-        finalize(() => this.setBusy(task.taskId, false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        error: (error: unknown) => {
-          checkbox.checked = wasCompleted;
-          this.actionError.set(mapTaskError(error).message);
-        },
-      });
+    this.completion.set(task.taskId, checkbox.checked, wasCompleted, {
+      sending: () => this.setBusy(task.taskId, true),
+      finished: () => this.setBusy(task.taskId, false),
+      failed: (error) => {
+        checkbox.checked = wasCompleted;
+        this.actionError.set(mapTaskError(error).message);
+      },
+    });
   }
 
   /**
@@ -721,6 +747,14 @@ export class TasksPage {
     if (this.isBusy(task)) return;
     this.taskActions.openMenu(taskActionTarget(task), origin, {
       archive: this.archiveHooks(task.taskId),
+      changed: () => this.reloadView(),
+    });
+  }
+
+  /** The row's status pill: moves the task to the chosen status, then reloads the list. */
+  protected changeStatus(task: Task, statusId: number): void {
+    if (this.isBusy(task)) return;
+    this.taskActions.setStatus(taskActionTarget(task), statusId, {
       changed: () => this.reloadView(),
     });
   }

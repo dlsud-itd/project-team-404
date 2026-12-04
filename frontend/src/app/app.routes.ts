@@ -75,7 +75,7 @@ export const routes: Routes = [
         loadChildren: () => import('./features/search/search.routes').then((m) => m.SEARCH_ROUTES),
       },
       {
-        // Profile, Preferences, and Productivity tabs; /settings/profile is unchanged.
+        // Profile and Preferences tabs; /settings/profile is unchanged.
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),

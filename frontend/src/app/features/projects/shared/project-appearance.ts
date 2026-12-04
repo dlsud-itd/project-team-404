@@ -15,13 +15,19 @@ export interface ProjectColorOption {
   label: string;
 }
 
-/** Shown for a project that has no icon of its own, and picked by default for a new project. */
-export const DEFAULT_PROJECT_ICON = 'hash';
+/** Picked by default for a new project. */
+export const DEFAULT_PROJECT_ICON = 'folder';
 
 /** Shown for a project saved before icons existed (icon is null). */
 export const FALLBACK_PROJECT_ICON = 'folder';
 
 export const PROJECT_ICONS: readonly ProjectIconOption[] = [
+  {
+    id: 'pen',
+    label: 'Pen',
+    keywords: 'pencil edit write draft',
+    d: 'M13.5 3.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L7 16l-3.5 1 1-3.5 9-10ZM12 5l3 3',
+  },
   {
     id: 'hash',
     label: 'Hash',

@@ -455,7 +455,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
         name: 'Thesis',
         description: 'Chapter drafts',
         color: '#299438',
-        icon: 'hash',
+        icon: 'folder',
       });
       req.flush(
         { ...THESIS, description: 'Chapter drafts', color: '#299438' },
@@ -482,7 +482,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
         name: 'Thesis',
         description: null,
         color: null,
-        icon: 'hash',
+        icon: 'folder',
       });
       req.flush(THESIS, status(201, 'Created'));
       await settle();

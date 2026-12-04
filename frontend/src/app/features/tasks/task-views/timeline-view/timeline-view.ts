@@ -4,7 +4,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   type ElementRef,
   Injector,
   afterNextRender,
@@ -26,7 +25,6 @@ import { SessionService } from '../../../auth/session/session.service';
 import { TasksStore } from '../../shared/state/tasks.store';
 import { NewTaskDialog } from '../../task-crud/components/new-task-dialog/new-task-dialog';
 import { mapTaskError, notDueAvailableOn } from '../../task-crud/mappers/task-error.mapper';
-import { TaskService } from '../../task-crud/services/task.service';
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { ResizeHandle, type ResizeStep } from './components/resize-handle/resize-handle';
 import { TimelineBar } from './components/timeline-bar/timeline-bar';
@@ -60,6 +58,7 @@ import {
   windowLabel,
   xToDate,
 } from './utils/timeline-scale.util';
+import { CompletionSaver } from '../../shared/services/completion-saver';
 
 export const TIMELINE_PROJECT_GONE = 'This project is no longer available.';
 
@@ -114,14 +113,15 @@ export class TimelineView {
   readonly clearFilters = output<void>();
 
   private readonly api = inject(TaskTimelineService);
-  private readonly tasks = inject(TaskService);
   private readonly tasksStore = inject(TasksStore);
   private readonly projectsStore = inject(ProjectsStore);
   private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly toast = inject(ToastService);
   private readonly session = inject(SessionService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly completion = inject(CompletionSaver);
+  /** A bar's state before the user started ticking it, to put back on undo or failure. */
+  private readonly beforeTick = new Map<number, Pick<ApiTimelineBar, 'isDone' | 'isOverdue'>>();
 
   protected readonly today = signal(this.todayInUserZone());
   protected readonly zoom = signal<TimelineZoom>('week');
@@ -558,34 +558,41 @@ export class TimelineView {
     });
   }
 
-  /** Ticks or unticks a task at once; a failure puts it back. */
+  /**
+   * Ticks or unticks a task at once. The save waits until the user stops clicking (see
+   * CompletionSaver); ticking it back, or a failure, puts the bar back as it was.
+   */
   protected toggleDone(bar: ApiTimelineBar): void {
     if (this.busyIds().has(bar.id)) return;
+    if (!this.beforeTick.has(bar.id)) {
+      this.beforeTick.set(bar.id, { isDone: bar.isDone, isOverdue: bar.isOverdue });
+    }
+    const original = this.beforeTick.get(bar.id)!;
     const done = !bar.isDone;
-    const completedAt = done ? new Date().toISOString() : null;
-    this.updateBar(bar.id, { isDone: done, isOverdue: done ? false : bar.isOverdue });
-    this.setBusy(bar.id, true);
+    this.updateBar(bar.id, { isDone: done, isOverdue: done ? false : original.isOverdue });
+    const restore = () => {
+      this.beforeTick.delete(bar.id);
+      this.updateBar(bar.id, original);
+    };
 
-    this.tasks
-      .update(bar.id, { completedAt })
-      .pipe(
-        finalize(() => this.setBusy(bar.id, false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          // TaskService.update tells the rest of the app (dashboard, streaks) about the change.
-          this.announcement.set(`“${bar.title}” marked ${done ? 'done' : 'not done'}.`);
-          // Completed tasks may be hidden, and a repeating task makes its next occurrence.
-          this.reload(true);
-        },
-        error: (error: unknown) => {
-          this.updateBar(bar.id, { isDone: bar.isDone, isOverdue: bar.isOverdue });
-          this.announcement.set(`“${bar.title}” was not changed.`);
-          if (notDueAvailableOn(error)) this.toast.info(mapTaskError(error).message);
-          else this.toast.error(`Couldn't update “${bar.title}”. Please try again.`);
-        },
-      });
+    this.completion.set(bar.id, done, bar.isDone, {
+      sending: () => this.setBusy(bar.id, true),
+      finished: () => this.setBusy(bar.id, false),
+      cancelled: restore,
+      saved: () => {
+        this.beforeTick.delete(bar.id);
+        // TaskService.update tells the rest of the app (dashboard, streaks) about the change.
+        this.announcement.set(`“${bar.title}” marked ${done ? 'done' : 'not done'}.`);
+        // Completed tasks may be hidden, and a repeating task makes its next occurrence.
+        this.reload(true);
+      },
+      failed: (error) => {
+        restore();
+        this.announcement.set(`“${bar.title}” was not changed.`);
+        if (notDueAvailableOn(error)) this.toast.info(mapTaskError(error).message);
+        else this.toast.error(`Couldn't update “${bar.title}”. Please try again.`);
+      },
+    });
   }
 
   /** Takes the bar off at once; a failure or Undo puts it back. */

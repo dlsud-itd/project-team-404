@@ -808,7 +808,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
       // Priority shows as the task's tint and left accent, named by its tooltip.
       const item = el('app-task-item .item');
-      expect(item.getAttribute('title')).toBe('Priority: High');
+      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toBe('High priority');
       expect(item.getAttribute('data-priority')).toBe('1');
       expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toBe('High priority');
     });
@@ -822,7 +822,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openList([apiTask({ priority })]);
 
-      expect(el('app-task-item .item').getAttribute('title')).toBe(`Priority: ${label}`);
+      expect(el('app-task-item .item .visually-hidden').textContent?.trim()).toBe(
+        `${label} priority`,
+      );
     });
 
     // FE-ORG-01

@@ -392,15 +392,10 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
 
       expect(router.url).toBe('/settings/profile');
       const tabs = all('nav[aria-label="Settings sections"] a');
-      expect(tabs.map((tab) => clean(tab.textContent))).toEqual([
-        'Profile',
-        'Preferences',
-        'Productivity',
-      ]);
+      expect(tabs.map((tab) => clean(tab.textContent))).toEqual(['Profile', 'Preferences']);
       expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
         '/settings/profile',
         '/settings/preferences',
-        '/settings/config',
       ]);
       expect(tabs[0].getAttribute('aria-current')).toBe('page');
       expect(el('app-profile-settings')).toBeTruthy();
@@ -722,7 +717,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
 
       const archiveDefault = el<HTMLButtonElement>('#priority-12-archive');
       expect(archiveDefault.disabled).toBe(true);
-      expect(archiveDefault.title).toBe('Make another level the default before archiving this one');
+      expect(archiveDefault.hasAttribute('title')).toBe(false);
     });
   });
 
@@ -769,10 +764,10 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       // the custom Someday level tints with its own color.
       expect(all('app-task-item .priority')).toEqual([]);
       const items = all('app-task-item .item');
-      expect(items.map((i) => i.getAttribute('title'))).toEqual([
-        'Priority: Urgent',
-        'Priority: Normal',
-        'Priority: Someday',
+      expect(items.map((i) => i.querySelector('.visually-hidden')?.textContent?.trim())).toEqual([
+        'Urgent priority',
+        'Normal priority',
+        'Someday priority',
       ]);
       expect(items.map((i) => i.style.getPropertyValue('--priority-accent'))).toEqual([
         'var(--priority-urgent-accent)',
@@ -821,7 +816,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       create.flush(apiTask(34, 'Plan sprint', NORMAL), status(201, 'Created'));
       await settle();
 
-      expect(el('app-task-item .item').getAttribute('title')).toBe('Priority: Normal');
+      expect(el('app-task-item .item .visually-hidden').textContent?.trim()).toBe(
+        'Normal priority',
+      );
     });
   });
 

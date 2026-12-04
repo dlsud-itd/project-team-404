@@ -12,25 +12,31 @@ const RECENT_DAYS = 28;
 export class DailyStreakService {
   private readonly taskStreaks = new TaskStreaksService();
 
-  /** The user's daily streak, from the days they ticked off a task that is still done. */
+  /**
+   * The user's points and daily streak. Each task that is still done counts once, on the first
+   * day it was ever ticked off, however often it was unticked and ticked again since.
+   */
   async getDailyStreak(
     userId: string
   ): Promise<DailyStreakSummary & { timezone: string }> {
-    const [owner, calendar, events] = await Promise.all([
+    const [owner, calendar, firstDays] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
         select: { timezone: true },
       }),
       this.taskStreaks.pauseCalendar(userId),
-      prisma.taskCompletionEvent.findMany({
+      prisma.taskCompletionEvent.groupBy({
+        by: ['taskId'],
         // A task ticked off and then unticked again doesn't count.
         where: { userId, task: { deletedAt: null, isDone: true } },
-        select: { completedOn: true },
+        _min: { completedOn: true },
       }),
     ]);
     const timezone = owner?.timezone ?? 'UTC';
     const summary = dailyStreakSummary(
-      events.map((event) => event.completedOn.toISOString().slice(0, 10)),
+      firstDays.flatMap(({ _min }) =>
+        _min.completedOn ? [_min.completedOn.toISOString().slice(0, 10)] : []
+      ),
       localDateString(timezone),
       calendar,
       RECENT_DAYS

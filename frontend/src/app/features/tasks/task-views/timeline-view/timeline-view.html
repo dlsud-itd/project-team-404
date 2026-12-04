@@ -159,7 +159,6 @@
                             type="button"
                             class="jump left"
                             [attr.aria-label]="'Scroll to ' + bar.title"
-                            [attr.title]="'Scroll to ' + bar.title"
                             (click)="jumpTo(bar, $event)"
                           >
                             <span aria-hidden="true">←</span>
@@ -170,7 +169,6 @@
                             type="button"
                             class="jump right"
                             [attr.aria-label]="'Scroll to ' + bar.title"
-                            [attr.title]="'Scroll to ' + bar.title"
                             (click)="jumpTo(bar, $event)"
                           >
                             <span aria-hidden="true">→</span>
@@ -195,7 +193,6 @@
         [class.next]="direction === 1"
         [class.prev]="direction === -1"
         [attr.aria-label]="'Go to ' + armedLabel()"
-        [attr.title]="'Go to ' + armedLabel()"
         (click)="goToArmed()"
       >
         <span aria-hidden="true">{{ direction === 1 ? '→' : '←' }}</span>

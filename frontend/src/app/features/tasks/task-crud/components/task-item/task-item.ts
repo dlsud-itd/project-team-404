@@ -1,15 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { SessionService } from '../../../../auth/session/session.service';
 import { PrioritiesStore } from '../../../../settings/state/priorities.store';
@@ -24,7 +14,7 @@ import { taskActionTarget } from '../../../task-actions/utils/task-action-target
 import { instantToDate, userTimeZone } from '../../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../../task-scheduling/utils/recurrence-label.util';
 import { mapTaskError } from '../../mappers/task-error.mapper';
-import { TaskService } from '../../services/task.service';
+import { CompletionSaver } from '../../../shared/services/completion-saver';
 
 @Component({
   selector: 'app-task-item',
@@ -38,7 +28,6 @@ import { TaskService } from '../../services/task.service';
       [class.done]="done()"
       [attr.data-priority]="task().priorityId"
       [style.--priority-accent]="tone().accent"
-      [attr.title]="'Priority: ' + tone().name"
     >
       <input
         #box
@@ -47,7 +36,6 @@ import { TaskService } from '../../services/task.service';
         [style.--priority-accent]="checkboxColor()"
         [checked]="done()"
         [disabled]="busy() || notDue() !== null"
-        [attr.title]="notDue()"
         [attr.aria-label]="'Mark ' + task().title + (done() ? ' incomplete' : ' complete')"
         (change)="toggleCompleted(box)"
       />
@@ -103,11 +91,7 @@ import { TaskService } from '../../services/task.service';
         @if (task().labels.length) {
           <ul class="labels" aria-label="Labels">
             @for (label of task().labels; track label.labelId) {
-              <li
-                class="label"
-                [class.archived]="label.isArchived"
-                [attr.title]="label.isArchived ? label.name + ' (archived)' : null"
-              >
+              <li class="label" [class.archived]="label.isArchived">
                 {{ label.name }}
               </li>
             }
@@ -121,7 +105,6 @@ import { TaskService } from '../../services/task.service';
         class="task-more"
         aria-haspopup="menu"
         [attr.aria-label]="'Actions for ' + task().title"
-        title="Actions"
         (click)="openMenu(more)"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -249,9 +232,8 @@ export class TaskItem {
 
   private readonly session = inject(SessionService);
   private readonly actions = inject(TaskActionsService);
-  private readonly tasksApi = inject(TaskService);
   private readonly toast = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly completion = inject(CompletionSaver);
   protected readonly busy = signal(false);
 
   protected readonly done = computed(() => this.task().completedAt !== null);
@@ -290,26 +272,21 @@ export class TaskItem {
    * the default Todo status.
    */
   protected toggleCompleted(checkbox: HTMLInputElement): void {
-    // The box ticks itself on click; it should only change once the save succeeds.
+    // The box ticks itself on click; the save waits until the user stops clicking it, and the
+    // box goes back if it fails.
     const restore = () => (checkbox.checked = this.done());
     if (this.busy() || this.notDue()) {
       restore();
       return;
     }
-    const task = this.task();
-    this.busy.set(true);
-    this.tasksApi
-      .update(task.taskId, { completedAt: this.done() ? null : new Date().toISOString() })
-      .pipe(
-        finalize(() => this.busy.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        error: (error: unknown) => {
-          restore();
-          this.toast.error(mapTaskError(error).message);
-        },
-      });
+    this.completion.set(this.task().taskId, checkbox.checked, this.done(), {
+      sending: () => this.busy.set(true),
+      finished: () => this.busy.set(false),
+      failed: (error) => {
+        restore();
+        this.toast.error(mapTaskError(error).message);
+      },
+    });
   }
 
   protected openMenu(origin: TaskMenuOrigin): void {

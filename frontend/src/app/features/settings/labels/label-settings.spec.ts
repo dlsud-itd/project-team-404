@@ -248,7 +248,7 @@ describe('LabelSettings', () => {
     expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
     expect(http.match(`${URL}/reorder`)).toHaveLength(0);
     expect(el('li[aria-keyshortcuts]')).toBeNull();
-    expect(handle.title).toBe('Drag to reorder');
+    expect(handle.hasAttribute('title')).toBe(false);
     expect(text('.intro')).not.toContain('Alt');
   });
 

@@ -60,16 +60,16 @@
                     class="row"
                     appTaskPress
                     (taskMenu)="openTaskMenu(task, $event)"
-                    [class.done]="task.completedAt !== null"
+                    [class.done]="isChecked(task)"
                     [style.--priority-color]="priorityColor(task)"
                   >
                     <button
                       type="button"
                       class="check"
-                      [class.checked]="task.completedAt !== null"
+                      [class.checked]="isChecked(task)"
                       [disabled]="saving().has(task.taskId)"
                       [attr.aria-label]="
-                        (task.completedAt ? 'Mark not done: ' : 'Mark done: ') + task.title
+                        (isChecked(task) ? 'Mark not done: ' : 'Mark done: ') + task.title
                       "
                       (click)="toggleDone(task)"
                     >
@@ -79,11 +79,7 @@
                     </button>
 
                     <div class="row-body">
-                      @if (editLink(task); as link) {
-                        <a class="title" [routerLink]="link">{{ task.title }}</a>
-                      } @else {
-                        <span class="title">{{ task.title }}</span>
-                      }
+                      <span class="title">{{ task.title }}</span>
                       <div class="meta">
                         <span class="project">
                           <app-project-icon
@@ -109,16 +105,9 @@
               </ul>
 
               @if (hiddenCount(section)) {
-                <button
-                  type="button"
-                  class="more"
-                  [attr.aria-expanded]="isExpanded(section.key)"
-                  (click)="toggleExpanded(section.key)"
-                >
-                  {{
-                    isExpanded(section.key) ? 'Show less' : 'Show ' + hiddenCount(section) + ' more'
-                  }}
-                </button>
+                <a class="more" routerLink="/home" [queryParams]="moreQuery(section)">
+                  View {{ hiddenCount(section) }} more
+                </a>
               }
             } @else {
               <div class="empty">

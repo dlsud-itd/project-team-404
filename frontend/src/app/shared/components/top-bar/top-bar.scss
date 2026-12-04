@@ -53,8 +53,8 @@
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
 
-  /* A running streak of three days or more: the count reads at full strength. */
-  &.on-streak {
+  /* Once any HP is earned, the count reads at full strength. */
+  &.earned {
     color: var(--ink);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -71,8 +71,8 @@
   }
 }
 
-/* The flame is the one warm thing in the bar, the same mark the streak badges carry. */
-.flame {
+/* The heart is the one warm thing in the bar, the same mark the Habit points card carries. */
+.heart {
   width: 1rem;
   height: 1rem;
   fill: var(--streak);

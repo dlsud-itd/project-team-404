@@ -93,7 +93,7 @@ describe('BoardCard', () => {
     expect(el('.card')!.classList).not.toContain('priority-tint');
     expect(el('.card')!.style.getPropertyValue('--priority-bg')).toBe('');
     expect(el('.card')!.style.getPropertyValue('--priority-accent')).toBe('');
-    expect(el('.card')!.getAttribute('title')).toBe('Priority: High');
+    expect(el('.card')!.hasAttribute('title')).toBe(false);
     expect(text('.title .visually-hidden')).toBe(', High priority');
     expect(text('.due')).toMatch(/^Due /);
     expect(el('.due')!.classList).not.toContain('overdue');

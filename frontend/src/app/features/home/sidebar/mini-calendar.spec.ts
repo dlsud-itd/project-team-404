@@ -100,12 +100,12 @@ describe('MiniCalendar', () => {
     expect(overdue?.classList).toContain('mark--overdue');
     expect(upcoming).not.toBeNull();
     expect(upcoming?.classList).not.toContain('mark--overdue');
-    expect(day('2026-10-30').title).toBe('3 tasks');
+    expect(day('2026-10-30').hasAttribute('title')).toBe(false);
   });
 
   it('says how many tasks a day has', () => {
     expect(day('2026-10-30').getAttribute('aria-label')).toBe('Friday, October 30, 3 tasks');
-    expect(day('2026-10-30').title).toBe('3 tasks');
+    expect(day('2026-10-30').hasAttribute('title')).toBe(false);
     expect(day('2026-10-31').getAttribute('aria-label')).toBe('Saturday, October 31');
     expect(day('2026-10-31').hasAttribute('title')).toBe(false);
   });

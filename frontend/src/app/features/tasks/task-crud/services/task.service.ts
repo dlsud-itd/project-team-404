@@ -18,6 +18,7 @@ import { environment } from '../../../../../environments/environment';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { TasksStore } from '../../shared/state/tasks.store';
+import { AllTasksSnapshot } from '../../shared/state/all-tasks-snapshot';
 import type {
   ApiTask,
   CreateTaskRequest,
@@ -106,6 +107,7 @@ export function appendTaskFilters(params: HttpParams, filter: TaskListFilter): H
 export class TaskService {
   private readonly http = inject(HttpClient);
   private readonly store = inject(TasksStore);
+  private readonly snapshot = inject(AllTasksSnapshot);
   private readonly scheduling = inject(TaskSchedulingService);
   private readonly priorities = inject(PrioritiesStore);
   private readonly legacyPriority = (priorityId: number) => this.priorities.legacyName(priorityId);
@@ -146,12 +148,17 @@ export class TaskService {
 
   /** Loads all API pages, rather than silently truncating the list at the page-size limit. */
   listAll(filter: Omit<TaskListFilter, 'page'> = {}): Observable<Task[]> {
+    // Every task, unfiltered: kept so a list opened later can show at once (see AllTasksSnapshot).
+    const everything = Object.keys(filter).length === 1 && filter.status === 'all';
     return this.list({ ...filter, page: 1 }).pipe(
       expand((tasks, index) =>
         tasks.length === MAX_PAGE_SIZE ? this.list({ ...filter, page: index + 2 }) : EMPTY,
       ),
       toArray(),
       map((pages) => pages.flat()),
+      tap((tasks) => {
+        if (everything) this.snapshot.set(tasks);
+      }),
     );
   }
 

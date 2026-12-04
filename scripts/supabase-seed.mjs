@@ -26,6 +26,7 @@ const seedFiles = [
   'supabase/seeds/012_streaks.sql',
   'supabase/seeds/013_timeline.sql',
   'supabase/seeds/014_board_status.sql',
+  'supabase/seeds/015_hp_pet.sql',
 ];
 const verificationFile = 'supabase/verify_seeds.sql';
 

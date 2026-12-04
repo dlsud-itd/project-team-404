@@ -8,7 +8,6 @@
         type="button"
         class="close"
         aria-label="Close"
-        title="Close"
         [disabled]="submitting()"
         (click)="cancel()"
       >
@@ -72,7 +71,7 @@
             [updatedAt]="task.updatedAt ?? null"
           />
         }
-        <!-- What the task is: a large title, then an optional note. -->
+        <!-- What the task is: a large title, then an optional note, each in its own box. -->
         <div class="basics">
           <label for="task-title" class="visually-hidden">Title</label>
           <input

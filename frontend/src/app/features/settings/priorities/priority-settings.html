@@ -84,7 +84,6 @@
                   cdkDragHandle
                   [id]="'priority-' + level.id + '-handle'"
                   [attr.aria-label]="'Reorder ' + level.name"
-                  title="Drag to reorder"
                 >
                   ⠿
                 </button>
@@ -128,7 +127,6 @@
                   [id]="'priority-' + level.id + '-archive'"
                   [disabled]="archiveBlocked(level) !== null"
                   [attr.aria-label]="'Archive ' + level.name"
-                  [title]="archiveBlocked(level) ?? 'Archive'"
                   (click)="archive(level)"
                 >
                   <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">

@@ -11,7 +11,16 @@ import { DailyStreakStore } from './daily-streak.store';
 const URL = `${environment.apiBaseUrl}/api/dashboard/daily-streak`;
 
 function streak(currentStreak: number): DailyStreak {
-  return { currentStreak, longestStreak: 5, doneToday: false, days: [], timezone: 'UTC' };
+  return {
+    currentStreak,
+    longestStreak: 5,
+    doneToday: false,
+    pointsToday: 0,
+    totalPoints: 0,
+    dailyQuota: 5,
+    days: [],
+    timezone: 'UTC',
+  };
 }
 
 describe('DailyStreakStore', () => {

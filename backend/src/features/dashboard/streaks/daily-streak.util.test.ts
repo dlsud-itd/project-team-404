@@ -53,6 +53,7 @@ describe('dailyStreakSummary', () => {
     expect(summary.days.at(-2)).toEqual({
       date: '2026-12-03',
       done: false,
+      points: 0,
       paused: true,
     });
   });
@@ -70,5 +71,38 @@ describe('dailyStreakSummary', () => {
       '2026-12-04',
     ]);
     expect(summary.days.at(-1)?.done).toBe(true);
+  });
+
+  it('earns a point per task, up to the quota of 5 a day', () => {
+    const summary = dailyStreakSummary(
+      [
+        ...Array<string>(7).fill('2026-12-03'),
+        ...Array<string>(2).fill('2026-12-04'),
+      ],
+      TODAY,
+      NO_PAUSES
+    );
+
+    expect(summary.dailyQuota).toBe(5);
+    expect(summary.days.at(-2)?.points).toBe(5);
+    expect(summary.pointsToday).toBe(2);
+    expect(summary.totalPoints).toBe(7);
+  });
+
+  it('still earns points on a day off', () => {
+    const summary = dailyStreakSummary(['2026-12-03'], TODAY, {
+      daysOff: [4],
+      vacationPeriods: [],
+    });
+
+    expect(summary.totalPoints).toBe(1);
+    expect(summary.days.at(-2)).toMatchObject({ points: 1, paused: true });
+  });
+
+  it('ignores dates after today', () => {
+    const summary = dailyStreakSummary(['2026-12-05'], TODAY, NO_PAUSES);
+
+    expect(summary.totalPoints).toBe(0);
+    expect(summary.currentStreak).toBe(0);
   });
 });
