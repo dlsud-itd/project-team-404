@@ -92,7 +92,7 @@ describe('AppShell', () => {
   it('keeps the desktop sidebar non-scrollable', async () => {
     await open('/projects/10/tasks');
 
-    expect(getComputedStyle(el('.sidebar')!).overflowY).toBe('hidden');
+    expect(getComputedStyle(el('.sidebar')!).overflow).toBe('hidden');
   });
 
   it('keeps focus views in the top bar and management destinations in a sidebar menu', async () => {
