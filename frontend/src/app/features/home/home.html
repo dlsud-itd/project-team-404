@@ -6,7 +6,7 @@
   <app-navigation-sidebar />
   <div class="content">
     <app-top-bar />
-    <main class="viewport">
+    <main class="viewport" [class.fill]="section() !== 'projects'">
       @if (section() === 'projects') {
         <app-projects-page />
       } @else {

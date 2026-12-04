@@ -20,12 +20,42 @@
 }
 
 .content {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  height: 100dvh;
 }
 
+/* Scrolls under the top bar; the tasks page fills it and scrolls only its own list. */
 .viewport {
+  flex: 1;
   min-width: 0;
+  min-height: 0;
   padding: 1.25rem 1rem 4rem;
+  /* Scrolls up and down only. Wide content (a table, the board) scrolls sideways in its own box;
+     if the page could shift sideways too, it dragged pinned columns along with it. */
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  &.fill {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 1rem;
+
+    > app-tasks-page {
+      flex: 1;
+    }
+  }
+}
+
+/*
+ * Phones and short screens: the whole page under the top bar scrolls, heading included. A fixed
+ * heading and toolbar would leave too little room for the list. The sidebar and top bar stay put.
+ */
+@media (max-width: 640px), (max-height: 520px) {
+  .viewport.fill {
+    display: block;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -34,16 +64,21 @@
   }
 }
 
+/* Narrow screens keep the rail; the open sidebar slides over the page instead of squeezing it. */
 @media (max-width: 760px) {
   .layout,
   .layout.collapsed,
   .layout.collapsed.peek {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
   .viewport {
     padding: 0.875rem 0.75rem 3rem;
+
+    &.fill {
+      padding-bottom: 0.75rem;
+    }
   }
 }

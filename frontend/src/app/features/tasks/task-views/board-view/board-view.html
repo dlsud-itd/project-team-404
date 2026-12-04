@@ -1,24 +1,5 @@
 <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
-<div class="board-controls">
-  @if (showProjectSelector()) {
-    <app-choice-menu
-      fieldId="board-project"
-      label="Project"
-      [options]="projectChoices()"
-      [value]="projectId()?.toString() ?? ''"
-      (changed)="chooseProject($event)"
-    />
-  }
-  <app-choice-menu
-    fieldId="board-group-by"
-    label="Group by"
-    [options]="groupByChoices()"
-    [value]="groupBySelection()"
-    (changed)="chooseGroup($event)"
-  />
-</div>
-
 @if (error(); as message) {
   <div class="load-error" role="alert">
     <p>Couldn't load the board. {{ message }}</p>
@@ -77,9 +58,10 @@
           [showAccent]="true"
           [workflowColumn]="group.workflowColumn"
           [moveEnabled]="group.workflowColumn !== null"
+          [regroupable]="groupBy() !== 'status' && group.id !== 'priority-none'"
           [statusId]="group.statusId ?? null"
-          [reorderable]="groupBy() === 'status' && group.statusId !== null"
-          [statusDragging]="draggedStatusId() === group.statusId"
+          [reorderable]="groupBy() !== 'status' || group.statusId !== null"
+          [statusDragging]="draggedGroupId() === group.id"
           [statusTargets]="groupBy() === 'status' ? (board.statuses ?? []) : null"
           [cards]="group.cards"
           [count]="group.count"
@@ -90,6 +72,7 @@
           [busy]="saving()"
           [limit]="cardLimit()"
           (moved)="move($event)"
+          (regrouped)="regroup($event)"
           (archived)="archive($event)"
           (changed)="reload(true)"
           (statusDragStarted)="startStatusReorder($event)"

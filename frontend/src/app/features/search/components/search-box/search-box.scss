@@ -125,7 +125,8 @@ input {
   }
 }
 
-@media (max-width: 760px) {
+/* The top bar's own width (see top-bar.scss), so an open sidebar counts too. */
+@container topbar (max-width: 37.5rem) {
   :host {
     flex-basis: 100%;
     max-width: none;
@@ -135,7 +136,10 @@ input {
   .panel {
     min-width: 0;
   }
+}
 
+/* Only on a phone-sized bar, where the search row has no room for the hint. */
+@container topbar (max-width: 22rem) {
   .shortcut {
     display: none;
   }

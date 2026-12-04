@@ -95,6 +95,11 @@ legend {
   margin-top: 0.75rem;
   font-size: var(--text-base);
 
+  /* "every [3] months" around the custom number. */
+  .interval-word {
+    color: var(--ink-muted);
+  }
+
   input {
     width: 5rem;
     min-height: 2.5rem;

@@ -24,7 +24,7 @@ describe('mapProjectError', () => {
 
   it.each([
     ['name', 'Enter a project name of 150 characters or fewer.'],
-    ['description', 'Use 500 characters or fewer.'],
+    ['description', 'Use 100 characters or fewer.'],
     ['color', 'Pick one of the colors shown.'],
   ] as const)('maps a 400 whose details name %s to that field', (field, message) => {
     const body = {

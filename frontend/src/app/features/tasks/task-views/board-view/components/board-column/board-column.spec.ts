@@ -69,7 +69,7 @@ describe('BoardColumn', () => {
 
   it('shows a hint when empty', () => {
     render('todo', []);
-    expect(text('.hint')).toBe('No tasks here.');
+    expect(text('.hint')).toBe('Drop a task here');
   });
 
   it('says when Done shows only the most recent tasks', () => {
@@ -96,7 +96,7 @@ describe('BoardColumn', () => {
   });
 
   it('uses the whole status column as the drag preview and clears drag state afterward', () => {
-    const started: number[] = [];
+    const started: string[] = [];
     const ended: void[] = [];
     const dragImages: Array<[Element, number, number]> = [];
     const dragData: string[] = [];
@@ -116,10 +116,10 @@ describe('BoardColumn', () => {
     fixture.componentInstance.statusDragEnded.subscribe(() => ended.push(undefined));
 
     fixture.componentInstance['startStatusDrag'](event);
-    expect(dragData).toEqual(['101']);
+    expect(dragData).toEqual(['status-101']);
     expect(dragImages[0][0]).toBe(el('.column'));
     expect(el('.column')!.classList).toContain('status-dragging');
-    expect(started).toEqual([101]);
+    expect(started).toEqual(['status-101']);
 
     fixture.componentInstance['endStatusDrag'](event);
     expect(el('.column')!.classList).not.toContain('status-dragging');

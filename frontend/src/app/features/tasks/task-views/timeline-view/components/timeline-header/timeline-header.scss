@@ -22,11 +22,20 @@
 }
 
 .range {
-  margin: 0 0 0 0.5rem;
+  /* Wide enough for the longest label, so the arrows don't shift as it changes. */
+  min-width: 11.5rem;
+  margin: 0 0.25rem;
+  text-align: center;
   color: var(--ink);
   font-size: var(--text-md);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+
+  /* A phone has no room to spare: the label takes only its own width. */
+  @media (max-width: 480px) {
+    min-width: 0;
+    font-size: var(--text-base);
+  }
 }
 
 .step,
@@ -35,9 +44,10 @@
   align-items: center;
   justify-content: center;
   height: var(--btn-height);
-  border: 1px solid color-mix(in srgb, var(--theme-border) 28%, transparent);
+  /* No box: plain arrows and text, with a soft background only on hover. */
+  border: 0;
   border-radius: var(--btn-radius);
-  background: var(--theme-surface);
+  background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: var(--btn-font-size);
@@ -45,7 +55,7 @@
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--theme-border) 55%, transparent);
+    background: var(--hover-bg);
   }
 
   &:disabled {
@@ -79,8 +89,15 @@
   }
 }
 
+/* Reset: in the theme's color, so it reads as the way back to today. */
 .today {
   padding: 0 var(--btn-padding-x);
+  background: color-mix(in srgb, var(--theme-primary) 14%, transparent);
+  color: var(--theme-primary);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--theme-primary) 24%, transparent);
+  }
 }
 
 .completed {
@@ -142,9 +159,24 @@
     gap: 0.625rem;
   }
 
+  /* Arrows, dates and Reset stay on one row, the dates taking the space between the arrows. */
+  .nav {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
   .range {
-    flex-basis: 100%;
-    margin-left: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-base);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .today {
+    flex: none;
   }
 
   .options {

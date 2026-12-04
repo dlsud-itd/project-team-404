@@ -7,7 +7,9 @@ import { ToastService } from '../../../../shared/services/toast.service';
 import { asApiTask } from '../../shared/testing/api-task';
 import type { Task, TaskCompletion } from '../../shared/types/task.types';
 import { TaskService } from '../../task-crud/services/task.service';
+import { BoardControlsState } from './board-controls.state';
 import { BoardView } from './board-view';
+import { BoardControls } from './components/board-controls/board-controls';
 import { apiBoard, boardTask } from './testing/board-fixtures';
 import type { BoardColumnKey, BoardFilter } from './types/task-board.types';
 import {
@@ -40,6 +42,9 @@ const NO_LABEL = boardTask(6, 'Break');
 describe('BoardView', () => {
   let fixture: ComponentFixture<BoardView>;
   let host: HTMLElement;
+  // The Group by dropdown sits in the page's toolbar, sharing BoardControlsState with the board.
+  let controls: ComponentFixture<BoardControls>;
+  let controlsHost: HTMLElement;
   let http: HttpTestingController;
   let toasts: ToastService;
 
@@ -62,6 +67,18 @@ describe('BoardView', () => {
     fixture.componentRef.setInput('projectId', projectId);
     fixture.componentRef.setInput('filter', filter);
     fixture.componentRef.setInput('filtersActive', filtersActive);
+    fixture.detectChanges();
+    showProject(projectId);
+  }
+
+  /** Points the toolbar's controls at the board's project, as the page does. */
+  function showProject(projectId: number | null): void {
+    controls.componentRef.setInput('projectId', projectId);
+    controls.detectChanges();
+  }
+
+  function update(): void {
+    controls.detectChanges();
     fixture.detectChanges();
   }
 
@@ -121,42 +138,58 @@ describe('BoardView', () => {
   }
 
   function chooseGroup(groupBy: string): void {
-    el<HTMLButtonElement>('#board-group-by')!.click();
-    fixture.detectChanges();
-    host
+    controlsHost.querySelector<HTMLButtonElement>('#board-group-by')!.click();
+    update();
+    controlsHost
       .querySelector<HTMLInputElement>(`#board-group-by-options input[value="${groupBy}"]`)!
       .click();
-    fixture.detectChanges();
+    update();
   }
 
   function groupByLabel(): string {
-    return text('#board-group-by-value');
+    controls.detectChanges();
+    return (
+      controlsHost
+        .querySelector('#board-group-by-value')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? ''
+    );
   }
 
   function groupByOptions(): string[] {
-    el<HTMLButtonElement>('#board-group-by')!.click();
-    fixture.detectChanges();
+    const trigger = controlsHost.querySelector<HTMLButtonElement>('#board-group-by')!;
+    trigger.click();
+    controls.detectChanges();
     const options = [
-      ...host.querySelectorAll<HTMLLabelElement>('#board-group-by-options .option'),
+      ...controlsHost.querySelectorAll<HTMLLabelElement>('#board-group-by-options .option'),
     ].map((option) => option.textContent?.trim() ?? '');
-    el<HTMLButtonElement>('#board-group-by')!.click();
-    fixture.detectChanges();
+    trigger.click();
+    controls.detectChanges();
     return options;
   }
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        BoardControlsState,
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     toasts = TestBed.inject(ToastService);
     fixture = TestBed.createComponent(BoardView);
     host = fixture.nativeElement;
+    controls = TestBed.createComponent(BoardControls);
+    controls.componentRef.setInput('projectId', 10);
+    controlsHost = controls.nativeElement;
   });
 
   afterEach(() => {
     // Streak badges on repeating cards load their own streak; these specs do not check them.
     http.match((r) => r.url.endsWith('/streak')).forEach((r) => r.flush({}));
+    controls.destroy();
     fixture.destroy();
     http.verify();
   });
@@ -427,6 +460,7 @@ describe('BoardView', () => {
 
     fixture.componentRef.setInput('projectId', 10);
     fixture.detectChanges();
+    showProject(10);
 
     expect(groupByOptions()).not.toContain('Project');
     expect(groupByLabel()).toBe('Status');
@@ -439,7 +473,7 @@ describe('BoardView', () => {
     expect(el('.board')?.getAttribute('data-group-by')).toBe('status');
   });
 
-  it('duplicates multi-label tasks and keeps unlabelled tasks in No label without drag moves', () => {
+  it('duplicates multi-label tasks, keeps unlabelled tasks in No label and lets cards regroup', () => {
     render();
     flushLoad({ todo: [MULTI_LABEL, NO_LABEL] });
 
@@ -448,7 +482,10 @@ describe('BoardView', () => {
     expect(groupedTitles('label-7')).toEqual(['Plan']);
     expect(groupedTitles('label-8')).toEqual(['Plan']);
     expect(groupedTitles('label-none')).toEqual(['Break']);
-    expect(group('label-7').querySelector('.list')?.classList).toContain('cdk-drop-list-disabled');
+    // Label columns take drops: dragging a card to another label relabels it.
+    expect(group('label-7').querySelector('.list')?.classList).not.toContain(
+      'cdk-drop-list-disabled',
+    );
 
     host.querySelector<HTMLButtonElement>('#board-card-5-move')!.click();
     fixture.detectChanges();

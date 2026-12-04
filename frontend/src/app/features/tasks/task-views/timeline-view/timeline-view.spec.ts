@@ -177,7 +177,8 @@ describe('TimelineView', () => {
   it('moves to the next and previous week and back to today', () => {
     render();
     answer([DRAFT]);
-    expect(button('Today').disabled).toBe(true);
+    // Reset shows only once the user has moved away from today.
+    expect(button('Reset')).toBeUndefined();
 
     button('Next week').click();
     fixture.detectChanges();
@@ -191,7 +192,7 @@ describe('TimelineView', () => {
     // Both clicks land before the next render, so one request covers them.
     expect(answer([])).toEqual({ from: '2026-11-16', to: '2026-11-22' });
 
-    button('Today').click();
+    button('Reset').click();
     fixture.detectChanges();
     expect(answer([DRAFT])).toEqual({ from: '2026-11-23', to: '2026-11-29' });
   });

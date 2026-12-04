@@ -42,7 +42,7 @@
     <div class="month-interval">
       <app-choice-menu
         fieldId="task-recurrence-interval"
-        label="Repeat every"
+        label="Repeat"
         [inline]="true"
         [options]="intervalOptions"
         [value]="intervalCustom().value ? 'custom' : interval().value.toString()"
@@ -50,6 +50,7 @@
         (changed)="chooseInterval($event)"
       />
       @if (intervalCustom().value) {
+        <span class="interval-word" aria-hidden="true">every</span>
         <input
           id="task-recurrence-custom-interval"
           type="number"
@@ -63,6 +64,7 @@
           [disabled]="disabled()"
           (input)="edited.emit()"
         />
+        <span class="interval-word" aria-hidden="true">months</span>
       }
     </div>
     <p id="task-recurrence-interval-status" class="field-message" aria-live="polite">

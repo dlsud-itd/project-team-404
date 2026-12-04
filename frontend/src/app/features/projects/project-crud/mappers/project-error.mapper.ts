@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { MAX_ACTIVE_PROJECTS } from '../../shared/project-limit';
-import type { ProjectError, ProjectField } from '../../shared/types/project.types';
+import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  type ProjectError,
+  type ProjectField,
+} from '../../shared/types/project.types';
 
 const GENERIC = 'Something went wrong. Please try again.';
 const NOT_FOUND = 'Project not found.';
@@ -9,7 +13,7 @@ const FIELDS: readonly ProjectField[] = ['name', 'description', 'color', 'icon']
 /** What to show for a field the server rejected; the server's own wording is Zod's. */
 const FIELD_MESSAGES: Record<ProjectField, string> = {
   name: 'Enter a project name of 150 characters or fewer.',
-  description: 'Use 500 characters or fewer.',
+  description: `Use ${PROJECT_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
   color: 'Pick one of the colors shown.',
   icon: 'Pick one of the icons shown.',
 };

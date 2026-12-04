@@ -12,6 +12,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -39,11 +40,13 @@ import type { ChoiceOption } from '../../../features/tasks/task-organization/com
 import { SortMenu } from '../../../features/tasks/task-organization/components/sort-menu/sort-menu';
 import { DayTasksDialog } from '../../../features/home/sidebar/day-tasks-dialog';
 import { MiniCalendar } from '../../../features/home/sidebar/mini-calendar';
+import { FavoritesMoreHint } from './favorites-more-hint';
 import { ProjectIcon } from '../../../features/projects/shared/components/project-icon/project-icon';
 import { NewProjectDialog } from '../../../features/projects/project-crud/components/new-project-dialog/new-project-dialog';
 import { DashboardStore } from '../../../features/home/dashboard.store';
 import {
   NavigationSidebarState,
+  isNarrowScreen,
   type SidebarSection,
   type SidebarSort,
 } from './navigation-sidebar-state';
@@ -85,8 +88,17 @@ function canPeek(): boolean {
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
+    FavoritesMoreHint,
   ],
   template: `
+    @if (!sidebarState.collapsed()) {
+      <!-- Narrow screens only (hidden otherwise): tapping beside the open drawer closes it. -->
+      <div
+        class="drawer-backdrop"
+        aria-hidden="true"
+        (click)="sidebarState.collapsed.set(true)"
+      ></div>
+    }
     <aside
       #aside
       class="sidebar"
@@ -96,6 +108,7 @@ function canPeek(): boolean {
       (mouseenter)="hoverIn()"
       (mouseleave)="hoverOut()"
       (keydown.escape)="closePeek()"
+      (click)="pinOnLinkClick($event)"
     >
       <button
         type="button"
@@ -238,8 +251,13 @@ function canPeek(): boolean {
             <p class="error" role="alert">{{ error }}</p>
           } @else {
             <div
+              #favoritesList
               class="nav-list"
               data-section="favorites"
+              [class.scrolls]="favoritesListHeight() !== null"
+              (mouseenter)="sidebarState.favoritesHintSeen.set(true)"
+              [style.max-height.px]="favoritesListHeight()"
+              (scroll)="updateFavoritesMore($event.target)"
               cdkDropList
               cdkDropListLockAxis="y"
               [cdkDropListDisabled]="sortMode('favorites') !== 'custom'"
@@ -280,11 +298,11 @@ function canPeek(): boolean {
                 <p class="empty">Star a project to pin it here.</p>
               }
             </div>
-            @if (favorites().length > shownFavorites().length) {
-              <!-- The remaining favorites are available on the Projects page. -->
-              <a class="view-all" [routerLink]="['/home']" [queryParams]="{ tab: 'projects' }">
-                View all ({{ favorites().length }})
-              </a>
+            @if (showFavoritesHint()) {
+              <app-favorites-more-hint
+                (mouseenter)="sidebarState.favoritesHintSeen.set(true)"
+                (pressed)="favoritesList.scrollBy({ top: favoriteRowStride(), behavior: 'smooth' })"
+              />
             }
           }
         }
@@ -445,6 +463,7 @@ function canPeek(): boolean {
         aria-label="More navigation"
         [cdkDropListDisabled]="sortMode('filters') !== 'custom'"
         (cdkDropListDropped)="dropItems('filters', $event)"
+        (click)="pinOnLinkClick($event)"
       >
         @for (item of filterItems(); track item.id; let index = $index) {
           <a
@@ -772,6 +791,14 @@ function canPeek(): boolean {
       flex-direction: column;
       gap: 0.125rem;
     }
+    /* Favorites that don't all fit scroll inside their own list; the sidebar itself never does. */
+    .nav-list.scrolls {
+      /* Room under the list for the "more below" arrows, kept whether they show or not. */
+      margin-bottom: 1.25rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
     .more-toggle {
       display: flex;
       width: 100%;
@@ -941,17 +968,6 @@ function canPeek(): boolean {
       border-top: 1px solid var(--divider);
       padding-top: 0.375rem;
     }
-    .view-all {
-      min-height: 0;
-      margin: 0.125rem 0 0;
-      padding: 0.25rem 0.625rem 0.25rem 2.375rem;
-      color: var(--ink-muted);
-      font-size: var(--text-xs);
-      font-weight: 500;
-      &:hover {
-        color: var(--ink);
-      }
-    }
     /* A hover peek widens the layout without changing the saved collapsed state. */
     .sidebar.collapsed.peek {
       position: sticky;
@@ -997,43 +1013,44 @@ function canPeek(): boolean {
         animation: none;
       }
     }
+    .drawer-backdrop {
+      display: none;
+    }
+    /*
+     * Narrow screens: still a sidebar. Closed, it is the same rail of icons as on a desktop.
+     * Open, it slides over the page as a drawer, with the page dimmed behind it.
+     */
     @media (max-width: 760px) {
+      /*
+       * Pinned to the screen's left edge, top to bottom, so the rail runs the full height however
+       * long or short the page is and however the phone's address bar changes the screen height.
+       */
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 21;
+        box-sizing: border-box;
+        width: var(--sidebar-collapsed-width);
+        height: auto;
+        overflow-y: auto;
+      }
+      .sidebar:not(.collapsed) {
+        z-index: 31;
+        width: min(var(--sidebar-width), calc(100vw - 3rem));
+        box-shadow: var(--elevation-2);
+        animation: sidebar-peek-in var(--duration-fast) var(--ease-out);
+      }
       nav {
         min-width: 0;
       }
-      .sidebar {
-        position: relative;
-        height: auto;
-        max-height: 55dvh;
-        overflow-y: auto;
-        border-right: 0;
-        border-bottom: 1px solid var(--divider);
-      }
-      .sidebar.collapsed {
-        flex-direction: row;
-        align-items: center;
-        gap: 0.5rem;
-        max-height: none;
-        padding: 0.5rem 0.75rem;
-        overflow-x: auto;
-      }
-      .sidebar.collapsed .collapse-toggle {
-        margin: 0;
-      }
-      .rail {
-        flex: 1 1 auto;
-        flex-flow: row nowrap;
-        min-width: 0;
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
-      .rail-divider {
-        flex: none;
-        width: 0;
-        height: 1.25rem;
-        margin: 0 0.375rem;
-        border-top: 0;
-        border-left: 1px solid var(--divider);
+      .drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: block;
+        background: rgb(15 15 15 / 0.4);
       }
     }
   `,
@@ -1104,10 +1121,47 @@ export class NavigationSidebar {
       ? this.applyCustomOrder('favorites', sorted, (project) => String(project.projectId))
       : sorted;
   });
-  /** The three favorites listed; the rest are behind "View all". */
-  protected readonly shownFavorites = computed(() =>
-    this.orderedFavorites().slice(0, SHOWN_FAVORITES),
+  /**
+   * How many favorite rows show before the list scrolls: at least three, more when the sidebar
+   * is tall or the page is zoomed out. Worked out by fitFavorites() from the space left over.
+   */
+  private readonly favoritesThatFit = signal(SHOWN_FAVORITES);
+  /** Height of one favorite row plus the gap to the next, measured by fitFavorites(). */
+  protected readonly favoriteRowStride = signal(0);
+  /** Every favorite is listed; the list scrolls inside the sidebar when they don't all fit. */
+  protected readonly shownFavorites = computed(() => this.orderedFavorites());
+  /** Whether favorites are hidden above or below the list's visible part, for the edge fades. */
+  protected readonly favoritesMore = signal({ above: false, below: false });
+
+  /**
+   * The "more below" arrows: only while the list is capped and really hides favorites below,
+   * and until the user has found the list.
+   */
+  protected readonly showFavoritesHint = computed(
+    () =>
+      this.favoritesListHeight() !== null &&
+      this.favoritesMore().below &&
+      !this.sidebarState.favoritesHintSeen(),
   );
+
+  protected updateFavoritesMore(target: EventTarget | null): void {
+    if (!(target instanceof HTMLElement)) return;
+    // A few pixels of slack: rounding alone must not count as a hidden favorite.
+    const above = target.scrollTop > 4;
+    const below = target.scrollTop + target.clientHeight < target.scrollHeight - 4;
+    const current = this.favoritesMore();
+    if (current.above !== above || current.below !== below) {
+      this.favoritesMore.set({ above, below });
+    }
+  }
+
+  /** The list's height cap in px, or null while every favorite fits. */
+  protected readonly favoritesListHeight = computed(() => {
+    const total = this.orderedFavorites().length;
+    const visible = Math.max(SHOWN_FAVORITES, this.favoritesThatFit());
+    const stride = this.favoriteRowStride();
+    return total > visible && stride > 0 ? visible * stride : null;
+  });
   protected readonly mainItems = computed(() =>
     this.orderedItems('main', this.mainNavigationItems),
   );
@@ -1192,13 +1246,86 @@ export class NavigationSidebar {
     this.sidebarState.peeking.set(false);
   }
 
+  /** Following a link from the slid-out sidebar keeps it open, as if the panel button was pressed. */
+  protected pinOnLinkClick(event: MouseEvent): void {
+    if (!(event.target as Element | null)?.closest('a[href]')) return;
+    // On a narrow screen the open drawer covers the page, so following a link closes it.
+    if (isNarrowScreen()) {
+      this.closePeek();
+      this.sidebarState.collapsed.set(true);
+      return;
+    }
+    if (!this.sidebarState.collapsed() || !this.sidebarState.peeking()) return;
+    this.closePeek();
+    this.sidebarState.collapsed.set(false);
+  }
+
   /** The panel button: while slid out, it keeps the sidebar open. */
   protected togglePinned(): void {
     this.closePeek();
     this.sidebarState.toggle();
   }
 
+  /**
+   * Makes the favorites list taller while there is room for whole rows above the calendar, and
+   * shorter when the sidebar would have to scroll. Runs again after each change until it settles.
+   */
+  private fitFavorites(): void {
+    const aside = this.aside()?.nativeElement;
+    const calendar = aside?.querySelector<HTMLElement>('.calendar-block');
+    const above = calendar?.previousElementSibling;
+    const rows = aside?.querySelectorAll<HTMLElement>('[data-section="favorites"] .nav-row');
+    if (!aside || !calendar || !above || !rows?.length) return;
+    const first = rows[0].getBoundingClientRect();
+    const rowHeight =
+      rows.length > 1 ? rows[1].getBoundingClientRect().top - first.top : first.height;
+    if (rowHeight <= 0) return;
+    // Recheck which edges hide favorites once the current height is on screen.
+    const list = rows[0].parentElement;
+    requestAnimationFrame(() => this.updateFavoritesMore(list));
+    if (Math.abs(rowHeight - this.favoriteRowStride()) > 0.5) {
+      // The first measurement (or a new row size after zooming) changes the list's height cap,
+      // so what was measured here is out of date: fit again once the new height is on screen.
+      this.favoriteRowStride.set(rowHeight);
+      requestAnimationFrame(() => this.fitFavorites());
+      return;
+    }
+
+    const total = this.orderedFavorites().length;
+    const shown = Math.min(total, Math.max(SHOWN_FAVORITES, this.favoritesThatFit()));
+    const overflow = aside.scrollHeight - aside.clientHeight;
+    const room = calendar.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+
+    let next = shown;
+    if (overflow > 1 && shown > SHOWN_FAVORITES) {
+      next = Math.max(SHOWN_FAVORITES, shown - Math.ceil(overflow / rowHeight));
+    } else if (overflow <= 1 && room >= rowHeight && shown < total) {
+      next = Math.min(total, shown + Math.floor(room / rowHeight));
+    }
+    if (next !== shown) {
+      this.favoritesThatFit.set(next);
+      requestAnimationFrame(() => this.fitFavorites());
+    }
+  }
+
   constructor() {
+    // Re-fit when the sidebar changes size (window, zoom, open/close) or the favorites change.
+    afterNextRender(() => {
+      const aside = this.aside()?.nativeElement;
+      if (!aside || typeof ResizeObserver !== 'function') return;
+      const observer = new ResizeObserver(() => this.fitFavorites());
+      observer.observe(aside);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+    effect(() => {
+      this.orderedFavorites();
+      this.sidebarState.expandedSections();
+      this.sidebarState.collapsed();
+      this.sidebarState.peeking();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => this.fitFavorites());
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.peekTimer);
       if (!this.isHovered()) this.sidebarState.peeking.set(false);

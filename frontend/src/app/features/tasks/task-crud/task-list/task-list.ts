@@ -49,6 +49,11 @@ import { toBoardFilter } from '../../task-views/board-view/services/task-board.s
 import type { BoardFilter } from '../../task-views/board-view/types/task-board.types';
 import { ListView, type ListMove } from '../../task-views/list-view/list-view';
 import { TableView } from '../../task-views/table-view/table-view';
+import { BoardControls } from '../../task-views/board-view/components/board-controls/board-controls';
+import { BoardControlsState } from '../../task-views/board-view/board-controls.state';
+import { TimelineControls } from '../../task-views/timeline-view/components/timeline-controls/timeline-controls';
+import { TimelineControlsState } from '../../task-views/timeline-view/timeline-controls.state';
+import { TableColumnsMenu } from '../../task-views/table-view/components/table-columns-menu/table-columns-menu';
 import { TaskViewsStore } from '../../task-views/task-views.store';
 import { TimelineView } from '../../task-views/timeline-view/timeline-view';
 import type { TaskView } from '../../task-views/types/task-view.types';
@@ -66,9 +71,12 @@ import { ViewSwitcher } from '../../task-views/view-switcher/view-switcher';
     TimelineView,
     ListView,
     TableView,
+    TableColumnsMenu,
+    BoardControls,
+    TimelineControls,
     ViewSwitcher,
   ],
-  providers: [TaskQueryStore, TaskViewsStore],
+  providers: [TaskQueryStore, TaskViewsStore, BoardControlsState, TimelineControlsState],
   templateUrl: './task-list.html',
   styleUrl: './task-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

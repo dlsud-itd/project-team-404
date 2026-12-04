@@ -28,12 +28,10 @@ import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
 import { mapTaskError, notDueAvailableOn } from '../../task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../task-crud/services/task.service';
+import { LabelService } from '../../task-organization/services/label.service';
 import type { TaskLabel } from '../../shared/types/task.types';
-import {
-  ChoiceMenu,
-  type ChoiceOption,
-} from '../../task-organization/components/choice-menu/choice-menu';
-import { BoardColumn } from './components/board-column/board-column';
+import { BoardControlsState, type BoardGroupBy } from './board-controls.state';
+import { BoardColumn, BoardDragState } from './components/board-column/board-column';
 import { TaskBoardService } from './services/task-board.service';
 import type {
   BoardCard,
@@ -54,8 +52,28 @@ import {
 
 export const BOARD_CONFLICT_MESSAGE = 'The board changed elsewhere, so it was reloaded.';
 
-type BoardGroupBy = 'status' | 'priority' | 'project' | 'label';
-type BoardGroupByOption = BoardGroupBy;
+/** The column order the user dragged into, per grouping other than status (that one is saved). */
+const GROUP_ORDER_KEY = 'board-group-order';
+type GroupOrders = Partial<Record<BoardGroupBy, readonly string[]>>;
+
+function loadGroupOrders(): GroupOrders {
+  try {
+    const raw = localStorage.getItem(GROUP_ORDER_KEY);
+    const saved: unknown = raw ? JSON.parse(raw) : null;
+    if (saved && typeof saved === 'object') return saved as GroupOrders;
+  } catch {
+    // Storage blocked or bad JSON: the default order.
+  }
+  return {};
+}
+
+function saveGroupOrders(orders: GroupOrders): void {
+  try {
+    localStorage.setItem(GROUP_ORDER_KEY, JSON.stringify(orders));
+  } catch {
+    // The order just won't outlive the page.
+  }
+}
 
 interface BoardGroup {
   id: string;
@@ -71,17 +89,6 @@ interface BoardGroup {
   collapsed: boolean;
 }
 
-const GROUP_BY_OPTIONS: readonly { value: BoardGroupByOption; label: string }[] = [
-  { value: 'status', label: 'Status' },
-  { value: 'priority', label: 'Priority' },
-  { value: 'project', label: 'Project' },
-  { value: 'label', label: 'Labels' },
-];
-
-function isBoardGroupByOption(value: string): value is BoardGroupByOption {
-  return value === 'status' || value === 'priority' || value === 'project' || value === 'label';
-}
-
 function boardColumnForCategory(category: BoardStatus['category']): BoardColumnKey {
   if (category === 'in_progress') return 'inProgress';
   return category === 'complete' ? 'done' : 'todo';
@@ -93,7 +100,9 @@ function boardColumnForCategory(category: BoardStatus['category']): BoardColumnK
  */
 @Component({
   selector: 'app-board-view',
-  imports: [CdkDropListGroup, CdkScrollable, ChoiceMenu, BoardColumn],
+  imports: [CdkDropListGroup, CdkScrollable, BoardColumn],
+  // Shared by the columns, so every empty one opens while any card is dragged.
+  providers: [BoardDragState],
   templateUrl: './board-view.html',
   styleUrl: './board-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,8 +110,6 @@ function boardColumnForCategory(category: BoardStatus['category']): BoardColumnK
 export class BoardView {
   /** Null shows every active project. */
   readonly projectId = input.required<number | null>();
-  /** Shows the all-projects/project selector used on the Tasks tab. */
-  readonly showProjectSelector = input(false);
   readonly labels = input<readonly TaskLabel[]>([]);
   /** A new filter object reloads the board, even when its values are unchanged. */
   readonly filter = input.required<BoardFilter>();
@@ -113,10 +120,10 @@ export class BoardView {
   readonly loadFailed = output<unknown>();
   readonly clearFilters = output<void>();
   readonly newTask = output<void>();
-  readonly projectSelected = output<number | null>();
 
   private readonly api = inject(TaskBoardService);
   private readonly tasks = inject(TaskService);
+  private readonly labelService = inject(LabelService);
   private readonly toast = inject(ToastService);
   private readonly archiveUndo = inject(ArchiveUndoService);
   protected readonly projectsStore = inject(ProjectsStore);
@@ -124,7 +131,7 @@ export class BoardView {
   private readonly statusesApi = inject(StatusesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  /** Cards each column shows before "Show more", from Settings → Config. */
+  /** Cards on one page of each column, from Settings → Config. */
   protected readonly cardLimit = inject(SettingsStore).boardLimit;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -134,26 +141,15 @@ export class BoardView {
   protected readonly error = signal<string | null>(null);
   /** True while a move is saving; further moves wait so each one saves against fresh columns. */
   protected readonly saving = signal(false);
-  protected readonly draggedStatusId = signal<number | null>(null);
+  /** The column being dragged by its header, by group id. */
+  protected readonly draggedGroupId = signal<string | null>(null);
+  private readonly groupOrders = signal<GroupOrders>(loadGroupOrders());
   /** Read out by screen readers after a move. */
   protected readonly announcement = signal('');
-  protected readonly groupBySelection = signal<BoardGroupByOption>('status');
-  protected readonly groupBy = signal<BoardGroupBy>('status');
-  protected readonly groupByOptions = computed(() =>
-    this.projectId() === null
-      ? GROUP_BY_OPTIONS
-      : GROUP_BY_OPTIONS.filter((option) => option.value !== 'project'),
-  );
-  protected readonly groupByChoices = computed<ChoiceOption[]>(() =>
-    this.groupByOptions().map((option) => ({ value: option.value, label: option.label })),
-  );
-  protected readonly projectChoices = computed<ChoiceOption[]>(() => [
-    { value: '', label: 'All Projects' },
-    ...this.projectsStore.active().map((project) => ({
-      value: String(project.projectId),
-      label: project.name,
-    })),
-  ]);
+  /** Set by the Group by menu in the page's toolbar (BoardControls). */
+  protected readonly groupBy = (
+    inject(BoardControlsState, { optional: true }) ?? new BoardControlsState()
+  ).groupBy;
 
   protected readonly isEmpty = computed(() => {
     const board = this.board();
@@ -167,9 +163,13 @@ export class BoardView {
     const mode = this.groupBy();
     const cards = this.allCards(board);
     if (mode === 'status') return this.groupsByStatus(cards, board.statuses ?? []);
-    if (mode === 'priority') return this.groupsByPriority(cards);
-    if (mode === 'project') return this.groupsByProject(cards);
-    return this.groupsByLabel(cards);
+    const groups =
+      mode === 'priority'
+        ? this.groupsByPriority(cards)
+        : mode === 'project'
+          ? this.groupsByProject(cards)
+          : this.groupsByLabel(cards);
+    return this.inSavedOrder(groups, this.groupOrders()[mode]);
   });
 
   /** Each load replaces the one before it, so a slow old answer never overwrites a newer one. */
@@ -202,10 +202,7 @@ export class BoardView {
         if (projectId !== this.shownProjectId) {
           this.shownProjectId = projectId;
           this.board.set(null);
-          if (projectId !== null && this.groupBy() === 'project') {
-            this.groupBySelection.set('status');
-            this.groupBy.set('status');
-          }
+          if (projectId !== null && this.groupBy() === 'project') this.groupBy.set('status');
         }
         this.reload();
       });
@@ -217,41 +214,34 @@ export class BoardView {
     this.loads.next({ silent });
   }
 
-  protected chooseGroup(value: string): void {
-    if (isBoardGroupByOption(value) && (value !== 'project' || this.projectId() === null)) {
-      this.groupBySelection.set(value);
-      this.groupBy.set(value);
-    }
-  }
-
-  protected chooseProject(value: string): void {
-    if (value === '') {
-      this.projectSelected.emit(null);
-      return;
-    }
-    const projectId = Number(value);
-    if (
-      Number.isInteger(projectId) &&
-      this.projectsStore.active().some((project) => project.projectId === projectId)
-    ) {
-      this.projectSelected.emit(projectId);
-    }
-  }
-
-  protected startStatusReorder(statusId: number): void {
-    if (!this.saving()) this.draggedStatusId.set(statusId);
+  protected startStatusReorder(groupId: string): void {
+    if (!this.saving()) this.draggedGroupId.set(groupId);
   }
 
   protected endStatusReorder(): void {
-    this.draggedStatusId.set(null);
+    this.draggedGroupId.set(null);
   }
 
-  protected dropStatus({ statusId, event }: { statusId: number; event: DragEvent }): void {
+  /**
+   * A column dropped on another by its header takes that place. Status columns save the order to
+   * the user's statuses; priority, project and label columns keep it in this browser.
+   */
+  protected dropStatus({ key, event }: { key: string; event: DragEvent }): void {
     event.preventDefault();
-    const movedId = this.draggedStatusId();
-    this.draggedStatusId.set(null);
+    const movedGroup = this.draggedGroupId();
+    this.draggedGroupId.set(null);
+    if (movedGroup === null || this.saving()) return;
+    const mode = this.groupBy();
+    if (mode !== 'status') {
+      this.reorderGroups(mode, movedGroup, key);
+      return;
+    }
+    const statusIdOf = (groupId: string) =>
+      groupId.startsWith('status-') ? Number(groupId.slice('status-'.length)) : NaN;
+    const movedId = statusIdOf(movedGroup);
+    const statusId = statusIdOf(key);
     const before = this.board();
-    if (!before || movedId === null || this.saving()) return;
+    if (!before || !Number.isInteger(movedId) || !Number.isInteger(statusId)) return;
 
     const currentStatuses = before.statuses ?? [];
     const nextIds = reorderStatusIds(
@@ -326,6 +316,95 @@ export class BoardView {
       .subscribe({
         next: () => this.moved(card, from.column, to),
         error: (error: unknown) => this.moveFailed(error, card, before, after),
+      });
+  }
+
+  /** Moves a priority, project or label column and remembers the order for that grouping. */
+  private reorderGroups(mode: BoardGroupBy, movedId: string, targetId: string): void {
+    const next = reorderStatusIds(
+      this.groups().map((group) => group.id),
+      movedId,
+      targetId,
+    );
+    if (!next) return;
+    const playReorderAnimation = captureFlip(
+      this.host.nativeElement.querySelector<HTMLElement>('.board'),
+    );
+    const orders = { ...this.groupOrders(), [mode]: next };
+    this.groupOrders.set(orders);
+    saveGroupOrders(orders);
+    afterNextRender(playReorderAnimation, { injector: this.injector });
+  }
+
+  /** Columns in the order last dragged into; new ones keep their place after the known ones. */
+  private inSavedOrder(groups: BoardGroup[], order: readonly string[] | undefined): BoardGroup[] {
+    if (!order?.length) return groups;
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return groups
+      .map((group, index) => ({ group, rank: rank.get(group.id) ?? order.length + index }))
+      .sort((left, right) => left.rank - right.rank)
+      .map(({ group }) => group);
+  }
+
+  /**
+   * A card dragged to another priority, project or label group takes that value. Dropped on a
+   * label, it swaps the label it was dragged from for that one; dropped on No label, it loses all.
+   */
+  protected regroup({ taskId, from, to }: { taskId: number; from: string; to: string }): void {
+    const board = this.board();
+    const card = board && this.allCards(board).find((item) => item.taskId === taskId);
+    const task = card?.task;
+    if (!board || !card || !task || from === to || this.saving()) return;
+
+    let save: Observable<unknown> | null = null;
+    let done = '';
+    const groupId = (prefix: string, id: string) => Number(id.slice(prefix.length));
+    if (to.startsWith('priority-') && to !== 'priority-none') {
+      const priorityId = groupId('priority-', to);
+      if (priorityId === task.priorityId) return;
+      save = this.tasks.update(taskId, { priorityId });
+      done = `set to ${this.priorities.nameOf(priorityId)} priority`;
+    } else if (to.startsWith('project-')) {
+      const project =
+        to === 'project-inbox'
+          ? this.projectsStore.inbox()
+          : this.projectsStore.byId(groupId('project-', to));
+      if (!project || project.projectId === task.projectId) return;
+      save = this.tasks.update(taskId, { projectId: project.projectId });
+      done = `moved to ${project.isInbox ? 'Inbox' : project.name}`;
+    } else if (to.startsWith('label-')) {
+      const current = task.labels.map((label) => label.labelId);
+      const fromLabel =
+        from.startsWith('label-') && from !== 'label-none' ? groupId('label-', from) : null;
+      const toLabel = to === 'label-none' ? null : groupId('label-', to);
+      const next =
+        toLabel === null
+          ? []
+          : [...new Set([...current.filter((id) => id !== fromLabel), toLabel])];
+      save = this.labelService.syncTaskLabels(taskId, current, next);
+      const name = this.labels().find((label) => label.labelId === toLabel)?.name;
+      done = toLabel === null ? 'has no labels now' : `labelled ${name ?? 'with that label'}`;
+    }
+    if (!save) return;
+
+    this.saving.set(true);
+    this.announcement.set(`“${card.title}” ${done}.`);
+    save
+      .pipe(
+        switchMap(() => this.api.load(this.projectId(), this.filter())),
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.board.set(updated);
+          this.toast.neutral(`“${card.title}” ${done}`);
+        },
+        error: (error: unknown) => {
+          this.toast.error(`Couldn't move “${card.title}”. ${mapTaskError(error).message}`);
+          this.announcement.set(`“${card.title}” was not moved.`);
+          this.reload(true);
+        },
       });
   }
 

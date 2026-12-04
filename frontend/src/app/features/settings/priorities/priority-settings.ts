@@ -80,6 +80,15 @@ export class PrioritySettings {
   protected readonly sortBy = signal('sortOrder');
   protected readonly sortDirection = signal<SortDirection>('asc');
   protected readonly customOrder = computed(() => this.sortBy() === 'sortOrder');
+  /** Each level's rank, 1 for the most important: its place in the saved order, not on screen. */
+  protected readonly ranks = computed(
+    () =>
+      new Map(
+        [...this.store.levels()]
+          .sort((left, right) => left.sortOrder - right.sortOrder)
+          .map((level, index) => [level.id, index + 1]),
+      ),
+  );
   protected readonly sortedLevels = computed(() => {
     const levels = [...this.store.levels()];
     if (this.customOrder()) return levels;

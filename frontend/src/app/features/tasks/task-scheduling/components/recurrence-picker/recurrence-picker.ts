@@ -57,9 +57,9 @@ export class RecurrencePicker {
   protected readonly endsOptions = RECURRENCE_ENDS_OPTIONS;
   protected readonly monthDays = Array.from({ length: 32 }, (_, index) => index + 1);
   protected readonly intervalOptions: readonly ChoiceOption[] = [
-    { value: '1', label: 'month' },
-    { value: '2', label: 'other month' },
-    { value: 'custom', label: 'X months' },
+    { value: '1', label: 'Every month' },
+    { value: '2', label: 'Every 2 months' },
+    { value: 'custom', label: 'Custom interval…' },
   ];
   protected readonly monthDayOptions: readonly ChoiceOption[] = this.monthDays.map((day) => ({
     value: String(day),

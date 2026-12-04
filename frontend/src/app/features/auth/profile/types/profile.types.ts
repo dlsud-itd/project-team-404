@@ -13,7 +13,8 @@ export type ProfileField = 'username' | 'timezone';
 /** The form's current values, before trimming. */
 export interface ProfileFormValues {
   username: string;
-  timezone: string;
+  /** Not on the form any more: new accounts keep the timezone they were created with. */
+  timezone?: string;
 }
 
 /** Body of POST /api/auth/profile/password. */

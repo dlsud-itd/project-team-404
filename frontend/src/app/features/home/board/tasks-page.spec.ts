@@ -12,8 +12,19 @@ import type { Project } from '../../projects/shared/types/project.types';
 import { asApiTask } from '../../tasks/shared/testing/api-task';
 import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import type { Task } from '../../tasks/shared/types/task.types';
-import { TASK_QUERY_DEBOUNCE_MS } from '../../tasks/task-organization/state/task-query.store';
-import { TasksPage } from './tasks-page';
+import {
+  TASK_QUERY_DEBOUNCE_MS,
+  clearSavedTaskFilters,
+} from '../../tasks/task-organization/state/task-query.store';
+import { TasksPage, homeViewStorageKey } from './tasks-page';
+
+/** Each test starts like a fresh login: no filters or last view saved by an earlier test. */
+function forgetSavedTaskState(): void {
+  clearSavedTaskFilters();
+  for (const section of ['inbox', 'tasks', 'today', 'upcoming', 'overdue']) {
+    localStorage.removeItem(homeViewStorageKey(section));
+  }
+}
 import { taskMenuItem } from '../../tasks/shared/testing/task-actions-menu';
 import {
   cancelOptionsDialog,
@@ -108,6 +119,7 @@ describe('TasksPage', () => {
   }
 
   beforeEach(() => {
+    forgetSavedTaskState();
     TestBed.configureTestingModule({
       imports: [TasksPage],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -268,6 +280,7 @@ describe('TasksPage filters and sort', () => {
   }
 
   beforeEach(() => {
+    forgetSavedTaskState();
     TestBed.configureTestingModule({
       imports: [TasksPage],
       providers: [
@@ -626,6 +639,7 @@ describe('TasksPage board view', () => {
   }
 
   beforeEach(() => {
+    forgetSavedTaskState();
     TestBed.configureTestingModule({
       imports: [TasksPage],
       providers: [

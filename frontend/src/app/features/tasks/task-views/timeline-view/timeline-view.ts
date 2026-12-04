@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   type ElementRef,
   Injector,
   afterNextRender,
@@ -30,6 +31,7 @@ import { ResizeHandle, type ResizeStep } from './components/resize-handle/resize
 import { TimelineBar } from './components/timeline-bar/timeline-bar';
 import { TimelineHeader, type TimelineStep } from './components/timeline-header/timeline-header';
 import { TaskTimelineService } from './services/task-timeline.service';
+import { TimelineControlsState } from './timeline-controls.state';
 import type {
   ApiTimeline,
   ApiTimelineBar,
@@ -120,6 +122,9 @@ export class TimelineView {
   private readonly session = inject(SessionService);
   private readonly injector = inject(Injector);
   private readonly completion = inject(CompletionSaver);
+  /** The page's toolbar, when it shows this timeline's controls; null shows them above the chart. */
+  private readonly controls = inject(TimelineControlsState, { optional: true });
+  protected readonly controlsInToolbar = this.controls !== null;
   /** A bar's state before the user started ticking it, to put back on undo or failure. */
   private readonly beforeTick = new Map<number, Pick<ApiTimelineBar, 'isDone' | 'isOverdue'>>();
 
@@ -306,6 +311,25 @@ export class TimelineView {
         // The chart may only now exist, e.g. when the month before had nothing scheduled.
         if (this.landing !== null) this.land(this.landing, true);
       });
+
+    // Keeps the toolbar's controls in step with the chart, and carries out their clicks.
+    const controls = this.controls;
+    if (controls) {
+      effect(() =>
+        controls.shown.set({
+          zoom: this.zoom(),
+          window: this.window(),
+          includeCompleted: this.includeCompleted(),
+          showsToday: this.showsToday(),
+        }),
+      );
+      controls.requests.pipe(takeUntilDestroyed()).subscribe((request) => {
+        if (request.kind === 'step') this.step(request.step);
+        else if (request.kind === 'zoom') this.setZoom(request.zoom);
+        else this.includeCompleted.set(request.on);
+      });
+      inject(DestroyRef).onDestroy(() => controls.shown.set(null));
+    }
 
     effect(() => {
       const projectId = this.projectId();

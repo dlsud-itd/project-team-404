@@ -1,6 +1,6 @@
 <div class="page">
   <h2 class="page-title">Profile</h2>
-  <p class="intro">Change how your name appears and the timezone your schedule follows.</p>
+  <p class="intro">Change how your name appears.</p>
 
   @switch (loadState()) {
     @case ('loading') {
@@ -56,24 +56,6 @@
           />
           <p id="profile-username-status" class="field-message" aria-live="polite">
             {{ fieldError('username') }}
-          </p>
-        </div>
-
-        <div class="field">
-          <label for="profile-timezone">Timezone</label>
-          <select
-            id="profile-timezone"
-            formControlName="timezone"
-            [attr.aria-invalid]="!!fieldError('timezone')"
-            aria-describedby="profile-timezone-status"
-            (change)="clearServerError('timezone')"
-          >
-            @for (zone of timezones(); track zone) {
-              <option [value]="zone">{{ zone }}</option>
-            }
-          </select>
-          <p id="profile-timezone-status" class="field-message" aria-live="polite">
-            {{ fieldError('timezone') }}
           </p>
         </div>
 

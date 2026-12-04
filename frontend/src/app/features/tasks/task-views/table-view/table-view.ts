@@ -1,4 +1,4 @@
-import { CdkMenu, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { ShowMore } from '../../../../shared/components/show-more/show-more';
+import { Pager, clampPage } from '../../../../shared/components/pager/pager';
 import { SessionService } from '../../../auth/session/session.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
@@ -25,21 +25,19 @@ import { taskDueDate } from '../../shared/utils/task-due-date.util';
 import { TaskPressDirective } from '../../shared/directives/task-press.directive';
 import { availableOnLabel, occurrenceAvailableOn } from '../../shared/utils/occurrence-due.util';
 import { TaskActionsService } from '../../task-actions/task-actions.service';
-import type { TaskMenuOrigin } from '../../task-actions/task-actions.types';
+import type { TaskActionHooks, TaskMenuOrigin } from '../../task-actions/task-actions.types';
 import { taskActionTarget } from '../../task-actions/utils/task-action-target.util';
 import { mapTaskError } from '../../task-crud/mappers/task-error.mapper';
 import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-format.util';
 import { recurrenceSummary } from '../../task-scheduling/utils/recurrence-label.util';
 import type { TableColumn, TableColumnKey, TableSort } from '../types/task-view.types';
 import {
-  FIXED_TABLE_COLUMNS,
   TABLE_COLUMNS,
   columnAriaSort,
-  loadTableColumns,
   nextTableSort,
-  saveTableColumns,
   sortButtonLabel,
 } from '../utils/table-columns.util';
+import { TableColumnsState } from './table-columns.state';
 import { CompletionSaver } from '../../shared/services/completion-saver';
 
 /** One row's cells, worked out once per task rather than on every check. */
@@ -63,22 +61,14 @@ interface TableRow {
 }
 
 /**
- * The table view: tasks in the order the page loaded them, shown in configured batches. Sortable
+ * The table view: tasks in the order the page loaded them, a page at a time like the list view. Sortable
  * headers ask the page for a new orderBy and orderDirection, so the server does the sorting and
  * the URL keeps it. A task opens from its "..." menu. The user picks which columns show, and
  * changes a task's status from its Status cell.
  */
 @Component({
   selector: 'app-table-view',
-  imports: [
-    TaskDateLabel,
-    TaskPressDirective,
-    ShowMore,
-    CdkMenu,
-    CdkMenuTrigger,
-    CdkMenuItemCheckbox,
-    CdkMenuItemRadio,
-  ],
+  imports: [TaskDateLabel, TaskPressDirective, Pager, CdkMenu, CdkMenuTrigger, CdkMenuItemRadio],
   templateUrl: './table-view.html',
   styleUrl: './table-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,26 +87,31 @@ export class TableView {
   private readonly statusesStore = inject(StatusesStore);
   private readonly tasksStore = inject(TasksStore);
 
-  /** Every column, for the Columns menu. */
-  protected readonly allColumns = TABLE_COLUMNS;
-  protected readonly visible = signal(loadTableColumns());
+  /** Picked in the Columns menu, which sits in the page's toolbar. */
+  private readonly columnsState = inject(TableColumnsState);
   protected readonly columns = computed(() =>
-    TABLE_COLUMNS.filter((column) => this.visible().has(column.key)),
+    TABLE_COLUMNS.filter((column) => this.columnsState.visible().has(column.key)),
   );
   protected readonly statuses = this.statusesStore.statuses;
   protected readonly statusColorOf = statusColor;
   protected readonly statusesFailed = signal(false);
   protected readonly busy = signal<ReadonlySet<number>>(new Set());
   protected readonly error = signal<string | null>(null);
-  private readonly extraRows = signal(0);
   protected readonly rowLimit = this.settings.tableLimit;
+  /** The page picked in the pager, like the list view; a new sort or filter starts at 1. */
+  private readonly pageWanted = signal(0);
+  /** Pulled back when completing or archiving emptied the last page. */
+  protected readonly page = computed(() =>
+    clampPage(this.pageWanted(), this.tasks().length, this.rowLimit()),
+  );
   protected readonly today = computed(() =>
     instantToDate(new Date().toISOString(), userTimeZone(this.session.currentUser()?.timezone)),
   );
   protected readonly rows = computed<TableRow[]>(() => {
     const today = this.today();
+    const start = this.page() * this.rowLimit();
     return this.tasks()
-      .slice(0, this.rowLimit() + this.extraRows())
+      .slice(start, start + this.rowLimit())
       .map((task) => {
         const done = task.completedAt !== null;
         const due = taskDueDate(task);
@@ -151,30 +146,15 @@ export class TableView {
         };
       });
   });
-  protected readonly shown = computed(() => this.rows().length);
-
   constructor() {
     effect(() => {
-      this.tasks();
-      untracked(() => this.extraRows.set(0));
+      this.sort();
+      untracked(() => this.pageWanted.set(0));
     });
   }
 
   protected shows(key: TableColumnKey): boolean {
-    return this.visible().has(key);
-  }
-
-  protected isFixed(key: TableColumnKey): boolean {
-    return FIXED_TABLE_COLUMNS.includes(key);
-  }
-
-  protected toggleColumn(key: TableColumnKey): void {
-    if (this.isFixed(key)) return;
-    const next = new Set(this.visible());
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    this.visible.set(next);
-    saveTableColumns(next);
+    return this.columnsState.shows(key);
   }
 
   /** The statuses load the first time a Status menu opens. */
@@ -185,13 +165,16 @@ export class TableView {
 
   protected setStatus(task: Task, statusId: number): void {
     // Pages with their own task list (All tasks) reload on edits; the project list is patched.
-    this.actions.setStatus(taskActionTarget(task), statusId, {
-      changed: () => this.tasksStore.edits.update((count) => count + 1),
-    });
+    this.actions.setStatus(taskActionTarget(task), statusId, this.hooks);
   }
 
-  protected showMore(): void {
-    this.extraRows.update((count) => count + this.rowLimit());
+  /** After any change, the page reloads its tasks so these rows show it. */
+  private readonly hooks: TaskActionHooks = {
+    changed: () => this.tasksStore.edits.update((count) => count + 1),
+  };
+
+  protected setPage(page: number): void {
+    this.pageWanted.set(page);
   }
 
   protected ariaSort(column: TableColumn) {
@@ -207,13 +190,13 @@ export class TableView {
   }
 
   protected openMenu(task: Task, origin: TaskMenuOrigin): void {
-    this.actions.openMenu(taskActionTarget(task), origin);
+    this.actions.openMenu(taskActionTarget(task), origin, this.hooks);
   }
 
   /** Holding a row moves the task to the default In progress status. */
   protected start(task: Task): void {
     if (task.status?.category === 'in_progress') return;
-    this.actions.setDefaultStatus(taskActionTarget(task), 'in_progress');
+    this.actions.setDefaultStatus(taskActionTarget(task), 'in_progress', this.hooks);
   }
 
   protected isBusy(task: Task): boolean {
