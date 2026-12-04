@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { env } from '../../../../../config/env';
 import { prisma } from '../../../../../shared/db/prisma.client';
 import type { UpdateTaskInput } from '../../types/task-crud.types';
 import { toRecurrenceData } from '../../../task-scheduling/utils/recurrence-data.util';
@@ -57,6 +58,12 @@ async function updateTaskInTransaction(
     : currentTask.isDone;
   const completing = targetIsDone && !currentTask.isDone;
   const uncompleting = !targetIsDone && currentTask.isDone;
+  // Browser time-travel tools affect this timestamp locally, but do not change Node's clock.
+  const completedAt = completing
+    ? (process.env.NODE_ENV ?? env.NODE_ENV) === 'development' && input.doneAt
+      ? new Date(input.doneAt)
+      : new Date()
+    : null;
   const oldRecurrence = currentTask.recurrence ?? 'none';
   const recurrence = input.recurrence ?? oldRecurrence;
   const recurrenceDays =
@@ -139,7 +146,12 @@ async function updateTaskInTransaction(
       : currentTask.recurrenceAnchorDate
     : null;
   if (completing) {
-    await assertOccurrenceIsDue(transaction, userId, currentTask);
+    await assertOccurrenceIsDue(
+      transaction,
+      userId,
+      currentTask,
+      completedAt ?? new Date()
+    );
   }
   const targetProjectId = input.projectId ?? currentTask.projectId;
   let position: number | undefined;
@@ -258,7 +270,7 @@ async function updateTaskInTransaction(
           }
         : {}),
       ...(completing
-        ? { doneAt: new Date() }
+        ? { doneAt: completedAt }
         : uncompleting
           ? { doneAt: null }
           : input.doneAt !== undefined
@@ -288,7 +300,7 @@ async function updateTaskInTransaction(
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date());
+    }).format(completedAt ?? new Date());
     const seriesId =
       updatedTask.recurrenceSeriesId ??
       (updatedTask.recurrence && updatedTask.recurrence !== 'none'
@@ -438,7 +450,8 @@ async function assertOccurrenceIsDue(
     recurrence: string | null;
     dueDate: Date | null;
     scheduledDate: Date | null;
-  }
+  },
+  completedAt: Date
 ) {
   if (!task.recurrence || task.recurrence === 'none') return;
   const occurrence = task.dueDate ?? task.scheduledDate;
@@ -452,7 +465,7 @@ async function assertOccurrenceIsDue(
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date());
+  }).format(completedAt);
   const occurrenceDay = occurrence.toISOString().slice(0, 10);
   if (occurrenceDay > today) throw new TaskNotDueYetError(occurrenceDay);
 }

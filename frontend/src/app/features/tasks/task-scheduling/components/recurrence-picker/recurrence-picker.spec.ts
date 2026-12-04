@@ -25,6 +25,15 @@ describe('RecurrencePicker', () => {
       .find((l) => l.textContent?.trim() === label)
       ?.querySelector('input') as HTMLInputElement;
   const summary = () => page.querySelector('.summary')?.textContent?.trim();
+  const chooseMenu = (id: string, label: string) => {
+    page.querySelector<HTMLButtonElement>(`#${id}`)!.click();
+    fixture.detectChanges();
+    const option = [...page.querySelectorAll<HTMLLabelElement>(`#${id}-options .option`)].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+    option!.querySelector('input')!.click();
+    fixture.detectChanges();
+  };
 
   function render(
     value: TaskRecurrence = 'none',
@@ -165,22 +174,26 @@ describe('RecurrencePicker', () => {
     });
 
     describe('monthly', () => {
-      it('defaults to the start date and can add/remove month-days', () => {
+      it('defaults to today and can add/remove month-days', () => {
         render('none', { startDate: '2026-11-05' });
 
         radio('Monthly').click();
         fixture.detectChanges();
 
-        expect(days.value).toEqual([1]);
-        expect(page.querySelector('.month-day-list')?.textContent).toContain('1st');
+        const today = new Date().getDate();
+        expect(days.value).toEqual([today]);
+        expect(
+          page.querySelector<HTMLElement>(`#task-recurrence-month-day-${today}-value`)?.textContent,
+        ).toContain(String(today));
 
         page.querySelector<HTMLButtonElement>('.add-month-day')!.click();
         fixture.detectChanges();
-        expect(days.value).toEqual([1, 15]);
+        const addedDay = today === 1 ? 2 : 1;
+        expect(days.value).toEqual([addedDay, today].sort((a, b) => a - b));
 
-        page.querySelector<HTMLButtonElement>('[aria-label="Remove day 15"]')!.click();
+        page.querySelector<HTMLButtonElement>(`[aria-label="Remove day ${addedDay}"]`)!.click();
         fixture.detectChanges();
-        expect(days.value).toEqual([1]);
+        expect(days.value).toEqual([today]);
       });
 
       it('shows a human-readable summary for multiple month-days', () => {
@@ -191,35 +204,46 @@ describe('RecurrencePicker', () => {
         );
       });
 
-      it('offers only the first, fifteenth, and last days of a month', () => {
+      it('offers every date of the month and the last day', () => {
         render('monthly', { days: [32] });
 
-        expect(page.querySelector<HTMLSelectElement>('#task-recurrence-month-day-32')).toBeTruthy();
-        expect(page.querySelector('.month-day-list')?.textContent).toContain('Last day');
-        expect(page.querySelector('.month-day-list')?.textContent).not.toContain('31st');
+        page.querySelector<HTMLButtonElement>('#task-recurrence-month-day-32')!.click();
+        fixture.detectChanges();
         expect(
-          [...page.querySelectorAll<HTMLSelectElement>('.month-day select option')].map(
-            (option) => option.value,
-          ),
-        ).toEqual(['1', '15', '32']);
+          [
+            ...page.querySelectorAll<HTMLInputElement>(
+              '#task-recurrence-month-day-32-options .option input',
+            ),
+          ].map((option) => option.value),
+        ).toEqual(Array.from({ length: 32 }, (_, index) => String(index + 1)));
+        expect(page.querySelector('#task-recurrence-month-day-32-options')?.textContent).toContain(
+          'Last day',
+        );
+        expect(page.querySelector('#task-recurrence-month-day-32-options')?.textContent).toContain(
+          '31st day',
+        );
+      });
+
+      it('saves the chosen 31st as a monthly date', () => {
+        render('monthly', { days: [15] });
+        chooseMenu('task-recurrence-month-day-15', '31st day');
+
+        expect(days.value).toEqual([31]);
+        expect(summary()).toBe('Repeats every month on the 31st day of the month');
       });
 
       it('supports every other month', () => {
         render('monthly', { days: [1], interval: 2 });
 
-        expect(
-          page.querySelector<HTMLSelectElement>('.month-interval select')?.selectedOptions[0]
-            ?.textContent,
-        ).toContain('other month');
+        expect(page.querySelector('#task-recurrence-interval-value')?.textContent).toContain(
+          'other month',
+        );
         expect(summary()).toBe('Repeats every other month on the 1st day of the month');
       });
 
       it('shows a bounded numeric field for a custom monthly interval', () => {
         render('monthly', { days: [1] });
-        const select = page.querySelector<HTMLSelectElement>('.month-interval select')!;
-        select.value = 'custom';
-        select.dispatchEvent(new Event('change'));
-        fixture.detectChanges();
+        chooseMenu('task-recurrence-interval', 'X months');
 
         const input = page.querySelector<HTMLInputElement>('#task-recurrence-custom-interval')!;
         expect(input.type).toBe('number');
@@ -228,12 +252,12 @@ describe('RecurrencePicker', () => {
         expect(interval.value).toBe(3);
       });
 
-      it('defaults late start dates to the last day of the month', () => {
+      it('uses today rather than the start date when choosing a monthly repeat', () => {
         render('none', { startDate: '2026-11-30' });
         radio('Monthly').click();
         fixture.detectChanges();
 
-        expect(days.value).toEqual([32]);
+        expect(days.value).toEqual([new Date().getDate()]);
       });
     });
 

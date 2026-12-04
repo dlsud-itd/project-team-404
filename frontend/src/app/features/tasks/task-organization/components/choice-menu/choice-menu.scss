@@ -113,6 +113,33 @@ label[for] {
   @include chips.visually-hidden;
 }
 
+:host(.inline) {
+  display: inline-block;
+  width: auto;
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  label[for] {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .trigger {
+    width: auto;
+    min-width: 7rem;
+  }
+
+  .panel {
+    right: auto;
+    left: 0;
+    min-width: 13rem;
+  }
+}
+
 :host(.compact) {
   flex: 0 0 auto;
   width: auto;

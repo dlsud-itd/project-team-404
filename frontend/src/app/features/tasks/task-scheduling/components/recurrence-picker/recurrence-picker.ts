@@ -10,6 +10,10 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { merge } from 'rxjs';
 import {
+  ChoiceMenu,
+  type ChoiceOption,
+} from '../../../task-organization/components/choice-menu/choice-menu';
+import {
   RECURRENCE_ENDS_OPTIONS,
   RECURRENCE_OPTIONS,
   WEEKDAYS,
@@ -26,7 +30,7 @@ import { DatePicker } from '../date-picker/date-picker';
  */
 @Component({
   selector: 'app-recurrence-picker',
-  imports: [ReactiveFormsModule, DatePicker],
+  imports: [ReactiveFormsModule, DatePicker, ChoiceMenu],
   templateUrl: './recurrence-picker.html',
   styleUrl: './recurrence-picker.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,7 +55,16 @@ export class RecurrencePicker {
   protected readonly options = RECURRENCE_OPTIONS;
   protected readonly weekdays = WEEKDAYS;
   protected readonly endsOptions = RECURRENCE_ENDS_OPTIONS;
-  protected readonly monthDays = [1, 15, 32];
+  protected readonly monthDays = Array.from({ length: 32 }, (_, index) => index + 1);
+  protected readonly intervalOptions: readonly ChoiceOption[] = [
+    { value: '1', label: 'month' },
+    { value: '2', label: 'other month' },
+    { value: 'custom', label: 'X months' },
+  ];
+  protected readonly monthDayOptions: readonly ChoiceOption[] = this.monthDays.map((day) => ({
+    value: String(day),
+    label: this.monthDayLabel(day),
+  }));
 
   constructor() {
     // The form can change these controls too, e.g. when it loads a task; keep the view in step.
@@ -86,13 +99,13 @@ export class RecurrencePicker {
     return this.days().value.includes(day);
   }
 
-  /** A new repeat starts on its start date, so it is never left without an interval day. */
+  /** A new repeat is never left without an interval day. */
   protected chose(): void {
     const days = this.days();
     if (this.control().value === 'weekly' && !days.value.length) {
       days.setValue([this.startDay()]);
     } else if (this.control().value === 'monthly' && !days.value.length) {
-      days.setValue([this.startMonthDay()]);
+      days.setValue([new Date().getDate()]);
     }
     if (this.control().value !== 'monthly') {
       this.interval().setValue(1);
@@ -101,18 +114,18 @@ export class RecurrencePicker {
     this.edited.emit();
   }
 
-  protected chooseInterval(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement)) return;
-    if (target.value === 'custom') {
+  protected chooseInterval(value: string): void {
+    if (value === 'custom') {
       this.intervalCustom().setValue(true);
       const current = this.interval().value;
       if (!Number.isInteger(current) || current < 2 || current > 11) {
         this.interval().setValue(3);
       }
     } else {
+      const selectedInterval = Number(value);
+      if (selectedInterval !== 1 && selectedInterval !== 2) return;
       this.intervalCustom().setValue(false);
-      this.interval().setValue(Number(target.value));
+      this.interval().setValue(selectedInterval);
     }
     this.intervalCustom().markAsDirty();
     this.intervalCustom().markAsTouched();
@@ -149,12 +162,6 @@ export class RecurrencePicker {
     return `${day}${suffix} day`;
   }
 
-  private startMonthDay(): number {
-    const start = this.startDate();
-    const day = start ? Number(start.slice(-2)) : new Date().getDate();
-    return day <= 8 ? 1 : day <= 22 ? 15 : 32;
-  }
-
   protected addMonthDay(): void {
     const days = this.days();
     const next = this.monthDays.find((day) => !days.value.includes(day));
@@ -173,13 +180,14 @@ export class RecurrencePicker {
     this.edited.emit();
   }
 
-  protected monthDayChanged(day: number, event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement)) return;
-    const value = Number(target.value);
+  protected monthDayChanged(day: number, selection: string): void {
+    const value = Number(selection);
     const days = this.days();
-    if (!value || days.value.some((selected) => selected === value && selected !== day)) {
-      target.value = String(day);
+    if (
+      !Number.isInteger(value) ||
+      !this.monthDays.includes(value) ||
+      days.value.some((selected) => selected === value && selected !== day)
+    ) {
       return;
     }
     days.setValue(
