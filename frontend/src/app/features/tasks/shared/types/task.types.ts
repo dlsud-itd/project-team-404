@@ -150,6 +150,8 @@ export type UpdateTaskBody = Omit<UpdateTaskRequest, 'priorityId' | 'completedAt
 export interface TaskCompletion {
   taskId: number;
   completedAt: string | null;
+  statusId?: number | null;
+  status?: Task['status'];
 }
 
 export interface UpdateTaskResponse {

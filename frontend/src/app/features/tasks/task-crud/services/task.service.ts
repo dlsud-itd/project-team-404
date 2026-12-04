@@ -211,7 +211,12 @@ export class TaskService {
             updatedAt: response.updatedAt,
           });
           if (changes.completedAt !== undefined) {
-            const completion = { taskId, completedAt: changes.completedAt };
+            const completion: TaskCompletion = {
+              taskId,
+              completedAt: changes.completedAt,
+              ...(response.statusId === undefined ? {} : { statusId: response.statusId }),
+              ...(response.status === undefined ? {} : { status: response.status }),
+            };
             this.completed.next(completion);
             this.toastCompletion(completion);
           }

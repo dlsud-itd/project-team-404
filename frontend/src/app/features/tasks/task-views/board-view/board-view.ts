@@ -342,7 +342,12 @@ export class BoardView {
       .pipe(
         switchMap((response) => {
           if (response.isDone !== card.isDone) {
-            this.tasks.announceCompletion({ taskId, completedAt: response.doneAt });
+            this.tasks.announceCompletion({
+              taskId,
+              completedAt: response.doneAt,
+              ...(response.statusId === undefined ? {} : { statusId: response.statusId }),
+              ...(response.status === undefined ? {} : { status: response.status }),
+            });
           }
           return this.api.load(this.projectId(), this.filter());
         }),

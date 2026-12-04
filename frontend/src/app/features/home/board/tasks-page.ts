@@ -391,20 +391,27 @@ export class TasksPage {
       this.syncRouteState(false);
       this.reloadView();
     });
-    this.tasksApi.completions.pipe(takeUntilDestroyed()).subscribe(({ taskId, completedAt }) => {
-      // A task reopened from the Completed section joins the open list straight away.
-      const fromCompleted = this.completedList().find((task) => task.taskId === taskId);
-      this.taskList.update((tasks) =>
-        tasks.some((task) => task.taskId === taskId)
-          ? tasks.map((task) => (task.taskId === taskId ? { ...task, completedAt } : task))
-          : completedAt === null && fromCompleted
-            ? [...tasks, { ...fromCompleted, completedAt }]
-            : tasks,
-      );
-      this.completedList.update((tasks) =>
-        tasks.map((task) => (task.taskId === taskId ? { ...task, completedAt } : task)),
-      );
-    });
+    this.tasksApi.completions
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ taskId, completedAt, statusId, status }) => {
+        const patch: Partial<Task> = {
+          completedAt,
+          ...(statusId === undefined ? {} : { statusId }),
+          ...(status === undefined ? {} : { status }),
+        };
+        // A task reopened from the Completed section joins the open list straight away.
+        const fromCompleted = this.completedList().find((task) => task.taskId === taskId);
+        this.taskList.update((tasks) =>
+          tasks.some((task) => task.taskId === taskId)
+            ? tasks.map((task) => (task.taskId === taskId ? { ...task, ...patch } : task))
+            : completedAt === null && fromCompleted
+              ? [...tasks, { ...fromCompleted, ...patch }]
+              : tasks,
+        );
+        this.completedList.update((tasks) =>
+          tasks.map((task) => (task.taskId === taskId ? { ...task, ...patch } : task)),
+        );
+      });
     // What the page shows, ticks and archiving included, is what a return visit starts from.
     effect(() => {
       const settled =

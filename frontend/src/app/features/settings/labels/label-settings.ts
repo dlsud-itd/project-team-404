@@ -12,10 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { ToastService } from '../../../shared/services/toast.service';
-import { ArchiveUndoService } from '../../archive/services/archive-undo.service';
+import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
+import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { LabelsService } from '../services/labels.service';
 import type { LabelSetting, NameAndColor } from '../types/settings.types';
@@ -36,20 +36,20 @@ const SORT_OPTIONS: readonly SortOption[] = [
 ];
 
 /**
- * /labels: the user's labels, in their order. Labels are archived here, with Undo;
- * archived labels are restored or deleted for good from the Archive page.
+ * /labels: the user's labels, in their order. Labels can be deleted after confirmation;
+ * tasks that had the deleted label simply have it removed.
  */
 @Component({
   selector: 'app-label-settings',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, RouterLink, SortMenu],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, ConfirmDialog, NameColorEditor, SortMenu],
   templateUrl: './label-settings.html',
   styleUrl: '../components/settings-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LabelSettings {
   private readonly api = inject(LabelsService);
+  private readonly tasksStore = inject(TasksStore);
   private readonly toast = inject(ToastService);
-  private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly createEditor = viewChild<NameColorEditor>('createEditor');
@@ -66,8 +66,11 @@ export class LabelSettings {
   protected readonly editingId = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
-  /** Labels with an archive or restore request in flight. */
+  /** Labels with a request in flight. */
   protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly deletingLabel = signal<LabelSetting | null>(null);
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   /** Read out by screen readers after a move. */
   protected readonly announcement = signal('');
@@ -226,56 +229,43 @@ export class LabelSettings {
     return this.busyIds().has(label.id);
   }
 
-  /**
-   * Moves the label between the active and archived lists straight away, then saves. Archiving
-   * shows an Undo toast; a failed request moves the label back and shows an error toast.
-   */
-  protected setArchived(label: LabelSetting, isArchived: boolean): void {
-    if (this.isBusy(label)) return;
-    const from = isArchived ? this.labels : this.archived;
-    const to = isArchived ? this.archived : this.labels;
-    const index = from().findIndex((item) => item.id === label.id);
-    const moved: LabelSetting = {
-      ...label,
-      isArchived,
-      archivedAt: isArchived ? new Date().toISOString() : null,
-      ...(isArchived && label.taskCount !== null ? { taskCount: 0 } : {}),
-    };
-
-    const apply = () => {
-      from.update((labels) => labels.filter((item) => item.id !== label.id));
-      to.update((labels) => [...labels.filter((item) => item.id !== label.id), moved]);
-      this.announcement.set(`Label “${label.name}” ${isArchived ? 'archived' : 'restored'}.`);
-    };
-    const rollback = () => {
-      to.update((labels) => labels.filter((item) => item.id !== label.id));
-      from.update((labels) => {
-        if (labels.some((item) => item.id === label.id)) return labels;
-        const next = [...labels];
-        next.splice(Math.min(Math.max(index, 0), next.length), 0, label);
-        return next;
-      });
-    };
-
-    this.setBusy(label.id, true);
-    const target = { kind: 'label' as const, id: label.id, name: label.name };
-    const hooks = {
-      apply,
-      rollback,
-      done: () => this.setBusy(label.id, false),
-      failed: () => this.setBusy(label.id, false),
-    };
-    if (isArchived) this.archiveUndo.archive(target, hooks);
-    else this.archiveUndo.restore(target, hooks);
+  protected deleteMessage(label: LabelSetting): string {
+    return `Deleting “${label.name}” will permanently remove it. Tasks with this label will simply have it removed.`;
   }
 
-  private setBusy(id: number, busy: boolean): void {
-    this.busyIds.update((ids) => {
-      const next = new Set(ids);
-      if (busy) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  protected askDelete(label: LabelSetting): void {
+    if (this.isBusy(label)) return;
+    this.deleteError.set(null);
+    this.deletingLabel.set(label);
+  }
+
+  protected cancelDelete(): void {
+    if (this.deleting()) return;
+    this.deletingLabel.set(null);
+    this.deleteError.set(null);
+  }
+
+  protected confirmDelete(): void {
+    const label = this.deletingLabel();
+    if (!label || this.deleting()) return;
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    this.api
+      .delete(label.id)
+      .pipe(
+        finalize(() => this.deleting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.labels.update((labels) => labels.filter((item) => item.id !== label.id));
+          this.tasksStore.removeLabelFromAll(label.id);
+          this.deletingLabel.set(null);
+          this.announcement.set(`Label “${label.name}” deleted.`);
+          this.toast.danger(`Label “${label.name}” deleted`);
+        },
+        error: () => this.deleteError.set(`Couldn't delete “${label.name}”. Please try again.`),
+      });
   }
 
   private focusAfterRender(elementId: string): void {

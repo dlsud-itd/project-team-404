@@ -83,8 +83,15 @@ export class TaskActionsMenu {
   protected readonly panel = signal<Panel>('root');
   protected readonly projectQuery = signal('');
 
-  protected readonly currentStatus = computed(() =>
-    this.statusesStore.byId(this.target().statusId),
+  protected readonly currentStatus = computed(() => {
+    const status = this.statusesStore.byId(this.target().statusId);
+    if (this.target().isDone && status?.category !== 'complete') {
+      return this.statusesStore.defaultFor('complete') ?? status;
+    }
+    return status;
+  });
+  protected readonly currentStatusId = computed(
+    () => this.currentStatus()?.id ?? this.target().statusId,
   );
   protected readonly statusGroups = computed(() =>
     STATUS_CATEGORIES.map((category) => ({

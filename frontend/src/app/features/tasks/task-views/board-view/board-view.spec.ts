@@ -352,7 +352,14 @@ describe('BoardView', () => {
       status: { id: 103, name: 'Done', color: null, category: 'complete' },
     });
     fixture.detectChanges();
-    expect(completions).toEqual([{ taskId: 4, completedAt: '2026-11-20T12:00:00.000Z' }]);
+    expect(completions).toEqual([
+      {
+        taskId: 4,
+        completedAt: '2026-11-20T12:00:00.000Z',
+        statusId: 103,
+        status: { id: 103, name: 'Done', color: null, category: 'complete' },
+      },
+    ]);
 
     const next = boardTask(5, 'Daily reading', {
       recurrence: 'daily',
@@ -382,7 +389,14 @@ describe('BoardView', () => {
       status: { id: 101, name: 'Not started', color: null, category: 'todo' },
     });
     fixture.detectChanges();
-    expect(completions).toEqual([{ taskId: 3, completedAt: null }]);
+    expect(completions).toEqual([
+      {
+        taskId: 3,
+        completedAt: null,
+        statusId: 101,
+        status: { id: 101, name: 'Not started', color: null, category: 'todo' },
+      },
+    ]);
     flushLoad({ todo: [REVIEW] });
     expect(titles('todo')).toEqual(['Review']);
   });
