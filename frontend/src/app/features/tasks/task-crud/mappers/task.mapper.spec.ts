@@ -9,9 +9,9 @@ const API_TASK: ApiTask = {
   priority: 'medium',
   scheduledDate: null,
   dueDate: '2026-10-02',
-  deadline: '2026-10-05T15:59:59.999Z',
   recurrence: 'weekly',
   recurrenceDays: [],
+  recurrenceInterval: 1,
   recurrenceEndDate: null,
   isDone: false,
   doneAt: null,
@@ -25,14 +25,16 @@ describe('toTask', () => {
     expect(toTask(API_TASK)).toEqual({
       taskId: 1,
       projectId: 10,
+      createdAt: '2026-09-01T00:00:00.000Z',
+      updatedAt: '2026-09-02T00:00:00.000Z',
       priorityId: 2,
       title: 'Study ILT Module 4',
       description: 'Read all lessons',
       scheduledDate: null,
       dueDate: '2026-10-02',
-      deadline: '2026-10-05T15:59:59.999Z',
       recurrence: 'weekly',
       recurrenceDays: [],
+      recurrenceInterval: 1,
       recurrenceEndDate: null,
       completedAt: null,
       sortOrder: 0,
@@ -54,6 +56,7 @@ describe('toTask', () => {
     expect(toTask({ ...API_TASK, recurrence })).toMatchObject({
       recurrence: 'none',
       recurrenceDays: [],
+      recurrenceInterval: 1,
       recurrenceEndDate: null,
       isRecurring: false,
     });
@@ -63,6 +66,16 @@ describe('toTask', () => {
     const doneAt = '2026-10-01T10:00:00.000Z';
 
     expect(toTask({ ...API_TASK, isDone: true, doneAt }).completedAt).toBe(doneAt);
+  });
+
+  it('keeps selected month-days for a monthly task', () => {
+    expect(
+      toTask({
+        ...API_TASK,
+        recurrence: 'monthly',
+        recurrenceDays: [2, 24],
+      }).recurrenceDays,
+    ).toEqual([2, 24]);
   });
 
   it('keeps a done task completed when it has no doneAt', () => {
@@ -80,9 +93,9 @@ describe('toCreateTaskBody', () => {
         description: null,
         scheduledDate: null,
         dueDate: '2026-10-02',
-        deadline: '2026-10-03T15:59:59.999Z',
         recurrence: 'daily',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       }),
     ).toEqual({
@@ -92,9 +105,9 @@ describe('toCreateTaskBody', () => {
       description: null,
       scheduledDate: null,
       dueDate: '2026-10-02',
-      deadline: '2026-10-03T15:59:59.999Z',
       recurrence: 'daily',
       recurrenceDays: [],
+      recurrenceInterval: 1,
       recurrenceEndDate: null,
     });
   });
@@ -137,6 +150,14 @@ describe('per-user priority levels (Sprint 5)', () => {
     expect(task.priorityId).toBe(42);
   });
 
+  it('reads the real ID and configured order from a built-in user priority', () => {
+    const task = toTask({
+      ...API_TASK,
+      priority: { id: 42, name: 'Low', color: '#6E9F79', sortOrder: 0 },
+    });
+    expect(task).toMatchObject({ priorityId: 42, prioritySortOrder: 0 });
+  });
+
   it('sends a level by id once the user’s own levels are in use', () => {
     const body = toCreateTaskBody(
       {
@@ -144,9 +165,9 @@ describe('per-user priority levels (Sprint 5)', () => {
         title: 'Plan sprint',
         description: null,
         dueDate: null,
-        deadline: null,
         recurrence: 'none',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       },
       byId,

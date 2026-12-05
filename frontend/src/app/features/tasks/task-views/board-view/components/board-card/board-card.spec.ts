@@ -2,6 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ProjectsStore } from '../../../../../projects/shared/state/projects.store';
+import {
+  TASK_MENU_LABELS,
+  taskMenuItem,
+  taskMenuLabels,
+} from '../../../../shared/testing/task-actions-menu';
 import { boardTask, card } from '../../testing/board-fixtures';
 import type { BoardCard as BoardCardModel, BoardColumnKey } from '../../types/task-board.types';
 import { BoardCard } from './board-card';
@@ -38,11 +44,29 @@ describe('BoardCard', () => {
 
   afterEach(() => fixture.destroy());
 
-  it('links the title to the task', () => {
+  it('shows the title as plain text, not a link', () => {
     render(card(boardTask(7, 'Write chapter 1')));
-    const link = el<HTMLAnchorElement>('.open')!;
-    expect(link.textContent?.trim()).toBe('Write chapter 1');
-    expect(link.getAttribute('href')).toBe('/projects/10/tasks/7/edit');
+    expect(text('.card-title')).toBe('Write chapter 1');
+    expect(el('.title a, .title button')).toBeNull();
+  });
+
+  it('names the Inbox project on the all-projects board', () => {
+    TestBed.inject(ProjectsStore).setProjects([
+      {
+        projectId: 1,
+        name: 'Inbox',
+        description: null,
+        color: null,
+        isInbox: true,
+        isFavorite: false,
+        isArchived: false,
+        sortOrder: 0,
+      },
+    ]);
+    fixture.componentRef.setInput('showProject', true);
+    render(card(boardTask(7, 'Inbox task', { projectId: 0 })));
+
+    expect(text('.project')).toBe('Inbox');
   });
 
   it('shows priority, due date and labels', () => {
@@ -62,7 +86,13 @@ describe('BoardCard', () => {
       ),
     );
 
-    expect(text('.priority')).toBe('High');
+    // The card stays neutral while the tooltip and hidden text name its priority.
+    expect(el('.priority')).toBeNull();
+    expect(el('.card')!.classList).not.toContain('priority-tint');
+    expect(el('.card')!.style.getPropertyValue('--priority-bg')).toBe('');
+    expect(el('.card')!.style.getPropertyValue('--priority-accent')).toBe('');
+    expect(el('.card')!.hasAttribute('title')).toBe(false);
+    expect(text('.title .visually-hidden')).toBe(', High priority');
     expect(text('.due')).toMatch(/^Due /);
     expect(el('.due')!.classList).not.toContain('overdue');
     expect([...host.querySelectorAll('.label')].map((l) => l.textContent?.trim())).toEqual([
@@ -71,6 +101,7 @@ describe('BoardCard', () => {
       'Thesis',
       '+2',
     ]);
+    expect(el('app-created-updated-timestamps')).toBeNull();
   });
 
   it('marks an open task past its due date as overdue, but not a done one', () => {
@@ -86,7 +117,7 @@ describe('BoardCard', () => {
 
   it('shows just the title when the details are missing', () => {
     render(card(boardTask(7, 'Bare'), false, false));
-    expect(el('.priority')).toBeNull();
+    expect(el('.card')!.getAttribute('title')).toBeNull();
     expect(el('.meta')).toBeNull();
     expect(el('.labels')).toBeNull();
   });
@@ -108,6 +139,20 @@ describe('BoardCard', () => {
       ['Move down', true],
       ['Archive', false],
     ]);
+  });
+
+  it('opens the shared task actions menu in alternate groups, archiving through the board', () => {
+    let archived = 0;
+    fixture.componentInstance.archive.subscribe(() => archived++);
+    fixture.componentRef.setInput('allowMove', false);
+    render(card(boardTask(7, 'Write')));
+
+    expect(menuButton().getAttribute('aria-label')).toBe('Actions for Write');
+    openMenu();
+
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
+    taskMenuItem('Archive')!.click();
+    expect(archived).toBe(1);
   });
 
   it('asks to archive the card from its menu', () => {

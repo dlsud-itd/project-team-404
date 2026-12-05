@@ -1,191 +1,84 @@
 :host {
   display: block;
-}
-
-.dashboard {
   min-height: 100dvh;
-  background: #fcebe3;
+  background: var(--theme-background);
 }
 
-/* Tab panels: the new one slides in from the side of the tab that was picked. */
+.layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100dvh;
+  transition: grid-template-columns var(--duration-slow) var(--ease-out);
+}
+
+.layout.collapsed {
+  grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
+}
+
+.layout.collapsed.peek {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+}
+
+/* Scrolls under the top bar; the tasks page fills it and scrolls only its own list. */
 .viewport {
-  overflow-x: hidden;
-}
-
-.panel[data-slide] {
-  animation: slide-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.panel[data-slide='left'] {
-  --slide-from: -3rem;
-}
-
-.solo {
-  max-width: 60rem;
-  margin: 0 auto;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   padding: 1.25rem 1rem 4rem;
+  /* Scrolls up and down only. Wide content (a table, the board) scrolls sideways in its own box;
+     if the page could shift sideways too, it dragged pinned columns along with it. */
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  &.fill {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 1rem;
+
+    > app-tasks-page {
+      flex: 1;
+    }
+  }
 }
 
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--slide-from, 3rem));
+/*
+ * Phones and short screens: the whole page under the top bar scrolls, heading included. A fixed
+ * heading and toolbar would leave too little room for the list. The sidebar and top bar stay put.
+ */
+@media (max-width: 640px), (max-height: 520px) {
+  .viewport.fill {
+    display: block;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel[data-slide] {
-    animation: none;
-  }
-}
-
-/* Layout */
-.layout {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  gap: 1rem;
-  padding: 1.5rem 1.25rem;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-
-  app-project-list,
-  app-priority-list,
-  app-mini-calendar {
-    padding: 0.75rem 0.625rem;
-    border: 1px solid var(--orange-light);
-    border-radius: 0.75rem;
-    background: #fff;
-  }
-
-  app-project-list {
-    min-height: 9.5rem;
-  }
-}
-
-.archive-link {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--orange-light);
-  border-radius: 0.75rem;
-  background: #fff;
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-
-  svg {
-    width: 1rem;
-    height: 1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  &:hover {
-    background: #fdeee6;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #7b23a8;
-    outline-offset: 2px;
-  }
-}
-
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.dashboard-status,
-.dashboard-error {
-  padding: 1rem;
-  border: 1px solid var(--orange-light);
-  border-radius: 0.75rem;
-  background: #fff;
-}
-
-.dashboard-error {
-  color: var(--error);
-}
-
-.retry {
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--field-border);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.intro {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.greeting {
-  margin: 0.125rem 0 0.25rem;
-  font-size: clamp(1.5rem, 3.5vw, 1.75rem);
-  font-weight: 700;
-}
-
-.overdue-note {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.stats {
-  display: flex;
-  gap: 0.625rem;
-  margin: 0;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  min-width: 5.25rem;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--orange-light);
-  border-radius: 0.75rem;
-  background: #fff;
-
-  dd {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  dt {
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-}
-
-app-all-tasks {
-  flex: 1;
-}
-
-@media (max-width: 760px) {
   .layout {
-    grid-template-columns: 1fr;
+    transition: none;
   }
+}
 
-  .intro {
-    flex-direction: column;
+/* Narrow screens keep the rail; the open sidebar slides over the page instead of squeezing it. */
+@media (max-width: 760px) {
+  .layout,
+  .layout.collapsed,
+  .layout.collapsed.peek {
+    grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .viewport {
+    padding: 0.875rem 0.75rem 3rem;
+
+    &.fill {
+      padding-bottom: 0.75rem;
+    }
   }
 }

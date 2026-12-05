@@ -7,15 +7,11 @@ import type { Routes } from '@angular/router';
 export const TASKS_ROUTES: Routes = [
   {
     path: '',
-    title: 'Tasks · HabitTracker',
+    title: 'Tasks · HabitFlow',
     loadComponent: () => import('./task-crud/task-list/task-list').then((m) => m.TaskList),
   },
-  // New tasks are made in a popup on the list.
+  // New tasks are made, and tasks edited, in popups on the list. Old links to the separate
+  // pages land on the project's list.
   { path: 'new', pathMatch: 'full', redirectTo: '' },
-  {
-    path: ':taskId/edit',
-    title: 'Edit task · HabitTracker',
-    data: { mode: 'edit' },
-    loadComponent: () => import('./task-crud/task-form/task-form').then((m) => m.TaskForm),
-  },
+  { path: ':taskId/edit', pathMatch: 'full', redirectTo: '' },
 ];

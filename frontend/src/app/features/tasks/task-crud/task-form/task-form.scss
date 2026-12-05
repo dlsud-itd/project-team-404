@@ -21,15 +21,141 @@
   }
 
   .dialog-title {
-    margin: 0 0 1.25rem;
-    font-size: 1.25rem;
-    font-weight: 800;
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  // Cancel and Add stay in reach at the bottom of the popup, however long the form gets.
+  .actions {
+    position: sticky;
+    bottom: -1.5rem;
+    z-index: 2;
+    margin: 1rem -1.5rem -1.5rem;
+    padding: 0.875rem 1.5rem;
+    border-top: 1px solid var(--divider);
+    background: var(--theme-surface);
+  }
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--hover-bg);
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 2px;
+  }
+}
+
+// Title and description in two boxes: the title large, the note quieter beneath it.
+.basics {
+  display: grid;
+  gap: 0.5rem;
+
+  input.title-input,
+  textarea.description-input {
+    border: 1px solid var(--field-border);
+    border-radius: 0.75rem;
+    background: var(--theme-surface);
+    outline: none;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+
+    &:focus {
+      border-color: var(--theme-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 14%, transparent);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--error);
+    }
+  }
+
+  input.title-input {
+    padding: 0.625rem 0.875rem;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  textarea.description-input {
+    padding: 0.625rem 0.875rem;
+    color: var(--ink);
+    font-size: var(--text-base);
+    resize: none;
+    field-sizing: content;
+    min-height: 2.75rem;
+    max-height: 10rem;
+  }
+}
+
+.basics-status {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.25rem;
+  margin-bottom: 0.5rem;
+
+  .field-message:empty {
+    display: none;
+  }
+
+  .count {
+    margin-left: auto;
+    padding-top: 0.25rem;
+  }
+}
+
+// Priority, Project and Status in one row on wide popups.
+.props {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 34rem) {
+  .props {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .status-field {
+    grid-column: 1 / -1;
   }
 }
 
 .back {
   color: var(--orange);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
   text-decoration: none;
 
@@ -40,13 +166,13 @@
 
 h1 {
   margin: 0.75rem 0 1.5rem;
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
-  font-weight: 800;
+  font-size: var(--text-title);
+  font-weight: 600;
 }
 
 .status {
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .message,
@@ -54,7 +180,7 @@ h1 {
   padding: 1.5rem;
   border: 1px solid var(--orange-light);
   border-radius: 1rem;
-  background: #fff;
+  background: var(--theme-surface);
 }
 
 .message p {
@@ -62,7 +188,7 @@ h1 {
 }
 
 .message a {
-  color: #7b23a8;
+  color: var(--theme-primary);
   font-weight: 600;
 }
 
@@ -70,9 +196,9 @@ h1 {
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
   border-left: 3px solid var(--error);
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--error);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .field {
@@ -86,7 +212,7 @@ legend {
   display: block;
   margin-bottom: 0.375rem;
   padding: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
 
   span {
@@ -95,15 +221,9 @@ legend {
   }
 }
 
-.label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
 .count {
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 
   &.over {
     color: var(--error);
@@ -112,14 +232,15 @@ legend {
 }
 
 input[type='text'],
-select,
 textarea {
   width: 100%;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--field-border);
+  background: var(--theme-surface);
+  color: var(--theme-text);
   border-radius: 0.5rem;
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   resize: vertical;
 
   &[aria-invalid='true'] {
@@ -131,7 +252,7 @@ textarea {
   min-height: 1.125rem;
   margin: 0.25rem 0 0;
   color: var(--error);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .actions {
@@ -143,11 +264,15 @@ textarea {
 
 .primary,
 .secondary {
-  padding: 0.625rem 1.25rem;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
+  border-radius: var(--btn-radius);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:disabled {
@@ -163,24 +288,89 @@ textarea {
 
 .primary {
   border: 0;
-  background: #7b23a8;
-  color: #fff;
+  background: var(--theme-primary);
+  color: var(--on-primary);
 }
 
 .secondary {
   border: 1px solid var(--field-border);
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--ink);
-}
-
-select {
-  background: #fff;
 }
 
 .row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   gap: 0 0.75rem;
+}
+
+/* A due date on its own keeps a half-width field, with room for a start date beside it. */
+.row.dates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 30rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.date-slot {
+  min-width: 0;
+  margin-bottom: 0.5rem;
+}
+
+/* Beside a date field, an "Add" button lines up with the field, below its label row. */
+.row.dates:has(app-date-picker) .date-slot {
+  padding-top: 2rem;
+}
+
+/* "Add start date" / "Add due date": a dashed stand-in, the size of the field it becomes. */
+.add-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--field-border);
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 1px;
+  }
+
+  /* Both dates can be left empty; said here, like the form's other optional fields. */
+  &::after {
+    content: '(optional)';
+    margin-left: -0.25rem;
+    color: var(--ink-muted);
+    opacity: 0.75;
+  }
+
+  svg {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
 }
 
 .schedule {
@@ -190,14 +380,9 @@ select {
 
   h2 {
     margin: 0 0 0.75rem;
-    font-size: 1rem;
-    font-weight: 700;
+    font-size: var(--text-md);
+    font-weight: 500;
   }
-}
-
-// A recurring task's streak, above the edit form.
-.streak {
-  margin-bottom: 1rem;
 }
 
 .actions .archive {
@@ -211,10 +396,10 @@ select {
   gap: 0.75rem;
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--orange-light, #f6d3c1);
+  border: 1px solid var(--divider);
   border-left: 3px solid var(--orange);
   border-radius: 0.5rem;
-  background: #fff7f2;
+  background: var(--hover-bg);
 
   svg {
     width: 1.25rem;
@@ -230,11 +415,33 @@ select {
   p {
     flex: 1 1 14rem;
     margin: 0;
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 }
 
-.label-option.archived {
-  color: var(--ink-muted);
-  opacity: 0.6;
+.retry-status {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--theme-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 30rem) {
+  .row.dates:has(app-date-picker) .date-slot {
+    padding-top: 0;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  :host(.in-dialog) .actions {
+    bottom: -1rem;
+    margin: 1rem -1rem -1rem;
+    padding: 0.75rem 1rem;
+  }
 }

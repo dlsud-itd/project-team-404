@@ -1,0 +1,163 @@
+<main class="management-page" aria-labelledby="page-title">
+  <h1 id="page-title">Statuses</h1>
+  <p class="intro">
+    Define statuses within workflow categories. Each category has one default status, assigned to
+    tasks when they enter that category.
+  </p>
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+  @if (loadError(); as message) {
+    <div class="alert" role="alert">
+      {{ message }} <button type="button" class="action" (click)="load()">Try again</button>
+    </div>
+  }
+  @if (loading()) {
+    <p class="status" role="status">Loading statuses…</p>
+  } @else if (!loadError()) {
+    <button type="button" class="action primary-action new-status" (click)="createOpen.set(true)">
+      <span aria-hidden="true">+</span>
+      New status
+    </button>
+    @for (category of categories; track category.value) {
+      <section
+        class="category-section"
+        [attr.data-category]="category.value"
+        [attr.aria-labelledby]="'status-category-' + category.value"
+      >
+        <header class="category-heading">
+          <h3 [id]="'status-category-' + category.value">{{ category.label }}</h3>
+          <span class="category-count">{{ statusesForCategory(category.value).length }}</span>
+        </header>
+        <ul class="list" [attr.aria-label]="category.label + ' statuses'">
+          @for (status of statusesForCategory(category.value); track status.id) {
+            <li class="row" [attr.data-status-id]="status.id">
+              @if (editingId() === status.id) {
+                <app-name-color-editor
+                  [idPrefix]="'status-' + status.id + '-editor'"
+                  kind="Status"
+                  submitLabel="Save"
+                  [showColor]="false"
+                  [autofocus]="true"
+                  [initialName]="status.name"
+                  [initialColor]="status.color"
+                  [takenNames]="takenNames(status.id)"
+                  [busy]="saving()"
+                  [serverError]="editError()"
+                  (saved)="saveEdit(status, $event)"
+                  (cancelled)="cancelEdit(status)"
+                />
+              } @else {
+                <span
+                  class="status-dot"
+                  [style.background]="statusColor(status)"
+                  aria-hidden="true"
+                ></span>
+                <span class="name">{{ status.name }}</span>
+                @if (status.isDefault) {
+                  <span class="badge">Default</span>
+                }
+                <span class="count"
+                  >{{ status.taskCount ?? 0 }} {{ status.taskCount === 1 ? 'task' : 'tasks' }}</span
+                >
+                <div class="actions">
+                  @if (!status.isDefault) {
+                    <button
+                      type="button"
+                      class="action"
+                      [disabled]="isBusy(status)"
+                      (click)="setDefault(status)"
+                    >
+                      Set as default
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="action"
+                    [id]="'status-' + status.id + '-edit'"
+                    (click)="startEdit(status)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="action danger"
+                    [disabled]="isBusy(status) || status.isDefault"
+                    [title]="
+                      status.isDefault
+                        ? 'Make another status the default before deleting this one'
+                        : ''
+                    "
+                    [attr.aria-label]="'Delete ' + status.name"
+                    (click)="askDelete(status)"
+                  >
+                    Delete
+                  </button>
+                </div>
+              }
+            </li>
+          } @empty {
+            <li class="empty">No statuses in this category yet.</li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</main>
+@if (createOpen()) {
+  <div class="backdrop" animate.leave="backdrop-leave" (click)="createOpen.set(false)"></div>
+  <section
+    class="dialog"
+    animate.leave="dialog-leave"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="new-status-title"
+    (keydown.escape)="createOpen.set(false)"
+  >
+    <h3 id="new-status-title">New status</h3>
+    <div class="category-picker">
+      <div class="category-copy">
+        <label for="new-status-category">Workflow category</label>
+        <p>Choose the part of your workflow where this status belongs.</p>
+      </div>
+      <div class="category-control">
+        <select
+          id="new-status-category"
+          [value]="createCategory()"
+          (change)="setCreateCategory($event)"
+        >
+          @for (category of categories; track category.value) {
+            <option [value]="category.value">{{ category.label }}</option>
+          }
+        </select>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </div>
+    </div>
+    <app-name-color-editor
+      #createEditor
+      idPrefix="new-status"
+      kind="Status"
+      placeholder="New status name"
+      submitLabel="Add status"
+      [showColor]="false"
+      [takenNames]="takenNames(null)"
+      [busy]="creating()"
+      [serverError]="createError()"
+      (saved)="create($event)"
+      (cancelled)="createOpen.set(false)"
+    />
+  </section>
+}
+@if (deletingStatus(); as status) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete status “' + status.name + '”?'"
+    [message]="deleteMessage(status)"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

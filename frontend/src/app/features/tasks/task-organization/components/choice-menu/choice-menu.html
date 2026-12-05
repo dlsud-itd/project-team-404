@@ -1,0 +1,80 @@
+<div #field class="field" (focusout)="onFocusOut($event, field)">
+  @if (!compact() && !hideLabel()) {
+    <label [id]="fieldId() + '-label'" [for]="fieldId()">{{ label() }}</label>
+  } @else {
+    <span class="visually-hidden" [id]="fieldId() + '-label'">{{ label() }}</span>
+  }
+  <button
+    #trigger
+    [id]="fieldId()"
+    type="button"
+    class="trigger"
+    [disabled]="disabled()"
+    [attr.aria-labelledby]="fieldId() + '-label ' + fieldId() + '-value'"
+    [attr.aria-controls]="open() ? fieldId() + '-options' : null"
+    [attr.aria-haspopup]="'dialog'"
+    [attr.aria-expanded]="open()"
+    [attr.aria-invalid]="error() ? 'true' : null"
+    [attr.aria-describedby]="error() ? fieldId() + '-status' : null"
+    (click)="toggle()"
+    (keydown.escape)="closeAndFocus(trigger, $event)"
+  >
+    <span class="selected" [id]="fieldId() + '-value'">
+      @if (selectedDotColor(); as color) {
+        <span class="dot" [style.background]="color" aria-hidden="true"></span>
+      }
+      <span class="selected-text">{{ selectedLabel() }}</span>
+    </span>
+    <svg class="caret" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M3 4.5 6 7.5 9 4.5" />
+    </svg>
+  </button>
+  @if (open()) {
+    <div
+      [id]="fieldId() + '-options'"
+      class="panel"
+      [style.top.px]="placement()?.top ?? null"
+      [style.bottom.px]="placement()?.bottom ?? null"
+      [style.left.px]="placement()?.left ?? null"
+      [style.width.px]="placement()?.width ?? null"
+      [style.max-height.px]="placement()?.maxHeight ?? null"
+      [class.above]="placement()?.bottom !== undefined"
+      role="dialog"
+      [attr.aria-label]="label()"
+      (keydown.escape)="closeAndFocus(trigger, $event)"
+    >
+      @if (hint()) {
+        <p class="hint" role="status">{{ hint() }}</p>
+      }
+      @for (group of groups(); track group.label ?? 'default') {
+        <fieldset class="options">
+          <legend [class.visually-hidden]="!group.label" class="group-label">
+            {{ group.label ?? label() }}
+          </legend>
+          @for (option of group.options; track option.value) {
+            <label class="option">
+              <input
+                type="radio"
+                [name]="fieldId()"
+                [value]="option.value"
+                [checked]="option.value === value()"
+                [disabled]="disabled()"
+                (change)="select(option)"
+              />
+              <svg class="check" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+              @if (option.dotColor; as color) {
+                <span class="dot" [style.background]="color" aria-hidden="true"></span>
+              }
+              <span>{{ option.label }}</span>
+            </label>
+          }
+        </fieldset>
+      }
+    </div>
+  }
+  @if (error(); as message) {
+    <p [id]="fieldId() + '-status'" class="field-message" role="alert">{{ message }}</p>
+  }
+</div>

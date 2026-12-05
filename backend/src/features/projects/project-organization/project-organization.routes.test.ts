@@ -19,6 +19,7 @@ const project: ProjectRecord = {
   isArchived: false,
   archivedAt: null,
   sortOrder: 0,
+  lastAccessedAt: null,
   createdAt: new Date('2026-10-20T00:00:00.000Z'),
   updatedAt: new Date('2026-10-20T00:00:00.000Z'),
   deletedAt: null,
@@ -31,6 +32,7 @@ function makeApp() {
       .mockResolvedValue({ userId: 'user-123', expiresAt: new Date() }),
   } as unknown as SessionService;
   const dependencies = {
+    countActiveProjects: vi.fn().mockResolvedValue(0),
     setProjectFavorite: vi.fn().mockResolvedValue({ count: 1 }),
     setProjectArchived: vi.fn().mockResolvedValue(project),
     setProjectSortOrder: vi.fn().mockResolvedValue({ count: 1 }),

@@ -1,0 +1,418 @@
+@use '../../task-organization/components/filter-chips' as chips;
+
+:host {
+  --row-h: 2.5rem;
+  --line: color-mix(in srgb, var(--theme-border) 14%, transparent);
+  --shade: color-mix(in srgb, var(--theme-text) 4%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  > * {
+    flex: none;
+  }
+
+  /* The chart takes the room left and scrolls inside itself, so its dates can stay on top. */
+  > .frame {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
+.visually-hidden {
+  @include chips.visually-hidden;
+}
+
+/* Holds the chart (or the empty month) and the arrow to the month beside it. */
+.frame {
+  position: relative;
+}
+
+/* Small square arrows: to the next or previous month, and to a task scrolled out of view. */
+.edge-arrow,
+.jump {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--theme-surface);
+  color: var(--ink-muted);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--theme-text) 12%, transparent);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  animation: arrow-in 160ms ease-out;
+
+  &:hover {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+  }
+
+  @include chips.focus-ring;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Offers the next or previous month after scrolling to an end once. */
+.edge-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: var(--text-base);
+  transform: translateY(-50%);
+
+  &.next {
+    right: 0.5rem;
+  }
+
+  &.prev {
+    left: 0.5rem;
+  }
+}
+
+/* At a row's edge while its task is scrolled out of view; stays at the edge of the screen. */
+.jump {
+  position: sticky;
+  z-index: 2;
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: var(--text-sm);
+
+  &.left {
+    left: 0.375rem;
+  }
+
+  &.right {
+    right: 0.375rem;
+    margin-left: auto;
+  }
+}
+
+@keyframes arrow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * Scrolls sideways when the days need more room than the screen has, and up and down through the
+ * rows when its page gives it a height; the page never scrolls sideways.
+ */
+.scroller {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--theme-surface);
+
+  &[aria-busy='true'] {
+    opacity: 0.7;
+  }
+}
+
+.chart {
+  min-width: var(--track-min);
+
+  /* Days dragged to a set width: the grid is exactly that wide, even narrower than the screen. */
+  &[data-fixed] {
+    min-width: 0;
+    width: var(--track-w);
+  }
+
+  &.resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+}
+
+.body,
+.day,
+.row {
+  position: relative;
+}
+
+/* An empty part of a row is where a new task can be dropped in by clicking. */
+.row {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-h);
+  cursor: cell;
+}
+
+/* Months and days: stay at the top of the chart while its rows scroll, above bars and labels. */
+.chart-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--theme-surface);
+}
+
+/* Month names above the days; each stays at the left of the view while its days are on screen. */
+.months {
+  display: flex;
+}
+
+.month-segment {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 0.5rem 0 0.125rem;
+
+  &.outside {
+    color: var(--ink-muted);
+  }
+}
+
+.month-name {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  padding: 0 0.75rem;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Days of the months either side, at the ends of the Month view. */
+.day.outside > span {
+  opacity: 0.5;
+}
+
+.outside-band {
+  background: color-mix(in srgb, var(--theme-text) 6%, transparent);
+}
+
+/* Day header */
+.days {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+
+.day,
+.count {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.day {
+  display: flex;
+  flex: 0 0 var(--day-w);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+
+  .num {
+    padding: 0.1875rem 0.375rem;
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: var(--text-sm);
+  }
+
+  &.today .num {
+    background: var(--theme-primary);
+    color: var(--on-primary);
+  }
+}
+
+.day.weekend,
+.weekend {
+  background: var(--shade);
+}
+
+/* Weekend shading and the today line run behind every row of bars. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+}
+
+.weekend {
+  width: var(--day-w);
+}
+
+.today-line {
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--theme-primary);
+}
+
+/* Project groups */
+.group + .group {
+  border-top: 1px solid var(--line);
+}
+
+.group-row {
+  min-height: 2rem;
+}
+
+/* The project's name stays on the left edge of the screen while the days scroll. */
+.group-label {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: min(100%, 20rem);
+  margin: 0;
+  padding: 0.625rem 0.875rem 0.25rem;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* A group's project, shown as its icon in its color. */
+.group-label app-project-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bars {
+  margin: 0;
+  padding: 0 0 0.375rem;
+  list-style: none;
+}
+
+.hint,
+.undated {
+  margin: 0.625rem 0 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.undated a {
+  color: var(--ink);
+  font-weight: 600;
+
+  @include chips.focus-ring;
+}
+
+/* States, matching the board's. */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--error);
+  background: var(--theme-surface);
+  color: var(--error);
+  font-size: var(--text-base);
+
+  p {
+    margin: 0;
+  }
+}
+
+.retry,
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
+  border: 1px solid var(--error);
+  border-radius: var(--btn-radius);
+  background: var(--theme-surface);
+  color: var(--error);
+  font: inherit;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  @include chips.focus-ring;
+}
+
+.action {
+  min-height: var(--btn-height);
+  margin-top: 0.75rem;
+  padding: 0 var(--btn-padding-x);
+  border-color: var(--theme-primary);
+  font-size: var(--btn-font-size);
+  background: var(--theme-primary);
+  color: var(--on-primary);
+}
+
+.empty {
+  padding: 2rem 1.5rem;
+  border: 1px dashed var(--orange-light);
+  border-radius: 0.75rem;
+  background: var(--theme-surface);
+  color: var(--ink-muted);
+  font-size: var(--text-base);
+  text-align: center;
+
+  p {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.empty-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Loading placeholder in the timeline's shape, so the page does not jump when it arrives. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.ghost-bar {
+  height: 1.375rem;
+  border-radius: 0.375rem;
+  background: var(--active-bg);
+  animation: pulse 1.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

@@ -205,9 +205,10 @@ begin
   where task.user_id = fixture_user_id
     and task.title like 'Filter fixture %'
     and task.deleted_at is null
-    and task.deadline is not null;
+    and task.scheduled_date is not null
+    and task.due_date is not null;
   if actual_count = 0 then
-    raise exception 'FAIL: filtering tasks have no deadlines';
+    raise exception 'FAIL: filtering tasks have no start-to-end spans';
   end if;
 
   select count(*)
@@ -216,9 +217,9 @@ begin
   where task.user_id = fixture_user_id
     and task.title like 'Filter fixture %'
     and task.deleted_at is null
-    and task.deadline is null;
+    and task.due_date is null;
   if actual_count = 0 then
-    raise exception 'FAIL: filtering tasks have no missing deadlines';
+    raise exception 'FAIL: filtering tasks have no missing end dates';
   end if;
 
   select count(*)
@@ -253,9 +254,94 @@ begin
   if actual_count = 0 then
     raise exception 'FAIL: filtering tasks have no completed tasks';
   end if;
-  raise notice 'PASS: filtering tasks cover date, deadline, recurrence, and completion states';
+  raise notice 'PASS: filtering tasks cover start date, end date, recurrence, and completion states';
 end;
 $$;
+
+do $$
+begin
+  if exists (
+    select 1
+    from public.tbl_user as profile
+    cross join (
+      values
+        ('todo'::public.task_status_category),
+        ('in_progress'::public.task_status_category),
+        ('complete'::public.task_status_category)
+    ) as categories(category)
+    left join public.tbl_task_status as status
+      on status.user_id = profile.user_id
+      and status.category = categories.category
+      and status.is_default
+      and status.archived_at is null
+    group by profile.user_id, categories.category
+    having count(status.status_id) <> 1
+  ) then
+    raise exception 'FAIL: every user must have one active default status per category';
+  end if;
+
+  raise notice 'PASS: every user has an active default status in all three categories';
+end;
+$$;
+
+select
+  'recurring_task_seed_schema' as check_name,
+  case
+    when not exists (
+      select 1
+      from public.tbl_task as task
+      where task.deleted_at is null
+        and task.recurrence <> 'none'::public.task_recurrence
+        and (
+          task.scheduled_date is null
+          or task.due_date is not null
+          or task.recurrence_series_id is null
+          or task.recurrence_interval < 1
+          or (
+            task.recurrence in ('daily', 'weekly')
+            and task.recurrence_interval <> 1
+          )
+          or (task.recurrence = 'daily' and cardinality(task.recurrence_days) <> 0)
+          or (
+            task.recurrence = 'weekly'
+            and (
+              cardinality(task.recurrence_days) = 0
+              or not (task.recurrence_days <@ array[0, 1, 2, 3, 4, 5, 6]::smallint[])
+            )
+          )
+          or (
+            task.recurrence = 'monthly'
+            and (
+              cardinality(task.recurrence_days) = 0
+              or not (
+                task.recurrence_days <@ array[
+                  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+                  17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+                  31, 32
+                ]::smallint[]
+              )
+              or task.recurrence_anchor_date is null
+            )
+          )
+        )
+    )
+    and exists (
+      select 1
+      from public.tbl_task as task
+      where task.deleted_at is null
+        and task.recurrence = 'monthly'::public.task_recurrence
+        and task.recurrence_interval = 1
+    )
+    and exists (
+      select 1
+      from public.tbl_task as task
+      where task.deleted_at is null
+        and task.recurrence = 'monthly'::public.task_recurrence
+        and task.recurrence_interval = 2
+    )
+      then 'PASS'
+    else 'FAIL'
+  end as result;
 
 select
   'streak_seed_series' as check_name,
@@ -305,7 +391,7 @@ select
         and project.name = 'Streak - Daily Review'
         and task.title = 'Streak seed - Daily review'
         and completion.completed_on =
-          ((now() at time zone profile.timezone)::date - 4)
+          ((now() at time zone profile.timezone)::date - 5)
     ) = 0
       then 'PASS'
     else 'FAIL'
@@ -325,6 +411,41 @@ select
         and task.recurrence_series_id = '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1102'::uuid
         and task.deleted_at is null
     )
+      then 'PASS'
+    else 'FAIL'
+  end as result;
+
+select
+  'streak_seed_today_open' as check_name,
+  case
+    when (
+      select count(*)
+      from public.tbl_task_completion as completion
+      join public.tbl_user as profile on profile.user_id = completion.user_id
+      where profile.email = 'james@example.com'
+        and completion.series_id = '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1101'::uuid
+        and completion.completed_on = (now() at time zone profile.timezone)::date
+    ) = 0
+      then 'PASS'
+    else 'FAIL'
+  end as result;
+
+select
+  'streak_seed_missed_day_series' as check_name,
+  case
+    when (
+      select count(*)
+      from public.tbl_task_completion as completion
+      join public.tbl_task as task on task.task_id = completion.task_id
+      join public.tbl_user as profile on profile.user_id = task.user_id
+      where profile.email = 'james@example.com'
+        and task.title = 'Streak seed - Missed day'
+        and task.deleted_at is null
+        and completion.series_id = '9b9d0e1a-6d7d-4f4d-9f3e-9ebd4fbf1103'::uuid
+        and completion.completed_on
+          between (now() at time zone profile.timezone)::date - 9
+          and (now() at time zone profile.timezone)::date - 3
+    ) = 7
       then 'PASS'
     else 'FAIL'
   end as result;
@@ -712,8 +833,27 @@ select
         where user_profile.email = 'james@example.com'
           and settings.dashboard_task_limit = 3
           and settings.dashboard_project_limit = 4
+          and settings.today_task_limit = 3
+          and settings.upcoming_task_limit = 3
+          and settings.overdue_task_limit = 3
+          and settings.list_task_limit = 50
+          and settings.table_task_limit = 50
+          and settings.board_task_limit = 20
+          and settings.timeline_task_limit = 10
           and settings.font_size = 'large'
           and settings.font_family = 'serif'
+          and settings.theme = '{}'::jsonb
+          and not settings.theme_saved
+          and settings.dashboard_project_sort = 'custom'
+          and settings.default_project_id = (
+            select project.project_id
+            from public.tbl_project as project
+            where project.user_id = user_profile.user_id
+              and project.is_inbox
+              and project.deleted_at is null
+            order by project.project_id
+            limit 1
+          )
       )
     )
       then 'PASS'
@@ -897,7 +1037,7 @@ begin
     where profile.email = 'harvey@example.com'
       and task.title = 'Timeline fixture - Multi-day'
       and task.scheduled_date = (now() at time zone profile.timezone)::date + 1
-      and (task.deadline at time zone profile.timezone)::date
+      and task.due_date
         = (now() at time zone profile.timezone)::date + 4
       and task.deleted_at is null
   ) or not exists (
@@ -908,7 +1048,6 @@ begin
       and task.title = 'Timeline fixture - Single-day'
       and task.scheduled_date is null
       and task.due_date = (now() at time zone profile.timezone)::date + 2
-      and task.deadline is null
       and task.deleted_at is null
   ) then
     raise exception 'FAIL: timeline multi-day or single-day fixture is incorrect';
@@ -923,7 +1062,7 @@ begin
       and task.title = 'Timeline fixture - Starts before week'
       and task.scheduled_date < (now() at time zone profile.timezone)::date
         - extract(dow from (now() at time zone profile.timezone)::date)::integer
-      and (task.deadline at time zone profile.timezone)::date >=
+      and task.due_date >=
         (now() at time zone profile.timezone)::date
         - extract(dow from (now() at time zone profile.timezone)::date)::integer
       and task.deleted_at is null
@@ -935,7 +1074,7 @@ begin
       and task.title = 'Timeline fixture - Ends after week'
       and task.scheduled_date >= (now() at time zone profile.timezone)::date
         - extract(dow from (now() at time zone profile.timezone)::date)::integer
-      and (task.deadline at time zone profile.timezone)::date >
+      and task.due_date >
         (now() at time zone profile.timezone)::date
         - extract(dow from (now() at time zone profile.timezone)::date)::integer + 6
       and task.deleted_at is null
@@ -957,7 +1096,7 @@ begin
     where profile.email = 'harvey@example.com'
       and task.title = 'Timeline fixture - Overdue'
       and not task.is_done
-      and (task.deadline at time zone profile.timezone)::date
+      and task.due_date
         < (now() at time zone profile.timezone)::date
       and task.deleted_at is null
   ) or not exists (
@@ -967,11 +1106,91 @@ begin
       and task.title = 'Timeline fixture - Undated'
       and task.scheduled_date is null
       and task.due_date is null
-      and task.deadline is null
       and task.deleted_at is null
   ) then
     raise exception 'FAIL: timeline completed, overdue, or undated fixture is incorrect';
   end if;
   raise notice 'PASS: timeline fixtures cover completed, overdue, and undated tasks';
+end;
+$$;
+
+do $$
+begin
+  if exists (
+    with fixture_users(email, min_total_hp) as (
+      values
+        ('james@example.com', 50),
+        ('harvey@example.com', 50),
+        ('alex@example.com', 50),
+        ('olivia@example.com', 50),
+        ('ethan@example.com', 50),
+        ('mia@example.com', 50),
+        ('rafael@example.com', 50),
+        ('grace@example.com', 50),
+        ('felix@example.com', 50),
+        ('amina@example.com', 50),
+        ('priya@example.com', 50),
+        ('kenji@example.com', 50),
+        ('sofia@example.com', 50),
+        ('ava@example.com', 50),
+        ('noah@example.com', 50)
+    ),
+    first_completions as (
+      select
+        completion.user_id,
+        completion.task_id,
+        min(completion.completed_on) as completed_on
+      from public.tbl_task_completion as completion
+      join public.tbl_task as task
+        on task.task_id = completion.task_id
+        and task.deleted_at is null
+        and task.is_done
+      group by completion.user_id, completion.task_id
+    ),
+    daily_points as (
+      select
+        completion.user_id,
+        completion.completed_on,
+        least(count(*), 5) as points
+      from first_completions as completion
+      group by completion.user_id, completion.completed_on
+    ),
+    total_points as (
+      select user_id, sum(points) as points
+      from daily_points
+      group by user_id
+    ),
+    today_seed_points as (
+      select
+        task.user_id,
+        count(distinct completion.task_id) as points
+      from public.tbl_task_completion as completion
+      join public.tbl_task as task
+        on task.task_id = completion.task_id
+        and task.user_id = completion.user_id
+        and task.deleted_at is null
+        and task.is_done
+      join public.tbl_project as project
+        on project.project_id = task.project_id
+        and project.user_id = task.user_id
+      join public.tbl_user as profile
+        on profile.user_id = task.user_id
+      where project.name = 'Streak Points - Seed'
+        and task.title like 'Streak points seed - Task %'
+        and completion.completed_on = (now() at time zone profile.timezone)::date
+      group by task.user_id
+    )
+    select 1
+    from fixture_users as fixture
+    join public.tbl_user as profile on profile.email = fixture.email
+    left join total_points as total on total.user_id = profile.user_id
+    left join today_seed_points as today on today.user_id = profile.user_id
+    where coalesce(total.points, 0) < fixture.min_total_hp
+      or coalesce(today.points, 0) < 3
+  ) then
+    raise exception 'FAIL: streak points fixtures must provide daily points and pet-stage HP';
+  end if;
+
+  raise notice 'PASS: streak points fixtures cover 3/5 daily HP and evolved pet stages';
 end;
 $$;

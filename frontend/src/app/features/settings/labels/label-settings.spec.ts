@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { ToastService } from '../../../shared/services/toast.service';
 import { LABEL_REORDER_FAILED_MESSAGE, LabelSettings } from './label-settings';
+import { optionsInput, saveOptionsDialog } from '../../../shared/testing/options-dialog';
 
 const URL = `${environment.apiBaseUrl}/api/labels`;
 
@@ -57,10 +59,24 @@ describe('LabelSettings', () => {
     render();
   }
 
+  /** Opens the sort dialog, picks a field (and a direction) and saves. */
+  async function sortBy(label: string, direction?: 'Ascending' | 'Descending'): Promise<void> {
+    el<HTMLButtonElement>('app-sort-menu .icon-trigger')!.click();
+    render();
+    const input = optionsInput(label);
+    expect(input, `sort option ${label}`).toBeTruthy();
+    input!.click();
+    render();
+    if (direction) optionsInput(direction)!.click();
+    saveOptionsDialog();
+    await fixture.whenStable();
+    render();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LabelSettings],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LabelSettings);
@@ -70,15 +86,13 @@ describe('LabelSettings', () => {
 
   afterEach(() => http.verify());
 
-  it('lists active labels with a color swatch, name, task count and drag handle', () => {
+  it('lists active labels with name, task count and drag handle, and no color', () => {
     expect(text('[role="status"]')).toBe('Loading labels…');
     flushLists();
 
     expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
     const first = el('ul[aria-label="Labels"] li.row')!;
-    expect(first.querySelector<HTMLElement>('.swatch')!.style.backgroundColor).toBe(
-      'rgb(84, 166, 161)',
-    );
+    expect(first.querySelector('.swatch')).toBeNull();
     expect(first.querySelector('.count')?.textContent).toBe('3 tasks');
     expect(all('ul[aria-label="Labels"] .count').map((c) => c.textContent)).toEqual([
       '3 tasks',
@@ -89,12 +103,10 @@ describe('LabelSettings', () => {
     expect(first.classList).toContain('cdk-drag');
   });
 
-  it('shows archived labels separately, each with a Restore action', () => {
+  it('keeps archived labels off this page', () => {
     flushLists();
-    expect(text('#archived-labels-heading')).toBe('Archived');
-    expect(all('ul.archived .name').map((n) => n.textContent)).toEqual(['Old stuff']);
-    expect(byLabel('Restore Old stuff')).toBeTruthy();
-    expect(el('ul.archived button[aria-label^="Move"]')).toBeNull();
+    expect(el('#archived-labels-heading')).toBeNull();
+    expect(page.textContent).not.toContain('Old stuff');
   });
 
   it('offers to try again when the labels fail to load', () => {
@@ -111,7 +123,9 @@ describe('LabelSettings', () => {
 
   it('checks for duplicate names as the user types, archived labels included', () => {
     flushLists();
-    const save = () => el<HTMLButtonElement>('section.create button.save')!;
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
+    const save = () => el<HTMLButtonElement>('[role="dialog"] button.save')!;
     expect(save().disabled).toBe(true);
 
     type('#new-label-name', ' planning ');
@@ -127,26 +141,31 @@ describe('LabelSettings', () => {
     expect(save().disabled).toBe(false);
   });
 
-  it('creates a label inline with the chosen color', () => {
+  it('creates a label in the modal without a color', () => {
     flushLists();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
+    expect(el('#new-label-color')).toBeNull();
     type('#new-label-name', '  Groceries ');
-    const color = el<HTMLInputElement>('#new-label-color')!;
-    color.value = '#c44536';
-    color.dispatchEvent(new Event('input'));
     submit('#new-label-name');
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ name: 'Groceries', color: '#C44536' });
+    expect(req.request.body).toEqual({ name: 'Groceries', color: null });
     req.flush(label(12, 'Groceries', 3, 0), { status: 201, statusText: 'Created' });
     render();
 
     expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading', 'Groceries']);
-    expect(el<HTMLInputElement>('#new-label-name')!.value).toBe('');
+    expect(el('[role="dialog"]')).toBeNull();
+    expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
+      expect.objectContaining({ kind: 'info', message: 'Label “Groceries” created' }),
+    );
   });
 
   it('shows the server’s duplicate-name error', () => {
     flushLists();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
     type('#new-label-name', 'Groceries');
     submit('#new-label-name');
     http
@@ -176,22 +195,33 @@ describe('LabelSettings', () => {
 
     const req = http.expectOne(`${URL}/9`);
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ name: 'Chores', color: '#54A6A1' });
+    // Only the name: a color saved earlier is left untouched.
+    expect(el('#label-9-editor-color')).toBeNull();
+    expect(req.request.body).toEqual({ name: 'Chores' });
     req.flush({ id: 9, name: 'Chores', color: '#54A6A1' });
     render();
 
     expect(activeNames()).toEqual(['Planning', 'Chores', 'Reading']);
+    expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
+      expect.objectContaining({ kind: 'neutral', message: 'Label renamed to “Chores”' }),
+    );
     // An older server's reply has no count; the one already shown stays.
     expect(all('ul[aria-label="Labels"] .count')[1].textContent).toBe('1 task');
   });
 
-  it('reorders with Move up and Move down, saving the whole order', () => {
-    flushLists();
-    expect(byLabel('Move Planning up').disabled).toBe(true);
-    expect(byLabel('Move Reading down').disabled).toBe(true);
-
-    byLabel('Move Planning down').click();
+  /** A drop from the drag list: the label at `from` dragged to `to`. */
+  function dragLabel(from: number, to: number): void {
+    (
+      fixture.componentInstance as unknown as {
+        drop(event: { previousIndex: number; currentIndex: number }): void;
+      }
+    ).drop({ previousIndex: from, currentIndex: to });
     render();
+  }
+
+  it('reorders by dragging, saving the whole order', () => {
+    flushLists();
+    dragLabel(0, 1); // Planning down one place.
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
     expect(text('[aria-live="polite"].visually-hidden')).toBe('Planning moved to position 2 of 3.');
 
@@ -202,26 +232,43 @@ describe('LabelSettings', () => {
     render();
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
 
-    byLabel('Move Reading up').click();
-    render();
+    dragLabel(2, 1); // Reading up one place.
     expect(activeNames()).toEqual(['Errands', 'Reading', 'Planning']);
     http.expectOne(`${URL}/reorder`).flush({ labelIds: [9, 2, 4] });
   });
 
-  it('keeps focus on the move button, or its partner at the end of the list', async () => {
+  it('does not reorder with Alt+Up or Alt+Down; dragging is the way', () => {
     flushLists();
-    byLabel('Move Errands up').focus();
-    byLabel('Move Errands up').click();
+    const handle = el<HTMLButtonElement>('li[data-label-id="4"] .handle')!;
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true }));
+    }
     render();
-    await fixture.whenStable();
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Errands down');
-    http.expectOne(`${URL}/reorder`).flush({ labelIds: [9, 4, 2] });
+    expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
+    expect(http.match(`${URL}/reorder`)).toHaveLength(0);
+    expect(el('li[aria-keyshortcuts]')).toBeNull();
+    expect(handle.hasAttribute('title')).toBe(false);
+    expect(text('.intro')).not.toContain('Alt');
+  });
+
+  it('sorts by name in either direction and only allows reordering in Custom order', async () => {
+    flushLists();
+    await sortBy('Name');
+
+    expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
+    expect(el('li[data-label-id="4"] .handle')).toBeNull();
+    expect(http.match(`${URL}/reorder`)).toHaveLength(0);
+
+    await sortBy('Name', 'Descending');
+    expect(activeNames()).toEqual(['Reading', 'Planning', 'Errands']);
+
+    await sortBy('Custom');
+    expect(activeNames()).toEqual(['Planning', 'Errands', 'Reading']);
   });
 
   it('puts the order back with an error toast when saving it fails', () => {
     flushLists();
-    byLabel('Move Planning down').click();
-    render();
+    dragLabel(0, 1);
     expect(activeNames()).toEqual(['Errands', 'Planning', 'Reading']);
 
     http.expectOne(`${URL}/reorder`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -248,94 +295,36 @@ describe('LabelSettings', () => {
     http.expectNone(`${URL}/reorder`);
   });
 
-  it('archives and restores a label', () => {
+  it('deletes a label after confirmation', () => {
     flushLists();
-    byLabel('Archive Errands').click();
-    const archive = http.expectOne(`${URL}/9/archive`);
-    expect(archive.request.method).toBe('PUT');
-    expect(archive.request.body).toEqual({ isArchived: true });
-    archive.flush({ ...label(9, 'Errands', 1, 1), isArchived: true, archivedAt: 'now' });
+    byLabel('Delete Errands').click();
+    render();
+    const dialog = el('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Delete label “Errands”?');
+
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    const req = http.expectOne(`${URL}/9`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
     render();
     expect(activeNames()).toEqual(['Planning', 'Reading']);
-    expect(all('ul.archived .name').map((n) => n.textContent)).toEqual(['Old stuff', 'Errands']);
-
-    byLabel('Restore Old stuff').click();
-    const restore = http.expectOne(`${URL}/7/archive`);
-    expect(restore.request.body).toEqual({ isArchived: false });
-    restore.flush(label(7, 'Old stuff', 2, 2));
-    render();
-    expect(activeNames()).toEqual(['Planning', 'Reading', 'Old stuff']);
+    expect(TestBed.inject(ToastService).toasts()[0].message).toBe('Label “Errands” deleted');
   });
 
-  it('shows a toast when archiving fails', () => {
+  it('shows an error in the dialog when deleting fails', () => {
     flushLists();
-    byLabel('Archive Errands').click();
-    http.expectOne(`${URL}/9/archive`).flush(null, { status: 500, statusText: 'x' });
+    byLabel('Delete Errands').click();
+    render();
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    http.expectOne(`${URL}/9`).flush(null, { status: 500, statusText: 'x' });
     render();
     expect(activeNames()).toContain('Errands');
-    expect(TestBed.inject(ToastService).toasts()[0].message).toBe(
-      "Couldn't archive label “Errands”. Please try again.",
-    );
+    expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “Errands”");
   });
 
-  it('confirms a delete, saying how many tasks lose the label', () => {
+  it('has Delete buttons instead of Archive buttons', () => {
     flushLists();
-    byLabel('Delete Planning').click();
-    render();
-
-    const dialog = el('[role="alertdialog"]')!;
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(text('#delete-label-title')).toBe('Delete “Planning”?');
-    expect(text('#delete-label-impact')).toBe(
-      "3 tasks will lose this label. This can't be undone.",
-    );
-
-    dialog.querySelector<HTMLButtonElement>('#delete-label-cancel')!.click();
-    render();
-    expect(el('[role="alertdialog"]')).toBeNull();
-    http.expectNone(`${URL}/4`);
-
-    byLabel('Delete Planning').click();
-    render();
-    [...page.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
-      .find((b) => b.textContent?.trim() === 'Delete label')!
-      .click();
-    const req = http.expectOne(`${URL}/4`);
-    expect(req.request.method).toBe('DELETE');
-    req.flush(null, { status: 204, statusText: 'No Content' });
-    render();
-
-    expect(activeNames()).toEqual(['Errands', 'Reading']);
-    expect(el('[role="alertdialog"]')).toBeNull();
-  });
-
-  it('words the delete warning for one task, none, or an unknown count', () => {
-    flushLists([label(1, 'One', 0, 1), label(2, 'None', 1, 0), label(3, 'Unknown', 2, null)], []);
-    const impact = (name: string) => {
-      byLabel(`Delete ${name}`).click();
-      render();
-      const message = text('#delete-label-impact');
-      el<HTMLButtonElement>('#delete-label-cancel')!.click();
-      render();
-      return message;
-    };
-    expect(impact('One')).toBe("1 task will lose this label. This can't be undone.");
-    expect(impact('None')).toBe("No tasks use this label. This can't be undone.");
-    expect(impact('Unknown')).toBe(
-      "Any tasks that use it will lose this label. This can't be undone.",
-    );
-  });
-
-  it('keeps the dialog open with an error when the delete fails', () => {
-    flushLists();
-    byLabel('Delete Reading').click();
-    render();
-    [...page.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
-      .find((b) => b.textContent?.trim() === 'Delete label')!
-      .click();
-    http.expectOne(`${URL}/2`).flush(null, { status: 500, statusText: 'x' });
-    render();
-    expect(text('.dialog-error')).toBe("Couldn't delete the label. Please try again.");
-    expect(activeNames()).toContain('Reading');
+    expect(el('button[aria-label^="Archive"]')).toBeNull();
+    expect(el('button[aria-label^="Delete"]')).not.toBeNull();
   });
 });

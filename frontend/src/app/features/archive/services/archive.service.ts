@@ -4,6 +4,7 @@ import { Observable, Subject, map, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ProjectOrganizationService } from '../../projects/project-organization/services/project-organization.service';
 import { ProjectsStore } from '../../projects/shared/state/projects.store';
+import { PrioritiesStore } from '../../settings/state/priorities.store';
 import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import type {
   ApiArchiveResponse,
@@ -26,13 +27,25 @@ const PATH: Record<ArchiveKind, string> = {
   task: 'tasks',
   project: 'projects',
   label: 'labels',
+  priority: 'priorities',
+  status: 'statuses',
 };
 
-/** Order inside one archivedAt instant, the same as the server's: tasks, projects, labels. */
-const KIND_RANK: Record<ArchiveKind, number> = { task: 0, project: 1, label: 2 };
+/**
+ * Order inside one archivedAt instant, the same as the server's: tasks, projects, labels,
+ * priorities and statuses.
+ */
+const KIND_RANK: Record<ArchiveKind, number> = {
+  task: 0,
+  project: 1,
+  label: 2,
+  priority: 3,
+  status: 4,
+};
 
 /**
- * GET /api/archive, plus archive, restore and permanent delete for tasks, projects and labels.
+ * GET /api/archive, plus archive, restore and permanent delete for tasks, projects, labels,
+ * priorities and statuses.
  * Successful calls also update the shared task and project stores, so an archived item drops
  * out of every active list without a reload.
  */
@@ -42,6 +55,7 @@ export class ArchiveService {
   private readonly tasks = inject(TasksStore);
   private readonly projects = inject(ProjectsStore);
   private readonly projectOrganization = inject(ProjectOrganizationService);
+  private readonly priorities = inject(PrioritiesStore);
   private readonly api = `${environment.apiBaseUrl}/api`;
 
   private readonly labelChanges = new Subject<LabelArchiveChange>();
@@ -86,14 +100,24 @@ export class ArchiveService {
 
   /**
    * DELETE /api/{kind}/:id. Tasks and projects are soft-deleted (a project's tasks move to the
-   * Inbox); labels are removed for good.
+   * Inbox); labels are removed for good. A priority's tasks move to `reassignTo`, which the
+   * server requires when tasks still use it.
    */
-  deletePermanently(kind: ArchiveKind, id: number): Observable<void> {
+  deletePermanently(
+    kind: ArchiveKind,
+    id: number,
+    reassignTo: number | null = null,
+  ): Observable<void> {
+    if (kind === 'priority') {
+      return this.priorities.remove(id, reassignTo).pipe(map(() => undefined));
+    }
     return this.http.delete(`${this.api}/${PATH[kind]}/${id}`).pipe(
       tap(() => {
         if (kind === 'task') this.tasks.remove(id);
         else if (kind === 'project') this.projects.remove(id);
-        else this.labelChanges.next({ labelId: id, isArchived: true, deleted: true });
+        else if (kind === 'label') {
+          this.labelChanges.next({ labelId: id, isArchived: true, deleted: true });
+        }
       }),
       map(() => undefined),
     );
@@ -101,13 +125,32 @@ export class ArchiveService {
 
   private synced(kind: ArchiveKind, id: number, isArchived: boolean): void {
     if (kind === 'task') {
+      const existing = this.tasks.byId(id);
+      const inbox = this.projects.projects().find((p) => p.isInbox);
+      const projectArchived =
+        existing !== undefined && this.projects.byId(existing.projectId)?.isArchived === true;
       this.tasks.patch(id, {
         isArchived,
         archivedAt: isArchived ? new Date().toISOString() : null,
+        ...(!isArchived && projectArchived && inbox ? { projectId: inbox.projectId } : {}),
       });
     } else if (kind === 'project') {
       this.projects.patch(id, { isArchived });
-    } else {
+      if (isArchived) {
+        this.tasks.archiveByProject(id, new Date().toISOString());
+      }
+    } else if (kind === 'priority') {
+      if (isArchived) {
+        const fallback = this.priorities.defaultLevel();
+        if (fallback.id !== id) {
+          this.tasks.reassignPriority(id, fallback.id, fallback.sortOrder);
+        }
+      }
+      this.priorities.setArchivedLocal(id, isArchived);
+    } else if (kind === 'label') {
+      if (isArchived) {
+        this.tasks.removeLabelFromAll(id);
+      }
       this.labelChanges.next({ labelId: id, isArchived });
     }
   }
@@ -124,6 +167,7 @@ export class ArchiveService {
           projectId: task.projectId,
           projectName: project?.name ?? null,
           color: project?.color ?? null,
+          icon: project?.icon ?? null,
         };
       }),
       ...body.projects.items.map((project): ArchiveItem => ({
@@ -132,25 +176,23 @@ export class ArchiveService {
         name: project.name,
         archivedAt: project.archivedAt ?? '',
         color: project.color,
-      })),
-      ...body.labels.items.map((label): ArchiveItem => ({
-        kind: 'label',
-        id: label.id,
-        name: label.name,
-        archivedAt: label.archivedAt ?? '',
-        color: label.color,
-        taskCount: label.taskCount ?? null,
+        icon: project.icon ?? null,
       })),
     ].sort(newestFirst);
 
     const counts = {
       tasks: body.tasks.total,
       projects: body.projects.total,
-      labels: body.labels.total,
+      labels: 0,
+      priorities: 0,
+      statuses: 0,
     };
     return {
       items,
-      counts: { ...counts, all: counts.tasks + counts.projects + counts.labels },
+      counts: {
+        ...counts,
+        all: counts.tasks + counts.projects,
+      },
       nextCursor: body.nextCursor,
     };
   }

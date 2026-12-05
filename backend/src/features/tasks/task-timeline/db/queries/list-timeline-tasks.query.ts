@@ -25,11 +25,18 @@ export async function listTimelineTasks(
     select: {
       id: true,
       title: true,
+      createdAt: true,
+      updatedAt: true,
       projectId: true,
       scheduledDate: true,
       dueDate: true,
-      deadline: true,
       isDone: true,
+      statusId: true,
+      recurrence: true,
+      recurrenceDays: true,
+      recurrenceInterval: true,
+      recurrenceAnchorDate: true,
+      recurrenceEndDate: true,
       project: { select: { name: true, color: true } },
       priorityLevel: { select: { name: true } },
     },
@@ -44,7 +51,6 @@ export function buildTimelineTasksWhere(
 ): Prisma.TaskWhereInput {
   const from = toDate(query.from);
   const to = toDate(query.to);
-  const broadDeadlineFrom = new Date(from.getTime() - 86_400_000);
   const and: Prisma.TaskWhereInput[] = [
     {
       OR: [
@@ -67,7 +73,20 @@ export function buildTimelineTasksWhere(
               OR: [
                 { scheduledDate: { gte: from } },
                 { dueDate: { gte: from } },
-                { deadline: { gte: broadDeadlineFrom } },
+              ],
+            },
+          ],
+        },
+        // A repeat whose next date is before the window can still land inside it.
+        {
+          isDone: false,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          OR: [{ scheduledDate: { lte: to } }, { dueDate: { lte: to } }],
+          AND: [
+            {
+              OR: [
+                { recurrenceEndDate: null },
+                { recurrenceEndDate: { gte: from } },
               ],
             },
           ],
@@ -98,7 +117,20 @@ export function buildTimelineTasksWhere(
     and.push({ dueDate: query.hasDueDate ? { not: null } : null });
   }
   if (query.overdue) {
-    and.push({ isDone: false, dueDate: { lt: toDate(today) } });
+    and.push({
+      isDone: false,
+      OR: [
+        { dueDate: { lt: toDate(today) } },
+        {
+          dueDate: null,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          scheduledDate: { lt: toDate(today) },
+        },
+      ],
+    });
+  }
+  if (query.statusIds !== undefined) {
+    and.push({ statusId: { in: query.statusIds } });
   }
   if (query.recurring !== undefined) {
     and.push(

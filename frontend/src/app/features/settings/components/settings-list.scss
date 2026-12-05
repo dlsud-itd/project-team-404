@@ -1,23 +1,49 @@
-// The list pattern shared by the Labels and Priorities settings pages.
+// Shared list and page layout for Priorities, Labels, and Statuses.
 :host {
   display: block;
 }
 
+.management-page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1,
 h2 {
   margin: 0 0 0.25rem;
-  font-size: 1.5rem;
-  font-weight: 800;
+  font-size: var(--text-2xl);
+  font-weight: 600;
 }
 
 h3 {
   margin: 1.75rem 0 0.5rem;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 
 .intro {
   margin: 0 0 1.25rem;
   color: var(--ink-muted);
+}
+
+/* The short how-to under an intro, e.g. on Priorities. */
+.intro:has(+ .how-to) {
+  margin-bottom: 0.5rem;
+}
+
+.how-to {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1.25rem;
+  padding-left: 1.125rem;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+
+  strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
 }
 
 .create {
@@ -27,10 +53,23 @@ h3 {
   border-radius: 0.5rem;
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  .primary-action {
+    margin-bottom: 0;
+  }
+}
+
 .list {
   margin: 0;
   padding: 0;
-  border: 1px solid #e7ded9;
+  border: 1px solid var(--divider);
   border-radius: 0.5rem;
   list-style: none;
 }
@@ -42,11 +81,31 @@ h3 {
   gap: 0.625rem;
   min-height: 3.25rem;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #e7ded9;
-  background: #fff;
+  border-bottom: 1px solid var(--divider);
+  background: var(--theme-surface);
+  transition: background-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: color-mix(in srgb, var(--theme-surface), var(--theme-text) 4%);
+  }
 
   &:last-child {
     border-bottom: 0;
+  }
+
+  /*
+   * The rows paint their own background, so the first and last follow the list's rounded
+   * corners (its radius less its 1px border) instead of poking out square. Rounded here rather
+   * than clipping the list, which would also cut off focus rings and drag previews.
+   */
+  &:first-child {
+    border-top-left-radius: calc(0.5rem - 1px);
+    border-top-right-radius: calc(0.5rem - 1px);
+  }
+
+  &:last-child {
+    border-bottom-left-radius: calc(0.5rem - 1px);
+    border-bottom-right-radius: calc(0.5rem - 1px);
   }
 }
 
@@ -65,12 +124,36 @@ h3 {
   border-radius: 0.25rem;
   background: none;
   color: var(--ink-muted);
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
   cursor: grab;
+  touch-action: none;
+
+  &:hover {
+    background: var(--hover-bg);
+  }
 
   &:active {
     cursor: grabbing;
   }
+}
+
+.handle-space {
+  flex: none;
+  width: 1.5rem;
+}
+
+/* A priority's rank, e.g. P1: small and muted, a fixed width so the names line up. */
+.rank {
+  flex-shrink: 0;
+  min-width: 1.75rem;
+  padding: 0.0625rem 0.3125rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
 }
 
 .swatch {
@@ -81,26 +164,28 @@ h3 {
   border-radius: 50%;
 }
 
+/* One step above the row's buttons and counts, not two, so a row reads as one line. */
 .name {
   flex: 1 1 8rem;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: 500;
 }
 
 .count {
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: var(--btn-sm-font-size);
   white-space: nowrap;
 }
 
 .badge {
   padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  background: var(--cream);
-  color: var(--brown);
-  font-size: 0.75rem;
-  font-weight: 700;
+  border-radius: 0.375rem;
+  background: var(--active-bg);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
 }
 
 .actions {
@@ -111,18 +196,22 @@ h3 {
 
 .icon,
 .action {
-  min-height: 2rem;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid #d6cdc8;
-  border-radius: 0.375rem;
-  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
+  border: 1px solid var(--divider);
+  border-radius: var(--btn-radius);
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--btn-sm-font-size);
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
 
   &:hover:not(:disabled) {
-    background: var(--cream);
+    background: var(--hover-bg);
   }
 
   &:disabled {
@@ -132,16 +221,64 @@ h3 {
 }
 
 .icon {
-  min-width: 2rem;
+  justify-content: center;
+  min-width: var(--btn-sm-height);
+  padding: 0;
+}
+
+.glyph {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.action.primary-action {
+  justify-content: center;
+  min-height: var(--btn-height);
+  margin-bottom: 1rem;
+  padding: 0 var(--btn-padding-x);
+  border-color: var(--theme-primary);
+  border-radius: var(--btn-radius);
+  background: var(--theme-primary);
+  color: var(--on-primary);
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
+  box-shadow: var(--elevation-1);
+  transition:
+    filter var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+
+  &:hover:not(:disabled) {
+    background: var(--theme-primary);
+    filter: brightness(1.08);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
 }
 
 .action.danger {
-  border-color: #f3c3be;
+  border-color: color-mix(in srgb, var(--error) 35%, transparent);
   color: var(--error);
 }
 
+.archive-note {
+  margin: 1rem 0 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+
+  a {
+    color: var(--theme-primary);
+  }
+}
+
 button:focus-visible {
-  outline: 2px solid #7b23a8;
+  outline: 2px solid var(--theme-primary);
   outline-offset: 2px;
 }
 
@@ -153,7 +290,7 @@ button:focus-visible {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
-  background: #fdecec;
+  background: color-mix(in srgb, var(--error) 8%, var(--theme-surface));
   color: var(--error);
 
   button {
@@ -170,7 +307,7 @@ button:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgb(29 23 20 / 0.45);
+  background: rgb(15 15 15 / 0.4);
 }
 
 .dialog {
@@ -181,13 +318,13 @@ button:focus-visible {
   width: min(28rem, calc(100vw - 2rem));
   padding: 1.25rem;
   border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
+  background: var(--theme-surface);
+  box-shadow: var(--elevation-2);
   transform: translate(-50%, -50%);
 
   h3 {
     margin: 0 0 0.5rem;
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
   }
 
   p {
@@ -212,8 +349,8 @@ button:focus-visible {
   gap: 0.625rem;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  background: var(--theme-surface);
+  box-shadow: var(--elevation-2);
 }
 
 .cdk-drag-placeholder {
@@ -221,13 +358,22 @@ button:focus-visible {
 }
 
 .cdk-drop-list-dragging .row:not(.cdk-drag-placeholder) {
-  transition: transform 200ms ease;
+  transition: transform var(--duration-slow) var(--ease-out);
 }
 
 @media (max-width: 40rem) {
+  .management-page {
+    padding: 1.25rem 0.75rem 3rem;
+  }
+
   .actions {
     flex-basis: 100%;
     justify-content: flex-end;
+  }
+
+  .dialog {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
   }
 }
 

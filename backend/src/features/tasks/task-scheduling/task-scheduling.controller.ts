@@ -3,13 +3,13 @@ import { TaskNotFoundError } from '../task-crud/errors/task-not-found.error';
 import { TaskArchivedError } from '../shared/errors/task-archived.error';
 import type { TaskRecord } from '../shared/models/task.model';
 import {
-  InvalidTaskDeadlineError,
+  TaskCannotBePostponedError,
   type TaskSchedulingService,
 } from './task-scheduling.service';
+import type { RescheduleRequest } from './utils/reschedule-dates.util';
 import type {
   RecurrenceRuleInput,
   ScheduleTaskDateInput,
-  TaskDeadlineInput,
   TaskDueDateInput,
 } from './task-scheduling.types';
 
@@ -18,8 +18,9 @@ export function createTaskSchedulingController(
 ): {
   setScheduledDate: RequestHandler;
   setDueDate: RequestHandler;
-  setDeadline: RequestHandler;
   setRecurrence: RequestHandler;
+  reschedule: RequestHandler;
+  postponeDate: RequestHandler;
 } {
   const respondToError = (
     error: unknown,
@@ -30,8 +31,10 @@ export function createTaskSchedulingController(
       res.status(404).json({ error: error.message });
       return;
     }
-    if (error instanceof InvalidTaskDeadlineError) {
-      res.status(400).json({ error: error.message });
+    if (error instanceof TaskCannotBePostponedError) {
+      res
+        .status(error.reason === 'series-ended' ? 409 : 400)
+        .json({ error: error.message });
       return;
     }
     if (error instanceof TaskArchivedError) {
@@ -70,35 +73,52 @@ export function createTaskSchedulingController(
         respondToError(error, res, next);
       }
     },
-    setDeadline: async (req, res, next) => {
-      try {
-        const task = res.locals.ownedTask as TaskRecord;
-        const { deadline } = res.locals.validated as TaskDeadlineInput;
-        const result = await service.setDeadline(
-          task,
-          req.auth!.userId,
-          deadline ?? null
-        );
-        res.status(200).json(result);
-      } catch (error) {
-        respondToError(error, res, next);
-      }
-    },
     setRecurrence: async (req, res, next) => {
       try {
         const task = res.locals.ownedTask as TaskRecord;
-        const { recurrence, recurrenceDays, recurrenceEndDate } = res.locals
-          .validated as RecurrenceRuleInput;
+        const {
+          recurrence,
+          recurrenceDays,
+          recurrenceInterval,
+          recurrenceEndDate,
+          scheduledDate,
+        } = res.locals.validated as RecurrenceRuleInput;
         const result = await service.setRecurrence(
           task,
           req.auth!.userId,
           recurrence ?? null,
           {
             ...(recurrenceDays !== undefined ? { recurrenceDays } : {}),
+            ...(recurrenceInterval !== undefined ? { recurrenceInterval } : {}),
             ...(recurrenceEndDate !== undefined ? { recurrenceEndDate } : {}),
+            ...(scheduledDate !== undefined ? { scheduledDate } : {}),
           }
         );
         res.status(200).json(result);
+      } catch (error) {
+        respondToError(error, res, next);
+      }
+    },
+    reschedule: async (req, res, next) => {
+      try {
+        const task = res.locals.ownedTask as TaskRecord;
+        const request = res.locals.validated as RescheduleRequest;
+        const result = await service.reschedule(
+          task,
+          req.auth!.userId,
+          request
+        );
+        res.status(200).json(result);
+      } catch (error) {
+        respondToError(error, res, next);
+      }
+    },
+    postponeDate: async (req, res, next) => {
+      try {
+        const task = res.locals.ownedTask as TaskRecord;
+        res
+          .status(200)
+          .json(await service.postponeDate(task, req.auth!.userId));
       } catch (error) {
         respondToError(error, res, next);
       }

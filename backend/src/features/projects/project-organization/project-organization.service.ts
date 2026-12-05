@@ -1,9 +1,15 @@
-import { ProjectNotFoundError } from '../project-crud/errors/project-crud.errors';
+import {
+  ProjectLimitReachedError,
+  ProjectNotFoundError,
+} from '../project-crud/errors/project-crud.errors';
+import { MAX_ACTIVE_PROJECTS } from '../shared/project-limit';
 import type { ProjectRecord } from '../shared/models/project.model';
 import { InboxCannotBeArchivedError } from './errors/inbox-cannot-be-archived.error';
+import { DefaultProjectMutationError } from '../project-crud/errors/project-crud.errors';
 import type { ProjectSortOrder } from './project-organization.types';
 
 export type ProjectOrganizationDependencies = {
+  countActiveProjects(userId: string): Promise<number>;
   setProjectFavorite(
     projectId: number,
     userId: string,
@@ -23,6 +29,12 @@ export type ProjectOrganizationDependencies = {
     projectIds: number[],
     userId: string
   ): Promise<ProjectSortOrder[]>;
+  touchProjectAccess?(
+    projectId: number,
+    userId: string,
+    at: Date
+  ): Promise<{ count: number }>;
+  getDefaultProjectId?(userId: string): Promise<number | null>;
 };
 
 export class ProjectOrganizationService {
@@ -56,6 +68,20 @@ export class ProjectOrganizationService {
     if (project.isInbox && isArchived) {
       throw new InboxCannotBeArchivedError();
     }
+    if (
+      isArchived &&
+      this.dependencies.getDefaultProjectId &&
+      (await this.dependencies.getDefaultProjectId(userId)) === project.id
+    ) {
+      throw new DefaultProjectMutationError('archived');
+    }
+    // Restoring brings a project back into the active count; archiving only frees a slot.
+    if (!isArchived && project.isArchived && !project.isInbox) {
+      const active = await this.dependencies.countActiveProjects(userId);
+      if (active >= MAX_ACTIVE_PROJECTS) {
+        throw new ProjectLimitReachedError(MAX_ACTIVE_PROJECTS);
+      }
+    }
     const updated = await this.dependencies.setProjectArchived(
       project.id,
       userId,
@@ -88,6 +114,18 @@ export class ProjectOrganizationService {
       sortOrder,
       message: 'Project sort order updated successfully',
     };
+  }
+
+  /** Stamps lastAccessedAt with the current time. */
+  async markAccessed(project: ProjectRecord, userId: string) {
+    const at = new Date();
+    const result = await this.dependencies.touchProjectAccess?.(
+      project.id,
+      userId,
+      at
+    );
+    if (result && result.count !== 1) throw new ProjectNotFoundError();
+    return { projectId: project.id, lastAccessedAt: at };
   }
 
   reorder(projectIds: number[], userId: string) {

@@ -50,13 +50,69 @@ describe('listTasks query builders', () => {
           ],
         },
         {
+          OR: [
+            {
+              dueDate: {
+                gte: new Date('2026-11-10T00:00:00.000Z'),
+                lte: new Date('2026-11-30T00:00:00.000Z'),
+              },
+            },
+            {
+              recurrence: { not: 'none' },
+              scheduledDate: { lte: new Date('2026-11-30T00:00:00.000Z') },
+            },
+          ],
+        },
+        { dueDate: { not: null } },
+        { OR: [{ recurrence: 'none' }, { recurrence: null }] },
+      ],
+    });
+  });
+
+  it('matches a recurring task by its scheduled occurrence for an end-date filter only', () => {
+    const filters = listTasksQueryValidator.parse({
+      dueTo: '2026-11-30',
+    });
+
+    expect(buildListTasksWhere('user-123', filters).AND).toContainEqual({
+      OR: [
+        { dueDate: { lte: new Date('2026-11-30T00:00:00.000Z') } },
+        {
+          recurrence: { not: 'none' },
+          scheduledDate: { lte: new Date('2026-11-30T00:00:00.000Z') },
+        },
+      ],
+    });
+  });
+
+  it('does not use a recurring task scheduled date for a start-date-only filter', () => {
+    const filters = listTasksQueryValidator.parse({
+      dueFrom: '2026-11-10',
+    });
+
+    expect(buildListTasksWhere('user-123', filters).AND).toContainEqual({
+      dueDate: { gte: new Date('2026-11-10T00:00:00.000Z') },
+    });
+  });
+
+  it('keeps the start-date bound on due dates while allowing recurring tasks through the end bound', () => {
+    const filters = listTasksQueryValidator.parse({
+      dueFrom: '2026-11-10',
+      dueTo: '2026-11-30',
+    });
+
+    expect(buildListTasksWhere('user-123', filters).AND).toContainEqual({
+      OR: [
+        {
           dueDate: {
             gte: new Date('2026-11-10T00:00:00.000Z'),
             lte: new Date('2026-11-30T00:00:00.000Z'),
           },
         },
-        { dueDate: { not: null } },
-        { OR: [{ recurrence: 'none' }, { recurrence: null }] },
+        {
+          recurrence: { not: 'none' },
+          scheduledDate: { lte: new Date('2026-11-30T00:00:00.000Z') },
+        },
       ],
     });
   });
@@ -85,6 +141,22 @@ describe('listTasks query builders', () => {
     });
   });
 
+  it('matches a task in any of several projects', () => {
+    const filters = listTasksQueryValidator.parse({ projectIds: '3,5' });
+
+    expect(buildListTasksWhere('user-123', filters)).toMatchObject({
+      projectId: { in: [3, 5] },
+    });
+  });
+
+  it('filters tasks by the selected configured status IDs', () => {
+    const filters = listTasksQueryValidator.parse({ statusIds: '7,9' });
+
+    expect(buildListTasksWhere('user-123', filters)).toMatchObject({
+      statusId: { in: [7, 9] },
+    });
+  });
+
   it('requires an EXISTS match for every requested label in all mode', () => {
     const filters = listTasksQueryValidator.parse({
       labelIds: '4,9',
@@ -110,11 +182,18 @@ describe('listTasks query builders', () => {
       buildListTasksWhere('user-123', filters, '2026-11-14').AND
     ).toContainEqual({
       isDone: false,
-      dueDate: { lt: new Date('2026-11-14T00:00:00.000Z') },
+      OR: [
+        { dueDate: { lt: new Date('2026-11-14T00:00:00.000Z') } },
+        {
+          dueDate: null,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          scheduledDate: { lt: new Date('2026-11-14T00:00:00.000Z') },
+        },
+      ],
     });
   });
 
-  it.each(['dueDate', 'deadline', 'scheduledDate'] as const)(
+  it.each(['dueDate', 'scheduledDate'] as const)(
     'sorts nullable %s values last in both directions',
     (orderBy) => {
       expect(buildListTasksOrderBy({ orderBy, orderDirection: 'asc' })).toEqual(
@@ -147,7 +226,7 @@ describe('listTasks query builders', () => {
     ).toEqual([{ isDone: 'asc' }, { position: 'desc' }, { id: 'asc' }]);
   });
 
-  it('sorts priority by configured sort order and defaults to creation time', () => {
+  it('sorts priority by configured order and defaults to priority, then creation time', () => {
     for (const orderDirection of ['asc', 'desc'] as const) {
       expect(
         buildListTasksOrderBy({ orderBy: 'priority', orderDirection })
@@ -157,6 +236,7 @@ describe('listTasks query builders', () => {
       ]);
     }
     expect(buildListTasksOrderBy({ orderDirection: 'asc' })).toEqual([
+      { priorityLevel: { sortOrder: 'asc' } },
       { createdAt: 'asc' },
       { id: 'asc' },
     ]);

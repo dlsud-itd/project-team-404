@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -15,6 +14,7 @@ const supabaseCliPath = path.join(
 const seedFiles = [
   'supabase/seeds/001_users.sql',
   'supabase/seeds/002_inbox_projects.sql',
+  'supabase/seeds/002_task_statuses.sql',
   'supabase/seeds/003_password_reset_tokens.sql',
   'supabase/seeds/004_projects.sql',
   'supabase/seeds/005_tasks.sql',
@@ -27,6 +27,9 @@ const seedFiles = [
   'supabase/seeds/012_streaks.sql',
   'supabase/seeds/013_timeline.sql',
   'supabase/seeds/014_board_status.sql',
+  'supabase/seeds/015_hp_pet.sql',
+  'supabase/seeds/016_recent_feature_samples.sql',
+  'supabase/seeds/017_streak_points.sql',
 ];
 const verificationFile = 'supabase/verify_seeds.sql';
 
@@ -62,92 +65,6 @@ function oneLine(value) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-function splitStatements(sql) {
-  const statements = [];
-  let start = 0;
-  let state = 'normal';
-  let blockDepth = 0;
-  let dollarTag = '';
-
-  for (let index = 0; index < sql.length; index += 1) {
-    const character = sql[index];
-    const next = sql[index + 1];
-
-    if (state === 'single') {
-      if (character === "'" && next === "'") {
-        index += 1;
-      } else if (character === "'") {
-        state = 'normal';
-      }
-      continue;
-    }
-
-    if (state === 'double') {
-      if (character === '"' && next === '"') {
-        index += 1;
-      } else if (character === '"') {
-        state = 'normal';
-      }
-      continue;
-    }
-
-    if (state === 'line-comment') {
-      if (character === '\n') state = 'normal';
-      continue;
-    }
-
-    if (state === 'block-comment') {
-      if (character === '/' && next === '*') {
-        blockDepth += 1;
-        index += 1;
-      } else if (character === '*' && next === '/') {
-        blockDepth -= 1;
-        index += 1;
-        if (blockDepth === 0) state = 'normal';
-      }
-      continue;
-    }
-
-    if (state === 'dollar') {
-      if (sql.startsWith(dollarTag, index)) {
-        index += dollarTag.length - 1;
-        state = 'normal';
-      }
-      continue;
-    }
-
-    if (character === "'") {
-      state = 'single';
-    } else if (character === '"') {
-      state = 'double';
-    } else if (character === '-' && next === '-') {
-      state = 'line-comment';
-      index += 1;
-    } else if (character === '/' && next === '*') {
-      state = 'block-comment';
-      blockDepth = 1;
-      index += 1;
-    } else if (character === '$') {
-      const tag = sql
-        .slice(index)
-        .match(/^\$[A-Za-z_][A-Za-z\d_]*\$|^\$\$/)?.[0];
-      if (tag) {
-        dollarTag = tag;
-        state = 'dollar';
-        index += tag.length - 1;
-      }
-    } else if (character === ';') {
-      const statement = sql.slice(start, index).trim();
-      if (statement) statements.push(statement);
-      start = index + 1;
-    }
-  }
-
-  const finalStatement = sql.slice(start).trim();
-  if (finalStatement) statements.push(finalStatement);
-  return statements;
-}
-
 async function main() {
   if (!existsSync(supabaseCliPath)) {
     console.error(
@@ -160,30 +77,23 @@ async function main() {
   const target = process.argv.includes('--local') ? '--local' : '--linked';
   let hasErrors = false;
   for (const file of seedFiles) {
-    const sql = await readFile(path.join(repositoryRoot, file), 'utf8');
-    const statements = splitStatements(sql);
-    let fileError;
-    for (const statement of statements) {
-      const result = await runSupabase([
-        '--output-format',
-        'json',
-        'db',
-        'query',
-        target,
-        statement,
-      ]);
-      if (result.code !== 0) {
-        fileError =
-          result.error ||
-          oneLine(`${result.stdout}\n${result.stderr}`) ||
-          `Supabase CLI exited with code ${result.code}`;
-        break;
-      }
-    }
+    const result = await runSupabase([
+      '--output-format',
+      'json',
+      'db',
+      'query',
+      target,
+      '--file',
+      path.join(repositoryRoot, file),
+    ]);
 
-    if (!fileError) {
+    if (result.code === 0) {
       console.log(`${path.basename(file)}: SUCCEEDED`);
     } else {
+      const fileError =
+        result.error ||
+        oneLine(`${result.stdout}\n${result.stderr}`) ||
+        `Supabase CLI exited with code ${result.code}`;
       console.log(`${path.basename(file)}: ERROR - ${oneLine(fileError)}`);
       hasErrors = true;
       console.error(
@@ -194,32 +104,23 @@ async function main() {
   }
 
   if (!hasErrors) {
-    const sql = await readFile(
+    const result = await runSupabase([
+      '--output-format',
+      'json',
+      'db',
+      'query',
+      target,
+      '--file',
       path.join(repositoryRoot, verificationFile),
-      'utf8'
-    );
-    let fileError;
-    for (const statement of splitStatements(sql)) {
-      const result = await runSupabase([
-        '--output-format',
-        'json',
-        'db',
-        'query',
-        target,
-        statement,
-      ]);
-      if (result.code !== 0) {
-        fileError =
-          result.error ||
-          oneLine(`${result.stdout}\n${result.stderr}`) ||
-          `Supabase CLI exited with code ${result.code}`;
-        break;
-      }
-    }
+    ]);
 
-    if (!fileError) {
+    if (result.code === 0) {
       console.log(`${path.basename(verificationFile)}: PASS`);
     } else {
+      const fileError =
+        result.error ||
+        oneLine(`${result.stdout}\n${result.stderr}`) ||
+        `Supabase CLI exited with code ${result.code}`;
       console.log(
         `${path.basename(verificationFile)}: FAIL - ${oneLine(fileError)}`
       );

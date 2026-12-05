@@ -5,13 +5,13 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'HabitTracker',
+    title: 'HabitFlow',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
   {
     path: 'home',
-    title: 'Home · HabitTracker',
+    title: 'Home · HabitFlow',
     canActivate: [authGuard],
     loadComponent: () => import('./features/home/home').then((m) => m.Home),
   },
@@ -27,7 +27,34 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
       },
-      { path: 'dashboard', pathMatch: 'full', redirectTo: 'streak' },
+      {
+        path: 'dashboard',
+        title: 'Dashboard · HabitFlow',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard-overview/dashboard-overview').then(
+            (m) => m.DashboardOverview,
+          ),
+      },
+      {
+        path: 'priorities',
+        title: 'Priorities · HabitFlow',
+        loadComponent: () =>
+          import('./features/settings/priorities/priority-settings').then(
+            (m) => m.PrioritySettings,
+          ),
+      },
+      {
+        path: 'labels',
+        title: 'Labels · HabitFlow',
+        loadComponent: () =>
+          import('./features/settings/labels/label-settings').then((m) => m.LabelSettings),
+      },
+      {
+        path: 'statuses',
+        title: 'Statuses · HabitFlow',
+        loadComponent: () =>
+          import('./features/settings/statuses/status-settings').then((m) => m.StatusSettings),
+      },
       {
         // Before 'projects' so the projects routes don't claim these URLs.
         path: 'projects/:projectId/tasks',
@@ -40,14 +67,17 @@ export const routes: Routes = [
       },
       {
         path: 'archive',
-        loadChildren: () => import('./features/archive/archive.routes').then((m) => m.ARCHIVE_ROUTES),
+        loadChildren: () =>
+          import('./features/archive/archive.routes').then((m) => m.ARCHIVE_ROUTES),
       },
       {
+        // The search page was removed; search lives in the top bar.
         path: 'search',
-        loadChildren: () => import('./features/search/search.routes').then((m) => m.SEARCH_ROUTES),
+        pathMatch: 'full',
+        redirectTo: '/home',
       },
       {
-        // Profile, Preferences, Config, Labels and Priorities tabs; /settings/profile is unchanged.
+        // Profile and Preferences tabs; /settings/profile is unchanged.
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
@@ -56,25 +86,25 @@ export const routes: Routes = [
   },
   {
     path: 'forgot-password',
-    title: 'Forgot password · HabitTracker',
+    title: 'Forgot password · HabitFlow',
     loadComponent: () =>
       import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
   },
   {
     path: 'reset-password',
-    title: 'Reset password · HabitTracker',
+    title: 'Reset password · HabitFlow',
     loadComponent: () =>
       import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
   },
   {
     path: 'login',
-    title: 'Log in · HabitTracker',
+    title: 'Log in · HabitFlow',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
   },
   {
     path: 'register',
-    title: 'Sign up · HabitTracker',
+    title: 'Sign up · HabitFlow',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
   },

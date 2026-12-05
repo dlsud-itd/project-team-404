@@ -28,12 +28,40 @@ describe('listTasksQueryValidator', () => {
     });
   });
 
+  it('accepts several projects, but not together with one projectId', () => {
+    expect(
+      listTasksQueryValidator.parse({ projectIds: '2, 4,2' })
+    ).toMatchObject({ projectIds: [2, 4] });
+    expect(() =>
+      listTasksQueryValidator.parse({ projectIds: '2,abc' })
+    ).toThrow();
+    expect(() =>
+      listTasksQueryValidator.parse({ projectId: '2', projectIds: '4' })
+    ).toThrow();
+  });
+
   it('rejects invalid status, page, and page size', () => {
     expect(() =>
       listTasksQueryValidator.parse({ status: 'deleted' })
     ).toThrow();
     expect(() => listTasksQueryValidator.parse({ page: '0' })).toThrow();
     expect(() => listTasksQueryValidator.parse({ pageSize: '101' })).toThrow();
+  });
+
+  it('accepts configurable priority names', () => {
+    expect(
+      listTasksQueryValidator.parse({
+        priority: 'Urgent',
+      })
+    ).toMatchObject({ priority: 'urgent' });
+
+    expect(
+      listTasksQueryValidator.parse({
+        priorities: 'urgent,review',
+      })
+    ).toMatchObject({
+      priorities: ['urgent', 'review'],
+    });
   });
 
   it('rejects conflicts with legacy completion and overdue filters', () => {

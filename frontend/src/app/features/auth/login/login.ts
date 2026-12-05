@@ -6,6 +6,8 @@ import { finalize } from 'rxjs';
 import { mapLoginError } from './mappers/login-error.mapper';
 import { POST_LOGIN_REDIRECT } from '../session/auth.guards';
 import { SessionService } from '../session/session.service';
+import { ThemeSwitcher } from '../../../shared/components/theme-switcher/theme-switcher';
+import { Logo } from '../../../shared/components/logo/logo';
 
 export { POST_LOGIN_REDIRECT };
 
@@ -13,7 +15,7 @@ type FieldName = 'identifier' | 'password';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ThemeSwitcher, Logo],
   templateUrl: './login.html',
   styleUrl: './login.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

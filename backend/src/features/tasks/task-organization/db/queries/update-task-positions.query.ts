@@ -4,7 +4,7 @@ import { TaskReorderConflictError } from '../../errors/task-reorder-conflict.err
 import { reorderTasks } from '../../utils/reorder-tasks.util';
 
 export async function updateTaskPositions(
-  projectId: number,
+  projectId: number | null,
   taskIds: number[],
   userId: string
 ) {

@@ -28,7 +28,7 @@ describe('Login & Session regression', { timeout: REGRESSION_TIMEOUT_MS }, () =>
   it('signs up, logs in, restores the session, logs out, and the old token gets 401', async () => {
     await app.signUp(USER);
     await app.logIn(USER.email, USER.password);
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
     const token = app.storedToken()!;
     expect(api.isSessionActive(token)).toBe(true);
 
@@ -59,7 +59,7 @@ describe('Login & Session regression', { timeout: REGRESSION_TIMEOUT_MS }, () =>
     api.seed(USER);
 
     await app.logIn('james', USER.password);
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
     expect(app.session.currentUser()?.email).toBe(USER.email);
   });
 
@@ -74,7 +74,7 @@ describe('Login & Session regression', { timeout: REGRESSION_TIMEOUT_MS }, () =>
 
     app.type('password', USER.password);
     await app.submit();
-    expect(app.url).toBe('/home');
+    expect(app.url).toBe('/dashboard');
   });
 
   it('sends the user to /login when the server revokes the session', async () => {

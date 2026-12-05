@@ -13,18 +13,18 @@ describe('taskTitleValidator', () => {
     expect(validate('   ')).toEqual({ required: true });
   });
 
-  it('accepts a title of exactly 200 characters', () => {
-    expect(validate('a'.repeat(200))).toBeNull();
+  it('accepts a title of exactly 150 characters', () => {
+    expect(validate('a'.repeat(150))).toBeNull();
   });
 
-  it('rejects a title over 200 characters', () => {
-    expect(validate('a'.repeat(201))).toEqual({
-      maxlength: { requiredLength: 200, actualLength: 201 },
+  it('rejects a title over 150 characters', () => {
+    expect(validate('a'.repeat(151))).toEqual({
+      maxlength: { requiredLength: 150, actualLength: 151 },
     });
   });
 
   it('measures the length after trimming', () => {
-    expect(validate(`  ${'a'.repeat(200)}  `)).toBeNull();
+    expect(validate(`  ${'a'.repeat(150)}  `)).toBeNull();
   });
 
   it('accepts an ordinary title', () => {

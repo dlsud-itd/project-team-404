@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -15,6 +16,13 @@ import { providePriorityLevels } from '../../../../src/app/features/settings/sta
 import { provideUserSettings } from '../../../../src/app/features/settings/state/settings.store';
 import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/task.types';
 import { environment } from '../../../../src/environments/environment';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  optionsDialog,
+  optionsInput,
+  saveButton,
+} from '../../../../src/app/shared/testing/options-dialog';
 
 /**
  * Sorting & Filtering frontend integration tests (Sprint 5: FE-SF rows).
@@ -40,6 +48,7 @@ const PROJECTS_API = `${API}/projects`;
 const LABELS_API = `${API}/labels`;
 const PRIORITIES_API = `${API}/priorities`;
 const SETTINGS_API = `${API}/settings`;
+const STATUSES_API = `${API}/statuses`;
 const TOKEN = 'session-token';
 /** TASK_QUERY_DEBOUNCE_MS's default. */
 const DEBOUNCE_MS = 250;
@@ -102,6 +111,42 @@ const PLANNING = label(21, 'Planning', '#2563EB', 0);
 const FOLLOW_UP = label(22, 'Follow-up', '#D97706', 1);
 const LABELS = [PLANNING, FOLLOW_UP];
 
+const STATUSES = [
+  {
+    id: 51,
+    name: 'Not started',
+    color: null,
+    category: 'todo',
+    isDefault: true,
+    sortOrder: 0,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+  {
+    id: 52,
+    name: 'Doing',
+    color: null,
+    category: 'in_progress',
+    isDefault: true,
+    sortOrder: 1,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+  {
+    id: 53,
+    name: 'Done',
+    color: null,
+    category: 'complete',
+    isDefault: true,
+    sortOrder: 2,
+    taskCount: 0,
+    isArchived: false,
+    archivedAt: null,
+  },
+];
+
 /** A project as toProjectModel sends it. */
 function project(
   id: number,
@@ -153,7 +198,6 @@ function apiTask(
     },
     scheduledDate: null,
     dueDate: null,
-    deadline: null,
     recurrence: 'none',
     recurrenceDays: [],
     recurrenceEndDate: null,
@@ -181,7 +225,7 @@ const ALL_TASKS = [REPORT, SLIDES, NOTES];
  */
 const BASE_PARAMS = {
   projectId: `${CAPSTONE.id}`,
-  status: 'all',
+  status: 'active',
   pageSize: '100',
   orderBy: 'position',
   orderDirection: 'asc',
@@ -213,7 +257,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   const clean = (value: string | null | undefined) => value?.trim().replace(/\s+/g, ' ') ?? '';
   const text = (selector: string) => clean(el(selector)?.textContent);
   const titles = () => all('app-task-item .title').map((t) => clean(t.textContent));
-  const cardNames = () => all('app-project-card .tasks-link').map((a) => clean(a.textContent));
+  const cardNames = () => all('app-project-card .name-text').map((name) => clean(name.textContent));
 
   async function settle(): Promise<void> {
     await harness.fixture.whenStable();
@@ -265,6 +309,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
   /** Like pressing F5 on `url`: a fresh app, signed in again from the stored token. */
   async function reload(url: string): Promise<void> {
+    http.match((r) => r.url.endsWith('/access'));
+    answerCalendarTasks();
+    answerSidebarProjects();
+    answerDailyStreak(http);
     http.verify();
     TestBed.resetTestingModule();
     configure();
@@ -286,13 +334,41 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   }
 
   function pendingTaskLists(): TestRequest[] {
-    return http.match((r) => r.method === 'GET' && r.url === TASKS_API);
+    return http.match(
+      (r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') !== 'all',
+    );
+  }
+
+  function answerCalendarTasks(): void {
+    http
+      .match(
+        (req) =>
+          req.method === 'GET' &&
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
+  }
+
+  function answerSidebarProjects(): void {
+    http
+      .match((req) => req.method === 'GET' && req.url === PROJECTS_API)
+      .forEach((req) =>
+        req.flush(req.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
   }
 
   /** Answers the labels and project requests the task list sends when it opens. */
   function answerListPage(): void {
+    http
+      .match((r) => r.method === 'GET' && r.url === PROJECTS_API)
+      .forEach((r) =>
+        r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
     http.expectOne(LABELS_API).flush(LABELS);
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
+    answerCalendarTasks();
   }
 
   /** Opens a task-list URL and returns its first GET /api/tasks, not yet answered. */
@@ -324,6 +400,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     vi.useFakeTimers({ toFake: DEBOUNCE_TIMERS });
     try {
       await steps();
+      // Dialogs apply their changes on Save.
+      if (optionsDialog()) await press(saveButton());
       vi.advanceTimersByTime(DEBOUNCE_MS);
     } finally {
       vi.useRealTimers();
@@ -331,49 +409,120 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     await settle();
   }
 
-  function chip(name: string): HTMLElement | undefined {
-    return all('app-task-filter-bar .chip').find((c) => clean(c.textContent).startsWith(name));
+  /** The filter icon's count badge, or null with no filters. */
+  function filterCount(): string | null {
+    return el('app-task-filter-bar .icon-trigger-badge')?.textContent?.trim() ?? null;
   }
 
-  function chipTexts(): string[] {
-    return all('app-task-filter-bar .chip .chip-text').map((c) => clean(c.textContent));
-  }
-
-  /** Opens a filter chip's panel unless it is already open. */
-  async function openChip(name: string): Promise<void> {
-    const button = chip(name);
-    if (button?.getAttribute('aria-expanded') !== 'true') await press(button);
-  }
-
-  /** Clicks the checkbox or radio labelled `option` in the open panel `panelId`. */
-  async function pick(panelId: string, option: string): Promise<void> {
-    const row = all(`#${panelId} .option`).find((o) => clean(o.textContent) === option);
-    await press(row?.querySelector('input') ?? undefined);
-  }
-
-  async function setRange(bound: 'From' | 'To', value: string): Promise<void> {
-    const field = all('app-task-filter-bar .range label')
-      .find((l) => clean(l.textContent).startsWith(bound))!
-      .querySelector('input')!;
-    field.value = value;
-    field.dispatchEvent(new Event('change'));
+  /** Opens the filter dialog unless it is open, answering the statuses it loads. */
+  async function openFilters(): Promise<void> {
+    if (!optionsDialog()) await press(el('app-task-filter-bar .icon-trigger'));
+    http
+      .match((r) => r.method === 'GET' && r.url === STATUSES_API)
+      .forEach((req) => req.flush(STATUSES));
     await settle();
   }
 
-  /** The sort trigger's text, e.g. "Sort: Due date". */
+  /** Ticks or picks the choice labelled `option` in the dialog section `panelId`. */
+  async function pick(panelId: string, option: string): Promise<void> {
+    await press(optionsInput(option, `#${panelId}`));
+  }
+
+  /** Clears every filter in the dialog; changeFilters saves it. */
+  async function clearAllFilters(): Promise<void> {
+    await openFilters();
+    const clearAll = [...optionsDialog()!.querySelectorAll<HTMLElement>('button')].find(
+      (button) => clean(button.textContent) === 'Clear all',
+    );
+    await press(clearAll);
+  }
+
+  /** The ticked choices in each filter section, read from the dialog, which is then cancelled. */
+  async function filterChoices(): Promise<Record<string, string[]>> {
+    await openFilters();
+    const choices = {
+      priority: checkedChoices('#task-filter-priority'),
+      labels: checkedChoices('#task-filter-labels'),
+      startDate: checkedChoices('#task-filter-start-date'),
+      endDate: checkedChoices('#task-filter-end-date'),
+      repeat: checkedChoices('#task-filter-repeat'),
+      status: checkedChoices('#task-filter-status'),
+    };
+    cancelOptionsDialog();
+    await settle();
+    return choices;
+  }
+
+  async function setRange(bound: 'From' | 'To', value: string): Promise<void> {
+    await openFilters();
+    if (bound === 'From') {
+      await press(optionsInput('Custom date', '#task-filter-start-date'));
+    }
+    const fieldId = bound === 'From' ? 'task-filter-due-start' : 'task-filter-due-to';
+    const input = document.querySelector<HTMLInputElement>(`#${fieldId}`);
+    const picker = input?.closest<HTMLElement>('app-date-picker');
+    if (!input || !picker) {
+      throw new Error(`${bound} date picker not found`);
+    }
+    input.click();
+    harness.detectChanges();
+    const targetMonth = new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
+      month: 'long',
+      year: 'numeric',
+    });
+    for (
+      let attempts = 0;
+      picker.querySelector('h2')?.textContent?.trim() !== targetMonth;
+      attempts++
+    ) {
+      if (attempts > 24) throw new Error(`Could not navigate the date picker to ${targetMonth}`);
+      const currentMonth = new Date(`${picker.querySelector('h2')!.textContent} 1`);
+      const target = new Date(`${targetMonth} 1`);
+      picker
+        .querySelector<HTMLButtonElement>(
+          `button[aria-label="${target < currentMonth ? 'Previous' : 'Next'} month"]`,
+        )!
+        .click();
+      harness.detectChanges();
+    }
+    picker.querySelector<HTMLButtonElement>(`[data-date="${value}"]`)!.click();
+    await settle();
+  }
+
+  /** The sort icon's label, e.g. "Sort tasks: Due Date", or just "Sort tasks" in natural order. */
   function sortText(host = 'app-task-list'): string {
-    return text(`${host} app-sort-menu .trigger`);
+    return el(`${host} app-sort-menu .icon-trigger`)?.getAttribute('aria-label') ?? '';
   }
 
-  function directionButton(host = 'app-task-list'): HTMLElement | null {
-    return el(`${host} app-sort-menu .direction`);
+  /** Opens the sort dialog, picks `option` (and a direction), then saves. */
+  async function sortBy(
+    option: string,
+    host = 'app-task-list',
+    direction?: 'asc' | 'desc',
+  ): Promise<void> {
+    // A filter dialog left open by the same burst of input is saved first.
+    if (optionsDialog()) await press(saveButton());
+    await press(el(`${host} app-sort-menu .icon-trigger`));
+    await press(optionsInput(option));
+    if (direction) await press(optionsInput(direction === 'asc' ? 'Ascending' : 'Descending'));
+    await press(saveButton());
   }
 
-  /** Opens the sort menu (a CDK overlay outside the page) and picks `option`. */
-  async function sortBy(option: string, host = 'app-task-list'): Promise<void> {
-    await press(el(`${host} app-sort-menu .trigger`));
-    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-    await press(items.find((item) => clean(item.textContent) === option));
+  /** The sort dialog's picked field and direction; the dialog is then cancelled. */
+  async function sortChoices(host = 'app-task-list'): Promise<string[]> {
+    await press(el(`${host} app-sort-menu .icon-trigger`));
+    const choices = checkedChoices();
+    cancelOptionsDialog();
+    await settle();
+    return choices;
+  }
+
+  /** Flips the sort direction through the dialog. */
+  async function flipDirection(host = 'app-task-list'): Promise<void> {
+    await press(el(`${host} app-sort-menu .icon-trigger`));
+    const descending = checkedChoices().includes('Descending');
+    await press(optionsInput(descending ? 'Ascending' : 'Descending'));
+    await press(saveButton());
   }
 
   beforeEach(() => {
@@ -385,7 +534,14 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   afterEach(() => {
     vi.useRealTimers();
     try {
-      if (http) http.verify();
+      // Opening a project stamps it for the dashboard's "Recently accessed" sort.
+      http?.match((r) => r.url.endsWith('/access'));
+      if (http) answerCalendarTasks();
+      if (http) answerSidebarProjects();
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }
@@ -400,10 +556,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(titles()).toEqual(['Write report', 'Make slides', 'Read notes']);
 
       await changeFilters(async () => {
-        await openChip('Priority');
+        await openFilters();
         await pick('task-filter-priority', 'High');
         await pick('task-filter-priority', 'Low');
-        await openChip('Labels');
+        await openFilters();
         await pick('task-filter-labels', 'Planning');
       });
 
@@ -415,29 +571,28 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
 
       expect(urlParams()).toEqual({ priorities: 'high,low', labelIds: '21' });
       expect(titles()).toEqual(['Write report', 'Make slides']);
-      expect(chipTexts()).toEqual([
-        'Priority: High, Low',
-        'Labels: Planning',
-        'Due',
-        'Repeat',
-        'Status',
-      ]);
-      expect(text('app-task-filter-bar .count')).toBe('2 filters');
+      expect(filterCount()).toBe('2');
+      expect(await filterChoices()).toEqual({
+        priority: ['High', 'Low'],
+        labels: ['Planning'],
+        startDate: ['Any Date'],
+        endDate: ['Any Date'],
+        repeat: ['Any'],
+        status: [],
+      });
     });
 
     // FE-SF-02
-    it('sends any/all label matching, overdue, no-date, repeat and custom due-date bounds', async () => {
+    it('sends any/all label matching, repeat and custom date bounds', async () => {
       await startSignedIn();
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Labels');
+        await openFilters();
         await pick('task-filter-labels', 'Planning');
         await pick('task-filter-labels', 'Follow-up');
         await pick('task-filter-labels', 'All of these labels');
-        await openChip('Due');
-        await pick('task-filter-due', 'Overdue');
-        await openChip('Repeat');
+        await openFilters();
         await pick('task-filter-repeat', 'Repeating');
       });
       let req = expectTaskList();
@@ -445,40 +600,19 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         ...BASE_PARAMS,
         labelIds: '21,22',
         labelMatch: 'all',
-        overdue: 'true',
         recurring: 'true',
       });
-      req.flush([]);
+      req.flush([NOTES]);
       await settle();
       expect(urlParams()).toEqual({
         labelIds: '21,22',
         labelMatch: 'all',
-        due: 'overdue',
         recurring: 'true',
       });
-
-      await changeFilters(async () => {
-        await openChip('Due');
-        await pick('task-filter-due', 'No date');
-        await openChip('Repeating');
-        await pick('task-filter-repeat', 'One-time');
-      });
-      req = expectTaskList();
-      expect(paramsOf(req)).toEqual({
-        ...BASE_PARAMS,
-        labelIds: '21,22',
-        labelMatch: 'all',
-        hasDueDate: 'false',
-        recurring: 'false',
-      });
-      req.flush([NOTES]);
-      await settle();
       expect(titles()).toEqual(['Read notes']);
 
       // A custom range sends both inclusive bounds.
       await changeFilters(async () => {
-        await openChip('Due');
-        await pick('task-filter-due', 'Custom range…');
         await setRange('From', '2026-11-16');
         await setRange('To', '2026-11-22');
       });
@@ -492,26 +626,42 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         dueFrom: '2026-11-16',
         dueTo: '2026-11-22',
       });
-      expect(chip('Due')?.textContent).toContain('Nov 16');
+      expect(await filterChoices()).toMatchObject({
+        startDate: ['Custom date'],
+        endDate: ['Custom date'],
+        repeat: ['Repeating'],
+      });
     });
 
     // FE-SF-05
-    it('reports a range that ends before it starts and does not send the bounds', async () => {
+    it('does not allow the To date to precede the From date', async () => {
       await startSignedIn();
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Due');
-        await pick('task-filter-due', 'Custom range…');
         await setRange('From', '2026-11-22');
-        await setRange('To', '2026-11-16');
       });
 
-      expect(text('#task-filter-range-error')).toBe('“From” must be on or before “To”.');
-      // The server would refuse dueFrom > dueTo, so the list asks without the range.
-      const req = expectTaskList();
-      expect(paramsOf(req)).toEqual(BASE_PARAMS);
-      req.flush(ALL_TASKS);
+      const request = expectTaskList();
+      expect(request.request.params.get('dueFrom')).toBe('2026-11-22');
+      expect(request.request.params.has('dueTo')).toBe(false);
+      request.flush(ALL_TASKS);
+      await settle();
+
+      // In the dialog, the days before "From" can't be picked for "To".
+      await setRange('To', '2026-11-16');
+
+      const toInput = document.querySelector<HTMLInputElement>('#task-filter-due-to')!;
+      expect(toInput.dataset['dateValue']).toBe('');
+      expect(
+        toInput
+          .closest('app-date-picker')!
+          .querySelector<HTMLButtonElement>('[data-date="2026-11-16"]')!.disabled,
+      ).toBe(true);
+      http.expectNone(
+        (req) => req.url === TASKS_API && req.params.get('projectId') === `${CAPSTONE.id}`,
+      );
+      cancelOptionsDialog();
       await settle();
     });
   });
@@ -524,29 +674,30 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Priority');
+        await openFilters();
         await pick('task-filter-priority', 'High');
         await pick('task-filter-priority', 'Low');
-        await openChip('Labels');
+        await openFilters();
         await pick('task-filter-labels', 'Planning');
         await pick('task-filter-labels', 'Follow-up');
         await pick('task-filter-labels', 'All of these labels');
-        await openChip('Due');
-        await pick('task-filter-due', 'Overdue');
-        await openChip('Status');
-        await pick('task-filter-status', 'Active');
-        await sortBy('Due date');
-        await press(directionButton()!);
+        await openFilters();
+        await setRange('From', '2026-11-16');
+        await setRange('To', '2026-11-22');
+        await openFilters();
+        await pick('task-filter-status', 'Not started');
+        await sortBy('Due Date', 'app-task-list', 'desc');
       });
       const before = expectTaskList();
       const sent = paramsOf(before);
       expect(sent).toEqual({
         ...BASE_PARAMS,
-        status: 'active',
+        statusIds: '51',
         priorities: 'high,low',
         labelIds: '21,22',
         labelMatch: 'all',
-        overdue: 'true',
+        dueFrom: '2026-11-16',
+        dueTo: '2026-11-22',
         orderBy: 'dueDate',
         orderDirection: 'desc',
       });
@@ -560,24 +711,20 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await settle();
 
       expect(router.url).toBe(url);
-      expect(chipTexts()).toEqual([
-        'Priority: High, Low',
-        'Labels (all): Planning, Follow-up',
-        'Due: Overdue',
-        'Repeat',
-        'Status: Active',
-      ]);
-      expect(text('app-task-filter-bar .count')).toBe('4 filters');
-      expect(sortText()).toBe('Sort: Due date');
-      expect(directionButton()?.getAttribute('aria-pressed')).toBe('true');
+      expect(filterCount()).toBe('4');
+      expect(sortText()).toBe('Sort tasks: Due Date');
+      expect(await sortChoices()).toEqual(['Due Date', 'Descending']);
       expect(titles()).toEqual(['Write report']);
 
-      // The restored chips are live: their panels show the saved choices as checked.
-      await openChip('Priority');
-      const checked = all('#task-filter-priority .option')
-        .filter((o) => o.querySelector<HTMLInputElement>('input')!.checked)
-        .map((o) => clean(o.textContent));
-      expect(checked).toEqual(['High', 'Low']);
+      // The restored filters are live: the dialog shows the saved choices as checked.
+      expect(await filterChoices()).toEqual({
+        priority: ['High', 'Low'],
+        labels: ['Planning', 'Follow-up', 'All of these labels'],
+        startDate: ['Custom date'],
+        endDate: ['Custom date'],
+        repeat: ['Any'],
+        status: ['Not started'],
+      });
     });
   });
 
@@ -591,7 +738,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       );
       expect(paramsOf(first)).toEqual({
         ...BASE_PARAMS,
-        status: 'completed',
+        status: 'active',
         priority: 'high',
         labelIds: '21,22',
         labelMatch: 'all',
@@ -600,9 +747,9 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       });
       first.flush([]);
       await settle();
-      expect(text('app-task-filter-bar .count')).toBe('5 filters');
+      expect(filterCount()).toBe('5');
 
-      await changeFilters(() => press(el('app-task-filter-bar button.clear')));
+      await changeFilters(() => clearAllFilters());
 
       const req = expectTaskList();
       expect(paramsOf(req)).toEqual(BASE_PARAMS);
@@ -610,8 +757,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await settle();
 
       expect(router.url).toBe(`/projects/${CAPSTONE.id}/tasks`);
-      expect(el('app-task-filter-bar .count')).toBeNull();
-      expect(chipTexts()).toEqual(['Priority', 'Labels', 'Due', 'Repeat', 'Status']);
+      expect(filterCount()).toBeNull();
       expect(titles()).toEqual(['Write report', 'Make slides', 'Read notes']);
     });
 
@@ -623,23 +769,22 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       first.flush(ALL_TASKS);
       await settle();
 
-      await changeFilters(() => press(el('app-task-filter-bar button.clear')));
+      await changeFilters(() => clearAllFilters());
 
       const req = expectTaskList();
       expect(paramsOf(req)).toEqual({ ...BASE_PARAMS, orderBy: 'title', orderDirection: 'desc' });
       req.flush(ALL_TASKS);
       await settle();
       expect(urlParams()).toEqual({ orderBy: 'title', orderDirection: 'desc' });
-      expect(sortText()).toBe('Sort: Title');
+      expect(sortText()).toBe('Sort tasks: Title');
     });
   });
 
   // Case 4
   describe('Sorting tasks', () => {
     const FIELDS = [
-      ['Due date', 'dueDate'],
-      ['Deadline', 'deadline'],
-      ['Scheduled', 'scheduledDate'],
+      ['Due Date', 'dueDate'],
+      ['Start date', 'scheduledDate'],
       ['Priority', 'priority'],
       ['Title', 'title'],
       ['Created', 'createdAt'],
@@ -650,11 +795,11 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     it('sends orderBy and orderDirection for every sort option and both directions', async () => {
       await startSignedIn();
       await openTaskList();
-      expect(sortText()).toBe('Sort: Default order');
-      // The default order has no direction to flip.
-      expect(directionButton()).toBeNull();
+      expect(sortText()).toBe('Sort tasks');
+      // The default order has no direction to pick.
+      expect(await sortChoices()).toEqual(['Default order']);
 
-      // The menu keeps the current direction when another field is picked.
+      // The dialog keeps the current direction when another field is picked.
       let direction: 'asc' | 'desc' = 'asc';
       for (const [option, field] of FIELDS) {
         await changeFilters(() => sortBy(option));
@@ -666,10 +811,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         });
         req.flush(ALL_TASKS);
         await settle();
-        expect(sortText()).toBe(`Sort: ${option}`);
+        expect(sortText()).toBe(`Sort tasks: ${option}`);
 
         direction = direction === 'asc' ? 'desc' : 'asc';
-        await changeFilters(() => press(directionButton()!));
+        await changeFilters(() => flipDirection());
         req = expectTaskList();
         expect(paramsOf(req)).toEqual({
           ...BASE_PARAMS,
@@ -678,7 +823,10 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
         });
         req.flush(ALL_TASKS);
         await settle();
-        expect(directionButton()?.getAttribute('aria-pressed')).toBe(String(direction === 'desc'));
+        expect(await sortChoices()).toEqual([
+          option,
+          direction === 'desc' ? 'Descending' : 'Ascending',
+        ]);
         expect(urlParams()).toEqual(
           direction === 'desc' ? { orderBy: field, orderDirection: 'desc' } : { orderBy: field },
         );
@@ -698,7 +846,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await startSignedIn();
       await openTaskList();
 
-      await changeFilters(() => sortBy('Due date'));
+      await changeFilters(() => sortBy('Due Date'));
       // As the server sorts by due date ascending: dated tasks first, null dates last, ties by id.
       const tie = apiTask(40, 'Also due Nov 18', LOW, { dueDate: '2026-11-18' });
       const early = apiTask(41, 'Due Nov 10', LOW, { dueDate: '2026-11-10' });
@@ -718,25 +866,25 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
   // Case 5
   describe('Debouncing', () => {
     // FE-SF-01
-    it('turns rapid chip changes into one request once the input settles', async () => {
+    it('sends one request for every choice made in the dialog, only after Save', async () => {
       await startSignedIn();
       await openTaskList();
 
       vi.useFakeTimers({ toFake: DEBOUNCE_TIMERS });
-      await openChip('Priority');
+      await openFilters();
       await pick('task-filter-priority', 'High');
-      vi.advanceTimersByTime(DEBOUNCE_MS - 50);
       await pick('task-filter-priority', 'Medium');
-      vi.advanceTimersByTime(DEBOUNCE_MS - 50);
       await pick('task-filter-priority', 'Low');
-      await openChip('Labels');
       await pick('task-filter-labels', 'Planning');
-      // The URL follows each click at once...
-      expect(urlParams()).toEqual({ priorities: 'high,medium,low', labelIds: '21' });
-      // ...but nothing is sent until the input has been still for the whole debounce.
-      vi.advanceTimersByTime(DEBOUNCE_MS - 1);
+      // Nothing is applied while the dialog is open (only its modal param is in the URL)...
+      expect(urlParams()).toEqual({ modal: 'filter' });
+      vi.advanceTimersByTime(DEBOUNCE_MS);
       expect(pendingTaskLists()).toEqual([]);
-      vi.advanceTimersByTime(1);
+
+      // ...Save applies every choice at once, and the list asks the server once.
+      await press(saveButton());
+      expect(urlParams()).toEqual({ priorities: 'high,medium,low', labelIds: '21' });
+      vi.advanceTimersByTime(DEBOUNCE_MS);
       vi.useRealTimers();
       await settle();
 
@@ -761,11 +909,11 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Status');
-        await pick('task-filter-status', 'Completed');
+        await openFilters();
+        await pick('task-filter-status', 'Done');
       });
       const req = expectTaskList();
-      expect(paramsOf(req)).toEqual({ ...BASE_PARAMS, status: 'completed' });
+      expect(paramsOf(req)).toEqual({ ...BASE_PARAMS, statusIds: '53' });
       req.flush([]);
       await settle();
 
@@ -822,12 +970,14 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       archived.flush([OLD_NOTES]);
     }
 
-    function projectChip(name: string): HTMLElement | undefined {
-      return all('app-project-filter-bar .chip').find((c) => clean(c.textContent).startsWith(name));
-    }
+    /** Project names in one section of the Projects page. */
+    const sectionNames = (heading: 'favorites-heading' | 'projects-heading') =>
+      all(`section[aria-labelledby="${heading}"] app-project-card .name-text`).map((name) =>
+        clean(name.textContent),
+      );
 
     // FE-SF-06
-    it('keeps the grouped project list without filters', async () => {
+    it('shows Favorites, then My projects led by the Inbox', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -837,54 +987,39 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(router.url).toBe('/home?tab=projects');
       expect(text('#favorites-heading')).toBe('Favorites');
       expect(text('#projects-heading')).toBe('My projects');
-      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
-      expect(sortText('app-projects-page')).toBe('Sort: Custom order');
+      expect(sectionNames('favorites-heading')).toEqual(['Capstone', 'Biology']);
+      expect(sectionNames('projects-heading')).toEqual(['Inbox', 'Thesis', 'Zoology']);
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Thesis', 'Zoology']);
+      expect(sortText('app-projects-page')).toBe('Sort projects');
     });
 
     // FE-SF-03, FE-SF-04
-    it('writes favorites, color, archived and sort to the URL and filters the loaded projects', async () => {
+    it('offers only Sort, writes it to the URL and sorts within each section', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
       answerProjectLists();
       await settle();
 
-      await press(projectChip('Favorites'));
-      expect(urlParams()).toEqual({ tab: 'projects', favorites: 'true' });
-      expect(projectChip('Favorites')?.getAttribute('aria-pressed')).toBe('true');
-      expect(cardNames()).toEqual(['Capstone', 'Biology']);
-
-      await press(projectChip('Color'));
-      const blue = all('#project-filter-color .option').find(
-        (o) => clean(o.textContent) === '#2563EB',
-      );
-      await press(blue?.querySelector('input') ?? undefined);
-      expect(urlParams()).toMatchObject({ color: '#2563EB' });
-      expect(router.url).toContain('color=%232563EB');
+      // The Favorites, Archived and Color filters are gone; Sort is the only control.
+      expect(el('app-project-filter-bar')).toBeNull();
 
       await sortBy('Name', 'app-projects-page');
-      expect(urlParams()).toEqual({
-        tab: 'projects',
-        favorites: 'true',
-        color: '#2563EB',
-        sort: 'name',
-      });
-      expect(cardNames()).toEqual(['Biology', 'Capstone']);
-      await press(directionButton('app-projects-page')!);
+      expect(urlParams()).toEqual({ tab: 'projects', sort: 'name' });
+      expect(cardNames()).toEqual(['Biology', 'Capstone', 'Inbox', 'Thesis', 'Zoology']);
+      await flipDirection('app-projects-page');
       expect(urlParams()).toMatchObject({ sort: 'name', dir: 'desc' });
-      expect(cardNames()).toEqual(['Capstone', 'Biology']);
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Zoology', 'Thesis']);
 
-      await press(projectChip('Favorites'));
-      await press(projectChip('Archived'));
-      expect(text('#results-heading')).toBe('Archived projects · 1');
-      expect(cardNames()).toEqual(['Old notes']);
+      // Archived projects never show here; they live on the Archive page.
+      expect(cardNames()).not.toContain('Old notes');
 
-      // Filtering and sorting happen on the loaded lists: none of it reaches the server.
+      // Sorting happens on the loaded lists: none of it reaches the server.
       expect(http.match((r) => r.url.startsWith(PROJECTS_API))).toEqual([]);
     });
 
     // FE-SF-03
-    it('sorts by created date with missing dates last and ties in custom order', async () => {
+    it('sorts by created date with missing dates last, within each section', async () => {
       await startSignedIn();
       await harness.navigateByUrl('/projects');
       await settle();
@@ -892,31 +1027,25 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await settle();
 
       await sortBy('Created', 'app-projects-page');
-      // Biology and Thesis tie and keep their custom order; Zoology has no date. With no
-      // filter on, the Inbox card stays on top.
-      expect(cardNames()).toEqual(['Inbox', 'Capstone', 'Biology', 'Thesis', 'Zoology']);
-      await press(directionButton('app-projects-page')!);
-      expect(cardNames()).toEqual(['Inbox', 'Biology', 'Thesis', 'Capstone', 'Zoology']);
+      // Each section sorts on its own; Zoology has no date, so it comes last in My projects.
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Thesis', 'Zoology']);
+      await flipDirection('app-projects-page');
+      expect(cardNames()).toEqual(['Biology', 'Capstone', 'Inbox', 'Thesis', 'Zoology']);
       expect(urlParams()).toEqual({ tab: 'projects', sort: 'createdAt', dir: 'desc' });
     });
 
     // FE-SF-04
-    it('restores project filters and sort from the URL on reload', async () => {
+    it('restores the sort from the URL on reload and ignores an old favorites filter', async () => {
       await startSignedIn();
-      await reload('/home?tab=projects&favorites=true&color=%232563EB&sort=name&dir=desc');
+      await reload('/home?tab=projects&favorites=true&sort=name&dir=desc');
       answerProjectLists();
       await settle();
 
-      expect(projectChip('Favorites')?.getAttribute('aria-pressed')).toBe('true');
-      expect(clean(projectChip('Color')?.textContent)).toBe('Color: #2563EB');
-      expect(text('app-project-filter-bar .count')).toBe('2 filters');
-      expect(sortText('app-projects-page')).toBe('Sort: Name');
-      expect(directionButton('app-projects-page')?.getAttribute('aria-pressed')).toBe('true');
-      expect(cardNames()).toEqual(['Capstone', 'Biology']);
-
-      await press(el('app-project-filter-bar button.clear'));
-      expect(urlParams()).toEqual({ tab: 'projects', sort: 'name', dir: 'desc' });
-      expect(cardNames()).toEqual(['Inbox', 'Zoology', 'Thesis', 'Capstone', 'Biology']);
+      expect(el('app-project-filter-bar')).toBeNull();
+      expect(sortText('app-projects-page')).toBe('Sort projects: Name');
+      expect(await sortChoices('app-projects-page')).toEqual(['Name', 'Descending']);
+      // Favorites are a section now, not a filter, so every project still shows.
+      expect(cardNames()).toEqual(['Capstone', 'Biology', 'Inbox', 'Zoology', 'Thesis']);
     });
   });
 
@@ -928,7 +1057,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Priority');
+        await openFilters();
         await pick('task-filter-priority', 'Urgent');
       });
       const rejected = expectTaskList();
@@ -949,14 +1078,14 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(paramsOf(retried)).toEqual(BASE_PARAMS);
       retried.flush(ALL_TASKS);
       await settle();
-      expect(chipTexts()[0]).toBe('Priority');
+      expect(filterCount()).toBeNull();
       expect(titles()).toEqual(['Write report', 'Make slides', 'Read notes']);
       expect(text('.filter-error')).toBe("Priority filter couldn't be applied, so it was removed.");
 
       // The next change dismisses the notice.
       await changeFilters(async () => {
-        await openChip('Status');
-        await pick('task-filter-status', 'Active');
+        await openFilters();
+        await pick('task-filter-status', 'Not started');
       });
       expectTaskList().flush(ALL_TASKS);
       await settle();
@@ -967,7 +1096,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
     it('on a 400 from a reloaded URL removes only the refused filter', async () => {
       await startSignedIn();
       const rejected = await openTasks(
-        `/projects/${CAPSTONE.id}/tasks?priorities=urgent&status=active&orderBy=title`,
+        `/projects/${CAPSTONE.id}/tasks?priorities=urgent&statusIds=51&orderBy=title`,
       );
 
       await changeFilters(async () => {
@@ -978,13 +1107,13 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       const retried = expectTaskList();
       expect(paramsOf(retried)).toEqual({
         ...BASE_PARAMS,
-        status: 'active',
+        statusIds: '51',
         orderBy: 'title',
         orderDirection: 'asc',
       });
       retried.flush([NOTES]);
       await settle();
-      expect(urlParams()).toEqual({ status: 'active', orderBy: 'title' });
+      expect(urlParams()).toEqual({ statusIds: '51', orderBy: 'title' });
       expect(titles()).toEqual(['Read notes']);
     });
 
@@ -994,8 +1123,8 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Status');
-        await pick('task-filter-status', 'Active');
+        await openFilters();
+        await pick('task-filter-status', 'Not started');
       });
       expectTaskList().flush(SERVER_ERROR, status(500, 'Internal Server Error'));
       await settle();
@@ -1003,12 +1132,12 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       expect(text('.load-error p')).toBe(
         "Couldn't load your tasks. Something went wrong. Please try again.",
       );
-      expect(urlParams()).toEqual({ status: 'active' });
+      expect(urlParams()).toEqual({ statusIds: '51' });
       expect(titles()).toEqual(['Write report', 'Make slides', 'Read notes']);
 
       await press(all('.load-error button').find((b) => clean(b.textContent) === 'Try again'));
       const retry = expectTaskList();
-      expect(paramsOf(retry)).toEqual({ ...BASE_PARAMS, status: 'active' });
+      expect(paramsOf(retry)).toEqual({ ...BASE_PARAMS, statusIds: '51' });
       retry.flush([REPORT, SLIDES]);
       await settle();
 
@@ -1021,7 +1150,7 @@ describe('Sort & filter integration (task list, projects page + API)', () => {
       await openTaskList();
 
       await changeFilters(async () => {
-        await openChip('Repeat');
+        await openFilters();
         await pick('task-filter-repeat', 'Repeating');
       });
       expectTaskList().flush(TOKEN_REJECTED, status(401, 'Unauthorized'));

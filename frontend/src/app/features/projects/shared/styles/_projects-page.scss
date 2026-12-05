@@ -20,9 +20,9 @@
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
   border-left: 3px solid var(--error);
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--error);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .load-error {
@@ -38,13 +38,18 @@
 }
 
 .retry {
-  padding: 0.375rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--error);
-  border-radius: 999px;
-  background: #fff;
+  border-radius: var(--btn-radius);
+  background: var(--theme-surface);
   color: var(--error);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:disabled {
@@ -55,7 +60,7 @@
 
 .status {
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .group {
@@ -63,10 +68,8 @@
 
   h2 {
     margin: 0 0 0.75rem;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    font-weight: 500;
   }
 }
 

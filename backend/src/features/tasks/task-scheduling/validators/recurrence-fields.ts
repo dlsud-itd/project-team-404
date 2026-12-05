@@ -5,11 +5,25 @@ export const taskRecurrenceField = z
   .nullable()
   .optional();
 
-/** Weekdays, 0 = Sunday … 6 = Saturday; sent back sorted and without repeats. */
+/** Weekdays for weekly rules or month-days 1–31 / 32 (last day) for monthly rules. */
 export const recurrenceDaysField = z
-  .array(z.number().int().min(0).max(6))
-  .max(7)
+  .array(z.number().int())
+  .max(32)
   .transform((days) => [...new Set(days)].sort((a, b) => a - b))
+  .optional();
+
+export const recurrenceIntervalField = z
+  .number()
+  .int()
+  .min(1)
+  .max(11)
+  .optional();
+
+export const recurrenceScheduledDateField = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .nullable()
   .optional();
 
 /** YYYY-MM-DD, or null to repeat forever. */
@@ -23,8 +37,10 @@ export const recurrenceEndDateField = z
 type RecurrenceRuleFields = {
   recurrence?: 'none' | 'daily' | 'weekly' | 'monthly' | null;
   recurrenceDays?: number[];
+  recurrenceInterval?: number;
   recurrenceEndDate?: string | null;
   dueDate?: string | null;
+  scheduledDate?: string | null;
 };
 
 /**
@@ -35,13 +51,44 @@ export function checkRecurrenceRule(
   value: RecurrenceRuleFields,
   ctx: z.RefinementCtx
 ): void {
-  const { recurrence, recurrenceDays, recurrenceEndDate, dueDate } = value;
+  const {
+    recurrence,
+    recurrenceDays,
+    recurrenceInterval,
+    recurrenceEndDate,
+    dueDate,
+    scheduledDate,
+  } = value;
 
-  if (recurrenceDays?.length && recurrence !== 'weekly') {
+  const daysForUnsupportedRule =
+    Boolean(recurrenceDays?.length) &&
+    recurrence !== 'weekly' &&
+    recurrence !== 'monthly';
+  const invalidDays =
+    recurrence === 'weekly'
+      ? recurrenceDays?.some((day) => day < 0 || day > 6)
+      : recurrence === 'monthly'
+        ? recurrenceDays?.some((day) => day < 1 || day > 32)
+        : false;
+  if (daysForUnsupportedRule || invalidDays) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['recurrenceDays'],
-      message: 'Recurrence days need a weekly recurrence',
+      message: daysForUnsupportedRule
+        ? 'Recurrence days need a weekly or monthly recurrence'
+        : 'Recurrence days are outside the allowed range for this recurrence',
+    });
+  }
+  if (
+    recurrenceInterval !== undefined &&
+    recurrenceInterval > 1 &&
+    recurrence !== 'monthly'
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['recurrenceInterval'],
+      message:
+        'A recurrence interval greater than one requires monthly recurrence',
     });
   }
   if (recurrenceEndDate && (!recurrence || recurrence === 'none')) {
@@ -51,11 +98,12 @@ export function checkRecurrenceRule(
       message: 'A recurrence end date needs a repeating task',
     });
   }
-  if (recurrenceEndDate && dueDate && recurrenceEndDate < dueDate) {
+  const startDate = scheduledDate ?? dueDate;
+  if (recurrenceEndDate && startDate && recurrenceEndDate < startDate) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['recurrenceEndDate'],
-      message: 'The recurrence end date cannot be before the due date',
+      message: 'The recurrence end date cannot be before the start date',
     });
   }
 }

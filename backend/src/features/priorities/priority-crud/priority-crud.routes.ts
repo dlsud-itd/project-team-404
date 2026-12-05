@@ -16,6 +16,8 @@ import { updatePriorityValidator } from './validators/update-priority.validator'
 import { priorityIdParamValidator } from './validators/priority-id-param.validator';
 import { reorderPrioritiesValidator } from './validators/reorder-priorities.validator';
 import { deletePriorityQueryValidator } from './validators/delete-priority-query.validator';
+import { setPriorityArchived } from './db/queries/set-priority-archived.query';
+import { setPriorityArchivedValidator } from './validators/set-priority-archived.validator';
 
 export function createPriorityCrudRouter(
   sessionService: SessionService,
@@ -27,6 +29,7 @@ export function createPriorityCrudRouter(
     setDefaultPriority,
     reorderPriorities,
     deletePriorityAndReassign,
+    setPriorityArchived,
   }
 ): Router {
   const router = Router();
@@ -51,6 +54,17 @@ export function createPriorityCrudRouter(
     ),
     controller.create
   );
+  // Before the /:priorityId routes, which would otherwise take 'reorder' as an id.
+  router.put(
+    '/reorder',
+    auth,
+    validateRequest(
+      reorderPrioritiesValidator,
+      'body',
+      'Invalid priority order'
+    ),
+    controller.reorder
+  );
   router.get('/:priorityId', auth, validatePriorityId, controller.get);
   router.put(
     '/:priorityId',
@@ -66,14 +80,15 @@ export function createPriorityCrudRouter(
     controller.setDefault
   );
   router.put(
-    '/reorder',
+    '/:priorityId/archive',
     auth,
+    validatePriorityId,
     validateRequest(
-      reorderPrioritiesValidator,
+      setPriorityArchivedValidator,
       'body',
-      'Invalid priority order'
+      'isArchived is required'
     ),
-    controller.reorder
+    controller.archive
   );
   router.delete(
     '/:priorityId',

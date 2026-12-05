@@ -9,21 +9,35 @@ export class RecurrenceService {
     currentDate: Date | string,
     recurrence: TaskRecurrence,
     timeZone = 'UTC',
-    weekdays: readonly number[] = []
+    weekdays: readonly number[] = [],
+    recurrenceInterval = 1,
+    recurrenceAnchorDate?: Date | string | null
   ) {
-    return getNextOccurrence(currentDate, recurrence, timeZone, weekdays);
+    return getNextOccurrence(
+      currentDate,
+      recurrence,
+      timeZone,
+      weekdays,
+      recurrenceInterval,
+      recurrenceAnchorDate
+    );
   }
 
   createNextOccurrence(task: TaskRecord, timeZone = 'UTC') {
-    if (!task.recurrence || task.recurrence === 'none' || !task.dueDate) {
+    const currentDate = task.dueDate ?? task.scheduledDate;
+    if (!task.recurrence || task.recurrence === 'none' || !currentDate) {
       return null;
     }
 
     const next = getNextOccurrence(
-      task.dueDate,
+      currentDate,
       task.recurrence,
       timeZone,
-      task.recurrence === 'weekly' ? (task.recurrenceDays ?? []) : []
+      task.recurrence === 'weekly' || task.recurrence === 'monthly'
+        ? (task.recurrenceDays ?? [])
+        : [],
+      task.recurrenceInterval ?? 1,
+      task.recurrenceAnchorDate
     );
     // The repeat has ended: the next one would fall after its last day.
     if (task.recurrenceEndDate && next > new Date(task.recurrenceEndDate)) {
@@ -32,7 +46,7 @@ export class RecurrenceService {
     return {
       ...task,
       scheduledDate: next.toISOString().slice(0, 10),
-      dueDate: next.toISOString().slice(0, 10),
+      dueDate: null,
       isDone: false,
       doneAt: null,
     };

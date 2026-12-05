@@ -20,6 +20,22 @@ describe('toRecurrenceData', () => {
     });
   });
 
+  it('stores multiple monthly dates in the recurrence days column', () => {
+    expect(
+      toRecurrenceData({
+        recurrence: 'monthly',
+        recurrenceDays: [1, 15],
+        recurrenceInterval: 2,
+        recurrenceAnchorDate: new Date('2026-11-01T00:00:00.000Z'),
+      })
+    ).toEqual({
+      recurrence: 'monthly',
+      recurrenceDays: [1, 15],
+      recurrenceInterval: 2,
+      recurrenceAnchorDate: new Date('2026-11-01T00:00:00.000Z'),
+    });
+  });
+
   it('keeps stored days when weekly is sent without them', () => {
     expect(toRecurrenceData({ recurrence: 'weekly' })).toEqual({
       recurrence: 'weekly',
@@ -40,6 +56,8 @@ describe('toRecurrenceData', () => {
       recurrence: 'none',
       recurrenceDays: [],
       recurrenceEndDate: null,
+      recurrenceInterval: 1,
+      recurrenceAnchorDate: null,
     });
   });
 });

@@ -20,6 +20,17 @@ export function toApiStatus(column: BoardColumnKey): ApiBoardStatus {
   return column === 'inProgress' ? 'in_progress' : column;
 }
 
+/** Moves a status before the target in the board's persisted order. */
+export function reorderStatusIds<T>(statusIds: readonly T[], movedId: T, targetId: T): T[] | null {
+  const from = statusIds.indexOf(movedId);
+  const to = statusIds.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return null;
+  const next = [...statusIds];
+  next.splice(from, 1);
+  next.splice(to, 0, movedId);
+  return next;
+}
+
 /** The board from the API, with each card's details looked up by id. */
 export function toBoardState(board: ApiTaskBoard, details: readonly Task[]): BoardState {
   const byId = new Map(details.map((task) => [task.taskId, task]));
@@ -30,9 +41,24 @@ export function toBoardState(board: ApiTaskBoard, details: readonly Task[]): Boa
       isDone: task.isDone,
       task: byId.get(task.id) ?? null,
     }));
+  const columns = { todo: cards('todo'), inProgress: cards('inProgress'), done: cards('done') };
+  const allCards = new Map(
+    [...columns.todo, ...columns.inProgress, ...columns.done].map((card) => [card.taskId, card]),
+  );
+  for (const task of details) {
+    const existing = allCards.get(task.taskId);
+    allCards.set(task.taskId, {
+      taskId: task.taskId,
+      title: task.title,
+      isDone: existing?.isDone ?? task.completedAt !== null,
+      task,
+    });
+  }
   return {
-    columns: { todo: cards('todo'), inProgress: cards('inProgress'), done: cards('done') },
+    columns,
     counts: { ...board.counts },
+    allCards: [...allCards.values()],
+    statuses: board.statuses,
   };
 }
 
@@ -76,7 +102,10 @@ export function moveCard(
         [from.column]: Math.max(0, state.counts[from.column] - 1),
         [to]: state.counts[to] + 1,
       };
-  return { columns, counts };
+  const allCards = state.allCards?.map((card) =>
+    card.taskId === taskId ? { ...card, isDone: to === 'done' } : card,
+  );
+  return { columns, counts, ...(allCards ? { allCards } : {}) };
 }
 
 /**

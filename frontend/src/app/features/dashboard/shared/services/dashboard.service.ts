@@ -9,7 +9,7 @@ import {
   type DashboardError,
   type DashboardTaskList,
   type DashboardTasksResponse,
-  type DashboardStreak,
+  type DailyStreak,
 } from '../types/dashboard.types';
 
 /** The current time, swappable in specs so "today" is fixed. */
@@ -25,6 +25,7 @@ export const DASHBOARD_NOW = new InjectionToken<() => Date>('DASHBOARD_NOW', {
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly http = inject(HttpClient);
+  private readonly now = inject(DASHBOARD_NOW);
   private readonly baseUrl = `${environment.apiBaseUrl}/api/dashboard`;
 
   /** Open tasks due from today through `days` days later, soonest first. */
@@ -36,18 +37,17 @@ export class DashboardService {
       .pipe(map(toTaskList));
   }
 
-  /** Open tasks whose deadline has passed. */
+  /** Open tasks whose end date has passed. */
   overdue(): Observable<DashboardTaskList> {
+    const params = new HttpParams().set('asOf', this.now().toISOString());
     return this.http
-      .get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`)
+      .get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`, { params })
       .pipe(map(toTaskList));
   }
 
-  streaks(limit = 20): Observable<DashboardStreak[]> {
-    const params = new HttpParams().set('limit', Math.min(Math.max(limit, 1), 100));
-    return this.http
-      .get<{ streaks: DashboardStreak[] }>(`${this.baseUrl}/streaks`, { params })
-      .pipe(map(({ streaks }) => streaks));
+  /** Days in a row with at least one task done; today counts once something is done. */
+  dailyStreak(): Observable<DailyStreak> {
+    return this.http.get<DailyStreak>(`${this.baseUrl}/daily-streak`);
   }
 }
 

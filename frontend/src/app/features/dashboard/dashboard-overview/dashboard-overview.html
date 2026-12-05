@@ -1,0 +1,129 @@
+<main class="page">
+  <header class="heading">
+    <div class="heading-text">
+      <p class="date">{{ todayLabel() }}</p>
+      <h1>{{ greeting() }}</h1>
+      <p class="description">Here's what needs your attention.</p>
+    </div>
+
+    <button type="button" class="add-task" (click)="addTask()">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      Add task
+    </button>
+  </header>
+
+  @if (tasksStore.creating()) {
+    <app-new-task-dialog animate.leave="dialog-host-leave" (created)="refresh()" />
+  }
+
+  @switch (loadState()) {
+    @case ('error') {
+      <div class="error" role="alert">
+        <p>{{ error() }}</p>
+        <button type="button" class="retry" (click)="load()">Try again</button>
+      </div>
+    }
+    @default {
+      <div class="cards" [attr.aria-busy]="loadState() === 'loading'">
+        @for (key of cardOrder; track key) {
+          @let section = sections()[key];
+          <section
+            class="card"
+            [id]="'dashboard-' + section.key"
+            [attr.data-kind]="section.key"
+            [attr.aria-labelledby]="'dashboard-' + section.key + '-title'"
+            tabindex="-1"
+          >
+            <header class="card-header">
+              <div class="card-title">
+                <h2 [id]="'dashboard-' + section.key + '-title'">{{ section.title }}</h2>
+                <p>{{ section.hint }}</p>
+              </div>
+              @if (loadState() === 'ready') {
+                <span class="count">{{ section.tasks.length }}</span>
+              }
+            </header>
+
+            @if (loadState() === 'loading') {
+              <ul class="rows" aria-hidden="true">
+                <li class="skeleton"></li>
+                <li class="skeleton"></li>
+                <li class="skeleton short"></li>
+              </ul>
+            } @else if (section.tasks.length) {
+              <ul class="rows">
+                @for (task of visible(section); track task.taskId; let i = $index) {
+                  @if (startsDay(section, i)) {
+                    <li class="day-heading" aria-hidden="true">{{ dayHeading(task) }}</li>
+                  }
+                  <li
+                    class="row"
+                    appTaskPress
+                    (taskMenu)="openTaskMenu(task, $event)"
+                    [class.done]="isChecked(task)"
+                    [style.--priority-color]="priorityColor(task)"
+                  >
+                    <button
+                      type="button"
+                      class="check"
+                      [class.checked]="isChecked(task)"
+                      [disabled]="saving().has(task.taskId)"
+                      [title]="priorityTooltip(task)"
+                      [attr.aria-label]="
+                        (isChecked(task) ? 'Mark not done: ' : 'Mark done: ') + task.title
+                      "
+                      (click)="toggleDone(task)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                    </button>
+
+                    <div class="row-body">
+                      <!-- The checkbox's color already shows the priority; the icon names the
+                           project on hover. -->
+                      <div class="title-line">
+                        <span class="title">{{ task.title }}</span>
+                        <span
+                          class="project"
+                          role="img"
+                          [attr.aria-label]="projectName(task)"
+                          [title]="projectName(task)"
+                        >
+                          <app-project-icon
+                            [icon]="project(task)?.icon"
+                            [color]="project(task)?.color"
+                          />
+                        </span>
+                      </div>
+                      @if (section.key !== 'ongoing' && isOngoing(task)) {
+                        <div class="meta">
+                          <span class="pill ongoing">In progress</span>
+                        </div>
+                      }
+                    </div>
+
+                    @if (dateLabel(task, section.key); as date) {
+                      <span class="when">{{ date }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+
+              @if (hiddenCount(section)) {
+                <a class="more" routerLink="/home" [queryParams]="moreQuery(section)">
+                  View {{ hiddenCount(section) }} more
+                </a>
+              }
+            } @else {
+              <div class="empty">
+                <p class="empty-title">{{ section.empty }}</p>
+                <p class="empty-hint">{{ section.emptyHint }}</p>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    }
+  }
+</main>

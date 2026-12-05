@@ -1,9 +1,32 @@
-<section class="column" [attr.data-column]="key()" [attr.aria-labelledby]="headingId()">
-  <header class="head">
+<section
+  class="column"
+  [attr.data-column]="key()"
+  [class.status-dragging]="statusDragging()"
+  [class.status-drop-target]="statusDropTarget()"
+  [style.--group-accent]="accent()"
+  [attr.aria-labelledby]="headingId()"
+  (dragover)="allowStatusDrop($event)"
+  (dragleave)="leaveStatusDrop($event)"
+  (drop)="dropStatus($event)"
+>
+  <header
+    class="head"
+    [attr.draggable]="reorderable() && !busy()"
+    [class.reorderable]="reorderable() && !busy()"
+    (dragstart)="startStatusDrag($event)"
+    (dragend)="endStatusDrag($event)"
+  >
     <h2 class="name" [id]="headingId()">
-      <span class="dot" aria-hidden="true"></span>
-      {{ name() }}
-      <span class="count">{{ count() }}</span>
+      @if (showAccent()) {
+        @if (projectIcon() !== undefined) {
+          <app-project-icon class="project-icon" [icon]="projectIcon()" [color]="accent()" />
+        } @else {
+          <span class="dot" aria-hidden="true"></span>
+        }
+      }
+      <!-- &ngsp; keeps the space between name and count, so it reads "In Progress 2". -->
+      <span class="label">{{ name() }}</span
+      >&ngsp;<span class="count">{{ count() }}</span>
     </h2>
     @if (collapsible()) {
       <button
@@ -28,39 +51,59 @@
     [attr.aria-labelledby]="headingId()"
     cdkDropList
     [cdkDropListData]="key()"
-    [cdkDropListDisabled]="busy()"
+    [cdkDropListDisabled]="busy() || !dragEnabled()"
     (cdkDropListDropped)="drop($event)"
   >
     @if (collapsed()) {
       <li class="hint">Drop a task here to mark it done</li>
     } @else {
-      @for (card of cards(); track card.taskId; let i = $index, first = $first, last = $last) {
+      @for (card of visibleCards(); track card.taskId; let i = $index, first = $first) {
         <li
           class="slot"
+          animate.enter="row-enter"
+          animate.leave="row-leave"
           cdkDrag
           [cdkDragData]="card.taskId"
           [cdkDragStartDelay]="dragDelay"
+          [cdkDragDisabled]="busy() || !dragEnabled()"
           [attr.data-task-id]="card.taskId"
+          (cdkDragStarted)="cardDragStarted()"
+          (cdkDragEnded)="cardDragEnded()"
         >
           <app-board-card
             [card]="card"
             [projectId]="projectId()"
-            [column]="key()"
-            [canMoveUp]="!first"
-            [canMoveDown]="!last"
+            [showProject]="showProject()"
+            [statusTargets]="statusTargets()"
+            [column]="cardColumn()"
+            [allowMove]="moveEnabled()"
+            [canMoveUp]="moveEnabled() && (offset() > 0 || !first)"
+            [canMoveDown]="moveEnabled() && offset() + i < cards().length - 1"
             [disabled]="busy()"
             (moveTo)="moveTo(card, $event)"
+            (moveToStatus)="moveToStatus(card, $event)"
             (moveBy)="moveBy(card, i, $event)"
             (archive)="archived.emit(card)"
+            (changed)="changed.emit()"
           />
         </li>
       } @empty {
         <li class="hint">
-          {{ key() === 'done' ? 'Finished tasks land here.' : 'No tasks here.' }}
+          {{ key() === 'done' ? 'Drop a task here to mark it done' : 'Drop a task here' }}
         </li>
       }
     }
   </ul>
+
+  @if (!collapsed() && limit(); as step) {
+    <app-pager
+      class="pager"
+      [page]="page()"
+      [pageSize]="step"
+      [total]="cards().length"
+      (pageChange)="setPage($event)"
+    />
+  }
 
   @if (truncated() && !collapsed()) {
     <p class="note">Showing the {{ cards().length }} most recently completed.</p>

@@ -27,8 +27,8 @@ function priorityField(priorityId: number, legacyName: LegacyPriorityLookup): Pr
 }
 
 /**
- * Turns a task from the API into the shape the app uses. The API has no sort order for tasks,
- * so the list falls back to id order. Older servers leave out the archive fields.
+ * Turns a task from the API into the shape the app uses. Older servers leave out archive and
+ * manual-position fields.
  */
 export function toTask(task: ApiTask): Task {
   const recurrence = task.recurrence ?? 'none';
@@ -36,17 +36,33 @@ export function toTask(task: ApiTask): Task {
     taskId: task.id,
     // A task loses its project when that project is deleted; 0 is never a real project id.
     projectId: task.projectId ?? 0,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    ...(task.statusId !== undefined || task.status !== undefined
+      ? { statusId: task.statusId ?? task.status?.id ?? null }
+      : {}),
+    ...(task.status
+      ? {
+          status: {
+            ...task.status,
+            category: task.status.category ?? 'todo',
+          },
+        }
+      : {}),
     priorityId: toPriorityId(task.priority),
+    ...(typeof task.priority === 'object' ? { prioritySortOrder: task.priority.sortOrder } : {}),
     title: task.title,
     description: task.description,
     scheduledDate: task.scheduledDate,
     dueDate: task.dueDate,
-    deadline: task.deadline,
     recurrence,
-    recurrenceDays: recurrence === 'weekly' ? (task.recurrenceDays ?? []) : [],
+    recurrenceDays:
+      recurrence === 'weekly' || recurrence === 'monthly' ? (task.recurrenceDays ?? []) : [],
+    recurrenceInterval: recurrence === 'monthly' ? (task.recurrenceInterval ?? 1) : 1,
     recurrenceEndDate: recurrence === 'none' ? null : (task.recurrenceEndDate ?? null),
     completedAt: task.doneAt ?? (task.isDone ? task.updatedAt : null),
     sortOrder: 0,
+    ...(task.manualPosition !== undefined ? { manualPosition: task.manualPosition } : {}),
     isRecurring: recurrence !== 'none',
     isArchived: task.isArchived ?? Boolean(task.archivedAt),
     ...(task.archivedAt ? { archivedAt: task.archivedAt } : {}),
@@ -60,10 +76,14 @@ export function toTask(task: ApiTask): Task {
 }
 
 export function toCreateTaskBody(
-  { priorityId, ...rest }: CreateTaskRequest,
+  { priorityId, statusId, ...rest }: CreateTaskRequest,
   legacyName: LegacyPriorityLookup = builtInName,
 ): CreateTaskBody {
-  return { ...rest, ...priorityField(priorityId, legacyName) };
+  return {
+    ...rest,
+    ...(statusId === undefined || statusId === null ? {} : { statusId }),
+    ...priorityField(priorityId, legacyName),
+  };
 }
 
 export function toUpdateTaskBody(

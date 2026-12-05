@@ -19,7 +19,9 @@ model Task {
   id            Int             @id @default(autoincrement()) @map("task_id")
   userId        String          @db.Uuid @map("user_id")
   projectId     Int?            @db.Integer @map("project_id")
+  statusId      Int?            @db.Integer @map("status_id")
   position      Int             @default(0) @db.Integer
+  manualPosition Int            @default(0) @db.Integer @map("manual_position")
   boardStatus   TaskBoardStatus @default(todo) @map("board_status")
   recurrenceSeriesId String?   @db.Uuid @map("recurrence_series_id")
   title         String          @db.VarChar(200)
@@ -27,10 +29,11 @@ model Task {
   priorityId    Int             @db.Integer @map("priority_id")
   scheduledDate DateTime?       @db.Date @map("scheduled_date")
   dueDate       DateTime?       @db.Date @map("due_date")
-  deadline      DateTime?       @db.Timestamptz(6) @map("deadline")
   recurrence    TaskRecurrence? @default(none) @map("recurrence")
-  /// Weekdays a weekly task repeats on: 0 = Sunday … 6 = Saturday. Empty for other repeats.
+  /// Weekdays (0 = Sunday … 6 = Saturday) or monthly choices (1st, 15th, 32 = last day).
   recurrenceDays    Int[]       @default([]) @db.SmallInt @map("recurrence_days")
+  recurrenceInterval Int        @default(1) @db.SmallInt @map("recurrence_interval")
+  recurrenceAnchorDate DateTime? @db.Date @map("recurrence_anchor_date")
   /// The last day a repeating task may fall on; null repeats forever.
   recurrenceEndDate DateTime?   @db.Date @map("recurrence_end_date")
   isDone        Boolean         @default(false) @map("is_done")
@@ -41,6 +44,7 @@ model Task {
   deletedAt     DateTime?       @db.Timestamptz(6) @map("deleted_at")
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   project       Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  status        TaskStatus?     @relation(fields: [statusId], references: [id], onDelete: SetNull)
   priorityLevel PriorityLevel   @relation(fields: [priorityId], references: [id])
   taskLabels    TaskLabel[]
   completionEvents TaskCompletionEvent[]

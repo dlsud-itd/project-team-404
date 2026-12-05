@@ -1,3 +1,4 @@
+import { answerDailyStreak, clickTaskEdit } from '../../helpers';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -19,7 +20,7 @@ import { environment } from '../../../../src/environments/environment';
  * priority rows of FE-ORG).
  *
  * The app runs through its real /projects/:projectId/tasks routes behind authGuard: the task list,
- * the + New task popup and the edit page with the real task form, due-date, deadline and
+ * the + New task popup and the edit page with the real task form, start and end date and
  * recurrence pickers and their validators, TaskService, TaskSchedulingService, TasksStore and
  * authInterceptor. The user is signed in by restoring a stored token and answering
  * GET /api/auth/me, whose timezone the form and task items use. Only the network is faked:
@@ -66,9 +67,9 @@ function apiTask(overrides: Partial<ApiTask> = {}): ApiTask {
     priority: 'low',
     scheduledDate: null,
     dueDate: null,
-    deadline: null,
     recurrence: null,
     recurrenceDays: [],
+    recurrenceInterval: 1,
     recurrenceEndDate: null,
     isDone: false,
     doneAt: null,
@@ -79,12 +80,12 @@ function apiTask(overrides: Partial<ApiTask> = {}): ApiTask {
   };
 }
 
-// A weekly task due Friday 20 November with a deadline that evening (Manila time).
+// A weekly task that ends Friday 20 November.
 const SCHEDULED = apiTask({
-  dueDate: '2026-11-20',
-  deadline: '2026-11-20T15:59:59.999Z',
+  scheduledDate: '2026-12-18',
   recurrence: 'weekly',
   recurrenceDays: [1, 4],
+  recurrenceInterval: 1,
   recurrenceEndDate: '2026-12-31',
 });
 
@@ -95,7 +96,8 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   let http: HttpTestingController;
   let router: Router;
 
-  const page = () => harness.fixture.nativeElement as HTMLElement;
+  // The whole document: the edit popup opens in an overlay, outside the harness root.
+  const page = () => document.body;
   const el = <T extends HTMLElement>(selector: string) => page().querySelector(selector) as T;
   const all = (selector: string) => [...page().querySelectorAll<HTMLElement>(selector)];
   const text = (selector: string) => el(selector)?.textContent?.trim() ?? '';
@@ -106,7 +108,44 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   }
 
   function type(selector: string, value: string): void {
+    // A one-off task's dates wait behind "Add start date" and "Add due date".
+    const add = { '#task-scheduled-date': 'Add start date', '#task-due-date': 'Add due date' }[
+      selector
+    ];
+    if (add && !page().querySelector(selector)) {
+      [...page().querySelectorAll<HTMLButtonElement>('.add-date')]
+        .find((button) => button.textContent?.trim() === add)
+        ?.click();
+      harness.detectChanges();
+    }
     const input = el<HTMLInputElement | HTMLTextAreaElement>(selector);
+    if (input instanceof HTMLInputElement && input.hasAttribute('data-date-value')) {
+      input.click();
+      harness.detectChanges();
+      const picker = input.closest('app-date-picker')!;
+      const targetMonth = new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
+        month: 'long',
+        year: 'numeric',
+      });
+      for (
+        let attempts = 0;
+        picker.querySelector('h2')?.textContent?.trim() !== targetMonth;
+        attempts++
+      ) {
+        if (attempts > 24) throw new Error(`Could not navigate the date picker to ${targetMonth}`);
+        const currentMonth = new Date(`${picker.querySelector('h2')!.textContent} 1`);
+        const target = new Date(`${targetMonth} 1`);
+        picker
+          .querySelector<HTMLButtonElement>(
+            `button[aria-label="${target < currentMonth ? 'Previous' : 'Next'} month"]`,
+          )!
+          .click();
+        harness.detectChanges();
+      }
+      picker.querySelector<HTMLButtonElement>(`[data-date="${value}"]`)!.click();
+      harness.detectChanges();
+      return;
+    }
     input.value = value;
     input.dispatchEvent(new Event('input'));
     input.dispatchEvent(new Event('blur'));
@@ -156,6 +195,10 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       .map((box) => box.getAttribute('aria-label')!);
   }
 
+  function dateValue(selector: string): string | undefined {
+    return el<HTMLInputElement>(selector).dataset['dateValue'];
+  }
+
   async function submit(): Promise<void> {
     el<HTMLFormElement>('app-task-form form').dispatchEvent(new Event('submit'));
     await settle();
@@ -170,22 +213,75 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     http.expectOne(`${AUTH_API}/me`).flush(user);
   }
 
-  function expectTaskList(projectId: number): TestRequest {
+  function expectTaskList(projectId: number, status = 'active'): TestRequest {
     const req = http.expectOne(
       (r) =>
         r.method === 'GET' && r.url === TASKS_API && r.params.get('projectId') === `${projectId}`,
     );
-    expect(req.request.params.get('status')).toBe('all');
+    expect(req.request.params.get('status')).toBe(status);
     return req;
+  }
+
+  /** Answers whatever the task pages still asked for, with `tasks` as the project's list. */
+  function answerTaskPages(tasks: ApiTask[]): void {
+    http
+      .match((r) => r.method === 'GET' && r.url === PROJECTS_API)
+      .forEach(
+        (r) =>
+          !r.cancelled &&
+          r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
+    http
+      .match((r) => r.method === 'GET' && r.url === `${PROJECTS_API}/${CAPSTONE.id}`)
+      .forEach((r) => !r.cancelled && r.flush(CAPSTONE));
+    http
+      .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.has('projectId'))
+      .forEach((r) => !r.cancelled && r.flush(tasks));
+    http
+      .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') === 'all')
+      .forEach((r) => !r.cancelled && r.flush([]));
+    http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush([]));
+    http.match((r) => r.url.includes('/api/statuses')).forEach((r) => !r.cancelled && r.flush([]));
+  }
+
+  /**
+   * A new task closes the popup and navigates to its project's Tasks tab (or Inbox) without
+   * opening the edit popup. Answers the list requests so tests can verify how the task renders.
+   */
+  async function followNewTask(created: ApiTask): Promise<void> {
+    await settle();
+    expect(router.url).toBe(
+      created.projectId === INBOX.id
+        ? '/home?tab=inbox'
+        : `/home?tab=tasks&project=${created.projectId}`,
+    );
+    answerTaskPages([created]);
+    await settle();
+    answerTaskPages([created]);
+    await settle();
+    expect(el('[role="dialog"]')).toBeNull();
   }
 
   /** Opens a project's task list and answers its project and task requests. */
   async function openList(tasks: ApiTask[] = []): Promise<void> {
     await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
     await settle();
+    http
+      .match((request) => request.method === 'GET' && request.url === PROJECTS_API)
+      .forEach((request) =>
+        request.flush(request.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
     http.expectOne(LABELS_API).flush([]);
     http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
     expectTaskList(CAPSTONE.id).flush(tasks);
+    http
+      .match(
+        (req) =>
+          req.url === TASKS_API &&
+          req.params.get('status') === 'all' &&
+          !req.params.has('recurring'),
+      )
+      .forEach((req) => req.flush([]));
     await settle();
   }
 
@@ -210,14 +306,25 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     expect(el('[role="dialog"] app-task-form')).toBeTruthy();
   }
 
-  /** Opens a task's edit page and answers its GET /api/tasks/:id. */
+  /** Opens a task's edit popup from the list and answers its GET /api/tasks/:id. */
   async function openEdit(task: ApiTask = SCHEDULED): Promise<void> {
-    await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks/${task.id}/edit`);
-    await settle();
+    if (!router.url.startsWith(`/projects/${CAPSTONE.id}/tasks`)) await openList([task]);
+    await clickTaskEdit(task.title, settle);
     answerProjects();
     const req = http.expectOne(`${TASKS_API}/${task.id}`);
     expect(req.request.method).toBe('GET');
     req.flush(task);
+    http
+      .match(
+        (candidate) =>
+          candidate.url === TASKS_API &&
+          candidate.params.get('status') === 'all' &&
+          !candidate.params.has('recurring'),
+      )
+      .forEach((candidate) => candidate.flush([]));
+    await settle();
+    // The labels field loads its list once the edit form shows.
+    http.match(LABELS_API).forEach((req) => req.flush([]));
     await settle();
   }
 
@@ -247,9 +354,23 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
 
   afterEach(() => {
     try {
-      // Repeating tasks also load their streak; task-streaks has its own specs for that.
-      http?.match((r) => r.url.endsWith('/streak'));
-      if (http) http.verify();
+      // Opening a project stamps it for the dashboard's "Recently accessed" sort.
+      http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
+        )
+        .forEach((req) => req.flush([]));
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      if (http)
+        http
+          .match((r) => r.url.includes('/api/statuses'))
+          .forEach((r) => !r.cancelled && r.flush([]));
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }
@@ -258,17 +379,15 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   // Case 1: the pickers' values reach the API in the backend's formats.
   describe('Sending the schedule', () => {
     // FE-SCH-01, FE-SCH-02, FE-SCH-05, FE-SCH-10
-    it('creates a task with its due date, deadline and weekly recurrence and shows it in the list', async () => {
+    it('creates a task with its due date and weekly recurrence and shows it in the list', async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Gym');
-      type('#task-scheduled-date', '2026-11-18');
-      type('#task-due-date', '2026-11-20');
-      type('#task-deadline', '2026-11-21');
+      type('#task-scheduled-date', '2026-12-18');
       repeat('weekly');
-      // A new weekly repeat starts on the due date's weekday (Friday).
+      // A new weekly repeat starts on the selected due date's weekday (Friday).
       expect(checkedDays()).toEqual(['Friday']);
       toggleDay('Monday');
       endsOnDate();
@@ -285,35 +404,30 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         priority: 'medium',
         title: 'Gym',
         description: null,
-        scheduledDate: '2026-11-18',
-        dueDate: '2026-11-20',
-        // The end of 21 November in Manila (UTC+8), as an ISO instant.
-        deadline: '2026-11-21T15:59:59.999Z',
+        scheduledDate: '2026-12-18',
+        dueDate: null,
         recurrence: 'weekly',
         recurrenceDays: [1, 5],
+        recurrenceInterval: 1,
         recurrenceEndDate: '2026-12-31',
       });
-      req.flush(
-        apiTask({
-          id: 6,
-          title: 'Gym',
-          scheduledDate: '2026-11-18',
-          dueDate: '2026-11-20',
-          deadline: '2026-11-21T15:59:59.999Z',
-          recurrence: 'weekly',
-          recurrenceDays: [1, 5],
-          recurrenceEndDate: '2026-12-31',
-        }),
-        status(201, 'Created'),
-      );
-      await settle();
+      const created = apiTask({
+        id: 6,
+        title: 'Gym',
+        scheduledDate: '2026-12-18',
+        dueDate: null,
+        recurrence: 'weekly',
+        recurrenceDays: [1, 5],
+        recurrenceInterval: 1,
+        recurrenceEndDate: '2026-12-31',
+      });
+      req.flush(created, status(201, 'Created'));
+      await followNewTask(created);
 
       expect(el('[role="dialog"]')).toBeNull();
-      expect(text('app-task-item .title')).toBe('Gym');
-      expect(itemMeta()).toContain('Scheduled Nov 18');
-      expect(itemMeta()).toContain('Due Nov 20');
-      expect(itemMeta()).toContain('Deadline Nov 21');
-      expect(text('app-task-item .badge')).toBe('Every week on Mon and Fri, until Dec 31');
+      expect(text('app-tasks-page .task .title')).toBe('Gym');
+      // A repeat is due on its occurrence day.
+      expect(text('app-tasks-page .task .row-date')).toContain('Dec 18');
     });
 
     // FE-SCH-02, FE-SCH-05, FE-SCH-10
@@ -321,41 +435,22 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openEdit();
 
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('2026-11-20');
-      expect(el<HTMLInputElement>('#task-deadline').value).toBe('2026-11-20');
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('');
+      expect(dateValue('#task-scheduled-date')).toBe('2026-12-18');
+      expect(el<HTMLInputElement>('#task-due-date')).toBeNull();
       expect(checkedDays()).toEqual(['Monday', 'Thursday']);
-      expect(el<HTMLInputElement>('#task-recurrence-end-date').value).toBe('2026-12-31');
+      expect(dateValue('#task-recurrence-end-date')).toBe('2026-12-31');
       // Nothing changed yet, so there is nothing to save.
       expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
 
-      type('#task-scheduled-date', '2026-11-19');
-      type('#task-due-date', '2026-11-23');
-      type('#task-deadline', '2026-11-25');
+      type('#task-scheduled-date', '2026-12-19');
       repeat('daily');
       await submit();
 
       // Details did not change, so only the schedule routes are called, in order.
       const scheduled = expectPut('schedule');
-      expect(scheduled.request.body).toEqual({ scheduledDate: '2026-11-19' });
+      expect(scheduled.request.body).toEqual({ scheduledDate: '2026-12-19' });
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
-      scheduled.flush({ ...SCHEDULED, scheduledDate: '2026-11-19' });
-      await settle();
-
-      const due = expectPut('due-date');
-      expect(due.request.body).toEqual({ dueDate: '2026-11-23' });
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/deadline`);
-      due.flush({ ...SCHEDULED, scheduledDate: '2026-11-19', dueDate: '2026-11-23' });
-      await settle();
-
-      const deadline = expectPut('deadline');
-      expect(deadline.request.body).toEqual({ deadline: '2026-11-25T15:59:59.999Z' });
-      deadline.flush({
-        ...SCHEDULED,
-        scheduledDate: '2026-11-19',
-        dueDate: '2026-11-23',
-        deadline: '2026-11-25T15:59:59.999Z',
-      });
+      scheduled.flush({ ...SCHEDULED, scheduledDate: '2026-12-19' });
       await settle();
 
       const recurrence = expectPut('recurrence');
@@ -363,65 +458,59 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(recurrence.request.body).toEqual({
         recurrence: 'daily',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: '2026-12-31',
       });
       recurrence.flush({
         ...SCHEDULED,
-        scheduledDate: '2026-11-19',
-        dueDate: '2026-11-23',
-        deadline: '2026-11-25T15:59:59.999Z',
+        scheduledDate: '2026-12-19',
+        dueDate: null,
         recurrence: 'daily',
         recurrenceDays: [],
       });
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#task-scheduled-date').value).toBe('2026-11-19');
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('2026-11-23');
-      expect(el<HTMLInputElement>('#task-deadline').value).toBe('2026-11-25');
-      expect(radio('task-recurrence', 'daily').checked).toBe(true);
-      expect(el<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 
   // Case 2: validators stop bad schedules before they reach the API.
   describe('Validation', () => {
     // FE-SCH-03
-    it('blocks a deadline before the due date with a message and sends no request', async () => {
+    it('does not allow choosing an end date before the start date', async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Essay');
-      type('#task-due-date', '2026-11-20');
-      type('#task-deadline', '2026-11-18');
+      type('#task-scheduled-date', '2026-12-20');
+      type('#task-due-date', '2026-12-18');
 
-      expect(text('#task-deadline-status')).toBe("The deadline can't be before the due date.");
-      expect(el('#task-deadline').getAttribute('aria-invalid')).toBe('true');
-      // The calendar starts at the due date.
-      expect(el('#task-deadline').getAttribute('min')).toBe('2026-11-20');
-
-      await submit();
-      http.expectNone(TASKS_API);
-      expect(el('[role="dialog"]')).toBeTruthy();
+      expect(dateValue('#task-due-date')).toBe('');
+      expect(
+        el<HTMLInputElement>('#task-due-date')
+          .closest('app-date-picker')!
+          .querySelector<HTMLButtonElement>('[data-date="2026-12-18"]')!.disabled,
+      ).toBe(true);
 
       // The same day is allowed.
-      type('#task-deadline', '2026-11-20');
-      expect(text('#task-deadline-status')).toBe('');
+      type('#task-due-date', '2026-12-20');
       await submit();
-      http.expectOne(TASKS_API).flush(apiTask({ id: 7, title: 'Essay' }), status(201, 'Created'));
-      await settle();
+      const created = apiTask({ id: 7, title: 'Essay' });
+      http.expectOne(TASKS_API).flush(created, status(201, 'Created'));
+      await followNewTask(created);
     });
 
     // FE-SCH-03
-    it('asks for a due date and weekdays before saving a repeating task', async () => {
+    it('requires a selected weekday before saving a repeating task', async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Stretch');
       repeat('weekly');
-      expect(text('#task-due-date-status')).toBe('Repeating tasks need a due date.');
+      expect(el('#task-due-date')).toBeNull();
       toggleDay(checkedDays()[0]);
       expect(text('#task-recurrence-days-status')).toBe('Pick at least one day.');
 
@@ -430,21 +519,23 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     });
 
     // FE-SCH-03
-    it('blocks a recurrence end date before the due date', async () => {
+    it("does not allow a repeat-until date before the task's start date", async () => {
       await startSignedIn();
       await openList();
       await openNewTask();
 
       type('#task-title', 'Read');
-      type('#task-due-date', '2026-11-20');
+      type('#task-scheduled-date', '2026-12-20');
       repeat('daily');
       endsOnDate();
-      type('#task-recurrence-end-date', '2026-11-19');
+      type('#task-recurrence-end-date', '2026-12-19');
 
-      expect(text('#task-recurrence-end-date-status')).toBe(
-        "The end date can't be before the due date.",
-      );
-      await submit();
+      expect(dateValue('#task-recurrence-end-date')).toBe('');
+      expect(
+        el<HTMLInputElement>('#task-recurrence-end-date')
+          .closest('app-date-picker')!
+          .querySelector<HTMLButtonElement>('[data-date="2026-12-19"]')!.disabled,
+      ).toBe(true);
       http.expectNone(TASKS_API);
     });
   });
@@ -452,58 +543,61 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
   // Case 3: clearing sends null (or 'none'), which the backend treats as "remove".
   describe('Clearing the schedule', () => {
     // FE-SCH-02, FE-SCH-05, FE-SCH-10
-    it('sends null for a cleared due date and deadline and none for a removed recurrence', async () => {
+    it('removes a recurrence without adding a separate end date', async () => {
       await startSignedIn();
       await openEdit();
 
-      click('button[aria-label="Clear due date"]');
-      click('button[aria-label="Clear deadline"]');
       repeat('none');
-      expect(el('button[aria-label="Clear due date"]')).toBeNull();
       expect(el('.ends')).toBeNull();
       expect(el('app-recurrence-picker .summary')).toBeNull();
       await submit();
-
-      const due = expectPut('due-date');
-      expect(due.request.body).toEqual({ dueDate: null });
-      due.flush({ ...SCHEDULED, dueDate: null });
-      await settle();
-
-      const deadline = expectPut('deadline');
-      expect(deadline.request.body).toEqual({ deadline: null });
-      deadline.flush({ ...SCHEDULED, dueDate: null, deadline: null });
-      await settle();
 
       const recurrence = expectPut('recurrence');
       expect(recurrence.request.body).toEqual({
         recurrence: 'none',
         recurrenceDays: [],
+        recurrenceInterval: 1,
         recurrenceEndDate: null,
       });
-      recurrence.flush(apiTask({ recurrence: 'none' }));
+      recurrence.flush(
+        apiTask({
+          ...SCHEDULED,
+          recurrence: null,
+          recurrenceDays: [],
+          recurrenceEndDate: null,
+        }),
+      );
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(el<HTMLInputElement>('#task-due-date').value).toBe('');
-      expect(el<HTMLInputElement>('#task-deadline').value).toBe('');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-SCH-10
-    it('clears only the deadline when only the deadline changed', async () => {
+    it('clears only the end date when only the end date changed', async () => {
       await startSignedIn();
-      await openEdit();
+      const nonRecurring = {
+        ...SCHEDULED,
+        recurrence: 'none' as const,
+        scheduledDate: '2026-11-18',
+        dueDate: '2026-11-20',
+      };
+      await openEdit(nonRecurring);
 
-      click('button[aria-label="Clear deadline"]');
+      // A one-off task's start date is optional now, so it can be cleared too; only the due date is.
+      expect(el('#task-scheduled-date')).toBeTruthy();
+      click('button[aria-label="Clear due date"]');
       await submit();
 
-      const deadline = expectPut('deadline');
-      expect(deadline.request.body).toEqual({ deadline: null });
-      deadline.flush({ ...SCHEDULED, deadline: null });
+      const due = expectPut('due-date');
+      expect(due.request.body).toEqual({ dueDate: null });
+      due.flush({ ...nonRecurring, dueDate: null });
       await settle();
 
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
+      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
       http.expectNone(`${TASKS_API}/${SCHEDULED.id}/recurrence`);
-      expect(text('.form-notice')).toBe('Changes saved.');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
   });
 
@@ -540,44 +634,42 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     });
   });
 
-  // Case 5: dates show in the session user's timezone.
+  // Case 5: start and end dates are calendar days, so they read the same in every timezone.
   describe('Timezone', () => {
-    // A deadline at 20:00 UTC on 20 November is already 21 November in Manila (UTC+8).
-    const LATE = apiTask({ dueDate: '2026-11-20', deadline: '2026-11-20T20:00:00.000Z' });
+    const SPAN = apiTask({ scheduledDate: '2026-11-18', dueDate: '2026-11-20' });
 
     // FE-SCH-07
-    it.each([
-      ['Asia/Manila', 'Nov 21', '2026-11-21'],
-      ['Europe/London', 'Nov 20', '2026-11-20'],
-    ])('shows the deadline for a %s user as %s', async (timezone, shown, inputValue) => {
-      await startSignedIn({ ...USER, timezone });
-      await openList([LATE]);
+    it.each(['Asia/Manila', 'Europe/London', 'Pacific/Honolulu'])(
+      'shows the same start and end dates for a %s user',
+      async (timezone) => {
+        await startSignedIn({ ...USER, timezone });
+        await openList([SPAN]);
 
-      expect(itemMeta()).toContain('Due Nov 20');
-      expect(itemMeta()).toContain(`Deadline ${shown}`);
+        expect(itemMeta()).toContain('Starts Nov 18');
+        expect(itemMeta()).toContain('Ends Nov 20');
 
-      await openEdit(LATE);
-      expect(el<HTMLInputElement>('#task-deadline').value).toBe(inputValue);
-    });
+        await openEdit(SPAN);
+        expect(dateValue('#task-scheduled-date')).toBe('2026-11-18');
+        expect(dateValue('#task-due-date')).toBe('2026-11-20');
+      },
+    );
 
     // FE-SCH-07
-    it.each([
-      ['Asia/Manila', '2026-11-20T15:59:59.999Z'],
-      ['Europe/London', '2026-11-20T23:59:59.999Z'],
-    ])('sends a %s deadline as the end of that day there', async (timezone, instant) => {
-      await startSignedIn({ ...USER, timezone });
+    it('sends the end date as the calendar day picked', async () => {
+      await startSignedIn({ ...USER, timezone: 'Pacific/Honolulu' });
       await openList();
       await openNewTask();
 
       type('#task-title', 'Submit');
-      type('#task-deadline', '2026-11-20');
+      type('#task-due-date', '2026-12-20');
       await submit();
 
       const req = http.expectOne(TASKS_API);
-      expect(req.request.body.deadline).toBe(instant);
-      req.flush(apiTask({ id: 9, title: 'Submit', deadline: instant }), status(201, 'Created'));
-      await settle();
-      expect(itemMeta()).toContain('Deadline Nov 20');
+      expect(req.request.body.dueDate).toBe('2026-12-20');
+      const created = apiTask({ id: 9, title: 'Submit', dueDate: '2026-12-20' });
+      req.flush(created, status(201, 'Created'));
+      await followNewTask(created);
+      expect(text('app-tasks-page .task .row-date')).toContain('Dec 20');
     });
   });
 
@@ -596,69 +688,84 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openEdit();
 
-      type('#task-deadline', '2026-11-22');
+      type('#task-scheduled-date', '2026-12-19');
       await submit();
 
-      // Body from validate-request.middleware.ts with the deadline route's message.
-      expectPut('deadline').flush(
+      // Body from validate-request.middleware.ts with the schedule route's message.
+      expectPut('schedule').flush(
         {
-          error: 'Invalid deadline',
-          details: [{ field: 'deadline', message: 'Invalid ISO datetime' }],
+          error: 'Invalid scheduled date',
+          details: [{ field: 'scheduledDate', message: 'Invalid string' }],
         },
         status(400, 'Bad Request'),
       );
       await settle();
 
-      expect(text('#task-deadline-status')).toBe('Invalid deadline');
-      expect(el('#task-deadline').getAttribute('aria-invalid')).toBe('true');
-      expect(el<HTMLInputElement>('#task-deadline').value).toBe('2026-11-22');
+      expect(text('#task-scheduled-date-status')).toBe('Invalid scheduled date');
+      expect(el('#task-scheduled-date').getAttribute('aria-invalid')).toBe('true');
+      expect(dateValue('#task-scheduled-date')).toBe('2026-12-19');
       expect(el('.form-notice')).toBeNull();
 
       // Editing the field clears the server's message.
-      type('#task-deadline', '2026-11-23');
-      expect(text('#task-deadline-status')).toBe('');
+      type('#task-scheduled-date', '2026-12-20');
+      expect(text('#task-scheduled-date-status')).toBe('');
     });
 
     // FE-SCH-06
     it('keeps an earlier part of the schedule that saved when a later part fails', async () => {
       await startSignedIn();
-      await openEdit();
+      await openEdit(
+        apiTask({
+          ...SCHEDULED,
+          recurrence: null,
+          recurrenceDays: [],
+          scheduledDate: '2026-12-18',
+          dueDate: '2026-12-20',
+        }),
+      );
 
-      type('#task-due-date', '2026-11-23');
-      type('#task-deadline', '2026-11-24');
+      type('#task-scheduled-date', '2026-12-19');
+      type('#task-due-date', '2026-12-23');
       await submit();
 
-      expectPut('due-date').flush({ ...SCHEDULED, dueDate: '2026-11-23' });
+      expectPut('schedule').flush({ ...SCHEDULED, recurrence: null, scheduledDate: '2026-12-19' });
       await settle();
-      expectPut('deadline').flush({ error: 'Internal server error' }, status(500));
+      expectPut('due-date').flush({ error: 'Internal server error' }, status(500));
       await settle();
 
       expect(text('.form-error')).toBe('Something went wrong. Please try again.');
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/recurrence`);
 
-      // Only the deadline is left to save.
+      // Only the end date is left to save.
       await submit();
-      const retry = expectPut('deadline');
-      expect(retry.request.body).toEqual({ deadline: '2026-11-24T15:59:59.999Z' });
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
-      retry.flush({ ...SCHEDULED, dueDate: '2026-11-23', deadline: '2026-11-24T15:59:59.999Z' });
+      const retry = expectPut('due-date');
+      expect(retry.request.body).toEqual({ dueDate: '2026-12-23' });
+      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
+      retry.flush({
+        ...SCHEDULED,
+        recurrence: null,
+        scheduledDate: '2026-12-19',
+        dueDate: '2026-12-23',
+      });
       await settle();
-      expect(text('.form-notice')).toBe('Changes saved.');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-SCH-09
     it('shows "Task not found." on a 404 and reloads the project\'s tasks', async () => {
       await startSignedIn();
-      await openEdit();
+      await openEdit(
+        apiTask({ ...SCHEDULED, recurrence: null, recurrenceDays: [], dueDate: null }),
+      );
 
-      // Still on or before the saved deadline (20 November), so the form is valid.
-      type('#task-due-date', '2026-11-19');
+      // The task has no start date, so any end date is valid.
+      type('#task-due-date', '2026-12-19');
       await submit();
       expectPut('due-date').flush({ error: 'Task not found' }, status(404, 'Not Found'));
       await settle();
 
       expect(text('.form-error')).toBe('Task not found.');
-      expectTaskList(CAPSTONE.id).flush([]);
+      expectTaskList(CAPSTONE.id, 'all').flush([]);
       await settle();
     });
 
@@ -686,17 +793,18 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
     // PUT /api/tasks/{taskId} answers with this, not the task (task-crud.controller.ts).
     const UPDATED = { taskId: SCHEDULED.id, message: 'Task updated successfully' };
 
-    /** The dropdown uses [ngValue], so options are chosen by their label. */
+    /** Opens the custom choice menu and selects its labeled priority. */
     function choosePriority(label: 'High' | 'Medium' | 'Low'): void {
-      const select = el<HTMLSelectElement>('#task-priority');
-      select.selectedIndex = [...select.options].findIndex((o) => o.textContent?.trim() === label);
-      select.dispatchEvent(new Event('change'));
+      click('#task-priority');
+      const option = all('#task-priority-options .option').find(
+        (item) => item.textContent?.trim() === label,
+      );
+      option!.querySelector<HTMLInputElement>('input')!.click();
       harness.detectChanges();
     }
 
     function selectedPriority(): string | undefined {
-      const select = el<HTMLSelectElement>('#task-priority');
-      return select.options[select.selectedIndex]?.textContent?.trim();
+      return el('#task-priority-value')?.textContent?.trim();
     }
 
     function expectDetailsPut(): TestRequest {
@@ -726,16 +834,15 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toMatchObject({ title: 'Prepare slides', priority: 'high' });
       expect(req.request.body).not.toHaveProperty('priorityId');
-      req.flush(
-        apiTask({ id: 11, title: 'Prepare slides', priority: 'high' }),
-        status(201, 'Created'),
-      );
-      await settle();
+      const created = apiTask({ id: 11, title: 'Prepare slides', priority: 'high' });
+      req.flush(created, status(201, 'Created'));
+      await followNewTask(created);
 
-      const badge = el('app-task-item .priority');
-      expect(badge.textContent?.trim()).toBe('High');
-      expect(badge.getAttribute('data-priority')).toBe('1');
-      expect(badge.getAttribute('aria-label')).toBe('High priority');
+      // Priority shows on the task row.
+      const item = el('app-tasks-page .task');
+      expect(item.querySelector('.visually-hidden')?.textContent?.trim()).toContain(
+        'High priority',
+      );
     });
 
     // FE-ORG-01
@@ -747,7 +854,9 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await startSignedIn();
       await openList([apiTask({ priority })]);
 
-      expect(text('app-task-item .priority')).toBe(label);
+      expect(el('app-task-item .item .visually-hidden').textContent?.trim()).toBe(
+        `${label} priority`,
+      );
     });
 
     // FE-ORG-01
@@ -763,16 +872,12 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       const req = expectDetailsPut();
       expect(req.request.body).toEqual({ priority: 'medium' });
       // Nothing about the schedule changed, so no scheduling route is called.
-      http.expectNone(
-        (r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`) && !r.url.endsWith('/streak'),
-      );
+      http.expectNone((r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`));
       req.flush(UPDATED);
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(selectedPriority()).toBe('Medium');
-      // The stored task now has the new priority, so there is nothing left to save.
-      expect(saveButton().disabled).toBe(true);
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-ORG-01
@@ -781,22 +886,22 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await openEdit();
 
       choosePriority('High');
-      type('#task-due-date', '2026-11-19');
+      type('#task-scheduled-date', '2026-12-19');
       await submit();
 
       const details = expectDetailsPut();
       expect(details.request.body).toEqual({ priority: 'high' });
-      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/due-date`);
+      http.expectNone(`${TASKS_API}/${SCHEDULED.id}/schedule`);
       details.flush(UPDATED);
       await settle();
 
-      const due = http.expectOne(`${TASKS_API}/${SCHEDULED.id}/due-date`);
-      expect(due.request.body).toEqual({ dueDate: '2026-11-19' });
-      due.flush({ ...SCHEDULED, priority: 'high', dueDate: '2026-11-19' });
+      const scheduled = http.expectOne(`${TASKS_API}/${SCHEDULED.id}/schedule`);
+      expect(scheduled.request.body).toEqual({ scheduledDate: '2026-12-19' });
+      scheduled.flush({ ...SCHEDULED, priority: 'high', scheduledDate: '2026-12-19' });
       await settle();
 
-      expect(text('.form-notice')).toBe('Changes saved.');
-      expect(selectedPriority()).toBe('High');
+      // Saved: the popup closes.
+      expect(el('[role="dialog"]')).toBeNull();
     });
 
     // FE-ORG-05, FE-ORG-07
@@ -823,9 +928,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       expect(selectedPriority()).toBe('High');
       // The saved task is unchanged, so the change can be sent again.
       expect(saveButton().disabled).toBe(false);
-      http.expectNone(
-        (r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`) && !r.url.endsWith('/streak'),
-      );
+      http.expectNone((r) => r.url.startsWith(`${TASKS_API}/${SCHEDULED.id}/`));
     });
 
     // FE-ORG-05, FE-ORG-07
@@ -839,7 +942,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
       await settle();
 
       expect(text('.form-error')).toBe('Task not found.');
-      expectTaskList(CAPSTONE.id).flush([]);
+      expectTaskList(CAPSTONE.id, 'all').flush([]);
       await settle();
     });
 
@@ -864,6 +967,7 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         await openNewTask([{ id: 7, name: 'Study', color: '#2563EB' }]);
 
         type('#task-title', 'Review notes');
+        click('section[aria-labelledby="task-labels-heading"] .label-picker-trigger');
         click('section[aria-labelledby="task-labels-heading"] input[type="checkbox"]');
         await submit();
         http.expectOne(TASKS_API).flush(
@@ -883,10 +987,16 @@ describe('Tasks integration (Task Scheduling screens + API)', () => {
         const labels = http.expectOne(`${TASKS_API}/6/labels`);
         expect(labels.request.method).toBe('GET');
         labels.flush([{ id: 7, name: 'Study', color: '#2563EB' }]);
-        await settle();
+        // The list shows the task with the label it now has.
+        await followNewTask(
+          apiTask({
+            id: 6,
+            title: 'Review notes',
+            labels: [{ id: 7, name: 'Study', color: '#2563EB' }],
+          }),
+        );
 
-        expect(text('app-task-item .title')).toBe('Review notes');
-        expect(text('app-task-item .label')).toBe('Study');
+        expect(text('app-tasks-page .task .title')).toBe('Review notes');
       });
     });
   });

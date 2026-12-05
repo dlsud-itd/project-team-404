@@ -1,4 +1,5 @@
 /* You can add global styles to this file, and also import other style files */
+@import '@angular/cdk/overlay-prebuilt.css';
 
 /* Atkinson Hyperlegible, self-hosted (SIL OFL 1.1; see public/fonts/atkinson-hyperlegible). */
 @each $weight in 400, 700 {
@@ -15,42 +16,173 @@
 }
 
 :root {
-  --orange: #d9531e;
-  --orange-light: #f0a07c;
-  --purple: #d98cf0;
-  --purple-strong: #c46fe0;
-  --cream: #fdece4;
-  --ink: #1d1714;
-  --ink-muted: #6b5b54;
-  --brown: #6a2a10;
-  --error: #b42318;
-  --success: #1f7a3d;
-  --field-border: #3a2f2a;
+  --theme-primary: #6941c6;
+  --theme-secondary: #73726e;
+  --theme-background: #fbfbfa;
+  --theme-surface: #fff;
+  --theme-text: #37352f;
+  --theme-muted: #73726e;
+  --theme-border: #8f8e8a;
+  --theme-success: #16804a;
+  --theme-warning: #8a5a00;
+  --theme-error: #c62828;
+  --theme-info: #6941c6;
+  --task-date-weekday: #7c3aed;
+  /* Text on accent-filled controls; SettingsStore recomputes it for the chosen theme. */
+  --on-primary: #fff;
+  --orange: var(--theme-primary);
+  /* Containers are separated by spacing and a hairline, not by colored outlines. */
+  --orange-light: var(--divider);
+  --purple: var(--theme-secondary);
+  --purple-strong: var(--theme-secondary);
+  --cream: var(--theme-background);
+  --ink: var(--theme-text);
+  --ink-muted: var(--theme-muted);
+  --brown: var(--theme-primary);
+  --error: var(--theme-error);
+  --success: var(--theme-success);
+  --warning: var(--theme-warning);
+  --info: var(--theme-info);
+  --field-border: var(--theme-border);
+
+  /* Notion-style neutrals: a hairline between containers and a soft hover wash. */
+  --divider: color-mix(in srgb, var(--theme-text) 10%, transparent);
+  --hover-bg: rgb(0 0 0 / 0.04);
+  --active-bg: rgb(0 0 0 / 0.06);
+  --elevation-1: 0 1px 2px rgb(15 15 15 / 0.06), 0 0 0 1px rgb(15 15 15 / 0.04);
+  --elevation-2: 0 8px 24px rgb(15 15 15 / 0.12), 0 0 0 1px rgb(15 15 15 / 0.05);
+
+  /* Motion: short and calm. prefers-reduced-motion turns all of it off below. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+
+  /* Navigation sidebar widths, shared by every page layout that shows it. */
+  --sidebar-width: 17.5rem;
+  --sidebar-collapsed-width: 3.5rem;
 
   /*
-   * Set on <html> by SettingsStore from the user's Preferences. Every size in the app is in rem,
-   * so changing the root size scales all text.
+   * Type scale. Every font-size in the app uses one of these. They're rem, so the user's Font size
+   * preference (the root font size) scales all of them together.
    */
-  --app-font-size: 100%;
+  --text-xs: calc(0.75rem * var(--font-scale));
+  --text-sm: calc(0.8125rem * var(--font-scale));
+  --text-base: calc(0.875rem * var(--font-scale));
+  --text-md: calc(1rem * var(--font-scale));
+  --text-lg: calc(1.125rem * var(--font-scale));
+  --text-xl: calc(1.25rem * var(--font-scale));
+  --text-2xl: calc(1.5rem * var(--font-scale));
+  --text-title: calc(clamp(1.75rem, 4vw, 2.25rem) * var(--font-scale));
+
+  /* Buttons come in two sizes: default (forms, dialogs, page actions) and small (inline actions). */
+  --btn-height: 2.25rem;
+  --btn-padding-x: 1rem;
+  --btn-font-size: var(--text-base);
+  --btn-sm-height: 1.875rem;
+  --btn-sm-padding-x: 0.75rem;
+  --btn-sm-font-size: var(--text-sm);
+  --btn-radius: 0.5rem;
+  --btn-weight: 600;
+
+  /*
+   * Priority colors. These are reserved for priority: a soft tint behind the task and a solid
+   * accent on its left edge. Five steps a full hue apart, so neighbors never read as one:
+   * red, orange, yellow, blue, grey.
+   */
+  --priority-urgent-bg: #fdecec;
+  --priority-urgent-accent: #e5484d;
+  --priority-high-bg: #fff0e5;
+  --priority-high-accent: #f06a12;
+  --priority-medium-bg: #fdf6d6;
+  --priority-medium-accent: #e2b008;
+  --priority-low-bg: #e8f3ff;
+  --priority-low-accent: #3b82f6;
+  --priority-none-bg: transparent;
+  --priority-none-accent: #d4d4d4;
+
+  /* The HP mark (heart, day boxes): the theme's primary color, so it follows every theme. */
+  --streak: var(--theme-primary);
+
+  /*
+   * Set on <html> by SettingsStore from the user's Preferences. --font-scale multiplies the
+   * --text-* tokens only, so text grows while padding, widths and button heights (all rem) stay
+   * the same. The root font size itself never changes.
+   */
+  --font-scale: 1;
   --app-font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 html {
-  font-size: var(--app-font-size);
   font-family: var(--app-font-family);
 }
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+/*
+ * Scrollbars stay invisible until used: a box shows its thumb only while it is scrolling
+ * (is-scrolling, set by showScrollbarsWhileScrolling) and for a moment after. The track keeps its
+ * space, so nothing shifts when the thumb appears. Boxes that hide their scrollbar
+ * (scrollbar-width: none) keep doing so.
+ */
+* {
+  scrollbar-color: transparent transparent;
+}
+
+.is-scrolling {
+  scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
+}
+
 body {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-md);
   font-family: inherit;
   color: var(--ink);
+  background: var(--theme-background);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --hover-bg: rgb(255 255 255 / 0.055);
+  --active-bg: rgb(255 255 255 / 0.08);
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --elevation-2: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
+  /* The light tints would glare on a dark page, so dark mode washes the same accents instead. */
+  --priority-urgent-bg: color-mix(in srgb, #e5484d 16%, transparent);
+  --priority-high-bg: color-mix(in srgb, #f06a12 16%, transparent);
+  --priority-medium-bg: color-mix(in srgb, #e2b008 14%, transparent);
+  --priority-low-bg: color-mix(in srgb, #3b82f6 16%, transparent);
+  --priority-none-accent: #5a5a5a;
+  --theme-primary: #7f5af0;
+  --theme-secondary: #a3a29e;
+  --theme-background: #191919;
+  --theme-surface: #202020;
+  --theme-text: #e6e5e3;
+  --theme-muted: #a3a29e;
+  --theme-border: #6b6a66;
+  --theme-success: #4ccb82;
+  --theme-warning: #e0a544;
+  --theme-error: #ff6468;
+  --theme-info: #a48afb;
+  --task-date-weekday: #a78bfa;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --theme-primary: #6941c6;
+  --theme-secondary: #73726e;
+  --theme-background: #fbfbfa;
+  --theme-surface: #fff;
+  --theme-text: #37352f;
+  --theme-muted: #73726e;
+  --theme-border: #8f8e8a;
+  --theme-success: #16804a;
+  --theme-warning: #8a5a00;
+  --theme-error: #c62828;
+  --theme-info: #6941c6;
 }
 
 /* Form controls don't inherit the page font by default. */
@@ -59,6 +191,97 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+select option {
+  background-color: var(--theme-surface);
+  color: var(--ink);
+}
+
+.success,
+.is-success {
+  color: var(--theme-success);
+}
+
+.warning,
+.is-warning {
+  color: var(--theme-warning);
+}
+
+.error,
+.is-error {
+  color: var(--theme-error);
+}
+
+.info,
+.is-info {
+  color: var(--theme-info);
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--theme-error) !important;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--theme-primary) !important;
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent);
+}
+
+input.task-checkbox[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  /* A light line, like the icons beside it; a wash of the same color keeps it easy to see. */
+  border: 1.5px solid var(--priority-accent, var(--priority-none-accent));
+  border-radius: 50%;
+  background-color: color-mix(
+    in srgb,
+    var(--priority-accent, var(--priority-none-accent)) 14%,
+    var(--theme-surface)
+  );
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+
+  &:checked {
+    border-color: var(--priority-accent, var(--priority-none-accent));
+    background-color: var(--priority-accent, var(--priority-none-accent));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 80%;
+  }
+
+  &:hover:not(:disabled) {
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--priority-accent, var(--priority-none-accent)) 22%, transparent);
+  }
+
+  &:focus-visible {
+    border-color: var(--priority-accent, var(--priority-none-accent)) !important;
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  @media (pointer: coarse) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
 }
 
 .visually-hidden {
@@ -75,7 +298,650 @@ textarea {
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
   border-left: 3px solid var(--success);
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--success);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
+}
+
+.field-label {
+  font-weight: 700;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.625rem;
+}
+
+.preset-option {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.375rem;
+  background: var(--theme-surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--theme-primary);
+  }
+
+  &.selected {
+    border: 2px solid var(--theme-primary);
+    padding: calc(0.5rem - 1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-info);
+    outline-offset: 2px;
+  }
+}
+
+.preset-preview {
+  display: grid;
+  gap: 0.75rem;
+  min-height: 5.25rem;
+  padding: 0.625rem;
+  border: 1px solid;
+  border-radius: 0.25rem;
+  font-size: var(--text-xs);
+}
+
+.preset-preview-heading,
+.preset-preview-status {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.preset-semantic-colors {
+  display: flex;
+  gap: 0.25rem;
+
+  span {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+  }
+}
+
+.preset-dot,
+.preset-preview-status span {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.preset-chip {
+  margin-left: auto;
+  padding: 0.125rem 0.375rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+}
+
+.preset-track {
+  display: block;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+
+  span {
+    display: block;
+    width: 68%;
+    height: 100%;
+  }
+}
+
+.preset-name {
+  padding: 0 0.125rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* ───────────────────────── Priority color (tasks only) ───────────────────────── */
+
+/*
+ * A task's priority shows as a soft tint plus a solid accent on its left edge, never as a tag.
+ * Components set --priority-bg and --priority-accent from PrioritiesStore.toneOf().
+ */
+.priority-tint {
+  /* An image layer, so the tint sits over whatever surface color the component sets. */
+  background-image: linear-gradient(
+    var(--priority-bg, var(--priority-none-bg)),
+    var(--priority-bg, var(--priority-none-bg))
+  );
+  box-shadow: inset 3px 0 0 var(--priority-accent, var(--priority-none-accent));
+}
+
+/* ───────────────────────── Motion ───────────────────────── */
+
+@keyframes row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/*
+ * Leaving rows fade, then their height collapses so the rows below slide up instead of jumping.
+ * max-height comfortably covers a two-line task row.
+ */
+@keyframes row-leave {
+  0% {
+    max-height: 12rem;
+    opacity: 1;
+  }
+  45% {
+    max-height: 12rem;
+    opacity: 0;
+  }
+  100% {
+    max-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+/* Used with Angular's animate.enter / animate.leave on list items. */
+.row-enter {
+  animation: row-enter var(--duration-base) var(--ease-out);
+}
+
+.row-leave {
+  overflow: hidden;
+  pointer-events: none;
+  animation: row-leave var(--duration-slow) var(--ease-out) forwards;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* Every dropdown and menu (CDK menus set role="menu" themselves) fades and scales in. */
+[role='menu'],
+.dropdown-panel {
+  transform-origin: top;
+  animation: menu-in var(--duration-fast) var(--ease-out);
+}
+
+@keyframes check-pop {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+/*
+ * Page transitions: the router wraps navigation in a View Transition (withViewTransitions), which
+ * cross-fades the old and new page. Browsers without support just swap instantly.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-out);
+}
+
+/* Every routed page (the element the router places after its outlet) rises in slightly. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+router-outlet + * {
+  animation: page-enter var(--duration-slow) var(--ease-out);
+}
+
+/*
+ * Dialogs: every popup is a .backdrop plus a role="dialog" aria-modal="true" panel. They fade and
+ * scale in here; templates add animate.leave="backdrop-leave" / "dialog-leave" for the way out.
+ * scale/opacity (not transform) keep translate(-50%, -50%) centering intact.
+ */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+.backdrop {
+  animation: backdrop-in var(--duration-base) var(--ease-out);
+}
+
+[role='dialog'][aria-modal='true'] {
+  animation: dialog-in var(--duration-base) var(--ease-out);
+}
+
+.backdrop-leave,
+.dialog-leave,
+.dialog-host-leave {
+  pointer-events: none;
+}
+
+/* A dialog component removed by its parent's @if: the whole host fades while the panel shrinks. */
+.dialog-host-leave {
+  animation: backdrop-out var(--duration-fast) var(--ease-out) forwards;
+}
+
+.dialog-host-leave [role='dialog'][aria-modal='true'] {
+  animation: dialog-out var(--duration-fast) var(--ease-out) forwards;
+}
+
+.backdrop.backdrop-leave {
+  animation: backdrop-out var(--duration-fast) var(--ease-out) forwards;
+}
+
+[role='dialog'][aria-modal='true'].dialog-leave {
+  animation: dialog-out var(--duration-fast) var(--ease-out) forwards;
+}
+
+/* Buttons press down a touch. :where() keeps this weaker than any component's button styles. */
+:where(button):not(:disabled) {
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+
+:where(button):not(:disabled):active {
+  scale: 0.97;
+}
+
+/*
+ * High-contrast checked checkbox in dark mode, matching the active theme's primary/on-primary pair.
+ * Task checkboxes keep their own priority-colored circle (input.task-checkbox above).
+ */
+:root[data-theme='dark'] input[type='checkbox']:not(.task-checkbox) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--field-border);
+  border-radius: 0.25rem;
+  background: var(--theme-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+
+  &:checked {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary);
+
+    &::after {
+      content: '';
+      width: 0.3125rem;
+      height: 0.5625rem;
+      margin-bottom: 0.125rem;
+      border: solid var(--on-primary);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+/* Only a box the user just ticked is focused, so boxes already ticked on load stay still. */
+input[type='checkbox']:checked:focus {
+  animation: check-pop var(--duration-base) var(--ease-out);
+}
+
+/*
+ * A strikethrough that sweeps in from the left. Put it on the title; the parent's .done class
+ * draws the line. It works across wrapped lines.
+ */
+.strike-sweep {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: 0 1px;
+  transition:
+    background-size var(--duration-slow) var(--ease-out),
+    color var(--duration-slow) var(--ease-out);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.done .strike-sweep {
+  background-size: 100% 1px;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+/* Drag and drop: the lifted item floats on a soft shadow and the others glide aside. */
+.cdk-drag-preview {
+  border-radius: 0.5rem;
+  box-shadow: var(--elevation-2);
+  opacity: 0.98;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drag-animating,
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+/* A drag handle that only shows while its row is hovered or focused. */
+.hover-handle {
+  opacity: 0;
+  cursor: grab;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+:is(li, .row, .item):is(:hover, :focus-within) > .hover-handle,
+.cdk-drag-preview .hover-handle {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .hover-handle {
+    opacity: 1;
+  }
+}
+
+/*
+ * Task quick actions (TaskPressDirective + the task actions menu). The "..." button only shows
+ * while its task is hovered or focused; touch screens hide it, since a tap opens the menu.
+ */
+.task-more {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--hover-bg);
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+  }
+}
+
+.task-press:is(:hover, :focus-within) .task-more,
+.task-more:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .task-more {
+    display: none;
+  }
+}
+
+.task-press {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* While a task is held, it darkens a little; when the hold lands it flashes the accent. */
+.task-press--pressing {
+  transition: background-color 450ms linear !important;
+  background-color: color-mix(in srgb, var(--theme-surface), var(--theme-text) 6%) !important;
+  user-select: none;
+}
+
+.task-press--held {
+  animation: task-held 600ms var(--ease-out);
+}
+
+@keyframes task-held {
+  from {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-primary) 55%, transparent);
+  }
+}
+
+.task-actions-backdrop,
+.options-dialog-backdrop {
+  background: rgb(29 23 20 / 0.45);
+}
+
+/*
+ * The filter, sort and view buttons: an icon that opens a dialog (OptionsDialog). A badge shows
+ * what is in effect, e.g. how many filters.
+ */
+.icon-trigger {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--theme-text) 18%, transparent);
+  border-radius: 0.5rem;
+  background: var(--theme-surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--hover-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* Something other than the default is in effect. */
+  &.active {
+    border-color: var(--theme-primary);
+    color: color-mix(in srgb, var(--theme-primary) 80%, var(--theme-text));
+  }
+
+  > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &.compact {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-color: transparent;
+    background: none;
+    color: var(--ink-muted);
+
+    &:hover {
+      background: var(--hover-bg);
+      color: var(--ink);
+    }
+
+    > svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+}
+
+.icon-trigger-badge {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--theme-primary);
+  color: var(--on-primary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Controls inside an OptionsDialog: titled groups of radios or checkboxes. */
+.options-section {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  > legend,
+  > .options-section-title {
+    margin: 0 0 0.375rem;
+    padding: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.options-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--ink);
+  font-size: var(--text-base);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--hover-bg);
+  }
+
+  input {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--theme-primary);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+
+  &:has(input:disabled) {
+    color: var(--ink-muted);
+    cursor: default;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+  }
+}
+
+.options-swatch {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--divider);
+  border-radius: 50%;
+}
+
+.options-hint {
+  margin: 0.25rem 0.5rem;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.options-link {
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--theme-primary);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

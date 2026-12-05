@@ -1,15 +1,26 @@
-<article class="card" [class.done]="card().isDone">
+<article
+  class="card"
+  appTaskPress
+  (taskMenu)="openMenu($event)"
+  (taskHold)="start()"
+  [class.done]="card().isDone"
+>
   <div class="top">
-    @if (priority(); as name) {
-      <span class="priority" [style.--priority-color]="priorityColor()">{{ name }}</span>
+    @if (showProject() && project(); as project) {
+      <span class="project">
+        <app-project-icon [icon]="project.icon" [color]="project.color" />
+        {{ project.name }}
+      </span>
     }
     <button
+      #more
       type="button"
-      class="move"
+      class="move task-more"
+      aria-haspopup="menu"
       [id]="menuButtonId()"
-      [attr.aria-label]="'Move ' + card().title"
-      title="Move"
-      [cdkMenuTriggerFor]="menu"
+      [attr.aria-label]="menuLabel()"
+      [cdkMenuTriggerFor]="legacyMenu() ? menu : null"
+      (click)="legacyMenu() || openMenu(more)"
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="3.5" cy="8" r="1.25" />
@@ -20,12 +31,10 @@
   </div>
 
   <h3 class="title">
-    <a
-      class="open"
-      draggable="false"
-      [routerLink]="['/projects', projectId(), 'tasks', card().taskId, 'edit']"
-      >{{ card().title }}</a
-    >
+    <span class="card-title strike-sweep">{{ card().title }}</span>
+    @if (tone(); as tone) {
+      <span class="visually-hidden">, {{ tone.name }} priority</span>
+    }
   </h3>
 
   @if (due() || task()?.isRecurring) {
@@ -36,13 +45,9 @@
             <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
             <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" />
           </svg>
-          {{ overdue() ? 'Overdue · ' : 'Due ' }}{{ due }}
+          {{ overdue() ? 'Overdue · ' : 'Due '
+          }}<app-task-date-label [class.overdue]="overdue()" [date]="due" [today]="today()" />
         </span>
-      }
-      @if (task(); as task) {
-        @if (task.isRecurring) {
-          <app-streak-badge class="streak" [task]="task" />
-        }
       }
     </p>
   }
@@ -50,12 +55,7 @@
   @if (labels().length) {
     <ul class="labels" aria-label="Labels">
       @for (label of labels(); track label.labelId) {
-        <li
-          class="label"
-          [class.archived]="label.isArchived"
-          [style.--label-color]="label.color"
-          [attr.title]="label.isArchived ? label.name + ' (archived)' : null"
-        >
+        <li class="label" [class.archived]="label.isArchived">
           {{ label.name }}
         </li>
       }
@@ -66,39 +66,56 @@
   }
 </article>
 
+<!-- Only for servers without configurable statuses; otherwise the shared task actions menu opens. -->
 <ng-template #menu>
-  <div class="menu" cdkMenu [attr.aria-label]="'Move ' + card().title">
-    @for (target of columns; track target) {
-      <button
-        type="button"
-        class="item"
-        cdkMenuItem
-        [cdkMenuItemDisabled]="disabled() || target === column()"
-        (cdkMenuItemTriggered)="moveTo.emit(target)"
-      >
-        Move to {{ columnNames[target] }}
-      </button>
+  <div class="menu" cdkMenu [attr.aria-label]="menuLabel()">
+    @if (allowMove()) {
+      @if (statusTargets(); as statusTargets) {
+        @for (target of statusTargets; track target.id) {
+          <button
+            type="button"
+            class="item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="disabled() || target.id === task()?.statusId"
+            (cdkMenuItemTriggered)="moveToStatus.emit(target.id)"
+          >
+            Move to {{ target.name }}
+          </button>
+        }
+      } @else {
+        @for (target of columns; track target) {
+          <button
+            type="button"
+            class="item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="disabled() || target === column()"
+            (cdkMenuItemTriggered)="moveTo.emit(target)"
+          >
+            Move to {{ columnNames[target] }}
+          </button>
+        }
+        <div class="separator" role="separator"></div>
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="disabled() || !canMoveUp()"
+          (cdkMenuItemTriggered)="moveBy.emit(-1)"
+        >
+          Move up
+        </button>
+        <button
+          type="button"
+          class="item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="disabled() || !canMoveDown()"
+          (cdkMenuItemTriggered)="moveBy.emit(1)"
+        >
+          Move down
+        </button>
+        <div class="separator" role="separator"></div>
+      }
     }
-    <div class="separator" role="separator"></div>
-    <button
-      type="button"
-      class="item"
-      cdkMenuItem
-      [cdkMenuItemDisabled]="disabled() || !canMoveUp()"
-      (cdkMenuItemTriggered)="moveBy.emit(-1)"
-    >
-      Move up
-    </button>
-    <button
-      type="button"
-      class="item"
-      cdkMenuItem
-      [cdkMenuItemDisabled]="disabled() || !canMoveDown()"
-      (cdkMenuItemTriggered)="moveBy.emit(1)"
-    >
-      Move down
-    </button>
-    <div class="separator" role="separator"></div>
     <button
       type="button"
       class="item"

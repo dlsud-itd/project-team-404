@@ -7,7 +7,10 @@ export function createOverdueTasksController(service: OverdueTasksService): {
   return {
     list: async (req, res, next) => {
       try {
-        const tasks = await service.list(req.auth!.userId);
+        const { asOf } = res.locals.validated as { asOf?: string };
+        const tasks = asOf
+          ? await service.list(req.auth!.userId, new Date(asOf))
+          : await service.list(req.auth!.userId);
         res.status(200).json({ tasks });
       } catch (error) {
         next(error);

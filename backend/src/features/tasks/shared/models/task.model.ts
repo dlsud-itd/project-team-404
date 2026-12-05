@@ -8,9 +8,24 @@ type PrismaTaskRecord = Prisma.TaskGetPayload<{
 }>;
 export type TaskRecord = Omit<
   PrismaTaskRecord,
-  'recurrenceSeriesId' | 'boardStatus'
+  | 'recurrenceSeriesId'
+  | 'manualPosition'
+  | 'boardStatus'
+  | 'recurrenceInterval'
+  | 'recurrenceAnchorDate'
+  | 'statusId'
 > & {
   recurrenceSeriesId?: string | null;
+  manualPosition?: number;
+  recurrenceInterval?: number;
+  recurrenceAnchorDate?: Date | null;
+  statusId?: number | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category: 'todo' | 'in_progress' | 'complete';
+  } | null;
 };
 export type Task = Omit<
   TaskRecord,
@@ -18,26 +33,34 @@ export type Task = Omit<
   | 'deletedAt'
   | 'scheduledDate'
   | 'dueDate'
-  | 'deadline'
   | 'recurrenceSeriesId'
   | 'doneAt'
   | 'recurrenceEndDate'
+  | 'recurrenceInterval'
+  | 'recurrenceAnchorDate'
   | 'priorityId'
   | 'priorityLevel'
   | 'taskLabels'
+  | 'status'
 > & {
   isArchived: boolean;
-  priority: TaskPriority | TaskPriorityLevel;
+  priority: TaskPriorityLevel;
   scheduledDate: string | null;
   dueDate: string | null;
-  deadline: string | null;
   recurrence: TaskRecurrence | null;
-  /** 0 = Sunday … 6 = Saturday; only for weekly repeats. */
+  /** 0 = Sunday … 6 = Saturday for weekly; 1 … 28 or 32 (last day) for monthly repeats. */
   recurrenceDays: number[];
+  recurrenceInterval: number;
   /** YYYY-MM-DD, the last day the task may repeat on; null repeats forever. */
   recurrenceEndDate: string | null;
   doneAt: string | null;
   labels: Label[];
+  status: {
+    id: number;
+    name: string;
+    color: string | null;
+    category: 'todo' | 'in_progress' | 'complete';
+  } | null;
 };
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type TaskRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
@@ -56,32 +79,31 @@ export type Label = {
 };
 
 export function toTaskModel(task: TaskRecord): Task {
-  const priorityName = task.priorityLevel.name.toLowerCase();
-  const priority = isTaskPriority(priorityName)
-    ? priorityName
-    : {
-        id: task.priorityLevel.id,
-        name: task.priorityLevel.name,
-        color: task.priorityLevel.color?.trim() || null,
-        sortOrder: task.priorityLevel.sortOrder,
-      };
-
   return {
     id: task.id,
     projectId: task.projectId,
+    statusId: task.statusId,
     position: task.position,
+    ...(task.manualPosition !== undefined
+      ? { manualPosition: task.manualPosition }
+      : {}),
     title: task.title,
     description: task.description,
-    priority,
+    priority: {
+      id: task.priorityLevel.id,
+      name: task.priorityLevel.name,
+      color: task.priorityLevel.color?.trim() || null,
+      sortOrder: task.priorityLevel.sortOrder,
+    },
     scheduledDate: task.scheduledDate
       ? new Date(task.scheduledDate).toISOString().slice(0, 10)
       : null,
     dueDate: task.dueDate
       ? new Date(task.dueDate).toISOString().slice(0, 10)
       : null,
-    deadline: task.deadline ? new Date(task.deadline).toISOString() : null,
     recurrence: task.recurrence ?? null,
     recurrenceDays: task.recurrenceDays ?? [],
+    recurrenceInterval: task.recurrenceInterval ?? 1,
     recurrenceEndDate: task.recurrenceEndDate
       ? new Date(task.recurrenceEndDate).toISOString().slice(0, 10)
       : null,
@@ -98,9 +120,13 @@ export function toTaskModel(task: TaskRecord): Task {
       isArchived: label.archivedAt !== null,
       archivedAt: label.archivedAt ? new Date(label.archivedAt) : null,
     })),
+    status: task.status
+      ? {
+          id: task.status.id,
+          name: task.status.name,
+          color: task.status.color?.trim() || null,
+          category: task.status.category,
+        }
+      : null,
   };
-}
-
-function isTaskPriority(value: string): value is TaskPriority {
-  return value === 'low' || value === 'medium' || value === 'high';
 }

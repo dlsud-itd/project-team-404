@@ -35,47 +35,39 @@ describe('SettingsLayout', () => {
     router = TestBed.inject(Router);
   });
 
-  it('shows the five side tabs in order, linking to each settings page', async () => {
+  it('keeps task filters out of Settings navigation', async () => {
     await harness.navigateByUrl('/settings/profile');
 
-    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual([
-      'Profile',
-      'Preferences',
-      'Config',
-      'Labels',
-      'Priorities',
-    ]);
+    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual(['Profile', 'Preferences']);
     expect(tabs().map((tab) => tab.getAttribute('href'))).toEqual([
       '/settings/profile',
       '/settings/preferences',
-      '/settings/config',
-      '/settings/labels',
-      '/settings/priorities',
     ]);
     expect(document.querySelector('nav.tabs')?.getAttribute('aria-label')).toBe(
       'Settings sections',
     );
+    expect(getComputedStyle(document.querySelector('nav.tabs')!).position).toBe('sticky');
     expect(document.querySelector('app-settings-layout .content .page')?.textContent).toBe(
       'tab page',
     );
   });
 
-  it('marks the open tab as the current page', async () => {
-    await harness.navigateByUrl('/settings/labels');
+  it('marks the open settings tab as the current page', async () => {
+    await harness.navigateByUrl('/settings/preferences');
 
     const current = tabs().filter((tab) => tab.getAttribute('aria-current') === 'page');
-    expect(current.map((tab) => tab.textContent?.trim())).toEqual(['Labels']);
+    expect(current.map((tab) => tab.textContent?.trim())).toEqual(['Preferences']);
     expect(current[0].classList).toContain('active');
   });
 
-  it('offers the same tabs as a select for small screens, following the URL', async () => {
-    await harness.navigateByUrl('/settings/priorities');
+  it('offers the account settings tabs as a select for small screens', async () => {
+    await harness.navigateByUrl('/settings/preferences');
 
     const select = picker();
     expect([...select.options].map((option) => option.textContent?.trim())).toEqual(
       SETTINGS_TABS.map((tab) => tab.label),
     );
-    expect(select.value).toBe('priorities');
+    expect(select.value).toBe('preferences');
     expect(document.querySelector('.picker .visually-hidden')?.textContent).toBe(
       'Settings section',
     );
@@ -85,13 +77,13 @@ describe('SettingsLayout', () => {
     await harness.navigateByUrl('/settings/profile');
 
     const select = picker();
-    select.value = 'labels';
+    select.value = 'preferences';
     select.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(router.url).toBe('/settings/labels');
-    expect(picker().value).toBe('labels');
+    expect(router.url).toBe('/settings/preferences');
+    expect(picker().value).toBe('preferences');
   });
 
   it('opens Profile for /settings', async () => {
@@ -113,11 +105,10 @@ describe('SETTINGS_ROUTES', () => {
       'config',
       'labels',
       'priorities',
+      'statuses',
     ]);
     expect(children[0].redirectTo).toBe('profile');
-    expect(children.find((route) => route.path === 'profile')?.title).toBe(
-      'Profile · HabitTracker',
-    );
+    expect(children.find((route) => route.path === 'profile')?.title).toBe('Profile · HabitFlow');
   });
 
   it('loads the existing profile page for the Profile tab', async () => {

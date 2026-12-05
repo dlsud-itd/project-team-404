@@ -1,46 +1,59 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const tx = {
+  project: {
+    updateMany: vi.fn(),
+    findFirst: vi.fn(),
+  },
+  task: {
+    updateMany: vi.fn(),
+  },
+};
+
 vi.mock('../../../../../shared/db/prisma.client', () => ({
   prisma: {
-    project: {
-      updateMany: vi.fn(),
-      findFirst: vi.fn(),
-    },
+    $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
+      callback(tx)
+    ),
   },
 }));
 
-import { prisma } from '../../../../../shared/db/prisma.client';
 import { setProjectArchived } from './set-project-archived.query';
+
+const baseProject = {
+  id: 7,
+  userId: 'user-123',
+  name: 'Planning',
+  description: null,
+  color: null,
+  isInbox: false,
+  isFavorite: false,
+  isArchived: false,
+  archivedAt: null as Date | null,
+  sortOrder: 0,
+  lastAccessedAt: null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  deletedAt: null,
+};
 
 describe('setProjectArchived query', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('sets the archive timestamp with the legacy flag', async () => {
-    vi.mocked(prisma.project.updateMany).mockResolvedValue({ count: 1 });
-    vi.mocked(prisma.project.findFirst).mockResolvedValue({
-      id: 7,
-      userId: 'user-123',
-      name: 'Planning',
-      description: null,
-      color: null,
-      isInbox: false,
-      isFavorite: false,
-      isArchived: true,
-      archivedAt: new Date('2026-11-10T09:30:00.000Z'),
-      sortOrder: 0,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-    });
+  it('sets the archive timestamp and archives all active tasks in the project', async () => {
+    const archivedAt = new Date('2026-11-10T09:30:00.000Z');
+    tx.project.findFirst
+      .mockResolvedValueOnce(baseProject)
+      .mockResolvedValueOnce({ ...baseProject, isArchived: true, archivedAt });
+    tx.project.updateMany.mockResolvedValue({ count: 1 });
+    tx.task.updateMany.mockResolvedValue({ count: 2 });
 
     const result = await setProjectArchived(7, 'user-123', true);
 
-    const query = vi.mocked(prisma.project.updateMany).mock.calls[0]?.[0];
-    expect(query).toBeDefined();
-    if (!query) throw new Error('Expected the project update query');
-    expect(query).toMatchObject({
+    const projectQuery = tx.project.updateMany.mock.calls[0]?.[0];
+    expect(projectQuery).toMatchObject({
       where: {
         id: 7,
         userId: 'user-123',
@@ -54,30 +67,40 @@ describe('setProjectArchived query', () => {
         updatedAt: expect.any(Date),
       },
     });
-    expect(result?.archivedAt).toEqual(new Date('2026-11-10T09:30:00.000Z'));
+    expect(tx.task.updateMany).toHaveBeenCalledWith({
+      where: {
+        projectId: 7,
+        userId: 'user-123',
+        deletedAt: null,
+        archivedAt: null,
+      },
+      data: {
+        archivedAt: projectQuery.data.archivedAt,
+        updatedAt: expect.any(Date),
+      },
+    });
+    expect(result?.archivedAt).toEqual(archivedAt);
   });
 
-  it('clears the archive timestamp when restoring a project', async () => {
-    vi.mocked(prisma.project.updateMany).mockResolvedValue({ count: 1 });
-    vi.mocked(prisma.project.findFirst).mockResolvedValue({
-      id: 7,
-      userId: 'user-123',
-      name: 'Planning',
-      description: null,
-      color: null,
-      isInbox: false,
-      isFavorite: false,
-      isArchived: false,
-      archivedAt: null,
-      sortOrder: 0,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-    });
+  it('clears the archive timestamp and restores tasks archived with the project', async () => {
+    const previousArchivedAt = new Date('2026-11-10T09:30:00.000Z');
+    tx.project.findFirst
+      .mockResolvedValueOnce({
+        ...baseProject,
+        isArchived: true,
+        archivedAt: previousArchivedAt,
+      })
+      .mockResolvedValueOnce({
+        ...baseProject,
+        isArchived: false,
+        archivedAt: null,
+      });
+    tx.project.updateMany.mockResolvedValue({ count: 1 });
+    tx.task.updateMany.mockResolvedValue({ count: 2 });
 
     await setProjectArchived(7, 'user-123', false);
 
-    expect(prisma.project.updateMany).toHaveBeenCalledWith(
+    expect(tx.project.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           id: 7,
@@ -91,5 +114,17 @@ describe('setProjectArchived query', () => {
         }),
       })
     );
+    expect(tx.task.updateMany).toHaveBeenCalledWith({
+      where: {
+        projectId: 7,
+        userId: 'user-123',
+        deletedAt: null,
+        archivedAt: previousArchivedAt,
+      },
+      data: {
+        archivedAt: null,
+        updatedAt: expect.any(Date),
+      },
+    });
   });
 });

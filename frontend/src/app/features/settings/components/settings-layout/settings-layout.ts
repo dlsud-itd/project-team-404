@@ -11,9 +11,6 @@ export interface SettingsTab {
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { path: 'profile', label: 'Profile' },
   { path: 'preferences', label: 'Preferences' },
-  { path: 'config', label: 'Config' },
-  { path: 'labels', label: 'Labels' },
-  { path: 'priorities', label: 'Priorities' },
 ];
 
 /** The /settings frame: side tabs (a select on small screens) around the open settings page. */
@@ -35,6 +32,9 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
             </option>
           }
         </select>
+        <svg class="picker-chevron" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
       </label>
 
       <nav class="tabs" aria-label="Settings sections">
@@ -74,14 +74,18 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
     }
     h1 {
       margin: 0;
-      font-size: clamp(1.75rem, 4vw, 2.25rem);
-      font-weight: 800;
+      font-size: var(--text-title);
+      font-weight: 600;
     }
     .tabs {
+      position: sticky;
+      top: 1.5rem;
       grid-area: tabs;
       display: flex;
       flex-direction: column;
       align-self: start;
+      max-height: calc(100dvh - 8rem);
+      overflow-y: auto;
       gap: 0.25rem;
     }
     .tab {
@@ -100,21 +104,44 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
         color: var(--brown);
       }
       &:focus-visible {
-        outline: 2px solid #7b23a8;
+        outline: 2px solid var(--theme-primary);
         outline-offset: 2px;
       }
     }
     .picker {
+      position: relative;
       display: none;
     }
     .picker select {
       width: 100%;
-      padding: 0.625rem 0.75rem;
+      padding: 0.625rem 2.25rem 0.625rem 0.75rem;
+      appearance: none;
       border: 1px solid var(--field-border);
       border-radius: 0.5rem;
-      background: #fff;
+      background-color: var(--theme-surface);
+      color: var(--ink);
       font: inherit;
       font-weight: 600;
+      cursor: pointer;
+
+      option {
+        background-color: var(--theme-surface);
+        color: var(--ink);
+      }
+    }
+    .picker-chevron {
+      position: absolute;
+      top: 50%;
+      right: 0.75rem;
+      width: 1rem;
+      height: 1rem;
+      transform: translateY(-50%);
+      fill: none;
+      stroke: var(--ink-muted);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.75;
+      pointer-events: none;
     }
     .content {
       grid-area: content;
@@ -134,6 +161,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
           'picker'
           'content';
         gap: 1rem;
+        padding: 1.25rem 0.75rem 3rem;
       }
       .tabs {
         display: none;
@@ -169,5 +197,5 @@ export class SettingsLayout {
 
 function tabFromUrl(url: string): string {
   const segment = url.split(/[?#]/)[0].split('/')[2] ?? '';
-  return SETTINGS_TABS.some((tab) => tab.path === segment) ? segment : 'profile';
+  return SETTINGS_TABS.some((tab) => tab.path === segment) ? segment : '';
 }

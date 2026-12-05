@@ -4,6 +4,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   Injector,
@@ -11,52 +12,104 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ModalUrlService } from '../../../shared/services/modal-url.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
+import { ArchiveUndoService } from '../../archive/services/archive-undo.service';
+import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { PrioritiesStore } from '../state/priorities.store';
 import { NO_COLOR, type NameAndColor, type PriorityLevel } from '../types/settings.types';
-import { moveFocusTarget, moveItem, taskCountLabel } from '../utils/reorder.util';
-import { DeletePriorityDialog } from './delete-priority-dialog/delete-priority-dialog';
+import {
+  SortMenu,
+  type SortChange,
+  type SortOption,
+} from '../../tasks/task-organization/components/sort-menu/sort-menu';
+import type { SortDirection } from '../../tasks/task-organization/types/task-query.types';
+import { moveItem, taskCountLabel } from '../utils/reorder.util';
 
-/** /settings/priorities: the user's priority levels, their order, colors and default. */
+const SORT_OPTIONS: readonly SortOption[] = [
+  { value: 'sortOrder', label: 'Custom' },
+  { value: 'name', label: 'Name' },
+];
+/**
+ * /priorities: the user's priority levels, their order, colors and default. Non-default levels
+ * can be archived for recovery or deleted after confirmation with their tasks reassigned.
+ */
 @Component({
   selector: 'app-priority-settings',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor, DeletePriorityDialog],
+  imports: [
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
+    ConfirmDialog,
+    NameColorEditor,
+    RouterLink,
+    SortMenu,
+  ],
   templateUrl: './priority-settings.html',
   styleUrl: '../components/settings-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PrioritySettings {
   protected readonly store = inject(PrioritiesStore);
+  private readonly tasksStore = inject(TasksStore);
   private readonly toast = inject(ToastService);
+  private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly createEditor = viewChild<NameColorEditor>('createEditor');
 
+  protected readonly createOpen = signal(false);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly editingId = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly defaultingId = signal<number | null>(null);
-
-  protected readonly pendingDelete = signal<PriorityLevel | null>(null);
+  protected readonly deletingPriority = signal<PriorityLevel | null>(null);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 
   protected readonly announcement = signal('');
   protected readonly countLabel = taskCountLabel;
   protected readonly noColor = NO_COLOR;
+  protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly sortBy = signal('sortOrder');
+  protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly customOrder = computed(() => this.sortBy() === 'sortOrder');
+  /** Each level's rank, 1 for the most important: its place in the saved order, not on screen. */
+  protected readonly ranks = computed(
+    () =>
+      new Map(
+        [...this.store.levels()]
+          .sort((left, right) => left.sortOrder - right.sortOrder)
+          .map((level, index) => [level.id, index + 1]),
+      ),
+  );
+  protected readonly sortedLevels = computed(() => {
+    const levels = [...this.store.levels()];
+    if (this.customOrder()) return levels;
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    return levels.sort(
+      (left, right) =>
+        direction * left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        left.sortOrder - right.sortOrder,
+    );
+  });
 
   constructor() {
     // Fresh task counts each time the page opens.
     this.store.load();
+    inject(ModalUrlService).bindBoolean('new-priority', this.createOpen);
   }
 
+  /** Names a level may not take: every other level's, archived ones included. */
   protected takenNames(exceptId: number | null): string[] {
     return this.store
-      .levels()
+      .allLevels()
       .filter((level) => level.id !== exceptId)
       .map((level) => level.name);
   }
@@ -73,7 +126,9 @@ export class PrioritySettings {
       .subscribe({
         next: (level) => {
           this.createEditor()?.reset();
+          this.createOpen.set(false);
           this.announcement.set(`Priority “${level.name}” created.`);
+          this.toast.info(`Priority “${level.name}” created`);
         },
         error: (error: unknown) => this.createError.set(saveError(error, input.name)),
       });
@@ -104,6 +159,7 @@ export class PrioritySettings {
         next: () => {
           this.editingId.set(null);
           this.focusAfterRender(`priority-${level.id}-edit`);
+          this.toast.neutral(`Priority “${input.name}” saved`);
         },
         error: (error: unknown) => this.editError.set(saveError(error, input.name)),
       });
@@ -121,6 +177,7 @@ export class PrioritySettings {
       .subscribe({
         next: () => {
           this.announcement.set(`${level.name} is now the default priority.`);
+          this.toast.info(`“${level.name}” is now the default priority`);
           this.focusAfterRender(`priority-${level.id}-edit`);
         },
         error: () =>
@@ -128,19 +185,21 @@ export class PrioritySettings {
       });
   }
 
-  protected drop(event: CdkDragDrop<PriorityLevel[]>): void {
-    this.reorder(event.previousIndex, event.currentIndex);
+  protected setSort(change: SortChange): void {
+    this.sortBy.set(
+      SORT_OPTIONS.some((option) => option.value === change.value) ? change.value : 'sortOrder',
+    );
+    this.sortDirection.set(change.direction);
   }
 
-  protected move(level: PriorityLevel, delta: -1 | 1): void {
-    const from = this.store.levels().findIndex((item) => item.id === level.id);
-    if (!this.reorder(from, from + delta)) return;
-    const target = moveFocusTarget(from + delta, this.store.levels().length, delta);
-    this.focusAfterRender(`priority-${level.id}-${target}`);
+  protected drop(event: CdkDragDrop<PriorityLevel[]>): void {
+    if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return;
+    this.reorder(event.previousIndex, event.currentIndex);
   }
 
   /** The store shows the new order at once and rolls it back, with a toast, if saving fails. */
   private reorder(from: number, to: number): boolean {
+    if (!this.customOrder() || !this.store.editable() || this.editingId() !== null) return false;
     const next = moveItem(this.store.levels(), from, to);
     if (!next) return false;
     this.store.reorder(next.map((level) => level.id));
@@ -148,34 +207,74 @@ export class PrioritySettings {
     return true;
   }
 
+  /** Hides the level at once and offers Undo; it can still be deleted from the Archive. */
+  protected archive(level: PriorityLevel): void {
+    if (this.archiveBlocked(level)) return;
+    this.archiveUndo.archive(
+      { kind: 'priority', id: level.id, name: level.name },
+      {
+        apply: () => {
+          this.store.setArchivedLocal(level.id, true);
+          this.announcement.set(`Priority “${level.name}” archived.`);
+        },
+        rollback: () => this.store.setArchivedLocal(level.id, false),
+      },
+    );
+  }
+
+  protected archiveBlocked(level: PriorityLevel): string | null {
+    if (level.isDefault) return 'Make another level the default before archiving this one';
+    if (this.store.levels().length === 1) return 'You need at least one priority level';
+    return null;
+  }
+
+  /**
+   * Why a level can't be deleted, or null when it can. New tasks get the default level, and at
+   * least one level has to stay in use.
+   */
+  protected deleteBlocked(level: PriorityLevel): string | null {
+    if (level.isDefault) return 'Make another level the default before deleting this one';
+    if (this.store.levels().length === 1) return 'You need at least one priority level';
+    return null;
+  }
+
+  protected deleteMessage(level: PriorityLevel): string {
+    const fallback = this.store.defaultLevel();
+    return `Deleting “${level.name}” will permanently remove it. All tasks under this priority will return to the default priority (${fallback.name}).`;
+  }
+
   protected askDelete(level: PriorityLevel): void {
+    if (this.deleteBlocked(level)) return;
     this.deleteError.set(null);
-    this.pendingDelete.set(level);
+    this.deletingPriority.set(level);
   }
 
   protected cancelDelete(): void {
-    const level = this.pendingDelete();
-    this.pendingDelete.set(null);
-    if (level) this.focusAfterRender(`priority-${level.id}-delete`);
+    if (this.deleting()) return;
+    this.deletingPriority.set(null);
+    this.deleteError.set(null);
   }
 
-  protected confirmDelete(reassignTo: number | null): void {
-    const level = this.pendingDelete();
-    if (!level || this.deleting()) return;
+  protected confirmDelete(): void {
+    const level = this.deletingPriority();
+    if (!level || this.deleting() || this.deleteBlocked(level)) return;
+    const fallback = this.store.defaultLevel();
     this.deleting.set(true);
     this.deleteError.set(null);
     this.store
-      .remove(level.id, reassignTo)
+      .remove(level.id, fallback.id)
       .pipe(
         finalize(() => this.deleting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: () => {
-          this.pendingDelete.set(null);
+          this.tasksStore.reassignPriority(level.id, fallback.id, fallback.sortOrder);
+          this.deletingPriority.set(null);
           this.announcement.set(`Priority “${level.name}” deleted.`);
+          this.toast.danger(`Priority “${level.name}” deleted`);
         },
-        error: (error: unknown) => this.deleteError.set(deleteError(error)),
+        error: () => this.deleteError.set(`Couldn't delete “${level.name}”. Please try again.`),
       });
   }
 
@@ -191,14 +290,4 @@ function saveError(error: unknown, name: string): string {
     return `Priority “${name}” already exists.`;
   }
   return "Couldn't save the priority. Please try again.";
-}
-
-function deleteError(error: unknown): string {
-  if (error instanceof HttpErrorResponse && error.status === 409) {
-    const message = (error.error as { error?: unknown } | null)?.error;
-    return typeof message === 'string' && message
-      ? message
-      : "This level can't be deleted right now.";
-  }
-  return "Couldn't delete the priority. Please try again.";
 }

@@ -37,10 +37,12 @@ describe('archive labels', () => {
     expect(kindNoun('task')).toBe('Task');
     expect(kindNoun('project')).toBe('Project');
     expect(kindNoun('label')).toBe('Label');
+    expect(kindNoun('status')).toBe('Status');
     expect(tabLabel('all')).toBe('All');
     expect(tabLabel('tasks')).toBe('Tasks');
     expect(tabLabel('projects')).toBe('Projects');
     expect(tabLabel('labels')).toBe('Labels');
+    expect(tabLabel('statuses')).toBe('Statuses');
   });
 
   it('has an empty state for every tab', () => {
@@ -48,7 +50,8 @@ describe('archive labels', () => {
     expect(emptyState('tasks').title).toBe('No archived tasks');
     expect(emptyState('projects').title).toBe('No archived projects');
     expect(emptyState('labels').title).toBe('No archived labels');
-    for (const tab of ['all', 'tasks', 'projects', 'labels'] as const) {
+    expect(emptyState('statuses').title).toBe('No archived statuses');
+    for (const tab of ['all', 'tasks', 'projects', 'labels', 'statuses'] as const) {
       expect(emptyState(tab).hint.length).toBeGreaterThan(0);
     }
   });

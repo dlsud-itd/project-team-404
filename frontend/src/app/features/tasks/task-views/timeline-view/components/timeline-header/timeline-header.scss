@@ -1,0 +1,187 @@
+@use '../../../../task-organization/components/filter-chips' as chips;
+
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 0.875rem;
+}
+
+.nav,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.options {
+  gap: 1rem;
+}
+
+.range {
+  /* Wide enough for the longest label, so the arrows don't shift as it changes. */
+  min-width: 11.5rem;
+  margin: 0 0.25rem;
+  text-align: center;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+
+  /* A phone has no room to spare: the label takes only its own width. */
+  @media (max-width: 480px) {
+    min-width: 0;
+    font-size: var(--text-base);
+  }
+}
+
+.step,
+.today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--btn-height);
+  /* No box: plain arrows and text, with a soft background only on hover. */
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hover-bg);
+  }
+
+  &:disabled {
+    color: var(--ink-muted);
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  @include chips.focus-ring;
+
+  @media (pointer: coarse) {
+    height: 2.75rem;
+  }
+}
+
+.step {
+  width: var(--btn-height);
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (pointer: coarse) {
+    width: 2.75rem;
+  }
+}
+
+/* Reset: in the theme's color, so it reads as the way back to today. */
+.today {
+  padding: 0 var(--btn-padding-x);
+  background: color-mix(in srgb, var(--theme-primary) 14%, transparent);
+  color: var(--theme-primary);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--theme-primary) 24%, transparent);
+  }
+}
+
+.completed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-muted);
+  font-size: var(--text-base);
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--theme-primary);
+  }
+}
+
+/* Same segmented pill as the List / Board / Timeline switch. */
+.zoom {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--active-bg);
+}
+
+.zoom-option {
+  padding: 0.3125rem 0.875rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--theme-surface);
+    color: var(--ink);
+    box-shadow: var(--elevation-1);
+  }
+
+  @include chips.focus-ring;
+
+  @media (pointer: coarse) {
+    padding-block: 0.625rem;
+  }
+}
+
+@media (max-width: 640px) {
+  :host {
+    gap: 0.625rem;
+  }
+
+  /* Arrows, dates and Reset stay on one row, the dates taking the space between the arrows. */
+  .nav {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .range {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-base);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .today {
+    flex: none;
+  }
+
+  .options {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+}

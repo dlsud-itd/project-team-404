@@ -35,7 +35,11 @@ export type TaskOrganizationDependencies = {
     isArchived: boolean
   ): Promise<TaskRecord | null>;
   updateTaskPositions(
-    projectId: number,
+    projectId: number | null,
+    taskIds: number[],
+    userId: string
+  ): Promise<TaskPositionUpdate[]>;
+  updateManualTaskPositions(
     taskIds: number[],
     userId: string
   ): Promise<TaskPositionUpdate[]>;
@@ -120,7 +124,15 @@ export class TaskOrganizationService {
     };
   }
 
-  reorder(projectId: number, taskIds: number[], userId: string) {
+  reorder(
+    projectId: number | null,
+    taskIds: number[],
+    userId: string,
+    scope: 'project' | 'all' = 'project'
+  ) {
+    if (scope === 'all') {
+      return this.dependencies.updateManualTaskPositions(taskIds, userId);
+    }
     return this.dependencies.updateTaskPositions(projectId, taskIds, userId);
   }
 

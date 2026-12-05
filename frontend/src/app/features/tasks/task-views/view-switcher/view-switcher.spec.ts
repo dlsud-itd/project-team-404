@@ -1,13 +1,26 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { ViewSwitcher } from './view-switcher';
+import {
+  cancelOptionsDialog,
+  checkedChoices,
+  chooseOption,
+  optionsChoices,
+  optionsDialog,
+  saveOptionsDialog,
+} from '../../../../shared/testing/options-dialog';
+import { ViewSwitcher, toTaskView } from './view-switcher';
 
 describe('ViewSwitcher', () => {
   let fixture: ComponentFixture<ViewSwitcher>;
 
-  const links = () => [
-    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
-  ];
+  const trigger = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.icon-trigger')!;
+  const viewNames = () => optionsChoices().map((choice) => choice.textContent?.trim());
+
+  function open(): void {
+    trigger().click();
+    fixture.detectChanges();
+  }
 
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -15,27 +28,67 @@ describe('ViewSwitcher', () => {
     fixture = TestBed.createComponent(ViewSwitcher);
   });
 
-  afterEach(() => fixture.destroy());
-
-  it('links to each view, keeping the other parameters, and marks the current one', () => {
-    fixture.componentRef.setInput('view', 'board');
-    fixture.detectChanges();
-
-    expect(links().map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
-      ['List', '/?tab=tasks&status=active'],
-      ['Board', '/?tab=tasks&status=active&view=board'],
-    ]);
-    expect(links().map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page']);
+  afterEach(() => {
+    if (optionsDialog()) cancelOptionsDialog();
+    fixture.destroy();
   });
 
-  it('can use another parameter name', () => {
+  it('is an icon naming the current view, which opens a dialog of views', () => {
+    fixture.componentRef.setInput('view', 'board');
+    fixture.detectChanges();
+    expect(trigger().getAttribute('aria-label')).toBe('View: Board');
+
+    open();
+    expect(viewNames()).toEqual(['List', 'Table', 'Board', 'Timeline']);
+    expect(checkedChoices()).toEqual(['Board']);
+  });
+
+  it('switches view on Save, keeping the other parameters', async () => {
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    open();
+    chooseOption('Table');
+    saveOptionsDialog();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/?tab=tasks&status=active&view=table');
+    expect(optionsDialog()).toBeNull();
+  });
+
+  it('stays on the same view on Cancel', async () => {
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    open();
+    chooseOption('Board');
+    cancelOptionsDialog();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/?tab=tasks&status=active');
+  });
+
+  it('can use another parameter name and offer fewer views', async () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.componentRef.setInput('param', 'taskView');
+    fixture.componentRef.setInput('views', ['timeline', 'list', 'board']);
     fixture.detectChanges();
+    open();
 
-    expect(links()[1].getAttribute('href')).toBe('/?tab=tasks&status=active&taskView=board');
-    expect(fixture.nativeElement.querySelector('nav').getAttribute('aria-label')).toBe(
-      'Task views',
-    );
+    // Always in the usual order, whatever order the page lists them in.
+    expect(viewNames()).toEqual(['List', 'Board', 'Timeline']);
+    chooseOption('Timeline');
+    saveOptionsDialog();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/?tab=tasks&status=active&taskView=timeline');
+  });
+
+  it('reads the selected view from a parameter', () => {
+    expect([null, 'list', 'board', 'timeline', 'table', 'x'].map(toTaskView)).toEqual([
+      'list',
+      'list',
+      'board',
+      'timeline',
+      'table',
+      'list',
+    ]);
   });
 });

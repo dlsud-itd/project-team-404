@@ -1,8 +1,19 @@
 <div class="page" [attr.role]="dialog ? null : 'main'">
   @if (dialog) {
-    <h2 id="new-task-title" class="dialog-title">
-      {{ mode === 'create' ? 'New task' : 'Edit task' }}
-    </h2>
+    <header class="dialog-head">
+      <h2 id="new-task-title" class="dialog-title">
+        {{ mode === 'create' ? 'New task' : 'Edit task' }}
+      </h2>
+      <button
+        type="button"
+        class="close"
+        aria-label="Close"
+        [disabled]="submitting()"
+        (click)="cancel()"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </header>
   } @else {
     <a class="back" [routerLink]="listUrl">← Tasks</a>
     <h1>{{ mode === 'create' ? 'New task' : 'Edit task' }}</h1>
@@ -45,9 +56,6 @@
             </button>
           </div>
         }
-        @if (task.isRecurring) {
-          <app-streak-detail class="streak" [task]="task" />
-        }
       }
 
       <form
@@ -57,156 +65,182 @@
         (keydown.escape)="dialog || cancel()"
         novalidate
       >
-        <div class="field">
-          <div class="label-row">
-            <label for="task-title">Title</label>
-            <span class="count" [class.over]="form.controls.title.value.trim().length > titleMax">
-              {{ form.controls.title.value.trim().length }}/{{ titleMax }}
-            </span>
-          </div>
+        @if (mode === 'edit' && task(); as task) {
+          <app-created-updated-timestamps
+            [createdAt]="task.createdAt ?? null"
+            [updatedAt]="task.updatedAt ?? null"
+          />
+        }
+        <!-- What the task is: a large title, then an optional note, each in its own box. -->
+        <div class="basics">
+          <label for="task-title" class="visually-hidden">Title</label>
           <input
             id="task-title"
+            class="title-input"
             type="text"
             formControlName="title"
             autocomplete="off"
-            placeholder="e.g. Study ILT Module 4"
+            [attr.maxlength]="titleMax"
+            placeholder="Task name, e.g. Buy groceries"
             [attr.aria-invalid]="!!fieldError('title')"
             aria-describedby="task-title-status"
             (input)="clearServerError('title')"
           />
-          <p id="task-title-status" class="field-message" aria-live="polite">
-            {{ fieldError('title') }}
-          </p>
-        </div>
-
-        <div class="field">
-          <label for="task-description">Description <span>(optional)</span></label>
+          <label for="task-description" class="visually-hidden">Description (optional)</label>
           <textarea
             id="task-description"
+            class="description-input"
             formControlName="description"
-            rows="3"
-            placeholder="Notes, links or steps"
+            rows="2"
+            [attr.maxlength]="descriptionMax"
+            placeholder="Add a description (optional)"
             [attr.aria-invalid]="!!fieldError('description')"
             aria-describedby="task-description-status"
             (input)="clearServerError('description')"
           ></textarea>
+        </div>
+        <div class="basics-status">
+          <p id="task-title-status" class="field-message" aria-live="polite">
+            {{ fieldError('title') }}
+          </p>
           <p id="task-description-status" class="field-message" aria-live="polite">
             {{ fieldError('description') }}
           </p>
+          <!-- The description's count only appears near its limit, where it helps. -->
+          @if (form.controls.description.value.length > descriptionMax - 100) {
+            <span
+              class="count"
+              aria-live="polite"
+              [class.over]="form.controls.description.value.length >= descriptionMax"
+            >
+              Description {{ form.controls.description.value.length }}/{{ descriptionMax }}
+            </span>
+          }
         </div>
 
-        <div class="row">
-          <div class="field">
-            <label for="task-priority">Priority</label>
-            <select
-              id="task-priority"
-              formControlName="priorityId"
-              [attr.aria-invalid]="!!fieldError('priorityId')"
-              aria-describedby="task-priority-status"
-              (change)="clearServerError('priorityId')"
-            >
-              @for (priority of priorities(); track priority.priorityId) {
-                <option [ngValue]="priority.priorityId">{{ priority.label }}</option>
-              }
-            </select>
-            <p id="task-priority-status" class="field-message" aria-live="polite">
-              {{ fieldError('priorityId') }}
-            </p>
-          </div>
+        <!-- Where it goes and how it's tracked, side by side. -->
+        <div class="row props">
+          <app-choice-menu
+            fieldId="task-priority"
+            label="Priority"
+            [options]="priorityChoices()"
+            [value]="form.controls.priorityId.value.toString()"
+            [error]="fieldError('priorityId')"
+            [disabled]="archived()"
+            (changed)="setPriority($event)"
+          />
 
-          <div class="field">
-            <label for="task-project">Project</label>
-            <select
-              id="task-project"
-              formControlName="projectId"
-              [attr.aria-invalid]="!!fieldError('projectId')"
-              aria-describedby="task-project-status"
-              (change)="clearServerError('projectId')"
-            >
-              @for (project of projectOptions(); track project.projectId) {
-                <option [ngValue]="project.projectId">{{ project.name }}</option>
-              }
-            </select>
-            <p id="task-project-status" class="field-message" aria-live="polite">
-              {{ fieldError('projectId') }}
-            </p>
+          <app-choice-menu
+            fieldId="task-project"
+            label="Project"
+            [options]="projectChoices()"
+            [value]="form.controls.projectId.value.toString()"
+            [error]="fieldError('projectId')"
+            [disabled]="archived()"
+            (changed)="setProject($event)"
+          />
+
+          <div class="status-field">
+            <app-choice-menu
+              fieldId="task-status"
+              label="Status"
+              [options]="statusChoices()"
+              [value]="form.controls.statusId.value?.toString() ?? ''"
+              [hint]="statusesLoading() ? 'Loading statuses…' : null"
+              [error]="statusesError() ?? fieldError('statusId')"
+              [disabled]="archived()"
+              (opened)="loadStatuses()"
+              (changed)="setStatus($event)"
+            />
+            @if (statusesError()) {
+              <button type="button" class="retry-status" (click)="loadStatuses()">
+                Try loading statuses again
+              </button>
+            }
           </div>
         </div>
 
-        <section class="field" aria-labelledby="task-labels-heading">
-          <div class="label-row">
-            <h2 id="task-labels-heading">Labels</h2>
-            <a routerLink="/settings/labels">Manage labels</a>
-          </div>
-          @if (labelsError(); as message) {
-            <p class="field-message" role="alert">{{ message }}</p>
-          } @else if (labels().length || archivedLabels().length) {
-            <div class="label-options">
-              @for (label of labels(); track label.labelId) {
-                <label class="label-option">
-                  <input
-                    type="checkbox"
-                    [checked]="form.controls.labelIds.value.includes(label.labelId)"
-                    [disabled]="archived()"
-                    (change)="toggleLabel(label.labelId, $event)"
-                  />
-                  {{ label.name }}
-                </label>
+        <section class="schedule" aria-labelledby="task-schedule-heading">
+          <h2 id="task-schedule-heading" class="visually-hidden">Dates</h2>
+          @if (form.controls.recurrence.value === 'none') {
+            <!-- A to-do's dates are both optional: each is an "Add" button until it's wanted. -->
+            <div class="row dates">
+              @if (startDateShown()) {
+                <app-date-picker
+                  fieldId="task-scheduled-date"
+                  label="Start date"
+                  [control]="form.controls.scheduledDate"
+                  [min]="today"
+                  [disabled]="archived()"
+                  [error]="fieldError('scheduledDate')"
+                  (edited)="clearServerError('scheduledDate')"
+                  (changed)="$event || startDateShown.set(false)"
+                />
+              } @else if (!archived()) {
+                <div class="date-slot">
+                  <button type="button" class="add-date" (click)="showDate('start')">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                    Add start date
+                  </button>
+                </div>
               }
-              @for (label of archivedLabels(); track label.labelId) {
-                <label class="label-option archived" [attr.title]="label.name + ' is archived'">
-                  <input type="checkbox" checked disabled />
-                  {{ label.name }}
-                  <span class="visually-hidden">(archived)</span>
-                </label>
+              @if (dueDateShown()) {
+                <app-date-picker
+                  fieldId="task-due-date"
+                  label="Due date"
+                  [control]="form.controls.dueDate"
+                  [min]="endDateMin()"
+                  [disabled]="archived()"
+                  [error]="fieldError('dueDate')"
+                  (edited)="clearServerError('dueDate')"
+                  (changed)="$event || dueDateShown.set(false)"
+                />
+              } @else if (!archived()) {
+                <div class="date-slot">
+                  <button type="button" class="add-date" (click)="showDate('due')">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                    Add due date
+                  </button>
+                </div>
               }
             </div>
           } @else {
-            <p class="field-message">No labels yet.</p>
-          }
-        </section>
-
-        <section class="schedule" aria-labelledby="task-schedule-heading">
-          <h2 id="task-schedule-heading">Date and deadline</h2>
-          <div class="row">
-            <div class="field">
-              <label for="task-scheduled-date">Scheduled date <span>(optional)</span></label>
-              <input
-                id="task-scheduled-date"
-                type="date"
-                formControlName="scheduledDate"
-                [attr.aria-invalid]="!!fieldError('scheduledDate')"
-                aria-describedby="task-scheduled-date-status"
-                (input)="clearServerError('scheduledDate')"
+            <div class="row">
+              <app-date-picker
+                fieldId="task-scheduled-date"
+                label="Starts"
+                [control]="form.controls.scheduledDate"
+                [min]="today"
+                [required]="true"
+                [disabled]="archived()"
+                [error]="fieldError('scheduledDate')"
+                (edited)="clearServerError('scheduledDate')"
               />
-              <p id="task-scheduled-date-status" class="field-message" aria-live="polite">
-                {{ fieldError('scheduledDate') }}
-              </p>
             </div>
-            <app-due-date-picker
-              [control]="form.controls.dueDate"
-              [error]="fieldError('dueDate')"
-              (edited)="clearServerError('dueDate')"
-            />
-            <app-deadline-picker
-              [control]="form.controls.deadline"
-              [dueDate]="form.controls.dueDate.value"
-              [error]="fieldError('deadline')"
-              (edited)="clearServerError('deadline')"
-            />
-          </div>
+          }
           <app-recurrence-picker
             [control]="form.controls.recurrence"
             [days]="form.controls.recurrenceDays"
+            [interval]="form.controls.recurrenceInterval"
+            [intervalCustom]="form.controls.recurrenceIntervalCustom"
             [ends]="form.controls.recurrenceEnds"
             [endDate]="form.controls.recurrenceEndDate"
-            [dueDate]="form.controls.dueDate.value"
+            [startDate]="form.controls.scheduledDate.value"
+            [disabled]="archived()"
             [error]="fieldError('recurrence')"
             [daysError]="fieldError('recurrenceDays')"
+            [intervalError]="fieldError('recurrenceInterval')"
             [endDateError]="fieldError('recurrenceEndDate')"
-            (edited)="clearServerError('recurrence')"
+            (edited)="recurrenceEdited()"
           />
         </section>
+
+        <!-- Labels: one compact row of chips and an Add button. -->
+        <app-task-labels-field
+          [control]="form.controls.labelIds"
+          [taskLabels]="task()?.labels ?? []"
+          [disabled]="archived() || submitting()"
+        />
 
         <div class="actions">
           @if (mode === 'edit' && task(); as task) {

@@ -16,7 +16,7 @@
   height: 2rem;
   padding: 0 0.625rem;
   border: 1px solid var(--orange-light);
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: var(--cream);
   color: var(--ink-muted);
   cursor: text;
@@ -29,9 +29,9 @@
   }
 
   &:focus-within {
-    border-color: #7b23a8;
-    background: #fff;
-    box-shadow: 0 0 0 3px rgb(123 35 168 / 0.15);
+    border-color: var(--theme-primary);
+    background: var(--theme-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent);
   }
 }
 
@@ -50,7 +50,15 @@ input {
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
+
+  /* The outer .field handles focus-within styling; suppress the global input:focus-visible ring. */
+  &:focus,
+  &:focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
 
   &::placeholder {
     color: var(--ink-muted);
@@ -61,12 +69,12 @@ input {
 .shortcut {
   flex: none;
   padding: 0.0625rem 0.375rem;
-  border: 1px solid #e3cfc6;
+  border: 1px solid var(--divider);
   border-radius: 0.3125rem;
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--ink-muted);
   font-family: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -79,7 +87,7 @@ input {
   flex: none;
   width: 0.875rem;
   height: 0.875rem;
-  border: 2px solid #e6d6cf;
+  border: 2px solid var(--divider);
   border-top-color: var(--orange);
   border-radius: 50%;
   animation: spin 700ms linear infinite;
@@ -103,8 +111,8 @@ input {
   overscroll-behavior: contain;
   border: 1px solid var(--orange-light);
   border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  background: var(--theme-surface);
+  box-shadow: var(--elevation-2);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -117,7 +125,8 @@ input {
   }
 }
 
-@media (max-width: 760px) {
+/* The top bar's own width (see top-bar.scss), so an open sidebar counts too. */
+@container topbar (max-width: 37.5rem) {
   :host {
     flex-basis: 100%;
     max-width: none;
@@ -127,7 +136,10 @@ input {
   .panel {
     min-width: 0;
   }
+}
 
+/* Only on a phone-sized bar, where the search row has no room for the hint. */
+@container topbar (max-width: 22rem) {
   .shortcut {
     display: none;
   }

@@ -10,6 +10,13 @@ export interface PriorityLevel {
   isDefault: boolean;
   /** Tasks on this level, or null when the server does not say. */
   taskCount: number | null;
+  /**
+   * Archived levels are hidden from pickers, filters and Settings, but tasks that use them keep
+   * their color. Missing means active.
+   */
+  isArchived?: boolean;
+  /** ISO instant the level was archived, or null while active. */
+  archivedAt?: string | null;
 }
 
 /** A label as the settings page shows it. */
@@ -22,6 +29,41 @@ export interface LabelSetting {
   sortOrder: number;
   isArchived: boolean;
   /** ISO instant, or null while active. */
+  archivedAt: string | null;
+}
+
+/** A configurable status assigned to tasks. */
+export type StatusCategory = 'todo' | 'in_progress' | 'complete';
+
+export const STATUS_CATEGORIES: readonly { value: StatusCategory; label: string }[] = [
+  { value: 'todo', label: 'Todo' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'complete', label: 'Complete' },
+];
+
+/** Default dot/accent color for a status category when the status has no custom color. */
+export function statusCategoryColor(category: StatusCategory | null | undefined): string {
+  if (category === 'complete') return 'var(--success)';
+  if (category === 'in_progress') return 'var(--theme-primary)';
+  return 'var(--priority-none-accent)';
+}
+
+/** Display color for a status: its own color if set, otherwise its category's color. */
+export function statusColor(
+  status: { color?: string | null; category?: StatusCategory | null } | null | undefined,
+): string {
+  return status?.color ?? statusCategoryColor(status?.category);
+}
+
+export interface StatusSetting {
+  id: number;
+  name: string;
+  color: string | null;
+  category: StatusCategory;
+  isDefault: boolean;
+  taskCount: number | null;
+  sortOrder: number;
+  isArchived: boolean;
   archivedAt: string | null;
 }
 

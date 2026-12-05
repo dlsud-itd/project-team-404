@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OverdueTasksService } from './overdue-tasks.service';
 import { createOverdueTasksController } from './overdue-tasks.controller';
 
-function context() {
+function context(validated: unknown = {}) {
   const req = { auth: { userId: 'owner-1' } } as Request;
   const res = {
+    locals: { validated },
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
   } as unknown as Response;
@@ -20,7 +21,7 @@ describe('OverdueTasksController', () => {
       list: vi.fn().mockResolvedValue(tasks),
     } as unknown as OverdueTasksService;
     const controller = createOverdueTasksController(service);
-    const { req, res, next } = context();
+    const { req, res, next } = context({});
 
     await controller.list(req, res, next);
 
@@ -30,13 +31,31 @@ describe('OverdueTasksController', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it('passes a supplied reference time to the service', async () => {
+    const service = {
+      list: vi.fn().mockResolvedValue([]),
+    } as unknown as OverdueTasksService;
+    const controller = createOverdueTasksController(service);
+    const { req, res, next } = context({
+      asOf: '2026-12-05T05:05:25.419Z',
+    });
+
+    await controller.list(req, res, next);
+
+    expect(service.list).toHaveBeenCalledWith(
+      'owner-1',
+      new Date('2026-12-05T05:05:25.419Z')
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
   it('forwards service errors to the error middleware', async () => {
     const error = new Error('Database unavailable');
     const service = {
       list: vi.fn().mockRejectedValue(error),
     } as unknown as OverdueTasksService;
     const controller = createOverdueTasksController(service);
-    const { req, res, next } = context();
+    const { req, res, next } = context({});
 
     await controller.list(req, res, next);
 

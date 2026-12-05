@@ -4,7 +4,6 @@ import { prisma } from '../../../../../shared/db/prisma.client';
 type FindOwnedProjectsFilters = {
   isFavorite?: boolean;
   isArchived?: boolean;
-  color?: string;
   orderBy?: 'sortOrder' | 'name' | 'createdAt' | 'updatedAt';
   orderDirection?: 'asc' | 'desc';
   limit?: number;
@@ -20,9 +19,6 @@ export function buildFindOwnedProjectsWhere(
     isArchived: filters.isArchived ?? false,
     ...(filters.isFavorite !== undefined
       ? { isFavorite: filters.isFavorite }
-      : {}),
-    ...(filters.color !== undefined
-      ? { color: { equals: filters.color, mode: 'insensitive' } }
       : {}),
   };
 }

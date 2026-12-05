@@ -1,12 +1,20 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  /* On a very short screen the whole page scrolls instead of squeezing the list to nothing. */
+  min-height: 24rem;
 }
 
+/* The heading and toolbar stay put; .panel-body under them is the only part that scrolls. */
 .panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   padding: 1.25rem 1rem 1rem;
-  border: 1px solid var(--orange-light);
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--theme-surface);
+  box-shadow: var(--elevation-1);
 }
 
 .heading-row {
@@ -19,62 +27,82 @@
 }
 
 .heading {
-  margin: 0;
-  font-size: 1rem;
-}
-
-// Sits beside the heading; the New task button stays at the end.
-.views {
-  margin-right: auto;
-}
-
-// The board shows one project at a time; this picks it.
-.board-project {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.875rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  gap: 0.625rem;
+  /* One line, always this tall: a long name gets a smaller font (FitText), never a second line,
+     so nothing below moves. */
+  min-height: 1.2em;
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.2;
 
-  select {
-    min-height: 2.5rem;
-    min-width: 12rem;
-    max-width: 100%;
-    padding: 0 2rem 0 0.75rem;
-    border: 1px solid #d9cbc4;
-    border-radius: 999px;
-    background: #fff;
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
+  .heading-icon {
+    flex: none;
+  }
 
-    &:focus-visible {
-      outline: 2px solid var(--ink);
-      outline-offset: 2px;
-    }
+  /* Focused by "Back to top", not by the user, so no ring. */
+  &:focus {
+    outline: none;
   }
 }
 
+/*
+ * One line on every screen, reserved even when empty, so the buttons below never move between
+ * projects. When the description doesn't fit, it ends in "…"; hovering shows all of it.
+ */
+.description {
+  min-height: 1lh;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heading-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The title takes the space and shrinks before the buttons wrap; they stay at the end.
+.page-title {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin-right: auto;
+}
+
 .new,
-.retry {
-  padding: 0.45rem 0.8rem;
+.retry,
+.clear-filters,
+.edit-project {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
   border: 1px solid var(--field-border);
-  border-radius: 999px;
-  background: #fff;
+  border-radius: var(--btn-radius);
+  background: var(--theme-surface);
   color: var(--ink);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 }
 
 .new {
-  border-color: var(--orange);
-  background: var(--orange);
-  color: #fff;
+  border-color: var(--theme-primary);
+  background: var(--theme-primary);
+  color: var(--on-primary);
+  transition: filter var(--duration-fast) var(--ease-out);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 }
 
 button:disabled {
@@ -82,23 +110,115 @@ button:disabled {
   opacity: 0.65;
 }
 
+// Shared column layout for the header row and every task row: title, status, project, actions.
+// The Completed lists set their own columns below.
+.list-header,
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 4.5rem 2.25rem;
+  align-items: center;
+  column-gap: 1.25rem;
+  padding-inline: 0.875rem 0.5rem;
+}
+
+.list-header {
+  margin: 0.5rem 0 0.375rem;
+  padding-block: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--divider);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  user-select: none;
+
+  .col-project {
+    text-align: center;
+  }
+}
+
+// In a row the Project column can grow while its chip shows the name; the title column gives up
+// the room, so the name never covers anything.
+.task {
+  grid-template-columns: minmax(0, 1fr) 8.5rem minmax(4.5rem, auto) 2.25rem;
+}
+
+// The Inbox has no Project column.
+.list-header.no-project,
+.no-project > .task {
+  grid-template-columns: minmax(0, 1fr) 8.5rem 2.25rem;
+}
+
+// May shrink, so a long status name can't widen the row.
+.status-cell {
+  min-width: 0;
+}
+
+// The Completed section keeps a column for the day each task was done.
+.completed-list > .task {
+  grid-template-columns: minmax(0, 1fr) minmax(4.5rem, auto) 5.5rem 2.25rem;
+}
+
+.completed-list.no-project > .task {
+  grid-template-columns: minmax(0, 1fr) 5.5rem 2.25rem;
+}
+
+// Completed rows have Task, Project, Due Date and Completed.
+.completed-header {
+  grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem 6rem;
+}
+
+.completed-task {
+  grid-template-columns: minmax(0, 1fr) minmax(4.5rem, auto) 5.5rem 6rem;
+}
+
+.completed-header span:nth-child(2) {
+  text-align: center;
+}
+
 .list {
+  display: grid;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+// The task row stays neutral unless overdue; otherwise only the checkbox uses the priority color.
 .task {
-  display: grid;
-  grid-template-columns: minmax(12rem, 1fr) minmax(5rem, auto) 3.5rem 5.5rem auto;
-  align-items: center;
-  gap: 0.75rem;
   min-height: 2.75rem;
-  border-bottom: 1px solid var(--orange-light);
-  font-size: 0.8rem;
+  border-radius: 0.375rem;
+  font-size: var(--text-sm);
+  transition: background-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background-color: var(--hover-bg);
+  }
+
+  // Overdue: a wash of its priority color (the checkbox's) that fades out to the right, and a
+  // short rounded bar inset at the left, so it reads on light and dark themes alike.
+  &.overdue-row {
+    position: relative;
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--row-accent, var(--error)) 16%, transparent),
+      transparent 60%
+    );
+
+    &::before {
+      position: absolute;
+      top: 0.5rem;
+      bottom: 0.5rem;
+      left: 0.125rem;
+      width: 3px;
+      border-radius: 999px;
+      background: var(--row-accent, var(--error));
+      content: '';
+    }
+  }
 }
 
-// The first column: the checkbox label, then a repeating task's streak badge.
+// The first column: the checkbox label and the date under it.
 .name {
   display: flex;
   min-width: 0;
@@ -106,15 +226,37 @@ button:disabled {
   gap: 0.5rem;
 }
 
-.streak {
-  flex-shrink: 0;
+.drag-handle {
+  display: grid;
+  place-items: center;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.task-main {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.row-date {
+  margin-left: 1.775rem;
 }
 
 // A repeat that can't be ticked before its day.
 .not-due {
   flex-shrink: 0;
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 
@@ -140,45 +282,15 @@ button:disabled {
   white-space: nowrap;
 }
 
-.done .title {
-  color: var(--ink-muted);
-  text-decoration: line-through;
-}
-
-.project {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--ink-muted);
-}
-
-.swatch {
-  width: 0.5rem;
-  height: 0.5rem;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--ink-muted);
-}
-
-.priority {
-  border-radius: 999px;
-  background: #eee;
-  padding: 0.15rem 0.4rem;
-  color: #fff;
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.35);
-  text-align: center;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.due {
+.due,
+.completion-date {
   color: var(--ink-muted);
   text-align: right;
   white-space: nowrap;
 }
 
+// An overdue date stays neutral like the others; the row shows it's overdue.
 .overdue {
-  color: var(--error);
   font-weight: 600;
 }
 
@@ -188,34 +300,7 @@ button:disabled {
   gap: 0.125rem;
 }
 
-.delete {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border: 0;
-  border-radius: 0.35rem;
-  background: transparent;
-  color: var(--ink-muted);
-  cursor: pointer;
-
-  svg {
-    width: 1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
-  &:hover {
-    background: #fdf0ee;
-    color: var(--error);
-  }
-}
-
-.empty,
-.status {
+.empty {
   padding: 1.25rem 0;
   color: var(--ink-muted);
   text-align: center;
@@ -227,17 +312,56 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
-  .task {
+  .panel {
+    padding: 1rem 0.75rem;
+  }
+
+  .heading-row {
+    gap: 0.75rem;
+  }
+
+  .heading {
+    font-size: var(--text-xl);
+  }
+
+  .list-header {
+    display: none;
+  }
+
+  .task,
+  .completed-list > .task {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 0.4rem;
-    padding: 0.4rem 0;
+    gap: 0.4rem 0.75rem;
+    padding: 0.4rem 0.5rem 0.4rem 0.875rem;
+  }
+
+  .no-project > .task,
+  .completed-list.no-project > .task {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .name {
     grid-column: 1 / -1;
   }
 
+  .project {
+    display: none;
+  }
+
   .due {
+    text-align: left;
+  }
+
+  .completed-task {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .completed-task .name {
+    grid-column: 1 / -1;
+  }
+
+  .completed-task .completion-date {
+    grid-column: 1 / -1;
     text-align: left;
   }
 }
@@ -245,23 +369,55 @@ button:disabled {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0 0 0.75rem;
+}
 
-  app-task-filter-bar {
-    flex: 1 1 20rem;
+.heading-row,
+.toolbar,
+.panel > .error,
+.completed-note {
+  flex: none;
+}
+
+.panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  > * {
+    flex: none;
   }
 
-  .sort {
-    flex: none;
+  /* The timeline scrolls its own rows, so its month and day header can stay on top. */
+  > app-timeline-view {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
+
+/* Phones and short screens: no fixed heading; the whole page scrolls (see home.scss). */
+@media (max-width: 640px), (max-height: 520px) {
+  :host {
+    display: block;
+    min-height: 0;
+  }
+
+  .panel,
+  .panel-body {
+    display: block;
+    overflow: visible;
   }
 }
 
 .list[aria-busy='true'] {
   opacity: 0.6;
-  transition: opacity 150ms ease;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .empty-title {
@@ -271,15 +427,9 @@ button:disabled {
 }
 
 .clear-filters {
-  padding: 0.45rem 0.9rem;
   border: 0;
-  border-radius: 999px;
-  background: var(--orange);
-  color: #fff;
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
+  background: var(--theme-primary);
+  color: var(--on-primary);
 
   &:focus-visible {
     outline: 2px solid var(--ink);
@@ -287,8 +437,67 @@ button:disabled {
   }
 }
 
+// The project's icon before its name in the heading.
+.heading-icon {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+// Only on a single project's page; opens that project's edit form.
+.edit-project {
+  gap: 0.375rem;
+
+  &:hover {
+    background: var(--hover-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 2px;
+  }
+
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+}
+
+// ── Page changes ─────────────────────────────────────────────────────────────────────────────
+// The old page's rows leave at once, so the list never holds two pages, and the new rows slide
+// in from the side the user is moving to.
+
+.page-out {
+  display: none;
+}
+
+.page-in-next,
+.page-in-prev {
+  animation: page-in var(--duration-slow) var(--ease-out);
+}
+
+.page-in-prev {
+  --page-from: -0.75rem;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--page-from, 0.75rem));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .project,
   .list[aria-busy='true'] {
     transition: none;
+  }
+
+  .page-in-next,
+  .page-in-prev {
+    animation: none;
   }
 }

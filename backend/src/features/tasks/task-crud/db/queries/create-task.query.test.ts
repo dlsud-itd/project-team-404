@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
@@ -19,7 +19,21 @@ describe('createTask', () => {
     task: {
       aggregate: vi.fn(),
       create: vi.fn(),
+      createMany: vi.fn(),
     },
+    taskStatus: {
+      findFirst: vi.fn(
+        ({ where }: { where: { id?: number; category?: string } }) =>
+          Promise.resolve(
+            where.id !== undefined
+              ? { id: where.id, category: 'in_progress' }
+              : where.category === 'complete'
+                ? { id: 13, category: 'complete' }
+                : { id: 11, category: 'todo' }
+          )
+      ),
+    },
+    user: { findUnique: vi.fn().mockResolvedValue({ timezone: 'UTC' }) },
   };
 
   beforeEach(() => {
@@ -31,7 +45,10 @@ describe('createTask', () => {
     );
     transaction.task.aggregate.mockResolvedValue({ _max: { position: 4 } });
     transaction.task.create.mockResolvedValue({ id: 8, position: 5 });
+    transaction.task.createMany.mockResolvedValue({ count: 0 });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('appends a new task after the active tasks in its project', async () => {
     await expect(
@@ -49,7 +66,29 @@ describe('createTask', () => {
     });
     expect(transaction.task.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ position: 5, boardStatus: 'todo' }),
+        data: expect.objectContaining({
+          position: 5,
+          statusId: 11,
+          boardStatus: 'todo',
+        }),
+      })
+    );
+  });
+
+  it('creates a task in the selected configured status', async () => {
+    await createTask('user-1', {
+      title: 'Waiting task',
+      projectId: 7,
+      statusId: 12,
+    });
+
+    expect(transaction.task.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          statusId: 12,
+          boardStatus: 'in_progress',
+          isDone: false,
+        }),
       })
     );
   });
@@ -65,10 +104,54 @@ describe('createTask', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           isDone: true,
+          statusId: 13,
           boardStatus: 'done',
         }),
       })
     );
+  });
+
+  it('creates only the current task for a recurring series', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-30T12:00:00.000Z'));
+
+    await createTask('user-1', {
+      title: 'Monthly report',
+      projectId: 7,
+      scheduledDate: '2026-01-30',
+      dueDate: null,
+      recurrence: 'monthly',
+      recurrenceDays: [15],
+      recurrenceInterval: 2,
+    });
+
+    expect(transaction.task.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          scheduledDate: new Date('2026-01-30T00:00:00.000Z'),
+          dueDate: null,
+          recurrence: 'monthly',
+          recurrenceDays: [15],
+          recurrenceInterval: 2,
+          recurrenceAnchorDate: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+      })
+    );
+    expect(transaction.task.createMany).not.toHaveBeenCalled();
+  });
+
+  it('does not create future daily instances until the current one is completed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-30T12:00:00.000Z'));
+
+    await createTask('user-1', {
+      title: 'Daily task',
+      projectId: 7,
+      scheduledDate: '2026-01-30',
+      recurrence: 'daily',
+    });
+
+    expect(transaction.task.createMany).not.toHaveBeenCalled();
   });
 
   it('starts a new project at position one', async () => {

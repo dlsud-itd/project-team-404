@@ -1,20 +1,16 @@
 import { z } from 'zod';
 
-const priorities = ['low', 'medium', 'high'] as const;
-
-const priorityValue = z.string().trim().toLowerCase().pipe(z.enum(priorities));
+const priorityValue = z.string().trim().toLowerCase().min(1).max(50);
 
 const prioritiesValue = z.string().transform((value, context) => {
   const values = value.split(',').map((item) => item.trim().toLowerCase());
   if (
     values.length === 0 ||
-    values.some(
-      (item) => !priorities.includes(item as (typeof priorities)[number])
-    )
+    values.some((item) => item.length === 0 || item.length > 50)
   ) {
     context.addIssue({
       code: 'custom',
-      message: 'Priorities must be comma-separated low, medium, or high values',
+      message: 'Priorities must be comma-separated non-empty names',
     });
     return z.NEVER;
   }
@@ -27,7 +23,7 @@ const prioritiesValue = z.string().transform((value, context) => {
     });
     return z.NEVER;
   }
-  return uniqueValues as (typeof priorities)[number][];
+  return uniqueValues;
 });
 
 const labelIdsValue = z.string().transform((value, context) => {
@@ -52,6 +48,62 @@ const labelIdsValue = z.string().transform((value, context) => {
     context.addIssue({
       code: 'custom',
       message: 'At most 50 distinct labels may be requested',
+    });
+    return z.NEVER;
+  }
+  return uniqueValues;
+});
+
+const statusIdsValue = z.string().transform((value, context) => {
+  const values = value.split(',').map((item) => item.trim());
+  if (values.some((item) => !/^[1-9]\d*$/.test(item))) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Status IDs must be comma-separated positive integers',
+    });
+    return z.NEVER;
+  }
+
+  const uniqueValues = [...new Set(values.map(Number))];
+  if (uniqueValues.some((item) => !Number.isSafeInteger(item))) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Status IDs must be safe positive integers',
+    });
+    return z.NEVER;
+  }
+  if (uniqueValues.length > 50) {
+    context.addIssue({
+      code: 'custom',
+      message: 'At most 50 distinct statuses may be requested',
+    });
+    return z.NEVER;
+  }
+  return uniqueValues;
+});
+
+const projectIdsValue = z.string().transform((value, context) => {
+  const values = value.split(',').map((item) => item.trim());
+  if (values.some((item) => !/^[1-9]d*$/.test(item))) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Project IDs must be comma-separated positive integers',
+    });
+    return z.NEVER;
+  }
+
+  const uniqueValues = [...new Set(values.map(Number))];
+  if (uniqueValues.some((item) => !Number.isSafeInteger(item))) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Project IDs must be safe positive integers',
+    });
+    return z.NEVER;
+  }
+  if (uniqueValues.length > 100) {
+    context.addIssue({
+      code: 'custom',
+      message: 'At most 100 distinct projects may be requested',
     });
     return z.NEVER;
   }
@@ -104,8 +156,11 @@ const taskFilterFields = {
   priority: priorityValue.optional(),
   priorities: prioritiesValue.optional(),
   priorityIds: priorityIdsValue.optional(),
+  /** Several projects; a task in any of them matches. Not with projectId. */
+  projectIds: projectIdsValue.optional(),
   labelId: z.coerce.number().int().positive().optional(),
   labelIds: labelIdsValue.optional(),
+  statusIds: statusIdsValue.optional(),
   labelMatch: z.enum(['any', 'all']).optional(),
   dueFrom: dateValue.optional(),
   dueTo: dateValue.optional(),
@@ -121,6 +176,7 @@ const taskFilterFields = {
 
 type TaskFilterValues = z.infer<z.ZodObject<typeof taskFilterFields>> & {
   status?: 'all' | 'active' | 'completed';
+  projectId?: number;
 };
 
 function validateTaskFilterCombinations(
@@ -132,6 +188,13 @@ function validateTaskFilterCombinations(
       code: 'custom',
       path: ['priorities'],
       message: 'Use either priority or priorities, not both',
+    });
+  }
+  if (filters.projectId !== undefined && filters.projectIds !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['projectIds'],
+      message: 'Use either projectId or projectIds, not both',
     });
   }
   if (filters.labelId !== undefined && filters.labelIds !== undefined) {

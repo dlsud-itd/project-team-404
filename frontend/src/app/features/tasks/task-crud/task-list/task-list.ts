@@ -1,10 +1,3 @@
-import {
-  CdkDrag,
-  type CdkDragDrop,
-  CdkDragHandle,
-  CdkDragPlaceholder,
-  CdkDropList,
-} from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -19,17 +12,16 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { EMPTY, Subject, catchError, distinctUntilChanged, finalize, map, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, finalize, switchMap } from 'rxjs';
 import { SessionService } from '../../../auth/session/session.service';
+import { CreatedUpdatedTimestamps } from '../../../../shared/components/created-updated-timestamps/created-updated-timestamps';
 import { mapProjectError } from '../../../projects/project-crud/mappers/project-error.mapper';
 import { ProjectService } from '../../../projects/project-crud/services/project.service';
+import { ProjectOrganizationService } from '../../../projects/project-organization/services/project-organization.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../shared/state/tasks.store';
-import type { Task } from '../../shared/types/task.types';
-import { ConfirmDeleteTaskDialog } from '../components/confirm-delete-dialog/confirm-delete-dialog';
-import { TaskItem } from '../components/task-item/task-item';
 import { mapTaskError } from '../mappers/task-error.mapper';
 import { TaskService } from '../services/task.service';
 import { PrioritiesStore } from '../../../settings/state/priorities.store';
@@ -55,25 +47,36 @@ import { instantToDate, userTimeZone } from '../../task-scheduling/utils/date-fo
 import { BoardView } from '../../task-views/board-view/board-view';
 import { toBoardFilter } from '../../task-views/board-view/services/task-board.service';
 import type { BoardFilter } from '../../task-views/board-view/types/task-board.types';
-import { ViewSwitcher, type TaskView } from '../../task-views/view-switcher/view-switcher';
+import { ListView, type ListMove } from '../../task-views/list-view/list-view';
+import { TableView } from '../../task-views/table-view/table-view';
+import { BoardControls } from '../../task-views/board-view/components/board-controls/board-controls';
+import { BoardControlsState } from '../../task-views/board-view/board-controls.state';
+import { TimelineControls } from '../../task-views/timeline-view/components/timeline-controls/timeline-controls';
+import { TimelineControlsState } from '../../task-views/timeline-view/timeline-controls.state';
+import { TableColumnsMenu } from '../../task-views/table-view/components/table-columns-menu/table-columns-menu';
+import { TaskViewsStore } from '../../task-views/task-views.store';
+import { TimelineView } from '../../task-views/timeline-view/timeline-view';
+import type { TaskView } from '../../task-views/types/task-view.types';
+import { ViewSwitcher } from '../../task-views/view-switcher/view-switcher';
 
 /** The tasks of one project, at /projects/:projectId/tasks. */
 @Component({
   selector: 'app-task-list',
   imports: [
     RouterLink,
-    TaskItem,
-    ConfirmDeleteTaskDialog,
+    CreatedUpdatedTimestamps,
     TaskFilterBar,
     SortMenu,
     BoardView,
+    TimelineView,
+    ListView,
+    TableView,
+    TableColumnsMenu,
+    BoardControls,
+    TimelineControls,
     ViewSwitcher,
-    CdkDropList,
-    CdkDrag,
-    CdkDragHandle,
-    CdkDragPlaceholder,
   ],
-  providers: [TaskQueryStore],
+  providers: [TaskQueryStore, TaskViewsStore, BoardControlsState, TimelineControlsState],
   templateUrl: './task-list.html',
   styleUrl: './task-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +86,7 @@ export class TaskList {
   private readonly tasks = inject(TaskService);
   private readonly projects = inject(ProjectService);
   private readonly projectsStore = inject(ProjectsStore);
+  private readonly organization = inject(ProjectOrganizationService);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
@@ -98,9 +102,14 @@ export class TaskList {
   private readonly reloads = new Subject<void>();
 
   protected readonly projectId = signal(0);
-  /** List or board; the URL keeps it, so links and reloads open the same view. */
-  protected readonly view = signal<TaskView>('list');
-  /** The board's filters; a new object reloads the board. Null until the board first opens. */
+  /** The URL's ?view=, else the last one used in this project, else the list. */
+  private readonly views = inject(TaskViewsStore);
+  protected readonly view = this.views.view;
+  /** Which data the last load filled; list and table share TasksStore. */
+  private loadedSource: ViewSource | null = null;
+  /**
+   * The board's or timeline's filters; a new object reloads it. Null until either first opens.
+   */
   protected readonly boardFilter = signal<BoardFilter | null>(null);
   protected readonly project = computed(() => this.projectsStore.byId(this.projectId()) ?? null);
   /** The project does not exist or belongs to someone else. */
@@ -119,32 +128,25 @@ export class TaskList {
   );
   protected readonly canReorder = computed(() => this.reorderBlocked() === null);
 
-  protected readonly pendingDelete = signal<Task | null>(null);
-  protected readonly deleting = signal(false);
-  protected readonly deleteError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   /** Says which filter the server refused and was removed; cleared by the next change. */
   protected readonly filterError = signal<string | null>(null);
 
   constructor() {
-    // Read first, so the project's first load below already knows which view to fill.
-    this.route.queryParamMap
-      .pipe(
-        map((params): TaskView => (params.get('view') === 'board' ? 'board' : 'list')),
-        distinctUntilChanged(),
-        takeUntilDestroyed(),
-      )
+    // List and table share one load; switching to or from the board or timeline loads again.
+    toObservable(this.view)
+      .pipe(takeUntilDestroyed())
       .subscribe((view) => {
-        const changed = view !== this.view();
-        this.view.set(view);
-        if (changed && this.projectId() && !this.projectMissing()) this.load();
+        if (!this.projectId() || this.projectMissing()) return;
+        if (sourceOf(view) !== this.loadedSource) this.load();
       });
-    // The new-task popup adds to the list's store; the board has its own copy, so reload it.
+    // The new-task popup adds to the list's store; the board and timeline load their own copy.
     let wasCreating = false;
     effect(() => {
       const creating = this.store.creating() !== null;
-      if (wasCreating && !creating) untracked(() => this.view() === 'board' && this.load());
+      if (wasCreating && !creating)
+        untracked(() => sourceOf(this.view()) !== 'tasks' && this.load());
       wasCreating = creating;
     });
     this.reloads
@@ -153,7 +155,10 @@ export class TaskList {
           this.tasks
             .refresh(
               this.projectId(),
-              withPositionOrder(toTaskListFilter(this.query.query(), this.today())),
+              withPositionOrder({
+                ...toTaskListFilter(this.query.query(), this.today()),
+                status: 'active' as const,
+              }),
             )
             // The store records the error for the template.
             .pipe(
@@ -188,13 +193,23 @@ export class TaskList {
     this.actionError.set(null);
     this.projectMissing.set(!Number.isInteger(projectId) || projectId <= 0);
     if (this.projectMissing()) return;
+    // Before the load, so it fills the view this project opens on.
+    this.views.setProject(projectId);
+    // For the dashboard's "Recently accessed" sort.
+    this.organization.markAccessed(projectId);
     this.loadProject();
     this.load();
   }
 
   protected load(): void {
-    if (this.view() === 'board') {
-      this.boardFilter.set(toBoardFilter(toTaskListFilter(this.query.query(), this.today())));
+    this.loadedSource = sourceOf(this.view());
+    if (this.loadedSource !== 'tasks') {
+      this.boardFilter.set(
+        toBoardFilter({
+          ...toTaskListFilter(this.query.query(), this.today()),
+          status: 'active' as const,
+        }),
+      );
     } else {
       this.reloads.next();
     }
@@ -238,16 +253,12 @@ export class TaskList {
     );
   }
 
-  protected dropped(event: CdkDragDrop<unknown>): void {
-    this.moveTask(event.previousIndex, event.currentIndex);
-  }
-
   /**
    * Moves an open task and saves the whole new order. The list changes at once; a failure puts
    * it back with a message, and a 409 (the list changed elsewhere) reloads it. A keyboard move
    * keeps focus on the same button of the moved task.
    */
-  protected moveTask(from: number, to: number, button?: 'up' | 'down'): void {
+  protected moveTask({ from, to, button }: ListMove): void {
     const open = this.store.open();
     const taskIds = reorderTaskIds(open, from, to);
     if (!taskIds || !this.canReorder() || this.reordering()) return;
@@ -300,49 +311,6 @@ export class TaskList {
     this.store.creating.set({ projectId: this.projectId() });
   }
 
-  protected askDelete(task: Task): void {
-    this.notice.set(null);
-    this.actionError.set(null);
-    this.deleteError.set(null);
-    this.pendingDelete.set(task);
-  }
-
-  protected cancelDelete(): void {
-    this.pendingDelete.set(null);
-  }
-
-  protected confirmDelete(): void {
-    const task = this.pendingDelete();
-    if (!task || this.deleting()) return;
-
-    this.deleting.set(true);
-    this.deleteError.set(null);
-
-    this.tasks
-      .delete(task.taskId)
-      .pipe(
-        finalize(() => this.deleting.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.pendingDelete.set(null);
-          this.notice.set(`“${task.title}” was deleted.`);
-        },
-        error: (error: unknown) => {
-          const { message, notFound } = mapTaskError(error);
-          if (notFound) {
-            // Already gone (e.g. deleted in another tab): close and show the real list.
-            this.pendingDelete.set(null);
-            this.actionError.set(message);
-            this.load();
-            return;
-          }
-          this.deleteError.set(message);
-        },
-      });
-  }
-
   /** Fetches the project for its name; a missing project replaces the page with a message. */
   private loadProject(): void {
     this.projects
@@ -354,4 +322,11 @@ export class TaskList {
         },
       });
   }
+}
+
+/** Where a view's tasks come from: the list and table read TasksStore; the others load their own. */
+type ViewSource = 'tasks' | 'board' | 'timeline';
+
+function sourceOf(view: TaskView): ViewSource {
+  return view === 'list' || view === 'table' ? 'tasks' : view;
 }

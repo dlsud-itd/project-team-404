@@ -8,35 +8,37 @@
   min-height: 100dvh;
   padding: 1.5rem;
   place-items: center;
-  background: var(--cream);
+  background: var(--theme-background);
 }
 
 .recovery-panel {
   width: min(100%, 28rem);
   padding: clamp(1.5rem, 5vw, 3rem);
-  border-top: 0.375rem solid var(--orange);
-  background: #fff;
+  border: 1px solid var(--divider);
+  border-radius: 1rem;
+  background: var(--theme-surface);
+  box-shadow: var(--elevation-1);
 }
 
 .brand {
   display: inline-block;
   margin-bottom: 2.5rem;
   color: var(--ink);
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: var(--text-lg);
+  font-weight: 600;
   text-decoration: none;
 }
 
 .eyebrow {
   margin: 0 0 0.25rem;
   color: var(--ink-muted);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--text-base);
 }
 
 h1 {
   margin: 0 0 1rem;
-  font-size: 1.75rem;
+  font-size: var(--text-2xl);
+  font-weight: 600;
   line-height: 1.15;
 }
 
@@ -44,7 +46,7 @@ h1 {
 .notice {
   margin: 0 0 1.25rem;
   color: var(--ink-muted);
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 
@@ -55,7 +57,7 @@ h1 {
 .error,
 .field-error {
   color: var(--error);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .error {
@@ -69,7 +71,7 @@ h1 {
 label {
   display: block;
   margin: 1rem 0 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
@@ -79,7 +81,7 @@ input {
   padding: 0 0.75rem;
   border: 1px solid var(--field-border);
   border-radius: 0.375rem;
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--ink);
   font: inherit;
 
@@ -94,28 +96,30 @@ input {
 }
 
 .submit {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  min-height: 2.875rem;
+  min-height: var(--btn-height);
   margin-top: 1.5rem;
-  padding: 0.625rem 1rem;
+  padding: 0 var(--btn-padding-x);
   border: 0;
-  border-radius: 999px;
-  background: var(--purple);
-  color: var(--ink);
+  border-radius: var(--btn-radius);
+  background: var(--theme-primary);
+  color: var(--on-primary);
   font: inherit;
-  font-weight: 700;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   text-align: center;
   text-decoration: none;
-  place-items: center;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: var(--purple-strong);
+    background: color-mix(in srgb, var(--theme-primary) 88%, #000);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--theme-primary);
     outline-offset: 3px;
   }
 
@@ -135,4 +139,14 @@ input {
 
 .back-link {
   margin-top: 1.5rem;
+}
+
+@media (max-width: 480px) {
+  .recovery-page {
+    padding: 1rem;
+  }
+
+  .brand {
+    margin-bottom: 1.5rem;
+  }
 }

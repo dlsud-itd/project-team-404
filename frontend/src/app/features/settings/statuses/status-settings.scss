@@ -1,0 +1,134 @@
+@use '../components/settings-list.scss';
+
+.new-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  span {
+    font-size: var(--text-lg);
+    line-height: 1;
+  }
+}
+
+.status-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.category-section {
+  margin-top: 1.5rem;
+}
+
+.category-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 0.625rem;
+
+  h3 {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+}
+
+.category-count {
+  display: inline-grid;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--active-bg);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.category-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0.875rem;
+  border: 1px solid var(--divider);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--theme-primary) 5%, var(--theme-surface));
+}
+
+.category-copy {
+  min-width: 0;
+
+  label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+  }
+}
+
+.category-control {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+
+  select {
+    min-width: 9.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+    appearance: none;
+    border: 1px solid var(--field-border);
+    border-radius: 0.5rem;
+    background: var(--theme-surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--theme-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--theme-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  svg {
+    position: absolute;
+    right: 0.625rem;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 36rem) {
+  .category-picker {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .category-control,
+  .category-control select {
+    width: 100%;
+  }
+}

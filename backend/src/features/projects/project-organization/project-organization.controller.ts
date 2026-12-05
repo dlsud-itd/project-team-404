@@ -1,5 +1,9 @@
 import type { RequestHandler } from 'express';
-import { ProjectNotFoundError } from '../project-crud/errors/project-crud.errors';
+import {
+  ProjectLimitReachedError,
+  ProjectNotFoundError,
+  DefaultProjectMutationError,
+} from '../project-crud/errors/project-crud.errors';
 import type { ProjectRecord } from '../shared/models/project.model';
 import { InboxCannotBeArchivedError } from './errors/inbox-cannot-be-archived.error';
 import type { ProjectOrganizationService } from './project-organization.service';
@@ -17,6 +21,7 @@ export function createProjectOrganizationController(
   archive: RequestHandler;
   reorder: RequestHandler;
   sortOrder: RequestHandler;
+  access: RequestHandler;
 } {
   const respondToError = (
     error: unknown,
@@ -29,6 +34,16 @@ export function createProjectOrganizationController(
     }
     if (error instanceof InboxCannotBeArchivedError) {
       res.status(409).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ProjectLimitReachedError) {
+      res.status(409).json({ error: error.message, code: error.code });
+      return;
+    }
+    if (error instanceof DefaultProjectMutationError) {
+      res
+        .status(409)
+        .json({ error: error.message, code: 'default-project-protected' });
       return;
     }
     next(error);
@@ -67,6 +82,17 @@ export function createProjectOrganizationController(
           projects,
           message: 'Project order updated successfully',
         });
+      } catch (error) {
+        respondToError(error, res, next);
+      }
+    },
+    access: async (req, res, next) => {
+      try {
+        const result = await service.markAccessed(
+          res.locals.ownedProject as ProjectRecord,
+          req.auth!.userId
+        );
+        res.status(200).json(result);
       } catch (error) {
         respondToError(error, res, next);
       }

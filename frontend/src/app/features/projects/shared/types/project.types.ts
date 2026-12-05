@@ -5,6 +5,8 @@ export interface Project {
   description: string | null;
   /** Hex color such as #2563EB, or null for none. */
   color: string | null;
+  /** Id of a built-in project icon (see PROJECT_ICONS), or null for the default icon. */
+  icon?: string | null;
   /** True for the user's Inbox, which the user cannot edit or delete. */
   isInbox: boolean;
   isFavorite: boolean;
@@ -13,6 +15,8 @@ export interface Project {
   /** ISO timestamps, used for sorting; older responses may leave them out. */
   createdAt?: string;
   updatedAt?: string;
+  /** ISO instant the user last opened the project, or null if never. */
+  lastAccessedAt?: string | null;
 }
 
 /**
@@ -28,6 +32,7 @@ export interface CreateProjectRequest {
   name: string;
   description: string | null;
   color: string | null;
+  icon?: string | null;
 }
 
 /** Body of PATCH /api/projects/{projectId}: only the fields that changed. */
@@ -38,7 +43,7 @@ export interface DeleteProjectResponse {
   movedTaskCount: number;
 }
 
-export type ProjectField = 'name' | 'description' | 'color';
+export type ProjectField = 'name' | 'description' | 'color' | 'icon';
 
 /** A failed project request, turned into something a page can show. */
 export interface ProjectError {
@@ -50,4 +55,4 @@ export interface ProjectError {
 }
 
 export const PROJECT_NAME_MAX_LENGTH = 150;
-export const PROJECT_DESCRIPTION_MAX_LENGTH = 500;
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 100;

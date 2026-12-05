@@ -30,7 +30,6 @@ const TASK: Task = {
   description: null,
   scheduledDate: null,
   dueDate: null,
-  deadline: null,
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -105,7 +104,7 @@ describe('ArchiveService', () => {
       req.flush(response());
     });
 
-    it('flattens the groups newest first, tasks before labels at the same instant', () => {
+    it('flattens tasks and projects newest first and excludes labels/priorities/statuses', () => {
       projects.setProjects([PROJECT]);
       let items: unknown[] = [];
       let counts: unknown;
@@ -124,6 +123,7 @@ describe('ArchiveService', () => {
           name: 'Old',
           archivedAt: '2026-11-21T09:00:00.000Z',
           color: '#ff0000',
+          icon: null,
         },
         {
           kind: 'task',
@@ -133,17 +133,17 @@ describe('ArchiveService', () => {
           projectId: 5,
           projectName: 'Home',
           color: '#2563EB',
-        },
-        {
-          kind: 'label',
-          id: 3,
-          name: 'Work',
-          archivedAt: '2026-11-20T10:00:00.000Z',
-          color: null,
-          taskCount: 2,
+          icon: null,
         },
       ]);
-      expect(counts).toEqual({ all: 7, tasks: 4, projects: 1, labels: 2 });
+      expect(counts).toEqual({
+        all: 5,
+        tasks: 4,
+        projects: 1,
+        labels: 0,
+        priorities: 0,
+        statuses: 0,
+      });
       expect(cursor).toBe('abc');
     });
   });
@@ -189,6 +189,14 @@ describe('ArchiveService', () => {
       expect(changes).toEqual([{ labelId: 3, isArchived: true }]);
     });
 
+    it('restores a status without treating it as a label', () => {
+      service.restore('status', 12).subscribe();
+      const req = http.expectOne(`${API}/statuses/12/archive`);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ isArchived: false });
+      req.flush({ id: 12, isArchived: false });
+    });
+
     it('leaves the stores alone when the request fails', () => {
       tasks.setTasks(5, [TASK]);
       let failed = false;
@@ -222,6 +230,13 @@ describe('ArchiveService', () => {
       expect(tasks.byId(9)).toBeUndefined();
       expect(projects.byId(5)).toBeUndefined();
       expect(changes).toEqual([{ labelId: 3, isArchived: true, deleted: true }]);
+    });
+
+    it('deletes an archived status from its status endpoint', () => {
+      service.deletePermanently('status', 12).subscribe();
+      const req = http.expectOne(`${API}/statuses/12`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
     });
   });
 });

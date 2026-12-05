@@ -1,20 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
   USERNAME_MAX_LENGTH,
   usernameFormatValidator,
 } from '../../../../shared/validators/username-format.validator';
-import { listTimezones } from '../../register/register';
+import { ToastService } from '../../../../shared/services/toast.service';
 import { ChangePasswordForm } from '../change-password/change-password-form';
 import { SessionService } from '../../session/session.service';
 import { mapProfileError } from '../mappers/profile-error.mapper';
@@ -26,7 +18,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-profile-settings',
-  imports: [ReactiveFormsModule, RouterLink, ChangePasswordForm],
+  imports: [ReactiveFormsModule, ChangePasswordForm],
   templateUrl: './profile-settings.html',
   styleUrl: './profile-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +26,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 export class ProfileSettings {
   private readonly profiles = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   protected readonly session = inject(SessionService);
 
   protected readonly usernameMax = USERNAME_MAX_LENGTH;
@@ -46,16 +39,8 @@ export class ProfileSettings {
   protected readonly saved = signal<string | null>(null);
   protected readonly serverErrors = signal<Partial<Record<ProfileField, string>>>({});
 
-  /** Every IANA zone, plus the saved one if this browser doesn't list it. */
-  protected readonly timezones = computed(() => {
-    const zones = listTimezones();
-    const current = this.profile()?.timezone;
-    return current && !zones.includes(current) ? [current, ...zones] : zones;
-  });
-
   protected readonly form = inject(FormBuilder).nonNullable.group({
     username: ['', usernameFormatValidator],
-    timezone: [''],
   });
 
   constructor() {
@@ -105,6 +90,7 @@ export class ProfileSettings {
         next: (profile) => {
           this.showSaved(profile);
           this.saved.set('Profile updated.');
+          this.toast.neutral('Profile updated');
         },
         error: (error: unknown) => {
           const { message, field } = mapProfileError(error);
@@ -121,7 +107,7 @@ export class ProfileSettings {
   }
 
   /** Message for a field, or null. Format errors show while typing; required only after leaving. */
-  protected fieldError(field: ProfileField): string | null {
+  protected fieldError(field: 'username'): string | null {
     const server = this.serverErrors()[field];
     if (server) return server;
 
@@ -144,6 +130,6 @@ export class ProfileSettings {
 
   private showSaved(profile: Profile): void {
     this.profile.set(profile);
-    this.form.reset({ username: profile.username, timezone: profile.timezone ?? '' });
+    this.form.reset({ username: profile.username });
   }
 }

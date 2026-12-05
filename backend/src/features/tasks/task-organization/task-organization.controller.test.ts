@@ -16,7 +16,6 @@ const task: TaskRecord = {
   priorityId: 2,
   scheduledDate: null,
   dueDate: null,
-  deadline: null,
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -32,6 +31,7 @@ const task: TaskRecord = {
     name: 'medium',
     color: '#a3a3a3',
     isDefault: true,
+    archivedAt: null,
     sortOrder: 2,
     deletedAt: null,
     createdAt: new Date('2026-10-30T00:00:00.000Z'),
@@ -53,6 +53,7 @@ function setup() {
       archivedAt: new Date(),
     }),
     updateTaskPositions: vi.fn().mockResolvedValue([]),
+    updateManualTaskPositions: vi.fn().mockResolvedValue([]),
   };
   const controller = createTaskOrganizationController(
     new TaskOrganizationService(dependencies)
@@ -106,6 +107,28 @@ describe('TaskOrganizationController', () => {
     );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ projectId: 3, taskIds: [9, 4] });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('persists All Tasks order independently from project positions', async () => {
+    const { controller, req, res, next, dependencies } = setup();
+    res.locals.validated = {
+      projectId: null,
+      taskIds: [9, 4],
+      scope: 'all',
+    };
+
+    await controller.reorder(req, res, next);
+
+    expect(dependencies.updateManualTaskPositions).toHaveBeenCalledWith(
+      [9, 4],
+      'user-1'
+    );
+    expect(res.json).toHaveBeenCalledWith({
+      projectId: null,
+      taskIds: [9, 4],
+      scope: 'all',
+    });
     expect(next).not.toHaveBeenCalled();
   });
 });

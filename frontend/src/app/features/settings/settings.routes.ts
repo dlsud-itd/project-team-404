@@ -10,7 +10,7 @@ export const SETTINGS_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'profile' },
       {
         path: 'profile',
-        title: 'Profile · HabitTracker',
+        title: 'Profile · HabitFlow',
         loadComponent: () =>
           import('../auth/profile/profile-settings/profile-settings').then(
             (m) => m.ProfileSettings,
@@ -18,26 +18,15 @@ export const SETTINGS_ROUTES: Routes = [
       },
       {
         path: 'preferences',
-        title: 'Preferences · HabitTracker',
+        title: 'Preferences · HabitFlow',
         loadComponent: () =>
           import('./preferences/preferences-settings').then((m) => m.PreferencesSettings),
       },
-      {
-        path: 'config',
-        title: 'Config · HabitTracker',
-        loadComponent: () => import('./config/config-settings').then((m) => m.ConfigSettings),
-      },
-      {
-        path: 'labels',
-        title: 'Labels · HabitTracker',
-        loadComponent: () => import('./labels/label-settings').then((m) => m.LabelSettings),
-      },
-      {
-        path: 'priorities',
-        title: 'Priorities · HabitTracker',
-        loadComponent: () =>
-          import('./priorities/priority-settings').then((m) => m.PrioritySettings),
-      },
+      // The Productivity page was removed; old links land on Profile.
+      { path: 'config', pathMatch: 'full', redirectTo: 'profile' },
+      { path: 'labels', pathMatch: 'full', redirectTo: '/labels' },
+      { path: 'priorities', pathMatch: 'full', redirectTo: '/priorities' },
+      { path: 'statuses', pathMatch: 'full', redirectTo: '/statuses' },
     ],
   },
 ];

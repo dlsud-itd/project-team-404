@@ -13,7 +13,6 @@ import {
 
 export const TASK_SORT_FIELDS: readonly TaskSortField[] = [
   'dueDate',
-  'deadline',
   'scheduledDate',
   'priority',
   'title',
@@ -23,9 +22,19 @@ export const TASK_SORT_FIELDS: readonly TaskSortField[] = [
 /** The task sort menu's choices; '' keeps the list's own order. */
 export const TASK_SORT_OPTIONS: readonly SortOption[] = [
   { value: '', label: 'Default order' },
-  { value: 'dueDate', label: 'Due date' },
-  { value: 'deadline', label: 'Deadline' },
-  { value: 'scheduledDate', label: 'Scheduled' },
+  { value: 'dueDate', label: 'Due Date' },
+  { value: 'scheduledDate', label: 'Start date' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'title', label: 'Title' },
+  { value: 'createdAt', label: 'Created' },
+  { value: 'updatedAt', label: 'Updated' },
+];
+
+/** The All Tasks sort menu's choices. Manual order is available for a single project. */
+export const ALL_TASKS_SORT_OPTIONS: readonly SortOption[] = [
+  { value: '', label: 'Manual' },
+  { value: 'dueDate', label: 'Due Date' },
+  { value: 'scheduledDate', label: 'Start date' },
   { value: 'priority', label: 'Priority' },
   { value: 'title', label: 'Title' },
   { value: 'createdAt', label: 'Created' },
@@ -37,11 +46,34 @@ export function taskSortField(value: string): TaskSortField | null {
   return TASK_SORT_FIELDS.find((field) => field === value) ?? null;
 }
 
-const DUE_PRESETS: readonly DuePreset[] = ['today', 'next7', 'overdue', 'none', 'custom'];
+const DUE_PRESETS: readonly DuePreset[] = [
+  'today',
+  'tomorrow',
+  'next7',
+  'this-week',
+  'this-month',
+  'next-month',
+  'this-year',
+  'after-today',
+  'overdue',
+  'none',
+  'custom',
+];
+const DATE_RANGE_PRESETS: readonly DuePreset[] = [
+  'today',
+  'tomorrow',
+  'next7',
+  'this-week',
+  'this-month',
+  'next-month',
+  'this-year',
+];
 const STATUSES: readonly TaskStatusFilter[] = ['all', 'active', 'completed'];
-/** The API's limits on how many priorities and labels one request may name. */
+/** The API's limits on how many priorities, labels, and statuses one request may name. */
 const MAX_PRIORITIES = 20;
 const MAX_LABELS = 50;
+const MAX_STATUSES = 50;
+const MAX_PROJECTS = 100;
 const MAX_PRIORITY_NAME = 50;
 
 /**
@@ -59,6 +91,11 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
       .map(Number)
       .filter((id) => Number.isInteger(id) && id > 0),
   ).slice(0, MAX_LABELS);
+  const statusIds = unique(
+    split(params.get('statusIds'))
+      .map(Number)
+      .filter((id) => Number.isSafeInteger(id) && id > 0),
+  ).slice(0, MAX_STATUSES);
 
   const dueFrom = isoDate(params.get('dueFrom'));
   const dueTo = isoDate(params.get('dueTo'));
@@ -67,14 +104,26 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
   const status = oneOf(params.get('status'), STATUSES) ?? 'all';
   const recurring = params.get('recurring');
   const orderBy = oneOf(params.get('orderBy'), TASK_SORT_FIELDS);
+  const projectId = positiveId(params.get('project'));
+  // One project is its page (?project=); several are a filter (?projects=1,2).
+  const projectIds = projectId
+    ? []
+    : unique(
+        split(params.get('projects'))
+          .map(Number)
+          .filter((id) => Number.isSafeInteger(id) && id > 0),
+      ).slice(0, MAX_PROJECTS);
 
   return {
+    projectId: projectId ?? (projectIds.length === 1 ? projectIds[0] : null),
+    projectIds: projectIds.length > 1 ? projectIds : [],
     priorities,
     labelIds,
     labelMatch: params.get('labelMatch') === 'all' ? 'all' : 'any',
+    statusIds,
     // Overdue tasks are never completed, so the server refuses that pair; the status wins.
     due: due === 'overdue' && status === 'completed' ? null : due,
-    dueFrom: due === 'custom' ? dueFrom : null,
+    dueFrom: due === 'custom' || DATE_RANGE_PRESETS.includes(due as DuePreset) ? dueFrom : null,
     dueTo: due === 'custom' ? dueTo : null,
     recurring: recurring === 'true' ? true : recurring === 'false' ? false : null,
     status,
@@ -90,12 +139,16 @@ export function taskQueryFromParams(params: ParamMap): TaskQuery {
  */
 export function taskQueryToParams(query: TaskQuery): Params {
   const custom = query.due === 'custom';
+  const hasStartDate = custom || DATE_RANGE_PRESETS.includes(query.due as DuePreset);
   return {
+    project: query.projectId,
+    projects: query.projectIds.length > 1 ? query.projectIds.join(',') : null,
     priorities: query.priorities.length ? query.priorities.join(',') : null,
     labelIds: query.labelIds.length ? query.labelIds.join(',') : null,
+    statusIds: query.statusIds.length ? query.statusIds.join(',') : null,
     labelMatch: query.labelIds.length > 1 && query.labelMatch === 'all' ? 'all' : null,
     due: query.due,
-    dueFrom: custom ? query.dueFrom : null,
+    dueFrom: hasStartDate ? query.dueFrom : null,
     dueTo: custom ? query.dueTo : null,
     recurring: query.recurring === null ? null : String(query.recurring),
     status: query.status === 'all' ? null : query.status,
@@ -109,26 +162,30 @@ export function taskQueryToParams(query: TaskQuery): Params {
 /** Applies a change, keeping the query one the server accepts. The newest choice wins. */
 export function updateTaskQuery(query: TaskQuery, changes: Partial<TaskQuery>): TaskQuery {
   const next = { ...query, ...changes };
+  if (changes.statusIds !== undefined) next.status = 'all';
   if (next.due === 'overdue' && next.status === 'completed') {
     if (changes.status === 'completed') next.due = null;
     else next.status = 'all';
   }
+  if (next.due === null || !DATE_RANGE_PRESETS.includes(next.due)) {
+    if (next.due !== 'custom') next.dueFrom = null;
+  }
   if (next.due !== 'custom') {
-    next.dueFrom = null;
     next.dueTo = null;
   }
   if (!next.orderBy) next.orderDirection = 'asc';
   return next;
 }
 
-/** How many filter groups are narrowing the list. Sorting is not a filter. */
+/** How many filter groups are narrowing the list. Sorting and single-project scope are not filters. */
 export function activeFilterCount(query: TaskQuery): number {
   return [
+    query.projectIds.length > 0,
     query.priorities.length > 0,
     query.labelIds.length > 0,
+    query.statusIds.length > 0 || query.status !== 'all',
     query.due !== null && (query.due !== 'custom' || !!query.dueFrom || !!query.dueTo),
     query.recurring !== null,
-    query.status !== 'all',
   ].filter(Boolean).length;
 }
 
@@ -137,8 +194,11 @@ export function sameTaskQuery(left: TaskQuery, right: TaskQuery): boolean {
 }
 
 /** A custom range whose start is after its end; the server would refuse it. */
-export function hasInvalidRange(query: TaskQuery): boolean {
-  return query.due === 'custom' && !!query.dueFrom && !!query.dueTo && query.dueFrom > query.dueTo;
+export function hasInvalidRange(query: TaskQuery, today = localToday()): boolean {
+  if (!query.dueFrom) return false;
+  const endDate =
+    query.due === 'custom' ? query.dueTo : (datePresetBounds(query.due, today)?.to ?? null);
+  return !!endDate && query.dueFrom > endDate;
 }
 
 /** The GET /api/tasks filter for a query, with day presets resolved against `today`. */
@@ -147,19 +207,30 @@ export function toTaskListFilter(
   today: string,
 ): Omit<TaskListFilter, 'projectId' | 'page'> {
   const filter: Omit<TaskListFilter, 'projectId' | 'page'> = {};
+  if (query.projectIds.length) filter.projectIds = query.projectIds;
   if (query.priorities.length) filter.priorities = query.priorities;
   if (query.labelIds.length) {
     filter.labelIds = query.labelIds;
     if (query.labelIds.length > 1 && query.labelMatch === 'all') filter.labelMatch = 'all';
   }
+  if (query.statusIds.length) filter.statusIds = query.statusIds;
   switch (query.due) {
     case 'today':
-      filter.dueFrom = today;
-      filter.dueTo = today;
-      break;
+    case 'tomorrow':
     case 'next7':
-      filter.dueFrom = today;
-      filter.dueTo = addDays(today, 6);
+    case 'this-week':
+    case 'this-month':
+    case 'next-month':
+    case 'this-year': {
+      const bounds = datePresetBounds(query.due, today);
+      if (bounds && !hasInvalidRange(query, today)) {
+        filter.dueFrom = query.dueFrom ?? bounds.from;
+        filter.dueTo = bounds.to;
+      }
+      break;
+    }
+    case 'after-today':
+      filter.dueFrom = addDays(today, 1);
       break;
     case 'overdue':
       filter.overdue = true;
@@ -183,6 +254,47 @@ export function toTaskListFilter(
   return filter;
 }
 
+function datePresetBounds(
+  due: DuePreset | null,
+  today: string,
+): { from: string; to: string } | null {
+  const [year, month] = today.split('-').map(Number);
+  const nextMonthStart = month === 12 ? `${year + 1}-01-01` : `${year}-${pad(month + 1)}-01`;
+  switch (due) {
+    case 'today':
+      return { from: today, to: today };
+    case 'tomorrow':
+      return { from: addDays(today, 1), to: addDays(today, 1) };
+    case 'next7':
+      return { from: today, to: addDays(today, 6) };
+    case 'this-week': {
+      const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+      return { from: today, to: addDays(today, (7 - weekday) % 7) };
+    }
+    case 'this-month':
+      return { from: today, to: addDays(nextMonthStart, -1) };
+    case 'next-month': {
+      const [nextYear, nextMonth] = nextMonthStart.split('-').map(Number);
+      const followingMonthStart =
+        nextMonth === 12 ? `${nextYear + 1}-01-01` : `${nextYear}-${pad(nextMonth + 1)}-01`;
+      return { from: nextMonthStart, to: addDays(followingMonthStart, -1) };
+    }
+    case 'this-year':
+      return { from: today, to: `${year}-12-31` };
+    default:
+      return null;
+  }
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function localToday(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+}
+
 type QueryPart = 'priorities' | 'labels' | 'due' | 'recurring' | 'status' | 'sort';
 
 /** The query part each GET /api/tasks parameter comes from, for reading a 400's details. */
@@ -192,6 +304,7 @@ const PARAM_PARTS: Readonly<Record<string, QueryPart>> = {
   priorityIds: 'priorities',
   labelId: 'labels',
   labelIds: 'labels',
+  statusIds: 'status',
   labelMatch: 'labels',
   dueFrom: 'due',
   dueTo: 'due',
@@ -209,7 +322,7 @@ const PART_RESETS: Readonly<Record<QueryPart, Partial<TaskQuery>>> = {
   labels: { labelIds: [], labelMatch: 'any' },
   due: { due: null, dueFrom: null, dueTo: null },
   recurring: { recurring: null },
-  status: { status: 'all' },
+  status: { status: 'all', statusIds: [] },
   sort: { orderBy: null, orderDirection: 'asc' },
 };
 
@@ -279,6 +392,11 @@ function split(value: string | null): string[] {
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
+}
+
+function positiveId(value: string | null): number | null {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | null {

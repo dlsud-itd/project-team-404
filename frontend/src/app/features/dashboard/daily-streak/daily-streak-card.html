@@ -1,0 +1,91 @@
+<section class="card" aria-labelledby="daily-streak-heading">
+  <h2 id="daily-streak-heading" class="pill">Habit points (HP)</h2>
+
+  @if (!store.loaded()) {
+    <p class="status" role="status">Loading your habit points…</p>
+  } @else if (store.error() && !streak()) {
+    <div class="status" role="alert">
+      <p>We couldn't load your habit points.</p>
+      <button type="button" class="retry" (click)="store.refresh()">Try again</button>
+    </div>
+  } @else {
+    <!-- Today's HP first: one per task ticked off, up to the daily goal. -->
+    <div class="today">
+      <svg class="heart" [class.full]="goalReached()" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20.5S3 15 3 9a4.5 4.5 0 0 1 9-1.6A4.5 4.5 0 0 1 21 9c0 6-9 11.5-9 11.5z" />
+      </svg>
+
+      <div class="today-main">
+        <div class="points-head">
+          <p class="points-today">
+            <strong>{{ pointsToday() }}</strong
+            >/{{ quota() }} HP today
+          </p>
+          <p class="points-total">{{ totalPoints() }} HP in all</p>
+        </div>
+        <div
+          class="meter"
+          role="meter"
+          aria-label="Habit points today"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="quota()"
+          [attr.aria-valuenow]="pointsToday()"
+        >
+          @for (earned of meter(); track $index) {
+            <span class="step" [class.earned]="earned"></span>
+          }
+        </div>
+        <p class="points-note" [class.reached]="goalReached()">
+          @if (goalReached()) {
+            Daily goal reached, your pet is full for today.
+          } @else {
+            Tick off {{ quota() - pointsToday() }} more
+            {{ quota() - pointsToday() === 1 ? 'task' : 'tasks' }} to reach today's goal.
+          }
+        </p>
+      </div>
+    </div>
+
+    @if (days().length) {
+      <h3 class="days-title" id="daily-streak-days">
+        Last 4 weeks <span class="range">{{ range() }}</span>
+      </h3>
+      <!-- A box a day, oldest first: its date top-left, the HP it earned bottom-right. -->
+      <ol class="days" aria-labelledby="daily-streak-days">
+        @for (day of days(); track day.date) {
+          <li
+            class="day"
+            [class.done]="day.points > 0"
+            [class.strong]="fill(day) >= 0.6"
+            [class.paused]="day.paused && day.points === 0"
+            [class.today]="day.date === today()"
+            [style.--fill]="fill(day)"
+            [title]="dayLabel(day)"
+          >
+            <span class="date" aria-hidden="true">{{ dayOfMonth(day) }}</span>
+            @if (day.points > 0) {
+              <span class="points" aria-hidden="true">{{ day.points }}</span>
+            }
+            <span class="visually-hidden">{{ dayLabel(day) }}</span>
+          </li>
+        }
+      </ol>
+      <p class="legend" aria-hidden="true">
+        <span>Each box is a day:</span>
+        <!-- The shades from 1 HP to the goal, lightest to fullest. -->
+        <span class="scale">
+          1
+          @for (step of scale(); track $index) {
+            <i class="day done" [style.--fill]="step"></i>
+          }
+          {{ quota() }} HP
+        </span>
+        @if (hasDaysOff()) {
+          <span><i class="day paused"></i>Day off</span>
+        }
+        <span><i class="day"></i>No HP</span>
+        <span><i class="day today"></i>Today</span>
+      </p>
+    }
+  }
+</section>

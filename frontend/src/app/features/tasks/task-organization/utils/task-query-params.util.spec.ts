@@ -29,25 +29,29 @@ describe('taskQueryFromParams', () => {
       fromUrl({
         priorities: 'High,urgent',
         labelIds: '4,9',
+        statusIds: '12,14',
         labelMatch: 'all',
         due: 'custom',
         dueFrom: '2026-11-10',
         dueTo: '2026-11-30',
         recurring: 'false',
         status: 'active',
-        orderBy: 'deadline',
+        orderBy: 'scheduledDate',
         orderDirection: 'desc',
       }),
     ).toEqual({
+      projectId: null,
+      projectIds: [],
       priorities: ['high', 'urgent'],
       labelIds: [4, 9],
+      statusIds: [12, 14],
       labelMatch: 'all',
       due: 'custom',
       dueFrom: '2026-11-10',
       dueTo: '2026-11-30',
       recurring: false,
       status: 'active',
-      orderBy: 'deadline',
+      orderBy: 'scheduledDate',
       orderDirection: 'desc',
     });
   });
@@ -62,6 +66,7 @@ describe('taskQueryFromParams', () => {
     expect(
       fromUrl({
         labelIds: '4,abc,-1,0,4',
+        statusIds: '5,bad,0',
         due: 'someday',
         dueFrom: '2026-02-30',
         recurring: 'maybe',
@@ -70,15 +75,40 @@ describe('taskQueryFromParams', () => {
         orderDirection: 'desc',
         labelMatch: 'every',
       }),
-    ).toEqual(query({ labelIds: [4] }));
+    ).toEqual(query({ labelIds: [4], statusIds: [5] }));
   });
 
   it('treats a bare date range as a custom range', () => {
     expect(fromUrl({ dueTo: '2026-11-30' })).toEqual(query({ due: 'custom', dueTo: '2026-11-30' }));
   });
 
-  it('drops dates that belong to no custom range', () => {
-    expect(fromUrl({ due: 'today', dueFrom: '2026-11-10' })).toEqual(query({ due: 'today' }));
+  it('keeps a start date that refines an end-date preset', () => {
+    expect(fromUrl({ due: 'today', dueFrom: '2026-11-10' })).toEqual(
+      query({ due: 'today', dueFrom: '2026-11-10' }),
+    );
+  });
+
+  it('reads the after-today due preset', () => {
+    expect(fromUrl({ due: 'after-today' })).toEqual(query({ due: 'after-today' }));
+  });
+
+  it('keeps a custom start date with an end-date preset', () => {
+    expect(fromUrl({ due: 'this-month', dueFrom: '2026-11-10' })).toEqual(
+      query({ due: 'this-month', dueFrom: '2026-11-10' }),
+    );
+  });
+
+  it('reads a valid project filter and ignores invalid project IDs', () => {
+    expect(fromUrl({ project: '12' })).toEqual(query({ projectId: 12 }));
+    expect(fromUrl({ project: '-1' })).toEqual(DEFAULT_TASK_QUERY);
+    expect(fromUrl({ project: '1.5' })).toEqual(DEFAULT_TASK_QUERY);
+  });
+
+  it('reads several projects, and one alone as that project page', () => {
+    expect(fromUrl({ projects: '4,7,4,x' })).toEqual(query({ projectIds: [4, 7] }));
+    expect(fromUrl({ projects: '4' })).toEqual(query({ projectId: 4 }));
+    // A project page wins over a leftover list.
+    expect(fromUrl({ project: '2', projects: '4,7' })).toEqual(query({ projectId: 2 }));
   });
 
   it('lets the status win over overdue, which the server refuses with completed', () => {
@@ -102,6 +132,7 @@ describe('taskQueryToParams', () => {
     const original = query({
       priorities: ['high', 'low'],
       labelIds: [4, 9],
+      statusIds: [11, 12],
       labelMatch: 'all',
       due: 'custom',
       dueFrom: '2026-11-10',
@@ -119,6 +150,7 @@ describe('taskQueryToParams', () => {
     expect(nonNull).toEqual({
       priorities: 'high,low',
       labelIds: '4,9',
+      statusIds: '11,12',
       labelMatch: 'all',
       due: 'custom',
       dueFrom: '2026-11-10',
@@ -128,6 +160,23 @@ describe('taskQueryToParams', () => {
       orderDirection: 'desc',
     });
     expect(fromUrl(nonNull)).toEqual(original);
+  });
+
+  it('writes several projects to the URL and the API filter, counting them as one filter', () => {
+    const original = query({ projectIds: [4, 7] });
+
+    expect(taskQueryToParams(original)['projects']).toBe('4,7');
+    expect(taskQueryToParams(original)['project']).toBeNull();
+    expect(fromUrl({ projects: '4,7' })).toEqual(original);
+    expect(toTaskListFilter(original, '2026-12-04').projectIds).toEqual([4, 7]);
+    expect(activeFilterCount(original)).toBe(1);
+  });
+
+  it('writes the selected project ID to the URL', () => {
+    const original = query({ projectId: 12 });
+
+    expect(taskQueryToParams(original)['project']).toBe(12);
+    expect(fromUrl({ project: '12' })).toEqual(original);
   });
 
   it('leaves out label matching for fewer than two labels and direction without a sort', () => {
@@ -151,10 +200,12 @@ describe('updateTaskQuery', () => {
     expect(updateTaskQuery(completed, { due: 'overdue' })).toEqual(query({ due: 'overdue' }));
   });
 
-  it('forgets the custom range once another due preset is picked', () => {
+  it('keeps the start date when another end-date preset is picked', () => {
     const custom = query({ due: 'custom', dueFrom: '2026-11-10', dueTo: '2026-11-30' });
 
-    expect(updateTaskQuery(custom, { due: 'today' })).toEqual(query({ due: 'today' }));
+    expect(updateTaskQuery(custom, { due: 'today' })).toEqual(
+      query({ due: 'today', dueFrom: '2026-11-10' }),
+    );
   });
 
   it('resets the direction when the sort goes back to the default order', () => {
@@ -173,12 +224,15 @@ describe('activeFilterCount', () => {
         query({
           priorities: ['high', 'low'],
           labelIds: [1, 2],
+          statusIds: [7],
           due: 'none',
           recurring: false,
           status: 'active',
         }),
       ),
     ).toBe(5);
+    expect(activeFilterCount(query({ projectId: 12 }))).toBe(0);
+    expect(activeFilterCount(query({ projectIds: [4, 7] }))).toBe(1);
   });
 
   it('does not count a custom range with no dates yet', () => {
@@ -203,12 +257,53 @@ describe('toTaskListFilter', () => {
 
   it.each([
     ['today', { dueFrom: '2026-11-28', dueTo: '2026-11-28' }],
+    ['tomorrow', { dueFrom: '2026-11-29', dueTo: '2026-11-29' }],
     // Crosses into December.
     ['next7', { dueFrom: '2026-11-28', dueTo: '2026-12-04' }],
+    ['this-week', { dueFrom: '2026-11-28', dueTo: '2026-11-29' }],
+    ['this-month', { dueFrom: '2026-11-28', dueTo: '2026-11-30' }],
+    ['next-month', { dueFrom: '2026-12-01', dueTo: '2026-12-31' }],
+    ['this-year', { dueFrom: '2026-11-28', dueTo: '2026-12-31' }],
+    ['after-today', { dueFrom: '2026-11-29' }],
     ['overdue', { overdue: true }],
     ['none', { hasDueDate: false }],
   ] as const)('resolves the %s due preset against today', (due, expected) => {
     expect(toTaskListFilter(query({ due }), today)).toEqual(expected);
+  });
+
+  it('uses the selected start date with a preset end date', () => {
+    expect(toTaskListFilter(query({ due: 'this-month', dueFrom: '2026-11-01' }), today)).toEqual({
+      dueFrom: '2026-11-01',
+      dueTo: '2026-11-30',
+    });
+  });
+
+  it('resolves This Week to the end of the current Monday-Sunday week', () => {
+    expect(toTaskListFilter(query({ due: 'this-week' }), '2026-11-30')).toEqual({
+      dueFrom: '2026-11-30',
+      dueTo: '2026-12-06',
+    });
+    expect(toTaskListFilter(query({ due: 'this-week' }), '2026-11-29')).toEqual({
+      dueFrom: '2026-11-29',
+      dueTo: '2026-11-29',
+    });
+  });
+
+  it('resolves calendar presets across year boundaries', () => {
+    expect(toTaskListFilter(query({ due: 'next-month' }), '2026-12-15')).toEqual({
+      dueFrom: '2027-01-01',
+      dueTo: '2027-01-31',
+    });
+    expect(toTaskListFilter(query({ due: 'this-month' }), '2026-12-15')).toEqual({
+      dueFrom: '2026-12-15',
+      dueTo: '2026-12-31',
+    });
+  });
+
+  it('starts the after-today range tomorrow, including across a year boundary', () => {
+    expect(toTaskListFilter(query({ due: 'after-today' }), '2026-12-31')).toEqual({
+      dueFrom: '2027-01-01',
+    });
   });
 
   it('sends a custom range only when it is valid', () => {
@@ -220,12 +315,19 @@ describe('toTaskListFilter', () => {
     expect(toTaskListFilter(backwards, today)).toEqual({});
   });
 
+  it('rejects a start date later than a preset end date', () => {
+    const range = query({ due: 'today', dueFrom: '2026-11-29' });
+    expect(hasInvalidRange(range, today)).toBe(true);
+    expect(toTaskListFilter(range, today)).toEqual({});
+  });
+
   it('sends the remaining filters and the sort', () => {
     expect(
       toTaskListFilter(
         query({
           priorities: ['high'],
           labelIds: [4, 9],
+          statusIds: [3, 5],
           labelMatch: 'all',
           recurring: true,
           status: 'active',
@@ -237,6 +339,7 @@ describe('toTaskListFilter', () => {
     ).toEqual({
       priorities: ['high'],
       labelIds: [4, 9],
+      statusIds: [3, 5],
       labelMatch: 'all',
       recurring: true,
       status: 'active',

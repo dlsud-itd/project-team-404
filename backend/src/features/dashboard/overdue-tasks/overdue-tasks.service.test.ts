@@ -11,8 +11,7 @@ const task: TaskRecord = {
   description: null,
   priorityId: 2,
   scheduledDate: null,
-  dueDate: null,
-  deadline: new Date('2026-11-05T16:29:59.000Z'),
+  dueDate: new Date('2026-11-04T00:00:00.000Z'),
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -28,6 +27,7 @@ const task: TaskRecord = {
     name: 'medium',
     color: '#a3a3a3',
     isDefault: true,
+    archivedAt: null,
     sortOrder: 2,
     deletedAt: null,
     createdAt: new Date('2026-10-30T00:00:00.000Z'),
@@ -37,7 +37,7 @@ const task: TaskRecord = {
 };
 
 describe('OverdueTasksService', () => {
-  it('uses the caller timezone and the exact current instant, then maps results', async () => {
+  it('passes the start of today in the caller timezone, then maps results', async () => {
     const now = new Date('2026-11-05T16:30:00.000Z');
     const dependencies = {
       findUserTimezone: vi.fn().mockResolvedValue('Asia/Manila'),
@@ -48,11 +48,14 @@ describe('OverdueTasksService', () => {
     const result = await service.list('owner-1');
 
     expect(dependencies.findUserTimezone).toHaveBeenCalledWith('owner-1');
-    expect(dependencies.listOverdueTasks).toHaveBeenCalledWith('owner-1', now);
+    expect(dependencies.listOverdueTasks).toHaveBeenCalledWith(
+      'owner-1',
+      new Date('2026-11-06T00:00:00.000Z')
+    );
     expect(result).toEqual([
       expect.objectContaining({
         id: 21,
-        deadline: '2026-11-05T16:29:59.000Z',
+        dueDate: '2026-11-04',
       }),
     ]);
   });
@@ -67,6 +70,50 @@ describe('OverdueTasksService', () => {
 
     await service.list('owner-1');
 
-    expect(dependencies.listOverdueTasks).toHaveBeenCalledWith('owner-1', now);
+    expect(dependencies.listOverdueTasks).toHaveBeenCalledWith(
+      'owner-1',
+      new Date('2026-11-05T00:00:00.000Z')
+    );
+  });
+
+  it('uses the supplied reference time instead of the API server clock', async () => {
+    const dependencies = {
+      findUserTimezone: vi.fn().mockResolvedValue('Asia/Manila'),
+      listOverdueTasks: vi.fn().mockResolvedValue([]),
+    };
+    const service = new OverdueTasksService(
+      dependencies,
+      () => new Date('2026-11-05T12:00:00.000Z')
+    );
+
+    await service.list('owner-1', new Date('2026-11-06T16:30:00.000Z'));
+
+    expect(dependencies.listOverdueTasks).toHaveBeenCalledWith(
+      'owner-1',
+      new Date('2026-11-07T00:00:00.000Z')
+    );
+  });
+
+  it('lists repeating tasks by their occurrence day, oldest first', async () => {
+    const repeat: TaskRecord = {
+      ...task,
+      id: 22,
+      title: 'Daily review',
+      recurrence: 'daily',
+      dueDate: null,
+      scheduledDate: new Date('2026-11-01T00:00:00.000Z'),
+    };
+    const dependencies = {
+      findUserTimezone: vi.fn().mockResolvedValue('UTC'),
+      listOverdueTasks: vi.fn().mockResolvedValue([task, repeat]),
+    };
+    const service = new OverdueTasksService(
+      dependencies,
+      () => new Date('2026-11-05T12:00:00.000Z')
+    );
+
+    const result = await service.list('owner-1');
+
+    expect(result.map((item) => item.id)).toEqual([22, 21]);
   });
 });

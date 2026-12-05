@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { ViewportScroller } from '@angular/common';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
@@ -20,6 +21,7 @@ import { environment } from '../../../../src/environments/environment';
 
 const AUTH_API = `${environment.apiBaseUrl}/api/auth`;
 const PROJECTS_API = `${environment.apiBaseUrl}/api/projects`;
+const LABELS_API = `${environment.apiBaseUrl}/api/labels`;
 const TASKS_API = `${environment.apiBaseUrl}/api/tasks`;
 const PRIORITIES_API = `${environment.apiBaseUrl}/api/priorities`;
 const SETTINGS_API = `${environment.apiBaseUrl}/api/settings`;
@@ -50,6 +52,9 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     http.match((request) => request.url === PROJECTS_API).forEach((request) => request.flush([]));
     http
       .match((request) => request.url === TASKS_API && request.method === 'GET')
+      .forEach((request) => request.flush([]));
+    http
+      .match((request) => request.url === LABELS_API && request.method === 'GET')
       .forEach((request) => request.flush([]));
     // Signing in loads the user's priority levels and settings; a Sprint 3 server has neither.
     http
@@ -88,23 +93,30 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     sessionStorage.clear();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      answerDailyStreak(http);
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   // Case 1
-  it('shows a guest the landing page, titled HabitTracker, without any request', async () => {
+  it('shows a guest the landing page, titled HabitFlow, without any request', async () => {
     await openAsGuest();
 
     expect(router.url).toBe('/');
-    expect(TestBed.inject(Title).getTitle()).toBe('HabitTracker');
-    expect(text('h1')).toMatch(/^Build habits that last,\s*forever$/);
+    expect(TestBed.inject(Title).getTitle()).toBe('HabitFlow');
+    expect(text('h1')).toBe('Plan the week, keep the streak');
     expect(all('app-landing-features h3').map((h) => h.textContent?.trim())).toEqual([
-      'Task Management',
-      'Scheduling & Organization',
-      'Projects & Dashboard',
-      'Account & Security',
+      'Task management',
+      'Scheduling and organization',
+      'Projects and dashboard',
+      'Account and security',
     ]);
     expect(all('app-landing-steps ol > li')).toHaveLength(4);
-    expect(text('#closing-heading')).toBe('Get your first task done today.');
+    expect(text('#closing-heading')).toBe('Get your first task done today');
     expect(el('app-landing-footer footer')).toBeTruthy();
     // No session to restore, so nothing is sent.
     http.expectNone(() => true);
@@ -112,7 +124,7 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
 
   // Case 2
   it.each([
-    ['Get Started', '.topbar', '/register'],
+    ['Get started', '.topbar', '/register'],
     ['Create free account', '.hero', '/register'],
     ['Create free account', 'app-landing-closing', '/register'],
     ['Log in', '.topbar', '/login'],
@@ -179,7 +191,7 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     await navigation;
     await settle();
 
-    expect(router.url).toBe('/home');
+    expect(router.url).toBe('/dashboard');
     expect(TestBed.inject(SessionService).currentUser()?.username).toBe('james');
     expect(page().querySelector('app-landing-features')).toBeNull();
   });
@@ -194,7 +206,7 @@ describe('Landing integration (landing page, guestGuard, session)', () => {
     await settle();
 
     expect(router.url).toBe('/');
-    expect(text('h1')).toMatch(/^Build habits that last,\s*forever$/);
+    expect(text('h1')).toBe('Plan the week, keep the streak');
   });
 
   // Case 5

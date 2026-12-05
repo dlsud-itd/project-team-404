@@ -1,19 +1,22 @@
 @use '../../shared/styles/projects-page';
 
 .new {
-  display: inline-block;
-  padding: 0.5rem 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
   border: 0;
-  border-radius: 999px;
-  background: #7b23a8;
-  color: #fff;
+  border-radius: var(--btn-radius);
+  background: var(--theme-primary);
+  color: var(--on-primary);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:hover {
-    filter: brightness(1.1);
+    filter: brightness(1.08);
   }
 }
 
@@ -24,15 +27,15 @@
 
 .empty {
   padding: 2rem 1.5rem;
-  border: 1px dashed var(--orange-light);
+  border: 1px dashed var(--divider);
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--theme-surface);
   text-align: center;
 
   p {
     margin: 0 0 0.5rem;
     color: var(--ink-muted);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 
   .new {
@@ -45,19 +48,81 @@
   font-weight: 600;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  margin: 0 0 1.25rem;
+/* Wider than the shared page so the cards can sit side by side. */
+.page {
+  max-width: 72rem;
+  padding-top: 2rem;
+}
 
-  app-project-filter-bar {
-    flex: 1 1 16rem;
+.sort {
+  flex: none;
+}
+
+.group:first-of-type {
+  margin-top: 0;
+}
+
+/* Cards fill the row: as many columns as fit, each at least 17rem wide. */
+.list {
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.item {
+  display: flex;
+  min-width: 0;
+}
+
+.item-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.item.draggable {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+/* The Inbox has no star or timestamps; a light outline sets it apart from the projects. */
+.inbox-item {
+  cursor: default;
+}
+
+/* The card being dragged, and the gap it leaves. */
+.item.cdk-drag-preview {
+  box-shadow: var(--elevation-2);
+  border-radius: 0.5rem;
+}
+
+.item.cdk-drag-animating,
+.list.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.placeholder {
+  flex: 1;
+  min-height: 4.5rem;
+  border: 1px dashed var(--divider);
+  border-radius: 0.5rem;
+  background: var(--hover-bg);
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 1rem 0.75rem 3rem;
   }
 
-  .sort {
-    flex: none;
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item.cdk-drag-animating,
+  .list.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) {
+    transition: none;
   }
 }

@@ -12,7 +12,6 @@ const record: TaskRecord = {
   priorityId: 3,
   dueDate: new Date('2026-11-02T00:00:00.000Z'),
   scheduledDate: null,
-  deadline: null,
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -28,6 +27,7 @@ const record: TaskRecord = {
     name: 'high',
     color: '#ef4444',
     isDefault: false,
+    archivedAt: null,
     sortOrder: 3,
     deletedAt: null,
     createdAt: new Date('2026-10-30T00:00:00.000Z'),
@@ -46,18 +46,33 @@ describe('toTaskModel', () => {
     expect(model.position).toBe(1);
     expect(model.isArchived).toBe(false);
     expect(model.archivedAt).toBeNull();
-    expect(model.priority).toBe('high');
+    expect(model.priority).toEqual({
+      id: 3,
+      name: 'high',
+      color: '#ef4444',
+      sortOrder: 3,
+    });
     expect(model.labels).toEqual([]);
     expect(model.createdAt).toEqual(record.createdAt);
   });
 
-  it('normalizes title-case priority names', () => {
-    const model = toTaskModel({
-      ...record,
-      priorityLevel: { ...record.priorityLevel, name: 'Medium' },
-    });
-    expect(model.priority).toBe('medium');
-  });
+  it.each(['Low', 'Medium', 'High'])(
+    'preserves the ID for the %s priority',
+    (name) => {
+      const priority = { ...record.priorityLevel, id: 42, name };
+      const model = toTaskModel({
+        ...record,
+        priorityId: 42,
+        priorityLevel: priority,
+      });
+      expect(model.priority).toEqual({
+        id: 42,
+        name,
+        color: priority.color,
+        sortOrder: 3,
+      });
+    }
+  );
 
   it('marks archived tasks and their archived labels in the public model', () => {
     const archivedAt = new Date('2026-11-10T09:30:00.000Z');

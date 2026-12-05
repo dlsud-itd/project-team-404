@@ -1,5 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TaskActionsService } from '../../../task-actions/task-actions.service';
+import { HOLD_MS } from '../../../shared/directives/task-press.directive';
 import { SessionService } from '../../../../auth/session/session.service';
 import type { Task } from '../../../shared/types/task.types';
 import { formatDate } from '../../../task-scheduling/utils/date-format.util';
@@ -8,13 +12,13 @@ import { TaskItem } from './task-item';
 const STUDY: Task = {
   taskId: 1,
   projectId: 10,
+  createdAt: '2026-10-02T18:00:00.000Z',
+  updatedAt: '2026-10-02T19:45:00.000Z',
   priorityId: 1,
   title: 'Study ILT Module 4',
   description: 'Read all lessons',
   scheduledDate: null,
-  dueDate: '2026-10-02',
-  // Oct 6 in Asia/Manila (UTC+8), though still Oct 5 in UTC.
-  deadline: '2026-10-05T17:00:00.000Z',
+  dueDate: '2099-10-02',
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -29,7 +33,6 @@ const BARE: Task = {
   priorityId: 3,
   description: null,
   dueDate: null,
-  deadline: null,
   labels: [],
 };
 
@@ -50,6 +53,8 @@ describe('TaskItem', () => {
       imports: [TaskItem],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: SessionService, useValue: { currentUser: () => ({ timezone: 'Asia/Manila' }) } },
       ],
     }).compileComponents();
@@ -62,29 +67,52 @@ describe('TaskItem', () => {
 
     expect(text('.title')).toBe('Study ILT Module 4');
     expect(text('.description')).toBe('Read all lessons');
-    expect(text('.priority')).toBe('High');
-    expect(el('.priority')?.getAttribute('aria-label')).toBe('High priority');
+    expect(el('.item')?.hasAttribute('title')).toBe(false);
+    expect(text('.visually-hidden')).toBe('High priority');
     expect(text('.label')).toBe('Study');
   });
 
-  it("shows the due date, and the deadline on its day in the user's timezone", () => {
+  it('shows the end date', () => {
     render(STUDY);
 
-    expect(text('.due')).toBe(`Due ${formatDate('2026-10-02')}`);
-    expect(text('.deadline')).toBe(`Deadline ${formatDate('2026-10-06')}`);
+    expect(text('.due')).toBe(`Ends ${formatDate('2099-10-02')}`);
   });
 
-  it('shows a scheduled date even when the task has no due date or deadline', () => {
-    render({ ...BARE, scheduledDate: '2026-10-03' });
+  it('highlights an overdue task in its priority color and says so to screen readers', () => {
+    render({ ...STUDY, dueDate: '2020-01-02' });
 
-    expect(text('.scheduled')).toBe(`Scheduled ${formatDate('2026-10-03')}`);
+    const item = el<HTMLElement>('.item')!;
+    expect(item.classList).toContain('overdue-row');
+    expect(item.style.getPropertyValue('--row-accent')).not.toBe('');
+    expect(page.textContent).toContain('Overdue');
+  });
+
+  it('does not highlight a task that is not overdue', () => {
+    render(STUDY);
+
+    expect(el('.item')?.classList).not.toContain('overdue-row');
+    expect(page.textContent).not.toContain('Overdue');
+  });
+
+  it('keeps creation and update timestamps out of the task list', () => {
+    render(STUDY);
+
+    expect(el('app-created-updated-timestamps')).toBeNull();
+  });
+
+  it('shows a start date even when the task has no end date', () => {
+    render({ ...BARE, scheduledDate: '2099-10-03' });
+
+    expect(text('.scheduled')).toBe(`Starts ${formatDate('2099-10-03')}`);
   });
 
   it('leaves out the parts a task does not have', () => {
     render(BARE);
 
     expect(el('.description')).toBeNull();
-    expect(el('.meta')).toBeNull();
+    // The meta line always names the priority, and holds nothing else here.
+    expect(el('.meta')?.children).toHaveLength(1);
+    expect(el('.meta .priority-name')).not.toBeNull();
     expect(el('.labels')).toBeNull();
   });
 
@@ -103,20 +131,105 @@ describe('TaskItem', () => {
     expect(page.textContent).toContain('Every week');
   });
 
-  it('links to the edit page of the task', () => {
+  it('shows the title as plain text, not a link', () => {
     render(STUDY);
 
-    expect(el('a.edit')?.getAttribute('href')).toBe('/projects/10/tasks/1/edit');
-    expect(el('a.edit')?.getAttribute('aria-label')).toBe('Edit Study ILT Module 4');
+    expect(text('.title')).toBe('Study ILT Module 4');
+    expect(el('.title a, .title button')).toBeNull();
   });
 
-  it('asks the parent to delete the task', () => {
+  it('opens the task actions menu from its "..." button; tasks are deleted only from the Archive', () => {
     render(STUDY);
-    let requested: Task | undefined;
-    fixture.componentInstance.deleteRequested.subscribe((task) => (requested = task));
+    const actions = TestBed.inject(TaskActionsService);
+    const open = vi.spyOn(actions, 'openMenu');
 
-    el<HTMLButtonElement>('button.delete')!.click();
+    const more = el<HTMLButtonElement>('button.task-more')!;
+    expect(more.getAttribute('aria-label')).toBe('Actions for Study ILT Module 4');
+    more.click();
 
-    expect(requested).toEqual(STUDY);
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: 1, projectId: 10, title: 'Study ILT Module 4' }),
+      more,
+    );
+    expect(page.textContent).not.toContain('Delete');
+  });
+
+  it('opens the task actions menu on right-click', () => {
+    render(STUDY);
+    const open = vi.spyOn(TestBed.inject(TaskActionsService), 'openMenu');
+
+    el('.item')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 50 }),
+    );
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ taskId: 1 }), { x: 40, y: 50 });
+  });
+
+  it('ticks the task through the API; the server picks the default Complete status', () => {
+    render(STUDY);
+    const http = TestBed.inject(HttpTestingController);
+
+    el<HTMLInputElement>('input.task-checkbox')!.click();
+
+    const request = http.expectOne((req) => req.url.endsWith('/api/tasks/1'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toMatchObject({ isDone: true });
+    expect(request.request.body.statusId).toBeUndefined();
+    http.verify();
+  });
+
+  it('starts the task (default In progress status) when held', () => {
+    vi.useFakeTimers();
+    try {
+      render(STUDY);
+      const start = vi.spyOn(TestBed.inject(TaskActionsService), 'setDefaultStatus');
+      const item = el('.item')!;
+
+      item.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerType: 'mouse',
+        }),
+      );
+      vi.advanceTimersByTime(HOLD_MS);
+
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ taskId: 1 }), 'in_progress');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not start the task when the pointer moves before the hold ends', () => {
+    vi.useFakeTimers();
+    try {
+      render(STUDY);
+      const start = vi.spyOn(TestBed.inject(TaskActionsService), 'setDefaultStatus');
+      const item = el('.item')!;
+
+      item.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, clientX: 0, clientY: 0 }),
+      );
+      item.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }),
+      );
+      vi.advanceTimersByTime(HOLD_MS);
+
+      expect(start).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows priority as a small marker with a tooltip, not as a task tint or tag', () => {
+    render(STUDY);
+
+    const item = el<HTMLElement>('.item')!;
+    expect(item.classList).not.toContain('priority-tint');
+    expect(item.hasAttribute('title')).toBe(false);
+    expect(item.style.getPropertyValue('--priority-accent')).not.toBe('');
+    expect(item.style.getPropertyValue('--priority-bg')).toBe('');
+    expect(el('.priority')).toBeNull();
   });
 });

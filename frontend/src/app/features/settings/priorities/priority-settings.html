@@ -1,159 +1,213 @@
-<h2>Priorities</h2>
-<p class="intro">
-  Your priority levels, in the order tasks are sorted by. New tasks get the default level unless you
-  pick another.
-</p>
+<main class="management-page" aria-labelledby="page-title">
+  <h1 id="page-title">Priorities</h1>
+  <p class="intro">The levels you can give a task.</p>
+  <ul class="how-to">
+    <li>
+      <strong>Order:</strong> priorities are ranked from most important at the top to least
+      important at the bottom, and tasks sorted by priority follow this order. Drag a level by its
+      handle to move it.
+    </li>
+    <li>
+      <strong>Default:</strong> new tasks get the level marked Default. Use Set as default to change
+      it.
+    </li>
+    <li><strong>Color:</strong> each task's checkbox is drawn in its level's color.</li>
+  </ul>
 
-<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
-@if (store.error() && !store.editable()) {
-  <div class="alert" role="alert">
-    {{ store.error() }} The built-in High, Medium and Low levels are shown until they load.
-    <button type="button" class="action" [disabled]="store.loading()" (click)="store.load()">
-      {{ store.loading() ? 'Retrying…' : 'Try again' }}
-    </button>
-  </div>
-}
+  @if (store.error() && !store.editable()) {
+    <div class="alert" role="alert">
+      {{ store.error() }} The built-in High, Medium and Low levels are shown until they load.
+      <button type="button" class="action" [disabled]="store.loading()" (click)="store.load()">
+        {{ store.loading() ? 'Retrying…' : 'Try again' }}
+      </button>
+    </div>
+  }
 
-@if (store.loading() && !store.editable()) {
-  <p class="status" role="status">Loading priorities…</p>
-} @else {
-  @if (store.editable()) {
-    <section class="create" aria-label="New priority level">
+  @if (store.loading() && !store.editable()) {
+    <p class="status" role="status">Loading priorities…</p>
+  } @else {
+    @if (store.editable()) {
+      <div class="toolbar">
+        <app-sort-menu
+          label="Sort priorities"
+          [options]="sortOptions"
+          [value]="sortBy()"
+          [direction]="sortDirection()"
+          (changed)="setSort($event)"
+        />
+        <button type="button" class="action primary-action" (click)="createOpen.set(true)">
+          + New priority
+        </button>
+      </div>
+    } @else {
+      <div class="toolbar">
+        <app-sort-menu
+          label="Sort priorities"
+          [options]="sortOptions"
+          [value]="sortBy()"
+          [direction]="sortDirection()"
+          (changed)="setSort($event)"
+        />
+      </div>
+    }
+
+    <ul
+      class="list"
+      aria-label="Priority levels"
+      cdkDropList
+      cdkDropListLockAxis="y"
+      [cdkDropListData]="sortedLevels()"
+      [cdkDropListDisabled]="!store.editable() || !customOrder()"
+      (cdkDropListDropped)="drop($event)"
+    >
+      @for (level of sortedLevels(); track level.id) {
+        <li
+          class="row"
+          cdkDrag
+          [cdkDragDisabled]="editingId() !== null || !store.editable() || !customOrder()"
+          [attr.data-priority-id]="level.id"
+          animate.enter="row-enter"
+          animate.leave="row-leave"
+        >
+          @if (editingId() === level.id) {
+            <app-name-color-editor
+              [idPrefix]="'priority-' + level.id + '-editor'"
+              kind="Priority"
+              submitLabel="Save"
+              [autofocus]="true"
+              [initialName]="level.name"
+              [initialColor]="level.color"
+              [takenNames]="takenNames(level.id)"
+              [busy]="saving()"
+              [serverError]="editError()"
+              (saved)="saveEdit(level, $event)"
+              (cancelled)="cancelEdit()"
+            />
+          } @else {
+            @if (store.editable()) {
+              @if (customOrder()) {
+                <button
+                  type="button"
+                  class="handle"
+                  cdkDragHandle
+                  [id]="'priority-' + level.id + '-handle'"
+                  [attr.aria-label]="'Reorder ' + level.name"
+                >
+                  ⠿
+                </button>
+              } @else {
+                <span class="handle-space" aria-hidden="true"></span>
+              }
+            }
+            <!-- The level's rank, so the order reads as importance even when sorted A–Z. -->
+            <span class="rank" [attr.aria-label]="'Priority ' + ranks().get(level.id)">
+              P{{ ranks().get(level.id) }}
+            </span>
+            <span class="swatch" [style.background-color]="store.toneOf(level.id).accent"></span>
+            <span class="name">{{ level.name }}</span>
+            @if (level.isDefault) {
+              <span class="badge">Default</span>
+            }
+            @if (countLabel(level.taskCount); as count) {
+              <span class="count">{{ count }}</span>
+            }
+            @if (store.editable()) {
+              <div class="actions">
+                <button
+                  type="button"
+                  class="action"
+                  [id]="'priority-' + level.id + '-edit'"
+                  [attr.aria-label]="'Edit ' + level.name"
+                  (click)="startEdit(level)"
+                >
+                  Edit
+                </button>
+                @if (!level.isDefault) {
+                  <button
+                    type="button"
+                    class="action"
+                    [disabled]="defaultingId() !== null"
+                    [attr.aria-label]="'Set ' + level.name + ' as default'"
+                    (click)="setDefault(level)"
+                  >
+                    Set as default
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="action archive"
+                  [id]="'priority-' + level.id + '-archive'"
+                  [disabled]="archiveBlocked(level) !== null"
+                  [attr.aria-label]="'Archive ' + level.name"
+                  (click)="archive(level)"
+                >
+                  <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="5" rx="1" />
+                    <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+                  </svg>
+                  Archive
+                </button>
+                <button
+                  type="button"
+                  class="action danger"
+                  [id]="'priority-' + level.id + '-delete'"
+                  [disabled]="deleteBlocked(level) !== null"
+                  [title]="deleteBlocked(level) ?? ''"
+                  [attr.aria-label]="'Delete ' + level.name"
+                  (click)="askDelete(level)"
+                >
+                  Delete
+                </button>
+              </div>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (createOpen()) {
+    <div class="backdrop" animate.leave="backdrop-leave" (click)="createOpen.set(false)"></div>
+    <section
+      class="dialog"
+      animate.leave="dialog-leave"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-priority-title"
+      (keydown.escape)="createOpen.set(false)"
+    >
+      <h3 id="new-priority-title">New priority</h3>
       <app-name-color-editor
         #createEditor
         idPrefix="new-priority"
         kind="Priority"
         placeholder="New priority name"
         submitLabel="Add priority"
-        defaultColor="#7B23A8"
-        [showCancel]="false"
         [takenNames]="takenNames(null)"
         [busy]="creating()"
         [serverError]="createError()"
         (saved)="create($event)"
+        (cancelled)="createOpen.set(false)"
       />
     </section>
   }
+  <p class="archive-note">
+    Archived priorities are hidden from pickers and filters. Restore or delete them from the
+    <a routerLink="/archive" [queryParams]="{ tab: 'priorities' }">Archive</a>.
+  </p>
+</main>
 
-  <ul
-    class="list"
-    aria-label="Priority levels"
-    cdkDropList
-    [cdkDropListData]="store.levels()"
-    [cdkDropListDisabled]="!store.editable()"
-    (cdkDropListDropped)="drop($event)"
-  >
-    @for (level of store.levels(); track level.id; let first = $first, last = $last) {
-      <li
-        class="row"
-        cdkDrag
-        [cdkDragDisabled]="editingId() !== null"
-        [attr.data-priority-id]="level.id"
-      >
-        @if (editingId() === level.id) {
-          <app-name-color-editor
-            [idPrefix]="'priority-' + level.id + '-editor'"
-            kind="Priority"
-            submitLabel="Save"
-            [autofocus]="true"
-            [initialName]="level.name"
-            [initialColor]="level.color"
-            [takenNames]="takenNames(level.id)"
-            [busy]="saving()"
-            [serverError]="editError()"
-            (saved)="saveEdit(level, $event)"
-            (cancelled)="cancelEdit()"
-          />
-        } @else {
-          @if (store.editable()) {
-            <button
-              type="button"
-              class="handle"
-              cdkDragHandle
-              tabindex="-1"
-              aria-hidden="true"
-              title="Drag to reorder"
-            >
-              ⠿
-            </button>
-          }
-          <span class="swatch" [style.background-color]="level.color ?? noColor"></span>
-          <span class="name">{{ level.name }}</span>
-          @if (level.isDefault) {
-            <span class="badge">Default</span>
-          }
-          @if (countLabel(level.taskCount); as count) {
-            <span class="count">{{ count }}</span>
-          }
-          @if (store.editable()) {
-            <div class="actions">
-              <button
-                type="button"
-                class="icon"
-                [id]="'priority-' + level.id + '-up'"
-                [disabled]="first"
-                [attr.aria-label]="'Move ' + level.name + ' up'"
-                (click)="move(level, -1)"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="icon"
-                [id]="'priority-' + level.id + '-down'"
-                [disabled]="last"
-                [attr.aria-label]="'Move ' + level.name + ' down'"
-                (click)="move(level, 1)"
-              >
-                ↓
-              </button>
-              <button
-                type="button"
-                class="action"
-                [id]="'priority-' + level.id + '-edit'"
-                [attr.aria-label]="'Edit ' + level.name"
-                (click)="startEdit(level)"
-              >
-                Edit
-              </button>
-              @if (!level.isDefault) {
-                <button
-                  type="button"
-                  class="action"
-                  [disabled]="defaultingId() !== null"
-                  [attr.aria-label]="'Set ' + level.name + ' as default'"
-                  (click)="setDefault(level)"
-                >
-                  Set as default
-                </button>
-              }
-              <button
-                type="button"
-                class="action danger"
-                [id]="'priority-' + level.id + '-delete'"
-                [disabled]="store.levels().length === 1"
-                [attr.aria-label]="'Delete ' + level.name"
-                [title]="store.levels().length === 1 ? 'You need at least one priority level' : ''"
-                (click)="askDelete(level)"
-              >
-                Delete
-              </button>
-            </div>
-          }
-        }
-      </li>
-    }
-  </ul>
-}
-
-@if (pendingDelete(); as level) {
-  <app-delete-priority-dialog
-    [level]="level"
-    [levels]="store.levels()"
+@if (deletingPriority(); as level) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="'Delete priority “' + level.name + '”?'"
+    [message]="deleteMessage(level)"
+    confirmLabel="Delete"
     [busy]="deleting()"
     [error]="deleteError()"
-    (confirmed)="confirmDelete($event)"
+    (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"
   />
 }

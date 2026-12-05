@@ -5,6 +5,7 @@ export async function findOwnedTask(taskId: number, userId: string) {
     where: { id: taskId, userId, deletedAt: null },
     include: {
       priorityLevel: true,
+      status: true,
       taskLabels: { include: { label: true } },
     },
   });

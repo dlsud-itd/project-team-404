@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TASK_MENU_LABELS, taskMenuLabels } from '../../../../shared/testing/task-actions-menu';
 import { boardTask, card } from '../../testing/board-fixtures';
 import type { BoardCard, BoardColumnKey, BoardMove } from '../../types/task-board.types';
 import { BoardColumn } from './board-column';
@@ -17,11 +18,11 @@ describe('BoardColumn', () => {
 
   const el = <T extends HTMLElement>(selector: string) => host.querySelector(selector) as T | null;
   const text = (selector: string) => el(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const titles = () => [...host.querySelectorAll('.open')].map((n) => n.textContent?.trim());
+  const titles = () => [...host.querySelectorAll('.card-title')].map((n) => n.textContent?.trim());
   const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 
   function render(
-    key: BoardColumnKey,
+    key: string,
     cards: BoardCard[],
     count = cards.length,
     extra: Record<string, unknown> = {},
@@ -42,7 +43,7 @@ describe('BoardColumn', () => {
       previousContainer: from === container.data ? container : { data: from },
       previousIndex,
       currentIndex,
-    } as unknown as CdkDragDrop<BoardColumnKey, BoardColumnKey, number>;
+    } as unknown as CdkDragDrop<string, string, number>;
     fixture.componentInstance['drop'](event);
   }
 
@@ -68,7 +69,7 @@ describe('BoardColumn', () => {
 
   it('shows a hint when empty', () => {
     render('todo', []);
-    expect(text('.hint')).toBe('No tasks here.');
+    expect(text('.hint')).toBe('Drop a task here');
   });
 
   it('says when Done shows only the most recent tasks', () => {
@@ -92,6 +93,37 @@ describe('BoardColumn', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(titles()).toEqual([]);
     expect(text('.hint')).toBe('Drop a task here to mark it done');
+  });
+
+  it('uses the whole status column as the drag preview and clears drag state afterward', () => {
+    const started: string[] = [];
+    const ended: void[] = [];
+    const dragImages: Array<[Element, number, number]> = [];
+    const dragData: string[] = [];
+    render('status-101', [OUTLINE], 1, { statusId: 101, reorderable: true });
+    const dataTransfer = {
+      effectAllowed: '',
+      setData: (_format: string, value: string) => dragData.push(value),
+      setDragImage: (element: Element, x: number, y: number) => dragImages.push([element, x, y]),
+    };
+    const event = {
+      currentTarget: el('.head'),
+      clientX: 20,
+      clientY: 30,
+      dataTransfer,
+    } as unknown as DragEvent;
+    fixture.componentInstance.statusDragStarted.subscribe((id) => started.push(id));
+    fixture.componentInstance.statusDragEnded.subscribe(() => ended.push(undefined));
+
+    fixture.componentInstance['startStatusDrag'](event);
+    expect(dragData).toEqual(['status-101']);
+    expect(dragImages[0][0]).toBe(el('.column'));
+    expect(el('.column')!.classList).toContain('status-dragging');
+    expect(started).toEqual(['status-101']);
+
+    fixture.componentInstance['endStatusDrag'](event);
+    expect(el('.column')!.classList).not.toContain('status-dragging');
+    expect(ended.length).toBe(1);
   });
 
   it('reports a card dropped into it from another column', () => {
@@ -129,5 +161,22 @@ describe('BoardColumn', () => {
     el<HTMLButtonElement>('.move')!.click();
     fixture.detectChanges();
     expect(items().every((i) => i.getAttribute('aria-disabled') === 'true')).toBe(true);
+  });
+
+  it('renders non-status groups without drag or workflow move actions', () => {
+    render('label-7', [OUTLINE], 1, {
+      title: 'Study',
+      workflowColumn: null,
+      moveEnabled: false,
+    });
+
+    expect(text('h2')).toBe('Study 1');
+    expect(el('.list')!.classList).toContain('cdk-drop-list-disabled');
+    expect(el('.slot')!.classList).toContain('cdk-drag-disabled');
+
+    // No workflow moves here: the "..." button opens the shared task actions menu instead.
+    el<HTMLButtonElement>('.move')!.click();
+    fixture.detectChanges();
+    expect(taskMenuLabels()).toEqual(TASK_MENU_LABELS);
   });
 });

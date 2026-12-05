@@ -38,7 +38,8 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
   it('changes the username, keeps it after a refresh, and logs in with it', async () => {
     await openProfile();
     expect(app.el<HTMLInputElement>('#profile-username').value).toBe('james');
-    expect(app.el<HTMLSelectElement>('#profile-timezone').value).toBe('Asia/Manila');
+    // The timezone stays on the account for date calculations; the page no longer edits it.
+    expect(app.el('#profile-timezone')).toBeNull();
     expect(app.el<HTMLInputElement>('#profile-email').readOnly).toBe(true);
 
     app.type('profile-username', 'james.r');
@@ -50,8 +51,9 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
 
     // The dashboard shows the new name without asking the server again.
     const requests = api.log.length;
-    await app.click('a.back');
-    expect(app.text('.greeting')).toMatch(/, james\.r$/);
+    // Back to the Inbox through the sidebar, which stays beside the settings pages.
+    await app.click('app-navigation-sidebar a[href="/home?tab=inbox"]');
+    expect(app.text('app-tasks-page h1')).toBe('Inbox');
     expect(api.log.slice(requests)).not.toContain('GET /me');
 
     await app.restart();
@@ -65,22 +67,9 @@ describe('Profile Management regression', { timeout: REGRESSION_TIMEOUT_MS }, ()
     app.type('identifier', 'james.r');
     app.type('password', USER.password);
     await app.submit();
-    expect(app.url).toBe('/home');
-    expect(app.text('.greeting')).toMatch(/, james\.r$/);
-  });
-
-  it('changes only the timezone and the new session sees it', async () => {
-    await openProfile();
-    app.select('profile-timezone', 'Europe/London');
-    await app.submit();
-
-    expect(api.lastBody('PATCH /profile')).toEqual({ timezone: 'Europe/London' });
-
-    await app.logOut();
-    await app.logIn(USER.email, USER.password);
-    expect(app.session.currentUser()?.timezone).toBe('Europe/London');
-    await app.open('/settings/profile');
-    expect(app.el<HTMLSelectElement>('#profile-timezone').value).toBe('Europe/London');
+    expect(app.url).toBe('/dashboard');
+    await app.open('/home');
+    expect(app.text('app-tasks-page h1')).toBe('Inbox');
   });
 
   it('keeps the profile unchanged when the new username is taken', async () => {

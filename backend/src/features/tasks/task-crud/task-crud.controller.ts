@@ -4,6 +4,7 @@ import { TaskArchivedError } from '../shared/errors/task-archived.error';
 import { TaskNotDueYetError } from '../shared/errors/task-not-due-yet.error';
 import { toTaskModel } from '../shared/models/task.model';
 import {
+  InvalidTaskStatusError,
   InvalidTaskPriorityError,
   TaskNotFoundError,
 } from './errors/task-crud.errors';
@@ -33,6 +34,13 @@ export function createTaskCrudController(service: TaskCrudService): {
     if (error instanceof InvalidTaskPriorityError) {
       res.status(400).json({
         code: 'invalid-priority',
+        error: error.message,
+      });
+      return;
+    }
+    if (error instanceof InvalidTaskStatusError) {
+      res.status(400).json({
+        code: 'invalid-status',
         error: error.message,
       });
       return;
@@ -94,6 +102,16 @@ export function createTaskCrudController(service: TaskCrudService): {
           isDone: task.isDone,
           doneAt: task.doneAt,
           position: task.position,
+          updatedAt: task.updatedAt.toISOString(),
+          statusId: task.statusId,
+          status: task.status
+            ? {
+                id: task.status.id,
+                name: task.status.name,
+                color: task.status.color,
+                category: task.status.category,
+              }
+            : null,
         });
       } catch (error) {
         respondToError(error, res, next);

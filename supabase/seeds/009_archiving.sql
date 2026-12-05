@@ -147,7 +147,12 @@ insert into public.tbl_task (
   title,
   description,
   priority_id,
+  scheduled_date,
   recurrence,
+  recurrence_days,
+  recurrence_interval,
+  recurrence_anchor_date,
+  recurrence_series_id,
   is_done,
   board_status,
   done_at,
@@ -159,7 +164,22 @@ select
   fixture.title,
   fixture.description,
   priority.priority_id,
+  case
+    when fixture.recurrence <> 'none' then (now() at time zone profile.timezone)::date
+    else null
+  end,
   fixture.recurrence::public.task_recurrence,
+  case
+    when fixture.recurrence = 'weekly' then array[1, 3, 5]::smallint[]
+    else array[]::smallint[]
+  end,
+  1,
+  null,
+  case
+    when fixture.recurrence <> 'none' and not fixture.is_done
+      then md5(profile.user_id::text || ':' || fixture.title)::uuid
+    else null
+  end,
   fixture.is_done,
   case when fixture.is_done then 'done'::public.task_board_status
        else 'todo'::public.task_board_status end,
@@ -262,7 +282,22 @@ update public.tbl_task as task
 set project_id = project.project_id,
     description = fixture.description,
     priority_id = priority.priority_id,
+    scheduled_date = case
+      when fixture.recurrence <> 'none' then (now() at time zone profile.timezone)::date
+      else null
+    end,
     recurrence = fixture.recurrence::public.task_recurrence,
+    recurrence_days = case
+      when fixture.recurrence = 'weekly' then array[1, 3, 5]::smallint[]
+      else array[]::smallint[]
+    end,
+    recurrence_interval = 1,
+    recurrence_anchor_date = null,
+    recurrence_series_id = case
+      when fixture.recurrence <> 'none' and not fixture.is_done
+        then md5(profile.user_id::text || ':' || fixture.title)::uuid
+      else null
+    end,
     is_done = fixture.is_done,
     board_status = case when fixture.is_done then 'done'::public.task_board_status
                         else 'todo'::public.task_board_status end,

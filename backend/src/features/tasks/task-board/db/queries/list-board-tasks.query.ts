@@ -24,6 +24,18 @@ export async function listBoardTasks(userId: string, query: BoardQuery) {
   ];
 
   return prisma.$transaction(async (transaction) => {
+    const statuses = await transaction.taskStatus.findMany({
+      where: { userId, archivedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        category: true,
+        isDefault: true,
+        sortOrder: true,
+      },
+    });
     const [groups, todo, inProgress, recentDone] = await Promise.all([
       transaction.task.groupBy({
         by: ['boardStatus'],
@@ -85,9 +97,10 @@ export async function listBoardTasks(userId: string, query: BoardQuery) {
     }
 
     return {
-      projectId: query.projectId,
+      projectId: query.projectId ?? null,
       columns: { todo, inProgress, done },
       counts,
+      statuses,
     };
   });
 }

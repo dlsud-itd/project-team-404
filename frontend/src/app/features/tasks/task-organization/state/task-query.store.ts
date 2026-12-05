@@ -1,7 +1,14 @@
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, NavigationEnd, Router, convertToParamMap } from '@angular/router';
-import { Observable, Subject, debounceTime, filter, identity, tap } from 'rxjs';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  convertToParamMap,
+  type Params,
+} from '@angular/router';
+import { Observable, Subject, debounce, filter, of, tap, timer } from 'rxjs';
+import { CLEAR_MODAL_PARAMS } from '../../../../shared/services/modal-url.service';
 import { DEFAULT_TASK_QUERY, type TaskQuery } from '../types/task-query.types';
 import {
   activeFilterCount,
@@ -10,6 +17,47 @@ import {
   taskQueryToParams,
   updateTaskQuery,
 } from '../utils/task-query-params.util';
+
+/**
+ * Where a page's last filters are kept until logout, e.g. habittracker.taskFilters.tasks.
+ * SessionService.clear() removes every key with this prefix.
+ */
+export const TASK_FILTERS_STORAGE_PREFIX = 'habittracker.taskFilters.';
+
+/** Removes every page's saved filters, so the next user starts from the defaults. */
+export function clearSavedTaskFilters(): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
+    for (const key of keys) {
+      if (key?.startsWith(TASK_FILTERS_STORAGE_PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage blocked: nothing was saved.
+  }
+}
+
+function readSavedQuery(key: string): TaskQuery | null {
+  try {
+    const raw = localStorage.getItem(key);
+    const params: unknown = raw ? JSON.parse(raw) : null;
+    return params && typeof params === 'object'
+      ? taskQueryFromParams(convertToParamMap(params as Params))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveQuery(key: string, query: TaskQuery): void {
+  const params = Object.fromEntries(
+    Object.entries(taskQueryToParams(query)).filter(([, value]) => value !== null),
+  );
+  try {
+    localStorage.setItem(key, JSON.stringify(params));
+  } catch {
+    // Full or blocked storage: the filters just aren't kept.
+  }
+}
 
 /** How long the list waits after the last filter change before asking the server again. */
 export const TASK_QUERY_DEBOUNCE_MS = new InjectionToken<number>('TASK_QUERY_DEBOUNCE_MS', {
@@ -36,13 +84,19 @@ export class TaskQueryStore {
   private readonly changed = new Subject<TaskQuery>();
   /** The query the last emitted reload was for, starting with the one the page opened with. */
   private lastEmitted = this.state();
+  /** Where the user's filter changes are saved, set by rememberAs(); null keeps nothing. */
+  private savedKey: string | null = null;
 
   /**
-   * Emits once the query has settled after changes, so quick clicks cost one request. Each
-   * emission differs from the previous one.
+   * Coalesces quick filter changes; project changes emit immediately because they change the
+   * list scope. Each emission differs from the previous one.
    */
   readonly changes$: Observable<TaskQuery> = this.changed.pipe(
-    this.debounceMs > 0 ? debounceTime(this.debounceMs) : identity,
+    debounce((query) =>
+      query.projectId !== this.lastEmitted.projectId || this.debounceMs <= 0
+        ? of(query)
+        : timer(this.debounceMs),
+    ),
     filter((query) => !sameTaskQuery(query, this.lastEmitted)),
     tap((query) => (this.lastEmitted = query)),
   );
@@ -61,22 +115,40 @@ export class TaskQueryStore {
       });
   }
 
+  /**
+   * Keeps this page's filters under `scope` (e.g. a tab) until logout. On switching to a scope
+   * whose URL names no filters or sort, its saved ones come back; a URL that names some wins.
+   * Returns whether saved filters were put back.
+   */
+  rememberAs(scope: string): boolean {
+    const key = TASK_FILTERS_STORAGE_PREFIX + scope;
+    if (key === this.savedKey) return false;
+    this.savedKey = key;
+    if (!sameTaskQuery(this.state(), DEFAULT_TASK_QUERY)) return false;
+    const saved = readSavedQuery(key);
+    if (!saved || sameTaskQuery(saved, this.state())) return false;
+    this.apply(saved, true);
+    return true;
+  }
+
   set(changes: Partial<TaskQuery>): void {
     this.apply(updateTaskQuery(this.state(), changes), true);
   }
 
-  /** Removes every filter but keeps the sort. */
+  /** Removes every filter but keeps the sort and the page's project scope. */
   clear(): void {
-    const { orderBy, orderDirection } = this.state();
-    this.apply({ ...DEFAULT_TASK_QUERY, orderBy, orderDirection }, true);
+    const { projectId, orderBy, orderDirection } = this.state();
+    this.apply({ ...DEFAULT_TASK_QUERY, projectId, orderBy, orderDirection }, true);
   }
 
   private apply(query: TaskQuery, writeUrl: boolean): void {
     this.state.set(query);
+    // Only the user's own changes are saved; ones read from the URL are not.
+    if (writeUrl && this.savedKey) saveQuery(this.savedKey, query);
     if (writeUrl) {
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: taskQueryToParams(query),
+        queryParams: { ...taskQueryToParams(query), ...CLEAR_MODAL_PARAMS },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });

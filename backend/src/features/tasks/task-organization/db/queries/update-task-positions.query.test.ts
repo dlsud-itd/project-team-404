@@ -58,6 +58,28 @@ describe('updateTaskPositions', () => {
     expect(transaction.task.updateMany).toHaveBeenCalledTimes(3);
   });
 
+  it('updates positions for unassigned tasks', async () => {
+    transaction.task.findMany.mockResolvedValue([{ id: 2 }, { id: 1 }]);
+
+    await expect(
+      updateTaskPositions(null, [1, 2], 'user-123')
+    ).resolves.toEqual([
+      { taskId: 1, position: 1 },
+      { taskId: 2, position: 2 },
+    ]);
+
+    expect(transaction.task.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId: null }),
+      })
+    );
+    expect(transaction.task.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId: null }),
+      })
+    );
+  });
+
   it('returns 404 for IDs outside the active owned project list', async () => {
     await expect(
       updateTaskPositions(7, [2, 3, 99], 'user-123')

@@ -1,6 +1,7 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import type { Project as ApiProject } from '../projects/shared/types/project.types';
 import type { Task as ApiTask } from '../tasks/shared/types/task.types';
+import type { Task as AppTask } from '../tasks/shared/types/task.types';
 import type { TaskRecurrence } from '../tasks/task-scheduling/types/task-scheduling.types';
 
 export type TaskStatus = 'current' | 'upcoming' | 'overdue' | 'done' | 'unscheduled';
@@ -9,6 +10,7 @@ export interface Project {
   id: number;
   name: string;
   color: string | null;
+  icon?: string | null;
 }
 
 export interface Task {
@@ -17,12 +19,18 @@ export interface Task {
   projectId: number | null;
   /** One of the user's priority levels; PrioritiesStore has its name, color and order. */
   priorityId: number;
+  prioritySortOrder?: number;
   /** Local date, YYYY-MM-DD, or null when the task has no due date. */
   due: string | null;
+  /** Local start date, YYYY-MM-DD. */
+  scheduledDate?: string | null;
   done: boolean;
   isRecurring?: boolean;
   /** How often the task repeats; the streak badge needs it. */
   recurrence?: TaskRecurrence;
+  /** Weekdays for weekly repeats or month-days for monthly repeats. */
+  recurrenceDays?: number[];
+  recurrenceEndDate?: string | null;
   /** Local date the task was completed, YYYY-MM-DD. */
   doneOn?: string;
 }
@@ -45,21 +53,29 @@ function completionDate(completedAt: string | null): string | undefined {
 }
 
 function fromApiTask(task: ApiTask): Task {
+  const recurrence = task.recurrence ?? 'none';
   return {
     id: task.taskId,
     title: task.title,
     projectId: task.projectId || null,
     priorityId: task.priorityId,
-    due: task.dueDate,
+    ...(task.prioritySortOrder === undefined ? {} : { prioritySortOrder: task.prioritySortOrder }),
+    due:
+      task.dueDate ??
+      (recurrence !== 'none' ? (task.scheduledDate ?? toDateKey(new Date())) : null),
+    scheduledDate: task.scheduledDate,
     done: task.completedAt !== null,
-    isRecurring: task.recurrence !== 'none',
-    recurrence: task.recurrence,
+    isRecurring: recurrence !== 'none',
+    recurrence,
+    recurrenceDays: task.recurrenceDays,
+    recurrenceEndDate: task.recurrenceEndDate,
     doneOn: completionDate(task.completedAt),
   };
 }
 
 @Injectable()
 export class DashboardStore {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly projectList = signal<Project[]>([]);
   private readonly taskList = signal<Task[]>([]);
 
@@ -84,7 +100,7 @@ export class DashboardStore {
       done: [],
       unscheduled: [],
     };
-    for (const task of this.filteredTasks()) groups[this.statusOf(task)].push(task);
+    for (const task of this.taskList()) groups[this.statusOf(task)].push(task);
     return groups;
   });
 
@@ -101,16 +117,21 @@ export class DashboardStore {
       .sort(
         (left, right) =>
           Number(left.done) - Number(right.done) ||
+          (left.prioritySortOrder ?? left.priorityId) -
+            (right.prioritySortOrder ?? right.priorityId) ||
           (left.due ?? '9999-12-31').localeCompare(right.due ?? '9999-12-31') ||
           left.id - right.id,
       );
   });
 
-  /** Tasks with due dates, grouped for the calendar. */
+  /** Tasks by day for the calendar: on the due date, or the start date when there is none. */
   readonly tasksByDay = computed(() => {
     const days = new Map<string, Task[]>();
     for (const task of this.taskList()) {
-      if (task.due) days.set(task.due, [...(days.get(task.due) ?? []), task]);
+      const start = task.due ?? task.scheduledDate ?? (task.isRecurring ? this.today() : null);
+      // A one-off task placed by its start date keeps no due date, so it never reads as overdue.
+      const due = task.due ?? (task.isRecurring ? start : null);
+      if (start) days.set(start, [...(days.get(start) ?? []), { ...task, due }]);
     }
     return days;
   });
@@ -125,6 +146,14 @@ export class DashboardStore {
     }
     return counts;
   });
+
+  constructor() {
+    const timer = setInterval(() => {
+      const current = toDateKey(new Date());
+      if (this.today() !== current) this.today.set(current);
+    }, 60_000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
 
   /** Open tasks per priority level id. */
   readonly priorityCounts = computed(() => {
@@ -144,9 +173,47 @@ export class DashboardStore {
     this.projectList.set(
       projects
         .filter((project) => !project.isArchived)
-        .map(({ projectId, name, color }) => ({ id: projectId, name, color })),
+        .map(({ projectId, name, color, icon }) => ({
+          id: projectId,
+          name,
+          color,
+          icon: icon ?? null,
+        })),
     );
+    this.setTasks(tasks);
+    this.loading.set(false);
+    this.loaded.set(true);
+    this.error.set(null);
+  }
+
+  setTasks(tasks: readonly ApiTask[]): void {
     this.taskList.set(tasks.map(fromApiTask));
+  }
+
+  setAppTasks(tasks: readonly AppTask[]): void {
+    this.taskList.set(
+      tasks
+        .filter((task) => !task.isArchived)
+        .map((task) => ({
+          id: task.taskId,
+          title: task.title,
+          projectId: task.projectId || null,
+          priorityId: task.priorityId,
+          ...(task.prioritySortOrder === undefined
+            ? {}
+            : { prioritySortOrder: task.prioritySortOrder }),
+          due:
+            task.dueDate ??
+            (task.recurrence !== 'none' ? (task.scheduledDate ?? this.today()) : null),
+          scheduledDate: task.scheduledDate,
+          done: task.completedAt !== null,
+          isRecurring: task.recurrence !== 'none',
+          recurrence: task.recurrence,
+          recurrenceDays: task.recurrenceDays,
+          recurrenceEndDate: task.recurrenceEndDate,
+          doneOn: completionDate(task.completedAt),
+        })),
+    );
     this.loading.set(false);
     this.loaded.set(true);
     this.error.set(null);

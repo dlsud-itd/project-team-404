@@ -15,7 +15,6 @@ const task: TaskRecord = {
   priorityId: 2,
   dueDate: null,
   scheduledDate: null,
-  deadline: null,
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -31,6 +30,7 @@ const task: TaskRecord = {
     name: 'medium',
     color: '#a3a3a3',
     isDefault: true,
+    archivedAt: null,
     sortOrder: 2,
     deletedAt: null,
     createdAt: new Date('2026-10-30T00:00:00.000Z'),
@@ -124,6 +124,9 @@ describe('TaskCrudController', () => {
       isDone: task.isDone,
       doneAt: task.doneAt,
       position: task.position,
+      updatedAt: task.updatedAt.toISOString(),
+      statusId: undefined,
+      status: null,
     });
     expect(next).not.toHaveBeenCalled();
   });

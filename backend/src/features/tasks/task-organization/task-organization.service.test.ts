@@ -16,7 +16,6 @@ const task: TaskRecord = {
   priorityId: 2,
   scheduledDate: null,
   dueDate: null,
-  deadline: null,
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -32,6 +31,7 @@ const task: TaskRecord = {
     name: 'medium',
     color: '#a3a3a3',
     isDefault: true,
+    archivedAt: null,
     sortOrder: 2,
     deletedAt: null,
     createdAt: new Date('2026-10-30T00:00:00.000Z'),
@@ -62,6 +62,9 @@ function dependencies() {
     updateTaskPositions: vi
       .fn()
       .mockResolvedValue([{ taskId: 7, position: 1 }]),
+    updateManualTaskPositions: vi
+      .fn()
+      .mockResolvedValue([{ taskId: 7, position: 1 }]),
   };
 }
 
@@ -90,7 +93,12 @@ describe('TaskOrganizationService', () => {
     expect(deps.updateOwnedTask).toHaveBeenCalledWith(4, 'user-1', {
       priority: 'high',
     });
-    expect(result.priority).toBe('high');
+    expect(result.priority).toEqual({
+      id: 3,
+      name: 'high',
+      color: '#ef4444',
+      sortOrder: 3,
+    });
   });
 
   it('deduplicates label IDs before attaching them', async () => {
@@ -165,5 +173,27 @@ describe('TaskOrganizationService', () => {
       { taskId: 7, position: 1 },
     ]);
     expect(deps.updateTaskPositions).toHaveBeenCalledWith(3, [7], 'user-1');
+  });
+
+  it('delegates Inbox task reordering with a null project', async () => {
+    const deps = dependencies();
+    const service = new TaskOrganizationService(deps);
+
+    await service.reorder(null, [7], 'user-1');
+
+    expect(deps.updateTaskPositions).toHaveBeenCalledWith(null, [7], 'user-1');
+  });
+
+  it('delegates All Tasks reordering to the global manual order', async () => {
+    const deps = dependencies();
+    const service = new TaskOrganizationService(deps);
+
+    await service.reorder(null, [7, 8], 'user-1', 'all');
+
+    expect(deps.updateManualTaskPositions).toHaveBeenCalledWith(
+      [7, 8],
+      'user-1'
+    );
+    expect(deps.updateTaskPositions).not.toHaveBeenCalled();
   });
 });

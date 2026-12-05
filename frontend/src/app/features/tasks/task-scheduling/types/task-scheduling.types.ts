@@ -41,10 +41,11 @@ export interface TaskScheduleChanges {
   /** YYYY-MM-DD. */
   dueDate?: string | null;
   /** ISO instant. */
-  deadline?: string | null;
   recurrence?: TaskRecurrence;
-  /** Weekly repeats only; sent together with recurrence. */
-  recurrenceDays?: Weekday[];
+  /** Weekdays for weekly; days 1–31 and 32 (last day) for monthly repeats. */
+  recurrenceDays?: number[];
+  /** How many months between monthly repeats, from the current month. */
+  recurrenceInterval?: number;
   /** YYYY-MM-DD, or null to repeat forever; sent together with recurrence. */
   recurrenceEndDate?: string | null;
 }

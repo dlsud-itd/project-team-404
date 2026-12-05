@@ -3,63 +3,62 @@
 }
 
 .features {
-  padding: 1.5rem 0 5rem;
-  background: radial-gradient(
-    ellipse 45% 40% at 72% 55%,
-    rgba(226, 170, 238, 0.7) 0%,
-    rgba(226, 170, 238, 0) 100%
-  );
+  padding: 5rem 0 6rem;
 }
 
 .heading {
-  margin: 0 0 1.5rem;
-  font-size: clamp(2rem, 5vw, 2.75rem);
-  font-weight: 800;
-  text-transform: uppercase;
+  max-width: 20ch;
+  margin: 0 0 3rem;
+  color: var(--ink);
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
 }
 
+/* Each group is a ruled row, like a page in the planner: intro on the left, its features on the right. */
 .row {
   display: grid;
-  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
-  gap: 1rem 2rem;
-
-  & + & {
-    margin-top: 2.5rem;
-  }
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: 1rem 3rem;
+  padding: 2rem 0;
+  border-top: 1px solid var(--divider);
 }
 
 .icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  box-sizing: content-box;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0.5rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   fill: none;
-  stroke: var(--orange);
-  stroke-width: 2;
+  stroke: var(--theme-primary);
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.icon--purple {
-  stroke: var(--landing-purple);
-}
-
 .title {
-  margin: 0.75rem 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  margin: 0.75rem 0 0.5rem;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 500;
 }
 
 .description {
+  max-width: 18rem;
   margin: 0;
-  color: #a08e86;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.4;
+  color: var(--ink-muted);
+  font-size: var(--text-md);
+  line-height: 1.5;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.625rem;
+  align-content: start;
+  gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -67,27 +66,65 @@
 
 .cards--four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: 36rem;
 }
 
 .card {
-  min-height: 7.25rem;
-  padding: 0.75rem;
-  border: 1px solid var(--landing-orange);
-  border-radius: 0.5rem;
-  background: #fff;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.25;
+  position: relative;
+  padding: 1rem 1rem 1rem 1.25rem;
+  border: 1px solid var(--divider);
+  border-radius: 0.75rem;
+  background: var(--theme-surface);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.4;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+
+  /* A short accent mark on the left edge, like a task's priority. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 1.125rem;
+    left: 0;
+    width: 3px;
+    height: 1rem;
+    border-radius: 0 3px 3px 0;
+    background: var(--theme-primary);
+  }
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--theme-primary) 35%, var(--divider));
+    box-shadow: var(--elevation-1);
+    transform: translateY(-2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
 }
 
 @media (max-width: 860px) {
   .row {
     grid-template-columns: 1fr;
   }
+
+  .cards--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 480px) {
+  .features {
+    padding: 3rem 0 4rem;
+  }
+
   .cards,
   .cards--four {
     grid-template-columns: 1fr 1fr;

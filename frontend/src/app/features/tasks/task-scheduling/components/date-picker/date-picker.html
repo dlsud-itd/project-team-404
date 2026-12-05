@@ -1,0 +1,134 @@
+<div class="picker">
+  <div class="label-row">
+    <label [for]="fieldId()">
+      {{ label() }}
+      @if (!required() && showOptionalLabel()) {
+        <span>(optional)</span>
+      }
+    </label>
+    @if (!required() && selectedKey()) {
+      <button
+        type="button"
+        class="clear"
+        [attr.aria-label]="'Clear ' + label().toLowerCase()"
+        [disabled]="isDisabled()"
+        (click)="clear()"
+      >
+        Clear
+      </button>
+    }
+  </div>
+
+  <div class="date-control">
+    <input
+      #dateField
+      [id]="fieldId()"
+      type="text"
+      readonly
+      [value]="formattedValue()"
+      [attr.data-date-value]="selectedKey()"
+      placeholder="mm/dd/yyyy"
+      [disabled]="isDisabled()"
+      [attr.aria-haspopup]="'dialog'"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? fieldId() + '-calendar' : null"
+      [attr.aria-invalid]="error() ? 'true' : null"
+      [attr.aria-describedby]="fieldId() + '-status'"
+      (click)="showCalendar()"
+      (keydown.enter)="showCalendar($event)"
+      (keydown.space)="showCalendar($event)"
+    />
+    <button
+      type="button"
+      class="calendar-toggle"
+      [attr.aria-label]="'Choose ' + label().toLowerCase()"
+      [attr.aria-expanded]="open()"
+      [disabled]="isDisabled()"
+      (click)="toggleCalendar()"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="3" y="4.5" width="14" height="13" rx="2" />
+        <path d="M6.5 2.5v4M13.5 2.5v4M3 8h14" />
+      </svg>
+    </button>
+  </div>
+
+  <p [id]="fieldId() + '-status'" class="field-message" aria-live="polite">{{ error() }}</p>
+
+  @if (open()) {
+    <section
+      #calendar
+      [id]="fieldId() + '-calendar'"
+      class="calendar"
+      [style.top.px]="place()?.top"
+      [style.left.px]="place()?.left"
+      [style.visibility]="place() ? null : 'hidden'"
+      role="dialog"
+      [attr.aria-label]="'Choose ' + label().toLowerCase()"
+      (keydown.escape)="closeCalendar($event)"
+    >
+      <header class="calendar-heading">
+        <button
+          type="button"
+          aria-label="Previous month"
+          [disabled]="!canGoPrevious()"
+          (click)="shiftMonth(-1)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5" /></svg>
+        </button>
+        <h2 aria-live="polite">{{ monthLabel() }}</h2>
+        <button
+          type="button"
+          aria-label="Next month"
+          [disabled]="!canGoNext()"
+          (click)="shiftMonth(1)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+        </button>
+      </header>
+
+      <div class="calendar-grid" role="grid" [attr.aria-label]="monthLabel()">
+        <div class="weekdays" role="row">
+          @for (weekday of weekdays; track weekday) {
+            <span role="columnheader">{{ weekday }}</span>
+          }
+        </div>
+        @for (week of weeks(); track $index) {
+          <div class="days" role="row">
+            @for (day of week; track day.key) {
+              <button
+                type="button"
+                role="gridcell"
+                class="day"
+                [class.outside]="!day.inMonth"
+                [class.today]="day.key === today"
+                [class.selected]="day.key === selectedKey()"
+                [attr.data-date]="day.key"
+                [attr.aria-label]="day.label"
+                [attr.aria-current]="day.key === today ? 'date' : null"
+                [attr.aria-selected]="day.key === selectedKey()"
+                [tabIndex]="day.key === calendarTabKey() ? 0 : -1"
+                [disabled]="day.disabled"
+                (click)="select(day.key)"
+                (keydown)="onDayKey($event, day.key)"
+              >
+                {{ day.day }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <footer>
+        <button
+          type="button"
+          class="today-button"
+          [disabled]="todayDisabled()"
+          (click)="select(today)"
+        >
+          Today
+        </button>
+      </footer>
+    </section>
+  }
+</div>

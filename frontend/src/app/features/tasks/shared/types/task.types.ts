@@ -1,7 +1,6 @@
 import type {
   TaskRecurrence,
   TaskScheduleChanges,
-  Weekday,
 } from '../../task-scheduling/types/task-scheduling.types';
 
 /** A label attached to a task. */
@@ -16,6 +15,7 @@ export interface TaskLabel {
 
 /** The Sprint 3 priority names, still accepted and sent by older servers. */
 export type ApiTaskPriority = 'high' | 'medium' | 'low';
+export type TaskStatusCategory = 'todo' | 'in_progress' | 'complete';
 
 /** A task's priority as Sprint 5 servers send it: one of the user's own levels. */
 export interface ApiTaskPriorityLevel {
@@ -32,16 +32,25 @@ export type PriorityField = { priority: ApiTaskPriority } | { priorityId: number
 export interface ApiTask {
   id: number;
   projectId: number | null;
+  statusId?: number | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category?: TaskStatusCategory;
+  } | null;
   position?: number;
+  manualPosition?: number;
   title: string;
   description: string | null;
   priority: ApiTaskPriority | ApiTaskPriorityLevel;
   scheduledDate: string | null;
   dueDate: string | null;
-  deadline: string | null;
   recurrence: TaskRecurrence | null;
-  /** 0 = Sunday … 6 = Saturday; may be missing from older servers. */
-  recurrenceDays?: Weekday[];
+  /** 0–6 for weekly, or 1–31 and 32 (last day) for monthly; may be missing from older servers. */
+  recurrenceDays?: number[];
+  /** Monthly interval, defaulting to one on older servers. */
+  recurrenceInterval?: number;
   /** YYYY-MM-DD; may be missing from older servers. */
   recurrenceEndDate?: string | null;
   isDone: boolean;
@@ -64,24 +73,36 @@ export interface ApiTask {
 export interface Task {
   taskId: number;
   projectId: number;
+  /** ISO instants; present on tasks returned by the task APIs. */
+  createdAt?: string;
+  updatedAt?: string;
+  statusId?: number | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category?: TaskStatusCategory;
+  } | null;
   /** One of the user's priority levels; PrioritiesStore has its name, color and order. */
   priorityId: number;
+  /** The user's configured order for the priority; used to order dashboard task groups. */
+  prioritySortOrder?: number;
   title: string;
   description: string | null;
-  /** YYYY-MM-DD, or null when the task is unscheduled. */
+  /** Start date, YYYY-MM-DD, or null when the task has none. */
   scheduledDate: string | null;
-  /** YYYY-MM-DD, or null when the task has no due date. */
+  /** End date (when the task is due), YYYY-MM-DD, or null when the task has none. */
   dueDate: string | null;
-  /** ISO instant, never on a day before dueDate; instantToDate gives the day to show. */
-  deadline: string | null;
   recurrence: TaskRecurrence;
-  /** The weekdays a weekly task repeats on; empty for other repeats. */
-  recurrenceDays: Weekday[];
+  /** Weekdays for weekly repeats; days 1–31 and 32 (last day) for monthly repeats. */
+  recurrenceDays: number[];
+  recurrenceInterval?: number;
   /** YYYY-MM-DD, the last day a repeating task may fall on; null repeats forever. */
   recurrenceEndDate: string | null;
   /** Completion timestamp, or null while the task is open. */
   completedAt: string | null;
   sortOrder: number;
+  manualPosition?: number;
   isRecurring: boolean;
   isArchived: boolean;
   /** ISO instant the task was archived; left out while it is active. */
@@ -93,14 +114,15 @@ export interface Task {
 export interface CreateTaskRequest {
   /** Omit to put the task in the Inbox. */
   projectId?: number;
+  statusId?: number | null;
   priorityId: number;
   title: string;
   description: string | null;
   scheduledDate?: string | null;
   dueDate: string | null;
-  deadline: string | null;
   recurrence: TaskRecurrence;
-  recurrenceDays: Weekday[];
+  recurrenceDays: number[];
+  recurrenceInterval?: number;
   recurrenceEndDate: string | null;
 }
 
@@ -110,6 +132,7 @@ export type CreateTaskBody = Omit<CreateTaskRequest, 'priorityId'> & PriorityFie
 /** The details that changed in an edit. */
 export interface UpdateTaskRequest {
   projectId?: number;
+  statusId?: number | null;
   title?: string;
   description?: string | null;
   priorityId?: number;
@@ -127,6 +150,8 @@ export type UpdateTaskBody = Omit<UpdateTaskRequest, 'priorityId' | 'completedAt
 export interface TaskCompletion {
   taskId: number;
   completedAt: string | null;
+  statusId?: number | null;
+  status?: Task['status'];
 }
 
 export interface UpdateTaskResponse {
@@ -134,6 +159,14 @@ export interface UpdateTaskResponse {
   isDone: boolean;
   doneAt: string | null;
   position: number;
+  updatedAt: string;
+  statusId?: number | null;
+  status?: {
+    id: number;
+    name: string;
+    color: string | null;
+    category: TaskStatusCategory;
+  } | null;
 }
 
 /** Everything an edit form can change, split by the service that saves it. */
@@ -151,11 +184,12 @@ export type TaskField =
   | 'description'
   | 'priorityId'
   | 'projectId'
+  | 'statusId'
   | 'scheduledDate'
   | 'dueDate'
-  | 'deadline'
   | 'recurrence'
   | 'recurrenceDays'
+  | 'recurrenceInterval'
   | 'recurrenceEndDate';
 
 /** A failed task request, turned into something a page can show. */
@@ -167,7 +201,10 @@ export interface TaskError {
   notFound: boolean;
 }
 
-export const TASK_TITLE_MAX_LENGTH = 200;
+/** The same limit as a project's name. The server allows up to 200. */
+export const TASK_TITLE_MAX_LENGTH = 150;
+/** The server refuses longer descriptions (create and update task validators). */
+export const TASK_DESCRIPTION_MAX_LENGTH = 1000;
 
 /**
  * The Sprint 3 name of each built-in level id (tbl_priority_level), for talking to servers that

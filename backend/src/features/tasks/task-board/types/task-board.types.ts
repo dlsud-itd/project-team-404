@@ -15,8 +15,18 @@ export type BoardTask = {
   doneAt: Date | null;
 };
 
+export type BoardTaskStatus = {
+  id: number;
+  name: string;
+  color: string | null;
+  category: 'todo' | 'in_progress' | 'complete';
+  isDefault: boolean;
+  sortOrder: number;
+};
+
 export type TaskBoardResult = {
-  projectId: number;
+  /** Null for the all-projects board. */
+  projectId: number | null;
   columns: {
     todo: BoardTask[];
     inProgress: BoardTask[];
@@ -27,4 +37,5 @@ export type TaskBoardResult = {
     inProgress: number;
     done: number;
   };
+  statuses: BoardTaskStatus[];
 };

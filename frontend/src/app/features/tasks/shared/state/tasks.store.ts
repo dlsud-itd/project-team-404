@@ -21,7 +21,20 @@ export class TasksStore {
   /** True once a list request for projectId has succeeded. */
   readonly loaded = signal(false);
   /** Set while the new-task popup is open; a null project means the Inbox. */
-  readonly creating = signal<{ projectId: number | null } | null>(null);
+  readonly creating = signal<{
+    projectId: number | null;
+    dueDate?: string;
+    /** The day the task starts, e.g. the day clicked on the timeline. */
+    scheduledDate?: string;
+  } | null>(null);
+
+  /**
+   * A task to open in its edit popup, by id: set by places that can't open the popup themselves
+   * (a just-created task, a search result). The top bar opens it and clears this.
+   */
+  readonly openRequest = signal<number | null>(null);
+  /** Counts saves made in such a popup, so pages with their own task lists can reload. */
+  readonly edits = signal(0);
 
   /** Active tasks of the current project. Tasks moved to another project drop out. */
   readonly tasks = computed(() =>
@@ -71,6 +84,41 @@ export class TasksStore {
   patch(taskId: number, changes: Partial<Task>): void {
     this.list.update((list) =>
       list.map((t) => (t.taskId === taskId ? { ...t, ...changes, taskId } : t)),
+    );
+  }
+
+  /** Marks every active task in the project as archived when its project is archived. */
+  archiveByProject(projectId: number, archivedAt: string): void {
+    this.list.update((list) =>
+      list.map((t) =>
+        t.projectId === projectId && !t.isArchived ? { ...t, isArchived: true, archivedAt } : t,
+      ),
+    );
+  }
+
+  /** Strips an archived label from every loaded task. */
+  removeLabelFromAll(labelId: number): void {
+    this.list.update((list) =>
+      list.map((t) =>
+        t.labels.some((l) => l.labelId === labelId)
+          ? { ...t, labels: t.labels.filter((l) => l.labelId !== labelId) }
+          : t,
+      ),
+    );
+  }
+
+  /** Moves loaded tasks off an archived priority onto the default priority. */
+  reassignPriority(fromPriorityId: number, toPriorityId: number, toSortOrder?: number): void {
+    this.list.update((list) =>
+      list.map((t) =>
+        t.priorityId === fromPriorityId
+          ? {
+              ...t,
+              priorityId: toPriorityId,
+              ...(toSortOrder === undefined ? {} : { prioritySortOrder: toSortOrder }),
+            }
+          : t,
+      ),
     );
   }
 

@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -102,6 +103,7 @@ describe('Registration integration (Sign-Up UI + API)', () => {
   });
 
   afterEach(() => {
+    answerDailyStreak(http);
     http.verify();
     vi.useRealTimers();
   });
@@ -129,16 +131,13 @@ describe('Registration integration (Sign-Up UI + API)', () => {
     req.flush(SIGNUP_CREATED, { status: 201, statusText: 'Created' });
   });
 
-  it('sends the timezone the user picked', () => {
+  it('asks no timezone and signs up with the default one', () => {
+    expect(el('#timezone')).toBeNull();
     fillValidForm();
-    const select = el<HTMLSelectElement>('#timezone');
-    select.value = 'Europe/London';
-    select.dispatchEvent(new Event('change'));
-    harness.detectChanges();
     submit();
 
     const req = http.expectOne(`${API}/signup`);
-    expect(req.request.body.timezone).toBe('Europe/London');
+    expect(req.request.body.timezone).toBe(DEFAULT_TIMEZONE);
     req.flush(SIGNUP_CREATED, { status: 201, statusText: 'Created' });
   });
 

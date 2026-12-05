@@ -1,23 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { SessionService } from '../../auth/session/session.service';
-import { CurrentUpcomingTasks } from '../current-upcoming-tasks/current-upcoming-tasks';
-import { OverdueTasks } from '../overdue-tasks/overdue-tasks';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { StreakPet } from '../streak-pet/streak-pet';
-import { StreaksSection } from '../streaks/streaks-section';
+import { DailyStreakCard } from '../daily-streak/daily-streak-card';
 
-/**
- * The signed-in user's dashboard at /dashboard. Hosts the Current & Upcoming, Streaks and Overdue
- * sections.
- */
+/** The signed-in user's Streak page at /streak. */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [StreakPet, CurrentUpcomingTasks, StreaksSection, OverdueTasks],
+  imports: [DailyStreakCard, StreakPet],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DashboardPage {
-  private readonly session = inject(SessionService);
-
-  protected readonly username = computed(() => this.session.currentUser()?.username ?? null);
-}
+export class DashboardPage {}

@@ -7,11 +7,13 @@ export function toProject(project: ApiProject): Project {
     name: project.name,
     description: project.description,
     color: project.color,
+    icon: project.icon ?? null,
     isInbox: project.isInbox,
     isFavorite: project.isFavorite,
     isArchived: project.isArchived,
     sortOrder: project.sortOrder,
     ...(project.createdAt ? { createdAt: project.createdAt } : {}),
     ...(project.updatedAt ? { updatedAt: project.updatedAt } : {}),
+    ...(project.lastAccessedAt !== undefined ? { lastAccessedAt: project.lastAccessedAt } : {}),
   };
 }

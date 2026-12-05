@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { CdkDropList } from '@angular/cdk/drag-drop';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
@@ -19,12 +20,13 @@ import type { ApiTask } from '../../../../src/app/features/tasks/shared/types/ta
 import { TASK_QUERY_DEBOUNCE_MS } from '../../../../src/app/features/tasks/task-organization/state/task-query.store';
 import { environment } from '../../../../src/environments/environment';
 import { ToastService } from '../../../../src/app/shared/services/toast.service';
+import { optionsChoices, saveButton } from '../../../../src/app/shared/testing/options-dialog';
 
 /**
- * Settings > Labels and Settings > Priorities frontend integration tests (Sprint 5: FE-LPM rows).
+ * Labels and Priorities frontend integration tests (Sprint 5: FE-LPM rows).
  *
- * The app runs through its real /settings/labels and /settings/priorities routes behind authGuard
- * and the settings layout, and through the real task list and task form, with the real
+ * The app runs through its real /labels and /priorities routes behind authGuard and the app shell,
+ * and through the real task list and task form, with the real
  * LabelsService, PrioritiesService, PrioritiesStore, SettingsStore, TaskService, TasksStore and
  * authInterceptor. providePriorityLevels() and provideUserSettings() are registered as in
  * app.config.ts, so signing in loads the user's levels and settings. The user is signed in by
@@ -33,8 +35,7 @@ import { ToastService } from '../../../../src/app/shared/services/toast.service'
  * Only the network is faked. Bodies follow the backend: toLabelModel
  * (backend/src/features/labels/shared/models/label.model.ts), toPriorityModel
  * (backend/src/features/priorities/priority-crud/models/priority.model.ts), toTaskModel and the
- * controllers' status codes and error bodies. PUT /api/labels/reorder has no backend route yet, so
- * its body follows the Sprint 5 API specification.
+ * controllers' status codes and error bodies, including PUT /api/labels/reorder.
  */
 
 const API = `${environment.apiBaseUrl}/api`;
@@ -154,7 +155,6 @@ function apiTask(id: number, title: string, level: ApiPriority): ApiTask {
     priority: { id: level.id, name: level.name, color: level.color, sortOrder: level.sortOrder },
     scheduledDate: null,
     dueDate: null,
-    deadline: null,
     recurrence: 'none',
     recurrenceDays: [],
     recurrenceEndDate: null,
@@ -191,16 +191,27 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     harness.detectChanges();
   }
 
-  function choose(selector: string, value: string): void {
-    const select = el<HTMLSelectElement>(selector);
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
-    harness.detectChanges();
-  }
-
   async function press(button: HTMLElement): Promise<void> {
     expect(button, 'button to press').toBeTruthy();
     button.click();
+    await settle();
+  }
+
+  /** Drags a row one place up or down, as the CDK drop list reports a drop. */
+  async function moveByDrag(
+    list: 'Labels' | 'Priority levels',
+    name: string,
+    direction: 'up' | 'down',
+  ): Promise<void> {
+    const from = rows(list)
+      .map((row) => row.split(' (')[0])
+      .indexOf(name);
+    expect(from, `${name} in ${list}`).toBeGreaterThanOrEqual(0);
+    const to = direction === 'up' ? from - 1 : from + 1;
+    harness.fixture.debugElement
+      .query(By.css(`ul[aria-label="${list}"]`))
+      .injector.get(CdkDropList)
+      .dropped.emit({ previousIndex: from, currentIndex: to } as never);
     await settle();
   }
 
@@ -244,20 +255,38 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     return expectAuthorized(req, 'GET');
   }
 
+  function flushSidebarProjects(): void {
+    http
+      .match((request) => request.url === PROJECTS_API)
+      .forEach((request) =>
+        request.flush(request.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+      );
+  }
+
   async function openLabels(active: ApiLabel[] = LABELS, archived: ApiLabel[] = []): Promise<void> {
-    await harness.navigateByUrl('/settings/labels');
+    await harness.navigateByUrl('/labels');
     await settle();
+    flushSidebarProjects();
     expectLabelList(false).flush(active);
     expectLabelList(true).flush(archived);
     await settle();
   }
 
+  async function openNewLabel(): Promise<void> {
+    await press(el<HTMLButtonElement>('button.action')!);
+  }
+
   async function openPriorities(levels: ApiPriority[] = PRIORITIES): Promise<void> {
-    await harness.navigateByUrl('/settings/priorities');
+    await harness.navigateByUrl('/priorities');
     await settle();
+    flushSidebarProjects();
     // The page asks again on open, for fresh task counts.
     answerPriorities(levels);
     await settle();
+  }
+
+  async function openNewPriority(): Promise<void> {
+    await press(el<HTMLButtonElement>('button.action')!);
   }
 
   /** Each row's name, and its task count when shown, top to bottom. */
@@ -308,7 +337,30 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
 
   afterEach(() => {
     try {
-      if (http) http.verify();
+      // Opening a project stamps it for the dashboard's "Recently accessed" sort.
+      http?.match((r) => r.url.endsWith('/access'));
+      http
+        ?.match(
+          (r) =>
+            r.url === TASKS_API && r.params.get('status') === 'all' && !r.params.has('recurring'),
+        )
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      http
+        ?.match((r) => r.url === PROJECTS_API && r.method === 'GET')
+        .forEach((req) => {
+          if (!req.cancelled) req.flush([]);
+        });
+      // A new task's form loads the statuses to pick its default; answer any still open.
+      if (http)
+        http
+          .match((r) => r.url.includes('/api/statuses'))
+          .forEach((r) => !r.cancelled && r.flush([]));
+      if (http) {
+        answerDailyStreak(http);
+        http.verify();
+      }
     } finally {
       TestBed.resetTestingModule();
     }
@@ -322,6 +374,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
 
       await harness.navigateByUrl('/settings');
       await settle();
+      flushSidebarProjects();
       http.expectOne(`${AUTH_API}/profile`).flush({
         id: USER.id,
         username: USER.username,
@@ -332,32 +385,28 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
 
       expect(router.url).toBe('/settings/profile');
       const tabs = all('nav[aria-label="Settings sections"] a');
-      expect(tabs.map((tab) => clean(tab.textContent))).toEqual([
-        'Profile',
-        'Preferences',
-        'Config',
-        'Labels',
-        'Priorities',
-      ]);
+      expect(tabs.map((tab) => clean(tab.textContent))).toEqual(['Profile', 'Preferences']);
       expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
         '/settings/profile',
         '/settings/preferences',
-        '/settings/config',
-        '/settings/labels',
-        '/settings/priorities',
       ]);
       expect(tabs[0].getAttribute('aria-current')).toBe('page');
       expect(el('app-profile-settings')).toBeTruthy();
+    });
+  });
 
-      await press(tabs[3]);
-      expect(router.url).toBe('/settings/labels');
-      expectLabelList(false).flush(LABELS);
-      expectLabelList(true).flush([]);
+  describe('Standalone management pages', () => {
+    it('opens Labels outside Settings and redirects its legacy Settings URL', async () => {
+      await startSignedIn();
+      await openLabels();
+
+      expect(router.url).toBe('/labels');
+      expect(el('app-settings-layout')).toBeNull();
+      expect(el('app-label-settings h1')?.textContent).toBe('Labels');
+
+      await harness.navigateByUrl('/settings/labels');
       await settle();
-      expect(all('nav[aria-label="Settings sections"] a')[3].getAttribute('aria-current')).toBe(
-        'page',
-      );
-      expect(el('app-label-settings h2').textContent).toBe('Labels');
+      expect(router.url).toBe('/labels');
     });
   });
 
@@ -373,21 +422,22 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Follow-up (1 task)',
         'Ideas (0 tasks)',
       ]);
-      const swatch = el<HTMLElement>('li[data-label-id="21"] .swatch');
-      expect(swatch.style.backgroundColor).toBe('rgb(37, 99, 235)');
+      // Labels have no color, so there is no swatch.
+      expect(el('li[data-label-id="21"] .swatch')).toBeNull();
     });
 
     // FE-LPM-04
-    it('creates a label, then renames and recolors one, keeping its task count', async () => {
+    it('creates a label, then renames one, keeping its task count and stored color', async () => {
       await startSignedIn();
       await openLabels();
+      await openNewLabel();
 
+      expect(el('#new-label-color')).toBeNull();
       type('#new-label-name', '  Errands ');
-      type('#new-label-color', '#16a34a');
-      await submit('section[aria-label="New label"]');
+      await submit('[role="dialog"]');
       const create = expectAuthorized(http.expectOne(LABELS_API), 'POST');
-      expect(create.request.body).toEqual({ name: 'Errands', color: '#16A34A' });
-      create.flush(label(24, 'Errands', '#16A34A', 3), status(201, 'Created'));
+      expect(create.request.body).toEqual({ name: 'Errands', color: null });
+      create.flush(label(24, 'Errands', null, 3), status(201, 'Created'));
       await settle();
 
       expect(rows('Labels')).toEqual([
@@ -396,37 +446,36 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Ideas (0 tasks)',
         'Errands',
       ]);
-      expect(el<HTMLInputElement>('#new-label-name').value).toBe('');
+      expect(el('[role="dialog"]')).toBeNull();
 
       await press(el('#label-21-edit'));
       expect(el<HTMLInputElement>('#label-21-editor-name').value).toBe('Planning');
+      expect(el('#label-21-editor-color')).toBeNull();
       type('#label-21-editor-name', 'Plans');
-      type('#label-21-editor-color', '#0f766e');
       await submit('li[data-label-id="21"]');
       const update = expectAuthorized(http.expectOne(`${LABELS_API}/21`), 'PUT');
-      expect(update.request.body).toEqual({ name: 'Plans', color: '#0F766E' });
+      // Only the name: the color saved before labels lost theirs is left as it was.
+      expect(update.request.body).toEqual({ name: 'Plans' });
       // PUT answers without taskCount; the page keeps the count it had.
-      update.flush(label(21, 'Plans', '#0F766E', 0));
+      update.flush(label(21, 'Plans', '#2563EB', 0));
       await settle();
 
       expect(rows('Labels')[0]).toBe('Plans (3 tasks)');
-      expect(el<HTMLElement>('li[data-label-id="21"] .swatch').style.backgroundColor).toBe(
-        'rgb(15, 118, 110)',
-      );
     });
 
     // FE-LPM-06
     it('blocks a name already in use and shows the 409 message the server sends for a duplicate', async () => {
       await startSignedIn();
       await openLabels();
+      await openNewLabel();
 
       type('#new-label-name', 'planning');
       expect(text('#new-label-status')).toBe('Label “planning” already exists.');
-      expect(el<HTMLButtonElement>('section[aria-label="New label"] .save').disabled).toBe(true);
+      expect(el<HTMLButtonElement>('[role="dialog"] .save').disabled).toBe(true);
 
       // Another tab made "Errands" since this page loaded; the server refuses it.
       type('#new-label-name', 'Errands');
-      await submit('section[aria-label="New label"]');
+      await submit('[role="dialog"]');
       http
         .expectOne(LABELS_API)
         .flush(
@@ -440,35 +489,22 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     });
 
     // FE-LPM-04
-    it('asks before deleting a label and says how many tasks lose it', async () => {
+    it('deletes a label from the Labels page after confirmation', async () => {
       await startSignedIn();
       await openLabels();
 
+      expect(el('button[aria-label="Archive Planning"]')).toBeNull();
       await press(el('#label-21-delete'));
-      const dialog = el('[role="alertdialog"]');
-      expect(clean(dialog.querySelector('h3')?.textContent)).toBe('Delete “Planning”?');
-      expect(text('#delete-label-impact')).toBe(
-        "3 tasks will lose this label. This can't be undone.",
-      );
-
-      await press(el('#delete-label-cancel'));
-      expect(el('[role="alertdialog"]')).toBeNull();
-      http.expectNone(`${LABELS_API}/21`);
-
-      await press(el('#label-21-delete'));
-      await press(
-        all('[role="alertdialog"] button').find((b) => clean(b.textContent) === 'Delete label')!,
-      );
-      const remove = expectAuthorized(http.expectOne(`${LABELS_API}/21`), 'DELETE');
-      remove.flush(null, status(204, 'No Content'));
+      expect(text('#confirm-dialog-title')).toBe('Delete label “Planning”?');
+      await press(el('app-confirm-dialog .confirm'));
+      expectAuthorized(http.expectOne(`${LABELS_API}/21`), 'DELETE').flush(null);
       await settle();
 
-      expect(el('[role="alertdialog"]')).toBeNull();
       expect(rows('Labels')).toEqual(['Follow-up (1 task)', 'Ideas (0 tasks)']);
     });
 
     // FE-LPM-04
-    it('reorders by drag and by keyboard, sending PUT /labels/reorder each time', async () => {
+    it('reorders by dragging, sending PUT /labels/reorder each time', async () => {
       await startSignedIn();
       await openLabels();
 
@@ -488,7 +524,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         'Planning',
       ]);
 
-      await press(byLabel('Move Planning up'));
+      await moveByDrag('Labels', 'Planning', 'up');
       const moved = expectAuthorized(http.expectOne(`${LABELS_API}/reorder`), 'PUT');
       expect(moved.request.body).toEqual({ labelIds: [22, 21, 23] });
       moved.flush({ labelIds: [22, 21, 23] });
@@ -508,7 +544,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openLabels();
 
-      await press(byLabel('Move Ideas up'));
+      await moveByDrag('Labels', 'Ideas', 'up');
       expect(rows('Labels').map((row) => row.split(' (')[0])).toEqual([
         'Planning',
         'Ideas',
@@ -549,12 +585,13 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     it('creates and edits a level and saves a new order', async () => {
       await startSignedIn();
       await openPriorities();
+      await openNewPriority();
 
       type('#new-priority-name', 'Blocker');
-      await submit('section[aria-label="New priority level"]');
+      await submit('[role="dialog"]');
       const create = expectAuthorized(http.expectOne(PRIORITIES_API), 'POST');
-      expect(create.request.body).toEqual({ name: 'Blocker', color: '#7B23A8' });
-      create.flush(priority(14, 'Blocker', '#7B23A8', 4), status(201, 'Created'));
+      expect(create.request.body).toEqual({ name: 'Blocker', color: '#158FAD' });
+      create.flush(priority(14, 'Blocker', '#54A6A1', 4), status(201, 'Created'));
       await settle();
       expect(rows('Priority levels').at(-1)).toBe('Blocker (0 tasks)');
 
@@ -567,7 +604,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await settle();
       expect(rows('Priority levels')[0]).toBe('Critical (2 tasks)');
 
-      await press(byLabel('Move Someday up'));
+      await moveByDrag('Priority levels', 'Someday', 'up');
       const reorder = expectAuthorized(http.expectOne(`${PRIORITIES_API}/reorder`), 'PUT');
       expect(reorder.request.body).toEqual({ priorityIds: [11, 13, 12, 14] });
       // The backend answers with the reordered levels.
@@ -575,7 +612,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         { ...URGENT, name: 'Critical' },
         { ...SOMEDAY, sortOrder: 2 },
         { ...NORMAL, sortOrder: 3 },
-        priority(14, 'Blocker', '#7B23A8', 4),
+        priority(14, 'Blocker', '#54A6A1', 4),
       ]);
       await settle();
       expect(rows('Priority levels').map((row) => row.split(' ')[0])).toEqual([
@@ -605,76 +642,51 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       expect(byLabel('Set Normal as default')).toBeTruthy();
     });
 
-    // FE-LPM-03
-    it('requires a target before deleting a used level and sends reassignTo', async () => {
+    // FE-LPM-03, FE-LPM-04
+    it('deletes a non-default level from Priorities, reassigning its tasks to the default, and disables Delete on the default', async () => {
       await startSignedIn();
       await openPriorities();
 
+      expect(el('#priority-13-archive')).toBeTruthy();
       await press(el('#priority-11-delete'));
-      expect(text('#delete-priority-impact')).toBe(
-        '2 tasks use this level and will move to the level you choose.',
-      );
-      const options = [...el<HTMLSelectElement>('#reassign-priority').options].map((o) =>
-        clean(o.textContent),
-      );
-      expect(options).toEqual(['Choose a level…', 'Normal (default)', 'Someday']);
-      const confirm = () =>
-        all('app-delete-priority-dialog button').find(
-          (b) => clean(b.textContent) === 'Delete level',
-        )!;
+      expect(text('#confirm-dialog-title')).toBe('Delete priority “Urgent”?');
+      expect(text('#confirm-dialog-message')).toContain('Normal');
+      await press(el('app-confirm-dialog .confirm'));
 
-      await press(confirm());
-      expect(text('#reassign-priority-status')).toBe('Choose where its tasks go.');
-      http.expectNone((r) => r.method === 'DELETE');
-
-      choose('#reassign-priority', '12');
-      await press(confirm());
       const req = expectAuthorized(
         http.expectOne((r) => r.url === `${PRIORITIES_API}/11`),
         'DELETE',
       );
       expect(req.request.params.get('reassignTo')).toBe('12');
-      // The backend answers with the deleted level.
-      req.flush(URGENT);
+      req.flush({ deletedId: 11, reassignedTo: 12, tasksReassigned: 2 });
       await settle();
+      expect(rows('Priority levels')).toEqual(['Normal [Default] (7 tasks)', 'Someday (0 tasks)']);
 
       expect(el('app-delete-priority-dialog')).toBeNull();
-      expect(rows('Priority levels')).toEqual(['Normal [Default] (7 tasks)', 'Someday (0 tasks)']);
+      expect(el('li.row[data-kind="priority"]')).toBeNull();
     });
 
     // FE-LPM-03
-    it('deletes an unused level without a target and offers no delete for the last level', async () => {
+    it('archives a level from Settings, but never the default or the last level', async () => {
       await startSignedIn();
       await openPriorities();
 
-      await press(el('#priority-13-delete'));
-      expect(text('#delete-priority-impact')).toBe('No tasks use this level.');
-      expect(el('#reassign-priority')).toBeNull();
-      await press(
-        all('app-delete-priority-dialog button').find(
-          (b) => clean(b.textContent) === 'Delete level',
-        )!,
-      );
-      const req = http.expectOne((r) => r.url === `${PRIORITIES_API}/13`);
-      expect(req.request.method).toBe('DELETE');
-      expect(req.request.params.has('reassignTo')).toBe(false);
-      req.flush(SOMEDAY);
+      expect(el('#priority-13-delete')).toBeTruthy();
+      await press(el('#priority-13-archive'));
+      const req = expectAuthorized(http.expectOne(`${PRIORITIES_API}/13/archive`), 'PUT');
+      expect(req.request.body).toEqual({ isArchived: true });
+      req.flush({ ...SOMEDAY, isArchived: true, archivedAt: '2026-11-27T00:00:00.000Z' });
       await settle();
       expect(rows('Priority levels')).toEqual(['Urgent (2 tasks)', 'Normal [Default] (5 tasks)']);
 
-      // A user with a single level.
-      await harness.navigateByUrl('/settings/labels');
-      await settle();
-      expectLabelList(false).flush([]);
-      expectLabelList(true).flush([]);
-      await openPriorities([{ ...NORMAL, sortOrder: 0 }]);
-      const onlyDelete = el<HTMLButtonElement>('#priority-12-delete');
-      expect(onlyDelete.disabled).toBe(true);
-      expect(onlyDelete.title).toBe('You need at least one priority level');
+      const archiveDefault = el<HTMLButtonElement>('#priority-12-archive');
+      expect(archiveDefault.disabled).toBe(true);
+      expect(archiveDefault.hasAttribute('title')).toBe(false);
+      const deleteDefault = el<HTMLButtonElement>('#priority-12-delete');
+      expect(deleteDefault.disabled).toBe(true);
     });
   });
 
-  // Case 4
   describe('Levels in the task list and task form', () => {
     function expectTaskList(params: Record<string, string> = {}): TestRequest {
       const req = http.expectOne(
@@ -690,6 +702,7 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     async function openList(tasks: ApiTask[]): Promise<void> {
       await harness.navigateByUrl(`/projects/${CAPSTONE.id}/tasks`);
       await settle();
+      flushSidebarProjects();
       http.expectOne(LABELS_API).flush(LABELS);
       http.expectOne(`${PROJECTS_API}/${CAPSTONE.id}`).flush(CAPSTONE);
       expectTaskList().flush(tasks);
@@ -707,22 +720,29 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       await startSignedIn();
       await openList(TASKS);
 
-      const chip = all('app-task-filter-bar .chip').find((c) =>
-        clean(c.textContent).startsWith('Priority'),
-      )!;
-      await press(chip);
-      const options = all('#task-filter-priority .option');
+      await press(el('app-task-filter-bar .icon-trigger'));
+      // The dialog also loads the statuses; they don't matter here.
+      http.match((r) => r.url.endsWith('/api/statuses')).forEach((r) => r.flush([]));
+      await settle();
+      const options = optionsChoices('#task-filter-priority');
       expect(options.map((o) => clean(o.textContent))).toEqual(['Urgent', 'Normal', 'Someday']);
-      const badges = all('app-task-item .priority');
-      expect(badges.map((b) => clean(b.textContent))).toEqual(['Urgent', 'Normal', 'Someday']);
-      expect(badges.map((b) => b.style.getPropertyValue('--priority-color'))).toEqual([
-        '#B91C1C',
-        '#F59E0B',
+      // No tags: each task is tinted by its level. Urgent and Normal use the shared palette;
+      // the custom Someday level tints with its own color.
+      expect(all('app-task-item .priority')).toEqual([]);
+      const items = all('app-task-item .item');
+      expect(items.map((i) => i.querySelector('.visually-hidden')?.textContent?.trim())).toEqual([
+        'Urgent priority',
+        'Normal priority',
+        'Someday priority',
+      ]);
+      expect(items.map((i) => i.style.getPropertyValue('--priority-accent'))).toEqual([
+        'var(--priority-urgent-accent)',
+        'var(--priority-medium-accent)',
         '#94A3B8',
       ]);
 
       options[0].querySelector('input')!.click();
-      await settle();
+      await press(saveButton()!);
       // Custom level names go in the Sprint 5 `priorities` parameter.
       expectTaskList({ priorities: 'urgent' }).flush([TASKS[0]]);
       await settle();
@@ -745,13 +765,11 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       http.match(LABELS_API).forEach((r) => r.flush(LABELS));
       await settle();
 
-      const picker = el<HTMLSelectElement>('#task-priority');
-      expect([...picker.options].map((o) => clean(o.textContent))).toEqual([
-        'Urgent',
-        'Normal',
-        'Someday',
-      ]);
-      expect(clean(picker.selectedOptions[0]?.textContent)).toBe('Normal');
+      await press(el('#task-priority'));
+      expect(
+        all('#task-priority-options .option').map((option) => clean(option.textContent)),
+      ).toEqual(['Urgent', 'Normal', 'Someday']);
+      expect(clean(el('#task-priority-value').textContent)).toBe('Normal');
 
       type('#task-title', 'Plan sprint');
       await submit('app-task-form');
@@ -761,10 +779,34 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
         expect.objectContaining({ title: 'Plan sprint', priorityId: NORMAL.id }),
       );
       expect(create.request.body).not.toHaveProperty('priority');
-      create.flush(apiTask(34, 'Plan sprint', NORMAL), status(201, 'Created'));
+      const created = apiTask(34, 'Plan sprint', NORMAL);
+      create.flush(created, status(201, 'Created'));
       await settle();
 
-      expect(clean(el('app-task-item .priority').textContent)).toBe('Normal');
+      // The popup closes and navigates to the project's Tasks tab without opening the edit popup.
+      expect(router.url).toBe(`/home?tab=tasks&project=${CAPSTONE.id}`);
+      http
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.has('projectId'))
+        .forEach((r) => !r.cancelled && r.flush([created]));
+      http
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.get('status') === 'all')
+        .forEach((r) => !r.cancelled && r.flush([]));
+      http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush(LABELS));
+      http
+        .match((r) => r.url === PROJECTS_API)
+        .forEach(
+          (r) =>
+            !r.cancelled &&
+            r.flush(r.request.params.get('isArchived') === 'true' ? [] : [INBOX, CAPSTONE]),
+        );
+      await settle();
+      http
+        .match((r) => r.method === 'GET' && r.url === TASKS_API && r.params.has('projectId'))
+        .forEach((r) => !r.cancelled && r.flush([created]));
+      http.match(LABELS_API).forEach((r) => !r.cancelled && r.flush(LABELS));
+      await settle();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(clean(el('app-tasks-page .task .title')?.textContent)).toBe('Plan sprint');
     });
   });
 
@@ -774,8 +816,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     it('shows Try again when the labels or priorities fail to load with 500', async () => {
       await startSignedIn();
 
-      await harness.navigateByUrl('/settings/labels');
+      await harness.navigateByUrl('/labels');
       await settle();
+      flushSidebarProjects();
       expectLabelList(false).flush({ error: 'Internal server error' }, status(500));
       dropArchivedLabelRequest();
       await settle();
@@ -793,14 +836,15 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       expect(el('app-label-settings [role="alert"]')).toBeNull();
       expect(rows('Labels')).toHaveLength(3);
 
-      await harness.navigateByUrl('/settings/priorities');
+      await harness.navigateByUrl('/priorities');
       await settle();
+      flushSidebarProjects();
       http.expectOne(PRIORITIES_API).flush({ error: 'Internal server error' }, status(500));
       await settle();
       // A failed refresh keeps the levels loaded at sign-in, still editable, without an alert.
       // The retry for priorities is in the next test, where nothing has loaded yet.
       expect(el('app-priority-settings [role="alert"]')).toBeNull();
-      expect(el('#new-priority-name')).toBeTruthy();
+      expect(el('#new-priority-name')).toBeNull();
       expect(rows('Priority levels')).toEqual([
         'Urgent (2 tasks)',
         'Normal [Default] (5 tasks)',
@@ -820,8 +864,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
       http.match(SETTINGS_API).forEach((req) => req.flush(SETTINGS));
       await settle();
 
-      await harness.navigateByUrl('/settings/priorities');
+      await harness.navigateByUrl('/priorities');
       await settle();
+      flushSidebarProjects();
       http.expectOne(PRIORITIES_API).flush({ error: 'Internal server error' }, status(500));
       await settle();
 
@@ -846,8 +891,9 @@ describe('Labels & Priorities integration (Settings, task form and filters + API
     it('sends the user to /login when a request returns 401', async () => {
       await startSignedIn();
 
-      await harness.navigateByUrl('/settings/labels');
+      await harness.navigateByUrl('/labels');
       await settle();
+      flushSidebarProjects();
       expectLabelList(false).flush({ error: 'Unauthorized' }, status(401, 'Unauthorized'));
       dropArchivedLabelRequest();
       await settle();

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
+import { ToastService } from '../../../../shared/services/toast.service';
 import { LoginService } from '../../login/services/login.service';
 import type { LoginResponse } from '../../login/types/login.types';
 import { SessionService } from '../../session/session.service';
@@ -43,13 +44,6 @@ describe('ProfileSettings', () => {
     harness.detectChanges();
   }
 
-  function pickTimezone(value: string): void {
-    const select = el<HTMLSelectElement>('#profile-timezone');
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
-    harness.detectChanges();
-  }
-
   function submit(): void {
     el<HTMLFormElement>('form').dispatchEvent(new Event('submit'));
     harness.detectChanges();
@@ -83,14 +77,26 @@ describe('ProfileSettings', () => {
     loadProfile();
 
     expect(el<HTMLInputElement>('#profile-username').value).toBe('james');
-    expect(el<HTMLSelectElement>('#profile-timezone').value).toBe('Asia/Manila');
+    // The timezone is kept for date calculations, but the page no longer shows or edits it.
+    expect(el('#profile-timezone')).toBeNull();
     expect(el<HTMLInputElement>('#profile-email').value).toBe('james@example.com');
     expect(el<HTMLInputElement>('#profile-email').readOnly).toBe(true);
   });
 
+  it('reads as one Settings tab: a Profile header, no Home link, Password beneath', () => {
+    loadProfile();
+
+    // The Settings page owns the one h1; the sidebar leads home, so the page has no link of its own.
+    expect(el('h1')).toBeNull();
+    expect(text('h2.page-title')).toBe('Profile');
+    expect(page().querySelector('a[href="/home"]')).toBeNull();
+    expect(page().querySelector('main')).toBeNull();
+    expect(text('section[aria-labelledby="password-heading"] h3')).toBe('Password');
+  });
+
   it('labels every field', () => {
     loadProfile();
-    for (const id of ['profile-email', 'profile-username', 'profile-timezone']) {
+    for (const id of ['profile-email', 'profile-username']) {
       expect(el(`label[for="${id}"]`)).toBeTruthy();
     }
   });
@@ -132,19 +138,24 @@ describe('ProfileSettings', () => {
 
   it('sends only the changed fields and shows a confirmation', () => {
     loadProfile();
-    pickTimezone('Europe/London');
+    type('saluta');
     submit();
 
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ timezone: 'Europe/London' });
+    expect(req.request.body).toEqual({ username: 'saluta' });
     expect(saveButton().textContent?.trim()).toBe('Saving…');
 
-    req.flush({ ...PROFILE, timezone: 'Europe/London' });
+    req.flush({ ...PROFILE, username: 'saluta' });
     harness.detectChanges();
 
     expect(text('.form-notice')).toBe('Profile updated.');
     expect(saveButton().disabled).toBe(true);
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => [t.kind, t.message]),
+    ).toEqual([['neutral', 'Profile updated']]);
   });
 
   it('updates the session username after saving', () => {

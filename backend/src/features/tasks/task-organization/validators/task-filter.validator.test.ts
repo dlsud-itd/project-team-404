@@ -22,6 +22,23 @@ describe('taskFilterValidator', () => {
     });
   });
 
+  it('parses distinct configured status IDs', () => {
+    expect(taskFilterValidator.parse({ statusIds: '7, 9,7' })).toEqual({
+      statusIds: [7, 9],
+    });
+  });
+
+  it('accepts configurable priority names', () => {
+    expect(taskFilterValidator.parse({ priority: 'Urgent' })).toEqual({
+      priority: 'urgent',
+    });
+    expect(
+      taskFilterValidator.parse({ priorities: 'Urgent,Review,urgent' })
+    ).toEqual({
+      priorities: ['urgent', 'review'],
+    });
+  });
+
   it('parses date, due-date, recurring, and completion filters', () => {
     expect(
       taskFilterValidator.parse({
@@ -43,11 +60,21 @@ describe('taskFilterValidator', () => {
   });
 
   it.each([
-    ['priority', { priority: 'urgent' }],
-    ['priorities', { priorities: 'low,urgent' }],
+    ['priority empty', { priority: '' }],
+    ['priority too long', { priority: 'x'.repeat(51) }],
+    ['priorities too long', { priorities: 'low,' + 'x'.repeat(51) }],
     ['priorities empty member', { priorities: 'low,,high' }],
     ['label ID', { labelId: '0' }],
     ['label IDs', { labelIds: '1,invalid' }],
+    ['status IDs', { statusIds: '1,invalid' }],
+    [
+      'too many statuses',
+      {
+        statusIds: Array.from({ length: 51 }, (_, index) => index + 1).join(
+          ','
+        ),
+      },
+    ],
     ['label match', { labelMatch: 'every' }],
     ['date format', { dueFrom: '11-10-2026' }],
     ['invalid calendar date', { dueTo: '2026-02-30' }],

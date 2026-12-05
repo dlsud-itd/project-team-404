@@ -1,4 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { SettingsStore } from '../../../settings/state/settings.store';
+import { MAX_ACTIVE_PROJECTS } from '../project-limit';
 import type { Project } from '../types/project.types';
 
 /** Inbox first, then by sortOrder, then by id so the order is stable. */
@@ -15,6 +17,7 @@ function byDisplayOrder(a: Project, b: Project): number {
 @Injectable({ providedIn: 'root' })
 export class ProjectsStore {
   private readonly list = signal<Project[]>([]);
+  private readonly settings = inject(SettingsStore);
 
   readonly projects = computed(() => [...this.list()].sort(byDisplayOrder));
   readonly loading = signal(false);
@@ -26,11 +29,26 @@ export class ProjectsStore {
   /** Projects shown in the main list: not archived, Inbox first. */
   readonly active = computed(() => this.projects().filter((p) => !p.isArchived));
   readonly archived = computed(() => this.projects().filter((p) => p.isArchived));
+  /** Projects that count toward MAX_ACTIVE_PROJECTS: active ones other than the Inbox. */
+  readonly activeCount = computed(() => this.active().filter((p) => !p.isInbox).length);
+  readonly atProjectLimit = computed(() => this.activeCount() >= MAX_ACTIVE_PROJECTS);
+
+  /**
+   * Where new tasks go: the project chosen in Settings, or the Inbox when none is chosen or the
+   * chosen one is archived or gone.
+   */
+  readonly defaultProject = computed(() => {
+    const id = this.settings.defaultProjectId();
+    const chosen = id === null ? undefined : this.active().find((p) => p.projectId === id);
+    return chosen ?? this.inbox();
+  });
 
   /** The project the user switched to, if any. */
   readonly selectedProjectId = signal<number | null>(null);
   /** Whether the new-project popup is open. */
   readonly creating = signal(false);
+  /** The project the edit popup is open for, or null. */
+  readonly editing = signal<number | null>(null);
   private readonly navigationError = signal<string | null>(null);
   readonly selected = computed(() => {
     const id = this.selectedProjectId();
@@ -88,6 +106,9 @@ export class ProjectsStore {
     this.navigationError.set(message);
   }
 
+  /** True while a notice waits to be shown, so a list already on screen can pick it up. */
+  readonly hasNavigationError = computed(() => this.navigationError() !== null);
+
   consumeNavigationError(): string | null {
     const message = this.navigationError();
     this.navigationError.set(null);
@@ -106,6 +127,7 @@ export class ProjectsStore {
     this.error.set(null);
     this.selectedProjectId.set(null);
     this.creating.set(false);
+    this.editing.set(null);
     this.navigationError.set(null);
   }
 }

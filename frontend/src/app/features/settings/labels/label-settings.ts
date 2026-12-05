@@ -13,60 +13,92 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
+import { ModalUrlService } from '../../../shared/services/modal-url.service';
 import { ToastService } from '../../../shared/services/toast.service';
-import { ArchiveUndoService } from '../../archive/services/archive-undo.service';
+import { ConfirmDialog } from '../../archive/components/confirm-dialog/confirm-dialog';
+import { TasksStore } from '../../tasks/shared/state/tasks.store';
 import { NameColorEditor } from '../components/name-color-editor/name-color-editor';
 import { LabelsService } from '../services/labels.service';
-import { NO_COLOR, type LabelSetting, type NameAndColor } from '../types/settings.types';
-import { moveFocusTarget, moveItem, taskCountLabel } from '../utils/reorder.util';
+import type { LabelSetting, NameAndColor } from '../types/settings.types';
+import {
+  SortMenu,
+  type SortChange,
+  type SortOption,
+} from '../../tasks/task-organization/components/sort-menu/sort-menu';
+import type { SortDirection } from '../../tasks/task-organization/types/task-query.types';
+import { moveItem, taskCountLabel } from '../utils/reorder.util';
 
 export const LABEL_REORDER_FAILED_MESSAGE =
   "Couldn't save the new label order. It has been put back.";
 
-/** /settings/labels: the user's labels, in their order, with archive and restore. */
+const SORT_OPTIONS: readonly SortOption[] = [
+  { value: 'sortOrder', label: 'Custom' },
+  { value: 'name', label: 'Name' },
+];
+
+/**
+ * /labels: the user's labels, in their order. Labels can be deleted after confirmation;
+ * tasks that had the deleted label simply have it removed.
+ */
 @Component({
   selector: 'app-label-settings',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, NameColorEditor],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, ConfirmDialog, NameColorEditor, SortMenu],
   templateUrl: './label-settings.html',
   styleUrl: '../components/settings-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LabelSettings {
   private readonly api = inject(LabelsService);
+  private readonly tasksStore = inject(TasksStore);
   private readonly toast = inject(ToastService);
-  private readonly archiveUndo = inject(ArchiveUndoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly createEditor = viewChild<NameColorEditor>('createEditor');
 
   protected readonly labels = signal<LabelSetting[]>([]);
+  /** Not shown here (archived items only appear on the Archive page), but names stay taken. */
   protected readonly archived = signal<LabelSetting[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
 
+  protected readonly createOpen = signal(false);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly editingId = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
-  /** Labels with an archive or restore request in flight. */
+  /** Labels with a request in flight. */
   protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
-
-  protected readonly pendingDelete = signal<LabelSetting | null>(null);
+  protected readonly deletingLabel = signal<LabelSetting | null>(null);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 
   /** Read out by screen readers after a move. */
   protected readonly announcement = signal('');
+  protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly sortBy = signal('sortOrder');
+  protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly customOrder = computed(() => this.sortBy() === 'sortOrder');
+  protected readonly sortedLabels = computed(() => {
+    const labels = [...this.labels()];
+    if (this.customOrder()) return labels.sort((left, right) => left.sortOrder - right.sortOrder);
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    return labels.sort(
+      (left, right) =>
+        direction * left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) ||
+        left.sortOrder - right.sortOrder,
+    );
+  });
+  protected readonly reordering = signal(false);
 
   private readonly allNames = computed(() =>
     [...this.labels(), ...this.archived()].map((label) => ({ id: label.id, name: label.name })),
   );
   protected readonly countLabel = taskCountLabel;
-  protected readonly noColor = NO_COLOR;
 
   constructor() {
     this.load();
+    inject(ModalUrlService).bindBoolean('new-label', this.createOpen);
   }
 
   protected load(): void {
@@ -96,8 +128,9 @@ export class LabelSettings {
   protected create(input: NameAndColor): void {
     this.creating.set(true);
     this.createError.set(null);
+    // Labels have no color: new ones are saved with none.
     this.api
-      .create(input)
+      .create({ name: input.name, color: null })
       .pipe(
         finalize(() => this.creating.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -106,7 +139,9 @@ export class LabelSettings {
         next: (label) => {
           this.labels.update((labels) => [...labels, label]);
           this.createEditor()?.reset();
+          this.createOpen.set(false);
           this.announcement.set(`Label “${label.name}” created.`);
+          this.toast.info(`Label “${label.name}” created`);
         },
         error: (error: unknown) => this.createError.set(saveError(error, input.name)),
       });
@@ -127,8 +162,9 @@ export class LabelSettings {
   protected saveEdit(label: LabelSetting, input: NameAndColor): void {
     this.saving.set(true);
     this.editError.set(null);
+    // Only the name is sent, so a color saved before labels lost theirs is left as it was.
     this.api
-      .update(label.id, input)
+      .update(label.id, { name: input.name })
       .pipe(
         finalize(() => this.saving.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -144,34 +180,44 @@ export class LabelSettings {
           );
           this.editingId.set(null);
           this.focusAfterRender(`label-${label.id}-edit`);
+          this.toast.neutral(
+            updated.name === label.name
+              ? `Label “${updated.name}” saved`
+              : `Label renamed to “${updated.name}”`,
+          );
         },
         error: (error: unknown) => this.editError.set(saveError(error, input.name)),
       });
   }
 
   protected drop(event: CdkDragDrop<LabelSetting[]>): void {
+    if (!this.customOrder() || this.reordering() || this.editingId() !== null) return;
     this.reorder(event.previousIndex, event.currentIndex);
   }
 
-  protected move(label: LabelSetting, delta: -1 | 1): void {
-    const from = this.labels().findIndex((item) => item.id === label.id);
-    if (!this.reorder(from, from + delta)) return;
-    this.focusAfterRender(
-      `label-${label.id}-${moveFocusTarget(from + delta, this.labels().length, delta)}`,
+  protected setSort(change: SortChange): void {
+    this.sortBy.set(
+      SORT_OPTIONS.some((option) => option.value === change.value) ? change.value : 'sortOrder',
     );
+    this.sortDirection.set(change.direction);
   }
 
   /** Moves a label, saves the order, and puts it back with a toast if saving fails. */
   private reorder(from: number, to: number): boolean {
+    if (!this.customOrder() || this.reordering() || this.editingId() !== null) return false;
     const previous = this.labels();
     const next = moveItem(previous, from, to);
     if (!next) return false;
     this.labels.set(next.map((label, index) => ({ ...label, sortOrder: index })));
     const moved = next[to];
+    this.reordering.set(true);
     this.announcement.set(`${moved.name} moved to position ${to + 1} of ${next.length}.`);
     this.api
       .reorder(next.map((label) => label.id))
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.reordering.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         error: () => {
           this.labels.set(previous);
@@ -185,69 +231,24 @@ export class LabelSettings {
     return this.busyIds().has(label.id);
   }
 
-  /**
-   * Moves the label between the active and archived lists straight away, then saves. Archiving
-   * shows an Undo toast; a failed request moves the label back and shows an error toast.
-   */
-  protected setArchived(label: LabelSetting, isArchived: boolean): void {
-    if (this.isBusy(label)) return;
-    const from = isArchived ? this.labels : this.archived;
-    const to = isArchived ? this.archived : this.labels;
-    const index = from().findIndex((item) => item.id === label.id);
-    const moved: LabelSetting = {
-      ...label,
-      isArchived,
-      archivedAt: isArchived ? new Date().toISOString() : null,
-    };
-
-    const apply = () => {
-      from.update((labels) => labels.filter((item) => item.id !== label.id));
-      to.update((labels) => [...labels.filter((item) => item.id !== label.id), moved]);
-      this.announcement.set(`Label “${label.name}” ${isArchived ? 'archived' : 'restored'}.`);
-    };
-    const rollback = () => {
-      to.update((labels) => labels.filter((item) => item.id !== label.id));
-      from.update((labels) => {
-        if (labels.some((item) => item.id === label.id)) return labels;
-        const next = [...labels];
-        next.splice(Math.min(Math.max(index, 0), next.length), 0, label);
-        return next;
-      });
-    };
-
-    this.setBusy(label.id, true);
-    const target = { kind: 'label' as const, id: label.id, name: label.name };
-    const hooks = {
-      apply,
-      rollback,
-      done: () => this.setBusy(label.id, false),
-      failed: () => this.setBusy(label.id, false),
-    };
-    if (isArchived) this.archiveUndo.archive(target, hooks);
-    else this.archiveUndo.restore(target, hooks);
+  protected deleteMessage(label: LabelSetting): string {
+    return `Deleting “${label.name}” will permanently remove it. Tasks with this label will simply have it removed.`;
   }
 
   protected askDelete(label: LabelSetting): void {
+    if (this.isBusy(label)) return;
     this.deleteError.set(null);
-    this.pendingDelete.set(label);
-    this.focusAfterRender('delete-label-cancel');
+    this.deletingLabel.set(label);
   }
 
   protected cancelDelete(): void {
-    const label = this.pendingDelete();
-    this.pendingDelete.set(null);
-    if (label) this.focusAfterRender(`label-${label.id}-delete`);
-  }
-
-  /** What the confirm dialog says happens to the label's tasks. */
-  protected deleteImpact(label: LabelSetting): string {
-    if (label.taskCount === null) return 'Any tasks that use it will lose this label.';
-    if (label.taskCount === 0) return 'No tasks use this label.';
-    return `${taskCountLabel(label.taskCount)} will lose this label.`;
+    if (this.deleting()) return;
+    this.deletingLabel.set(null);
+    this.deleteError.set(null);
   }
 
   protected confirmDelete(): void {
-    const label = this.pendingDelete();
+    const label = this.deletingLabel();
     if (!label || this.deleting()) return;
     this.deleting.set(true);
     this.deleteError.set(null);
@@ -260,21 +261,13 @@ export class LabelSettings {
       .subscribe({
         next: () => {
           this.labels.update((labels) => labels.filter((item) => item.id !== label.id));
-          this.archived.update((labels) => labels.filter((item) => item.id !== label.id));
-          this.pendingDelete.set(null);
+          this.tasksStore.removeLabelFromAll(label.id);
+          this.deletingLabel.set(null);
           this.announcement.set(`Label “${label.name}” deleted.`);
+          this.toast.danger(`Label “${label.name}” deleted`);
         },
-        error: () => this.deleteError.set("Couldn't delete the label. Please try again."),
+        error: () => this.deleteError.set(`Couldn't delete “${label.name}”. Please try again.`),
       });
-  }
-
-  private setBusy(id: number, busy: boolean): void {
-    this.busyIds.update((ids) => {
-      const next = new Set(ids);
-      if (busy) next.add(id);
-      else next.delete(id);
-      return next;
-    });
   }
 
   private focusAfterRender(elementId: string): void {

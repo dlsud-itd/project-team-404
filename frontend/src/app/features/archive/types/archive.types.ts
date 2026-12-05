@@ -1,10 +1,12 @@
+import type { StatusCategory } from '../../settings/types/settings.types';
+
 /** What can be archived. */
-export type ArchiveKind = 'task' | 'project' | 'label';
+export type ArchiveKind = 'task' | 'project' | 'label' | 'priority' | 'status';
 
 /** The tabs of the Archive page; also the `type` filter of GET /api/archive. */
-export type ArchiveTab = 'all' | 'tasks' | 'projects' | 'labels';
+export type ArchiveTab = 'all' | 'tasks' | 'projects' | 'labels' | 'priorities' | 'statuses';
 
-export const ARCHIVE_TABS: readonly ArchiveTab[] = ['all', 'tasks', 'projects', 'labels'];
+export const ARCHIVE_TABS: readonly ArchiveTab[] = ['all', 'tasks', 'projects'];
 
 /** One row of the Archive page. */
 export interface ArchiveItem {
@@ -18,8 +20,12 @@ export interface ArchiveItem {
   projectName?: string | null;
   /** Projects and labels: hex color, or null for none. Tasks: their project's color. */
   color?: string | null;
-  /** Labels: how many tasks still carry the label. */
+  /** Projects: their icon id. Tasks: their project's icon id. Null or missing for the default. */
+  icon?: string | null;
+  /** Labels and priorities: how many tasks still use it. */
   taskCount?: number | null;
+  /** Statuses: workflow category. */
+  category?: StatusCategory;
 }
 
 export interface ArchiveCounts {
@@ -27,6 +33,8 @@ export interface ArchiveCounts {
   tasks: number;
   projects: number;
   labels: number;
+  priorities: number;
+  statuses: number;
 }
 
 /** One page of GET /api/archive, flattened into a single list. */
@@ -56,6 +64,7 @@ export interface ApiArchivedProject {
   id: number;
   name: string;
   color: string | null;
+  icon?: string | null;
   isInbox?: boolean;
   archivedAt: string | null;
 }
@@ -65,6 +74,22 @@ export interface ApiArchivedLabel {
   name: string;
   color: string | null;
   taskCount?: number;
+  archivedAt: string | null;
+}
+
+export interface ApiArchivedPriority {
+  id: number;
+  name: string;
+  color: string | null;
+  taskCount?: number;
+  archivedAt: string | null;
+}
+
+export interface ApiArchivedStatus {
+  id: number;
+  name: string;
+  color: string | null;
+  category: StatusCategory;
   archivedAt: string | null;
 }
 
@@ -78,5 +103,9 @@ export interface ApiArchiveResponse {
   tasks: ApiArchiveGroup<ApiArchivedTask>;
   projects: ApiArchiveGroup<ApiArchivedProject>;
   labels: ApiArchiveGroup<ApiArchivedLabel>;
+  /** Missing from servers older than priority archiving. */
+  priorities?: ApiArchiveGroup<ApiArchivedPriority>;
+  /** Missing from servers older than status archiving. */
+  statuses?: ApiArchiveGroup<ApiArchivedStatus>;
   nextCursor: string | null;
 }

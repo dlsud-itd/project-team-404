@@ -1,35 +1,62 @@
 <main class="archive">
-  <header class="head">
-    <a class="back" routerLink="/home">
-      <span aria-hidden="true">←</span>
-      Home
-    </a>
-    <h1>Archive</h1>
-    <p class="intro">
-      Archived tasks, projects and labels are hidden everywhere else. Restore them or delete them
-      for good.
-    </p>
-  </header>
+  <!-- The heading, bulk actions and tabs stay under the top bar while the list scrolls. -->
+  <div class="pinned">
+    <header class="head">
+      <div class="head-top">
+        <h1>Archive</h1>
+        <div class="bulk-actions">
+          <button
+            type="button"
+            class="bulk-btn bulk-restore"
+            [disabled]="!hasArchivedItems() || bulkBusy()"
+            (click)="askBulk('restore')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            Restore all
+          </button>
+          <button
+            type="button"
+            class="bulk-btn bulk-delete"
+            [disabled]="!hasArchivedItems() || bulkBusy()"
+            (click)="askBulk('delete')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6M14 11v6" />
+            </svg>
+            Delete all
+          </button>
+        </div>
+      </div>
+      <p class="intro">
+        Archived tasks and projects are hidden elsewhere. Restore them, or delete them for good.
+      </p>
+    </header>
 
-  <div class="tabs" role="tablist" aria-label="Archived items" (keydown)="onTabKey($event)">
-    @for (item of tabs; track item) {
-      <button
-        type="button"
-        class="tab"
-        role="tab"
-        [id]="'archive-tab-' + item"
-        [class.active]="tab() === item"
-        [attr.aria-selected]="tab() === item"
-        aria-controls="archive-panel"
-        [tabIndex]="tab() === item ? 0 : -1"
-        (click)="select(item)"
-      >
-        <span>{{ tabLabel(item) }}</span>
-        @if (count(item) !== null) {
-          <span class="count">{{ count(item) }}</span>
-        }
-      </button>
-    }
+    <div class="tabs" role="tablist" aria-label="Archived items" (keydown)="onTabKey($event)">
+      @for (item of tabs; track item) {
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          [id]="'archive-tab-' + item"
+          [class.active]="tab() === item"
+          [attr.aria-selected]="tab() === item"
+          aria-controls="archive-panel"
+          [tabIndex]="tab() === item ? 0 : -1"
+          (click)="select(item)"
+        >
+          <span>{{ tabLabel(item) }}</span>
+          @if (count(item) !== null) {
+            <span class="count">{{ count(item) }}</span>
+          }
+        </button>
+      }
+    </div>
   </div>
 
   <section
@@ -49,21 +76,22 @@
     } @else {
       <ul class="list">
         @for (item of items(); track item.kind + ':' + item.id) {
-          <li class="row" [attr.data-kind]="item.kind">
+          <li
+            class="row"
+            [attr.data-kind]="item.kind"
+            animate.enter="row-enter"
+            animate.leave="row-leave"
+          >
             <div class="details">
               <p class="name">
-                @if (item.kind === 'label') {
+                @if (item.kind === 'priority' || item.kind === 'status') {
                   <span
                     class="dot"
                     [style.background]="item.color ?? null"
                     aria-hidden="true"
                   ></span>
                 } @else if (item.kind === 'project') {
-                  <span
-                    class="swatch"
-                    [style.background]="item.color ?? null"
-                    aria-hidden="true"
-                  ></span>
+                  <app-project-icon class="project-icon" [icon]="item.icon" [color]="item.color" />
                 }
                 <span class="title">{{ item.name }}</span>
               </p>
@@ -72,16 +100,18 @@
                 @if (item.kind === 'task') {
                   @if (projectName(item); as project) {
                     <span class="chip">
-                      <span
-                        class="dot"
-                        [style.background]="projectColor(item)"
-                        aria-hidden="true"
-                      ></span>
+                      <app-project-icon
+                        class="chip-icon"
+                        [icon]="projectIcon(item)"
+                        [color]="projectColor(item)"
+                      />
                       {{ project }}
                     </span>
                   }
-                } @else if (item.kind === 'label' && item.taskCount) {
+                } @else if ((item.kind === 'label' || item.kind === 'priority') && item.taskCount) {
                   <span>{{ item.taskCount }} {{ item.taskCount === 1 ? 'task' : 'tasks' }}</span>
+                } @else if (item.kind === 'status' && item.category) {
+                  <span>{{ statusCategoryLabel(item.category) }}</span>
                 }
                 <span class="when">{{ archivedLabel(item) }}</span>
               </p>
@@ -141,14 +171,42 @@
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 </main>
 
+@if (bulkConfirm(); as action) {
+  <app-confirm-dialog
+    animate.leave="dialog-host-leave"
+    [title]="action === 'restore' ? 'Restore all archived items?' : 'Delete all archived items?'"
+    [message]="bulkMessage(action)"
+    [confirmLabel]="action === 'restore' ? 'Restore all' : 'Delete all'"
+    [busyLabel]="action === 'restore' ? 'Restoring…' : 'Deleting…'"
+    [tone]="action === 'restore' ? 'primary' : 'danger'"
+    [busy]="bulkBusy()"
+    [error]="bulkError()"
+    (confirmed)="confirmBulk()"
+    (cancelled)="cancelBulk()"
+  />
+}
+
 @if (confirmText(); as text) {
   <app-confirm-dialog
+    animate.leave="dialog-host-leave"
     [title]="text.title"
     [message]="text.message"
     confirmLabel="Delete permanently"
     [busy]="deleting()"
     [error]="deleteError()"
     (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}
+
+@if (confirmingPriority(); as level) {
+  <app-delete-priority-dialog
+    animate.leave="dialog-host-leave"
+    [level]="level"
+    [levels]="priorities.levels()"
+    [busy]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete($event)"
     (cancelled)="cancelDelete()"
   />
 }

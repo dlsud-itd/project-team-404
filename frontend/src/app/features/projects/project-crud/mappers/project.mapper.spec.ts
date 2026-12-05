@@ -21,6 +21,7 @@ describe('toProject', () => {
       name: 'Capstone',
       description: 'Final project',
       color: '#2563EB',
+      icon: null,
       isInbox: false,
       isFavorite: true,
       isArchived: false,

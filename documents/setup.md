@@ -29,13 +29,20 @@ Open the repository root folder in VS Code. Open the Command Palette with
      `http://localhost:4200` locally and to the deployed frontend origin in
      production. Set `BREVO_API_KEY` to a Brevo API key and
      `BREVO_SENDER_EMAIL` to an email address verified in Brevo. Optionally set
-     `BREVO_SENDER_NAME` (defaults to `HabitTracker`).
+     `BREVO_SENDER_NAME` (defaults to `HabitFlow`).
 
    - The `NG_APP_` values are bundled into the browser application and must not
      contain secrets. The backend service-role key is privileged and must
      remain private; never put it in `frontend/.env`.
    - To use the local console mailer instead, leave `BREVO_API_KEY` and
      `BREVO_SENDER_EMAIL` blank.
+   - The backend uses the active `DATABASE_URL` and `DIRECT_URL` entries. To
+     use the hosted database, keep the local Docker override pair commented.
+     To use the local database for the app, uncomment both local override
+     entries below the hosted pair in `backend/.env`. Restart the backend after
+     changing these values. For a fully local stack, also point `SUPABASE_URL`
+     and `SUPABASE_SERVICE_ROLE_KEY` at the local values shown by
+     `supabase status`, so Auth and PostgreSQL use the same project.
 
 4. In the Command Palette, run **`🔐 Supabase: Login`** and then
    **`🔗 Supabase: Link Project`**. Follow the Supabase CLI prompts to select or
@@ -126,7 +133,9 @@ The shared Playwright runner exercises registration, login/session handling,
 password recovery, profile management, and Projects (create, edit, delete,
 favorite, archive, reorder, and switch), Tasks, and the Dashboard against the
 local frontend and API. Specs live in `tests/e2e/auth/`, `tests/e2e/projects/`,
-`tests/e2e/tasks/`, and `tests/e2e/dashboard/`.
+`tests/e2e/tasks/`, `tests/e2e/dashboard/`, `tests/e2e/organization/`,
+`tests/e2e/settings/`, `tests/e2e/archive/`, `tests/e2e/search/`,
+`tests/e2e/streaks/` and `tests/e2e/views/`.
 By default, it starts local Supabase and uses its seeded database. It forces the
 backend console mailer and does not read or connect to a linked/remote project.
 
@@ -142,13 +151,23 @@ Prerequisites:
 - Regenerate the backend Prisma client after pulling schema changes. The runner
   starts the backend directly, so it does not do this for you, and an old client
   makes task requests fail with 500 ("reading 'findMany'"). `prisma:generate`
-  needs `DATABASE_URL`; with local Supabase, from PowerShell:
+  needs `DATABASE_URL` and `DIRECT_URL`; with local Supabase, from PowerShell:
 
   ```powershell
   $env:DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:55432/postgres'
+  $env:DIRECT_URL = $env:DATABASE_URL
   npm --prefix backend run prisma:generate
-  Remove-Item Env:DATABASE_URL
+  Remove-Item Env:DATABASE_URL, Env:DIRECT_URL
   ```
+
+- Apply any migrations the local database is missing, without resetting it,
+  with `npx supabase migration up --local`, then seed again.
+- If the runner cannot reach local Supabase (`ECONNREFUSED 127.0.0.1:55321`) or
+  `supabase start` fails with "ports are not available … access permissions",
+  Windows has reserved the 55xxx ports (check with
+  `netsh interface ipv4 show excludedportrange protocol=tcp`). From an
+  administrator PowerShell run `net stop winnat; net start winnat`, then
+  `npx supabase start`. Local data is kept.
 
 Run `npm run test:e2e` from the repository root, or choose
 **`🧪 E2E: Tests (run once)`** in VS Code. The runner starts the frontend at
@@ -168,8 +187,8 @@ test, and the test fails if they differ from the seed afterwards.
 The Dashboard specs in `tests/e2e/dashboard/` (`current-upcoming.e2e.spec.ts`
 and `overdue.e2e.spec.ts`) check the Current & Upcoming and Overdue sections of
 `/dashboard` against service-role database queries. They use Harvey's
-`Filter fixture …` tasks from `supabase/seeds/006_filtering.sql`, whose due dates
-and deadlines are relative to the day the seed ran. Seeding again does not move
+`Filter fixture …` tasks from `supabase/seeds/006_filtering.sql`, whose start
+and end dates are relative to the day the seed ran. Seeding again does not move
 those dates, so **run the Dashboard specs on a database seeded the same day**:
 
 ```powershell
@@ -182,6 +201,75 @@ Each spec stops with a clear message if the seed is missing or more than one
 day old. Tasks completed during a test, and any next occurrences created for
 recurring tasks, are put back after each test. Freshly created accounts are
 deleted.
+
+The five Sprint 5 specs sign in as `harvey`, and use `alex` or `james` as the
+other user:
+
+- `organization/sort-filter.e2e.spec.ts` filters Harvey's `Filtering - Client Work`
+  project (seed `006_filtering.sql`) by two priorities and a label, sorts by
+  end date, reloads, and clears; the shown tasks are checked against a
+  service-role query. It also filters `/projects` to favorites sorted by name.
+- `settings/labels-priorities.e2e.spec.ts` creates, reorders, defaults and
+  deletes an "Urgent" level, and creates, renames, reorders and deletes a label.
+- `settings/settings.e2e.spec.ts` saves dashboard limits of 3 tasks and 4
+  projects and checks every widget at desktop and mobile widths, then saves
+  Large and Serif and checks them after a reload and a fresh sign-in.
+- `archive/archive.e2e.spec.ts` archives a task (with Undo), the Review label
+  and the Weekly Notes project, checks them on `/archive` and in their usual
+  places, opens the archived task read-only, and restores each one. It also
+  checks that James's archived items never appear (seed `009_archiving.sql`).
+- `search/search.e2e.spec.ts` uses Ctrl/Cmd+K to search Harvey's fixtures
+  (seed `010_search.sql`) by title, description and project name, opens results
+  from the keyboard, and checks ranking, Include archived, the empty state and
+  that James's tasks never appear.
+
+Everything these specs change (priority levels, label order, settings,
+archived tasks, labels and projects, created tasks and labels) is written back
+after each test, and the test fails if
+Harvey's seeded rows differ afterwards. They do not depend on the day the seed
+ran, but they need the archive and search seeds (`009` and `010`), so seed the
+local database first. Run all five, headless, twice in a row with:
+
+```powershell
+npm run test:e2e -- organization/ settings/ archive/ search/ --repeat-each=2
+```
+
+The five Sprint 6 specs sign in as `james` (streaks, reordering, the board) or
+`harvey` (views, timeline) and use the Sprint 6 seeds (`011_task_positions.sql`
+to `014_board_status.sql`):
+
+- `streaks/streaks.e2e.spec.ts` shows the seeded daily task's 4-day streak,
+  completes today's occurrence from the Table view and checks 5 days, the next
+  occurrence due tomorrow, the task's streak detail and the dashboard's
+  Streaks section. A seeded series that missed a day shows no current streak
+  and its longest streak of 7 days.
+- `organization/reorder.e2e.spec.ts` drags the third task of
+  `Reorder - Project One` to the top in Default order, moves tasks with the
+  Move buttons and Alt+Arrow keys, and drags `Reorder - Project Two` above
+  `Reorder - Project One` in the project organizer, reloading after each.
+- `views/views.e2e.spec.ts` filters `Timeline - Work` to Active tasks and
+  checks the same tasks in List, Table, Board and Timeline, sorts the table by
+  Title both ways, and checks that the chosen view comes back after a reload
+  and when the URL names none.
+- `views/kanban.e2e.spec.ts` drags a `Board Status - Project` card from To Do
+  to In Progress and Done, checks it under Completed in the List view, then
+  drags it back to To Do and checks it is active again.
+- `views/timeline.e2e.spec.ts` checks that the spanning `Timeline - Personal`
+  bars start and end on the right day columns in the week (cut at the week's
+  edges), does the same in the month, and opens a task by clicking its bar.
+
+Every task row, completion, next occurrence, board status and project order
+they change is put back after each test, and the test fails if James's or
+Harvey's seeded rows differ afterwards. The streak, views and timeline
+fixtures are dated relative to the day the seed ran (re-seeding moves them to
+the new day), so those specs stop with a clear message unless the database was
+seeded today. Reset, seed, and run all five headless, twice in a row, with:
+
+```powershell
+npm run supabase:local:reset   # deletes local data
+npm run supabase:local:seed
+npm run test:e2e -- streaks/ organization/reorder views/ --repeat-each=2
+```
 
 Pass extra Playwright arguments after `--`:
 

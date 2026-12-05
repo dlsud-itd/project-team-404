@@ -1,7 +1,6 @@
-<main class="page">
-  <a class="back" routerLink="/home">← Home</a>
-  <h1>Profile settings</h1>
-  <p class="intro">Change how your name appears and the timezone your schedule follows.</p>
+<div class="page">
+  <h2 class="page-title">Profile</h2>
+  <p class="intro">Change how your name appears.</p>
 
   @switch (loadState()) {
     @case ('loading') {
@@ -60,24 +59,6 @@
           </p>
         </div>
 
-        <div class="field">
-          <label for="profile-timezone">Timezone</label>
-          <select
-            id="profile-timezone"
-            formControlName="timezone"
-            [attr.aria-invalid]="!!fieldError('timezone')"
-            aria-describedby="profile-timezone-status"
-            (change)="clearServerError('timezone')"
-          >
-            @for (zone of timezones(); track zone) {
-              <option [value]="zone">{{ zone }}</option>
-            }
-          </select>
-          <p id="profile-timezone-status" class="field-message" aria-live="polite">
-            {{ fieldError('timezone') }}
-          </p>
-        </div>
-
         <div class="actions">
           <button type="submit" class="primary" [disabled]="!canSave()">
             {{ submitting() ? 'Saving…' : 'Save changes' }}
@@ -86,10 +67,10 @@
       </form>
 
       <section class="section" aria-labelledby="password-heading">
-        <h2 id="password-heading">Password</h2>
+        <h3 id="password-heading">Password</h3>
         <p class="section-intro">Changing your password signs you out on your other devices.</p>
         <app-change-password-form />
       </section>
     }
   }
-</main>
+</div>

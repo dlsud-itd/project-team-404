@@ -1,3 +1,4 @@
+import { answerDailyStreak } from '../../helpers';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -24,6 +25,7 @@ import { environment } from '../../../../src/environments/environment';
 
 const API = `${environment.apiBaseUrl}/api/auth`;
 const PROJECTS_API = `${environment.apiBaseUrl}/api/projects`;
+const LABELS_API = `${environment.apiBaseUrl}/api/labels`;
 const TASKS_API = `${environment.apiBaseUrl}/api/tasks`;
 const PASSWORD = 'integration-password';
 const TOKEN = 'session-token';
@@ -76,6 +78,9 @@ describe(
       http.match((request) => request.url === PROJECTS_API).forEach((request) => request.flush([]));
       http
         .match((request) => request.url === TASKS_API && request.method === 'GET')
+        .forEach((request) => request.flush([]));
+      http
+        .match((request) => request.url === LABELS_API && request.method === 'GET')
         .forEach((request) => request.flush([]));
       await harness.fixture.whenStable();
       harness.detectChanges();
@@ -140,7 +145,14 @@ describe(
       sessionStorage.clear();
     });
 
-    afterEach(() => http.verify());
+    afterEach(() => {
+      try {
+        answerDailyStreak(http);
+        http.verify();
+      } finally {
+        TestBed.resetTestingModule();
+      }
+    });
 
     describe('login form', () => {
       // FE-LOG-03, FE-LOG-20, FE-LOG-21
@@ -158,7 +170,7 @@ describe(
         expect(storedToken()).toBe(TOKEN);
         expect(session.currentUser()).toEqual(USER);
         expect(router.url).toBe(POST_LOGIN_REDIRECT);
-        expect(page().textContent).toMatch(/Good (Morning|Afternoon|Evening), james/);
+        expect(el('app-dashboard-overview')).toBeTruthy();
       });
 
       // FE-LOG-05
@@ -225,7 +237,7 @@ describe(
         await settle();
         expect(session.currentUser()).toEqual(USER);
         expect(router.url).toBe('/home');
-        expect(page().textContent).toMatch(/Good (Morning|Afternoon|Evening), james/);
+        expect(el('app-tasks-page h1').textContent?.trim()).toBe('Inbox');
       });
 
       it('clears the token and goes to /login when /me answers 401', async () => {
@@ -357,7 +369,7 @@ describe(
       await logIn();
       http.expectOne(`${API}/login`).flush(LOGIN_OK);
       await settle();
-      expect(router.url).toBe('/home');
+      expect(router.url).toBe('/dashboard');
 
       // A refresh starts a new app that only has the stored token.
       const saved = storedToken()!;
@@ -366,7 +378,7 @@ describe(
       http.expectOne(`${API}/me`).flush(USER);
       await harness.navigateByUrl('/home');
       await settle();
-      expect(page().textContent).toMatch(/Good (Morning|Afternoon|Evening), james/);
+      expect(el('app-tasks-page h1').textContent?.trim()).toBe('Inbox');
 
       await clickLogOut();
       http.expectOne(`${API}/logout`).flush(LOGOUT_OK);

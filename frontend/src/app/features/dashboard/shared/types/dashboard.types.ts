@@ -24,11 +24,37 @@ export interface DashboardError {
   message: string;
 }
 
-export interface DashboardStreak {
-  taskId: number;
-  title: string;
+/** One day in the daily streak strip. */
+export interface DailyStreakDay {
+  /** Local date, YYYY-MM-DD. */
+  date: string;
+  /** At least one task was ticked off that day. */
+  done: boolean;
+  /** Points earned that day: one per task, at most the daily quota. */
+  points: number;
+  /** A day off or a vacation day: it neither counts nor breaks the streak. */
+  paused: boolean;
+}
+
+/**
+ * Points and the daily streak, from GET /api/dashboard/daily-streak. Each task ticked off earns
+ * a point on the first day it was ticked, up to `dailyQuota` points a day; the streak is days
+ * in a row with at least one point.
+ */
+export interface DailyStreak {
   currentStreak: number;
   longestStreak: number;
-  lastCompletedOn: string | null;
-  nextOccurrenceOn: string | null;
+  doneToday: boolean;
+  /** Points earned today, at most `dailyQuota`. */
+  pointsToday: number;
+  /** All points earned, each day's capped at `dailyQuota`. */
+  totalPoints: number;
+  /** The most points a day can earn (5). */
+  dailyQuota: number;
+  /** The last few weeks, oldest first, ending today. */
+  days: DailyStreakDay[];
+  timezone: string;
 }
+
+/** The streak shows once it reaches this many days. */
+export const DAILY_STREAK_MIN_DAYS = 3;

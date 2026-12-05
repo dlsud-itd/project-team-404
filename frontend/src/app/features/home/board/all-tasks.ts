@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,16 +13,25 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, type ValidatorFn, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
-import { ConfirmDeleteTaskDialog } from '../../tasks/task-crud/components/confirm-delete-dialog/confirm-delete-dialog';
+import { TasksStore } from '../../tasks/shared/state/tasks.store';
+import { TASK_TITLE_MAX_LENGTH } from '../../tasks/shared/types/task.types';
 import { NewTaskDialog } from '../../tasks/task-crud/components/new-task-dialog/new-task-dialog';
 import { ViewAllLink } from '../../../shared/components/view-all-link/view-all-link';
 import { PrioritiesStore } from '../../settings/state/priorities.store';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { DashboardStore, type Task } from '../dashboard.store';
+import { DashboardWidgetsStore } from '../dashboard-widgets.store';
+import { CollapseToggle } from '../../../shared/components/collapse-toggle/collapse-toggle';
 import { mapTaskError } from '../../tasks/task-crud/mappers/task-error.mapper';
 import { TaskService } from '../../tasks/task-crud/services/task.service';
-import { StreakBadge } from '../../tasks/task-streaks/components/streak-badge/streak-badge';
-import { ArchiveAction } from '../../archive/components/archive-action/archive-action';
+import { TaskDateLabel } from '../../tasks/shared/components/task-date-label/task-date-label';
+import { TaskPressDirective } from '../../tasks/shared/directives/task-press.directive';
+import { TaskActionsService } from '../../tasks/task-actions/task-actions.service';
+import type {
+  TaskActionHooks,
+  TaskActionTarget,
+  TaskMenuOrigin,
+} from '../../tasks/task-actions/task-actions.types';
 import type { ArchiveHooks } from '../../archive/services/archive-undo.service';
 import {
   availableOnLabel,
@@ -35,24 +45,25 @@ const notBlank: ValidatorFn = ({ value }) =>
 @Component({
   selector: 'app-all-tasks',
   imports: [
+    ProjectIcon,
     ReactiveFormsModule,
-    ConfirmDeleteTaskDialog,
     NewTaskDialog,
     ViewAllLink,
-    StreakBadge,
-    ArchiveAction,
+    TaskDateLabel,
+    TaskPressDirective,
+    CollapseToggle,
   ],
   templateUrl: './all-tasks.html',
   styleUrl: './all-tasks.scss',
   host: {
-    '(document:click)': 'closeTaskMenu()',
-    '(document:keydown.escape)': 'closeTaskMenu()',
+    '[class.collapsed]': "widgets.isCollapsed('all-tasks')",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AllTasks {
   protected readonly store = inject(DashboardStore);
   protected readonly priorities = inject(PrioritiesStore);
+  protected readonly widgets = inject(DashboardWidgetsStore);
   private readonly settings = inject(SettingsStore);
   /** The filtered tasks, capped at the user's "tasks per dashboard widget" setting. */
   protected readonly visibleTasks = computed(() =>
@@ -61,18 +72,16 @@ export class AllTasks {
   protected readonly actionError = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly busyTasks = signal<ReadonlySet<number>>(new Set());
-  protected readonly openTaskMenuId = signal<number | null>(null);
-  protected readonly pendingDelete = signal<Task | null>(null);
-  protected readonly deleteError = signal<string | null>(null);
-  protected readonly editingTaskId = signal<number | null>(null);
   private readonly tasksApi = inject(TaskService);
+  private readonly taskPopups = inject(TasksStore);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly taskActions = inject(TaskActionsService);
 
   /** Whether the new-task form is open; the page's "+ New Task" button also sets it. */
   readonly composing = model(false);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    title: ['', [notBlank, Validators.maxLength(200)]],
+    title: ['', [notBlank, Validators.maxLength(TASK_TITLE_MAX_LENGTH)]],
     projectId: [''],
     priorityId: [this.priorities.defaultLevel().id],
     due: [this.store.today(), Validators.required],
@@ -96,8 +105,15 @@ export class AllTasks {
     });
     effect(() => {
       const due = this.dueFilter();
-      if (!this.composing()) return;
-      untracked(() => this.form.controls.due.setValue(due ?? this.store.today()));
+      if (!this.composing()) {
+        this.taskPopups.creating.set(null);
+        return;
+      }
+      untracked(() => {
+        const dueDate = due ?? this.store.today();
+        this.form.controls.due.setValue(dueDate);
+        this.taskPopups.creating.set({ projectId: null, dueDate });
+      });
     });
   }
 
@@ -116,7 +132,6 @@ export class AllTasks {
         title: title.trim(),
         description: null,
         dueDate: due || null,
-        deadline: null,
         recurrence: 'none',
         recurrenceDays: [],
         recurrenceEndDate: null,
@@ -170,56 +185,47 @@ export class AllTasks {
       });
   }
 
-  protected toggleTaskMenu(taskId: number, event: MouseEvent): void {
-    event.stopPropagation();
-    this.openTaskMenuId.update((current) => (current === taskId ? null : taskId));
-  }
-
-  protected showContextMenu(event: MouseEvent, taskId: number): void {
-    event.preventDefault();
-    this.openTaskMenuId.set(taskId);
-  }
-
-  protected closeTaskMenu(): void {
-    this.openTaskMenuId.set(null);
-  }
-
-  protected editTask(task: Task, event: MouseEvent): void {
-    event.stopPropagation();
-    this.closeTaskMenu();
+  /** The shared task actions menu (Edit, Change status, Move to, Reschedule, Archive). */
+  protected openTaskMenu(task: Task, origin: TaskMenuOrigin): void {
+    if (this.isBusy(task)) return;
     this.actionError.set(null);
-    this.editingTaskId.set(task.id);
+    this.taskActions.openMenu(this.actionTarget(task), origin, this.actionHooks(task));
   }
 
-  protected askDelete(task: Task, event: MouseEvent): void {
-    event.stopPropagation();
-    this.closeTaskMenu();
-    this.deleteError.set(null);
-    this.pendingDelete.set(task);
+  /** Holding a task moves it to the default In progress status. */
+  protected startTask(task: Task): void {
+    if (this.isBusy(task)) return;
+    this.taskActions.setDefaultStatus(
+      this.actionTarget(task),
+      'in_progress',
+      this.actionHooks(task),
+    );
   }
 
-  protected cancelDelete(): void {
-    this.pendingDelete.set(null);
+  private actionTarget(task: Task): TaskActionTarget {
+    return {
+      taskId: task.id,
+      projectId: task.projectId,
+      title: task.title,
+      // Dashboard tasks don't carry their status; the menu just shows no current status.
+      statusId: null,
+      isDone: task.done,
+      isRecurring: !!task.isRecurring,
+      recurrence: task.recurrence ?? 'none',
+      priorityId: task.priorityId,
+    };
   }
 
-  protected confirmDelete(): void {
-    const task = this.pendingDelete();
-    if (!task || this.isBusy(task)) return;
-    this.setBusy(task.id, true);
-    this.deleteError.set(null);
-    this.tasksApi
-      .delete(task.id)
-      .pipe(
-        finalize(() => this.setBusy(task.id, false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.store.removeTask(task.id);
-          this.pendingDelete.set(null);
-        },
-        error: (error: unknown) => this.deleteError.set(mapTaskError(error).message),
-      });
+  /** After a change, the task is fetched again so the dashboard shows its new state. */
+  private actionHooks(task: Task): TaskActionHooks {
+    return {
+      archive: this.archiveHooks(task.id),
+      changed: () =>
+        this.tasksApi
+          .get(task.id)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({ next: (updated) => this.store.upsertTask(updated), error: () => undefined }),
+    };
   }
 
   /** Archive takes the task off the dashboard at once and puts it back on failure or Undo. */
@@ -227,10 +233,7 @@ export class AllTasks {
     const index = this.store.tasks().findIndex((task) => task.id === taskId);
     const task = this.store.tasks()[index];
     return {
-      apply: () => {
-        this.closeTaskMenu();
-        this.store.removeTask(taskId);
-      },
+      apply: () => this.store.removeTask(taskId),
       rollback: () => {
         if (task) this.store.restoreTask(task, index);
       },

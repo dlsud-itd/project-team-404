@@ -1,0 +1,84 @@
+<section class="labels-row" aria-labelledby="task-labels-heading">
+  <h2 id="task-labels-heading" class="prop-label">Labels</h2>
+  @if (loadError(); as message) {
+    <p class="field-message" role="alert">
+      {{ message }}
+      <button type="button" class="retry-labels" (click)="load()">Try again</button>
+    </p>
+  } @else {
+    <div class="selected-labels" aria-label="Selected labels">
+      <!-- Chips first, then the Add button, all on one line. -->
+      @for (label of selected(); track label.labelId) {
+        <span class="selected-label">
+          {{ label.name }}
+          <button
+            type="button"
+            [disabled]="disabled()"
+            [attr.aria-label]="'Remove label ' + label.name"
+            (click)="remove(label.labelId)"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </span>
+      }
+      @for (label of archived(); track label.labelId) {
+        <span class="selected-label archived">
+          {{ label.name }} <span class="visually-hidden">(archived)</span>
+        </span>
+      }
+    </div>
+
+    <div #pickerWrap class="label-picker-wrap">
+      <button
+        type="button"
+        class="label-picker-trigger"
+        [attr.aria-expanded]="open()"
+        aria-controls="task-label-picker"
+        [disabled]="disabled()"
+        (click)="togglePicker()"
+      >
+        + Add label
+      </button>
+      @if (open()) {
+        <div id="task-label-picker" class="label-picker" role="dialog" aria-label="Add labels">
+          <input
+            id="task-label-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Type a label"
+            aria-label="Search labels"
+            [value]="search()"
+            (input)="onSearch($event)"
+          />
+          <div class="label-picker-results" role="group" aria-label="Available labels">
+            @for (label of filtered(); track label.labelId) {
+              <label class="label-option">
+                <input
+                  type="checkbox"
+                  [checked]="isSelected(label.labelId)"
+                  [disabled]="disabled()"
+                  (change)="toggle(label.labelId, $event)"
+                />
+                <span class="tag-icon" aria-hidden="true"></span>
+                <span>{{ label.name }}</span>
+              </label>
+            } @empty {
+              <p class="empty-labels">
+                {{ search().trim() ? 'Label not found' : 'No labels yet' }}
+              </p>
+            }
+          </div>
+          @if (canCreate()) {
+            <button type="button" class="create-label" [disabled]="creating()" (click)="create()">
+              {{ creating() ? 'Creating…' : '+ Create "' + search().trim() + '"' }}
+            </button>
+          }
+          @if (createError(); as message) {
+            <p class="field-message" role="alert">{{ message }}</p>
+          }
+          <a class="manage-labels" routerLink="/labels">Manage labels</a>
+        </div>
+      }
+    </div>
+  }
+</section>

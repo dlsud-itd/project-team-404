@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../../../environments/environment';
+import { ProjectsStore } from '../../../../projects/shared/state/projects.store';
 import { TasksStore } from '../../../shared/state/tasks.store';
 import { asApiTask } from '../../../shared/testing/api-task';
 import type { Task } from '../../../shared/types/task.types';
@@ -19,7 +20,6 @@ const STUDY: Task = {
   description: null,
   scheduledDate: null,
   dueDate: null,
-  deadline: null,
   recurrence: 'none',
   recurrenceDays: [],
   recurrenceEndDate: null,
@@ -35,6 +35,8 @@ describe('NewTaskDialog', () => {
   let page: HTMLElement;
   let store: TasksStore;
   let http: HttpTestingController;
+  /** Creating opens the new item's page; stubbed, as this test has no pages. */
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   const el = <T extends HTMLElement>(selector: string) => page.querySelector(selector) as T;
   const titleInput = () => el<HTMLInputElement>('#task-title');
@@ -61,6 +63,7 @@ describe('NewTaskDialog', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     store = TestBed.inject(TasksStore);
     store.creating.set({ projectId: 10 });
     fixture = TestBed.createComponent(NewTaskDialog);
@@ -76,6 +79,8 @@ describe('NewTaskDialog', () => {
 
   afterEach(() => {
     page.remove();
+    // A new task's form loads the statuses to pick its default; answer any still open.
+    http.match((r) => r.url.includes('/api/statuses')).forEach((r) => !r.cancelled && r.flush([]));
     http.verify();
   });
 
@@ -129,7 +134,7 @@ describe('NewTaskDialog', () => {
     http.expectOne(URL).flush(asApiTask(STUDY));
   });
 
-  it('closes after adding and reports the new task', () => {
+  it('closes after adding, reports the new task and redirects to its project without opening edit', async () => {
     let created: Task | undefined;
     fixture.componentInstance.created.subscribe((task) => (created = task));
     typeTitle('Study');
@@ -138,6 +143,38 @@ describe('NewTaskDialog', () => {
 
     expect(store.creating()).toBeNull();
     expect(created?.taskId).toBe(1);
+    expect(navigate).toHaveBeenCalledWith(['/home'], {
+      queryParams: { tab: 'tasks', project: 10 },
+    });
+    await navigate.mock.results[0].value;
+    expect(store.openRequest()).toBeNull();
+  });
+
+  it('redirects to the Inbox tab when the new task is created in Inbox', async () => {
+    const projectsStore = TestBed.inject(ProjectsStore);
+    projectsStore.setProjects([
+      {
+        projectId: 10,
+        name: 'Inbox',
+        description: null,
+        color: null,
+        icon: null,
+        isInbox: true,
+        isFavorite: false,
+        isArchived: false,
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        lastAccessedAt: null,
+      },
+    ]);
+    typeTitle('Study');
+    submit();
+    http.expectOne(URL).flush(asApiTask(STUDY));
+
+    expect(navigate).toHaveBeenCalledWith(['/home'], { queryParams: { tab: 'inbox' } });
+    await navigate.mock.results[0].value;
+    expect(store.openRequest()).toBeNull();
   });
 
   it('stays open and keeps the input when saving fails', () => {
@@ -155,5 +192,29 @@ describe('NewTaskDialog', () => {
     fixture.destroy();
 
     expect(store.creating()).toBeNull();
+  });
+
+  it("starts a new task in the Todo category's default status", () => {
+    const status = (id: number, name: string, category: string, isDefault: boolean) => ({
+      id,
+      name,
+      color: null,
+      category,
+      isDefault,
+      sortOrder: id,
+      taskCount: 0,
+      isArchived: false,
+      archivedAt: null,
+    });
+    http
+      .expectOne((r) => r.url.includes('/api/statuses'))
+      .flush([
+        status(1, 'Ready', 'todo', false),
+        status(2, 'Not started', 'todo', true),
+        status(3, 'Doing', 'in_progress', true),
+      ]);
+    fixture.detectChanges();
+
+    expect(el('#task-status').textContent).toContain('Not started');
   });
 });

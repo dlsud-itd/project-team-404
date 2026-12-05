@@ -5,6 +5,7 @@ import type { ListTasksFilters } from '../../types/task-crud.types';
 
 const taskInclude = {
   priorityLevel: true,
+  status: true,
   taskLabels: { include: { label: true } },
 } as const;
 
@@ -30,14 +31,26 @@ export function buildListTasksWhere(
   const priorityIds = normalizePriorityIds(filters.priorityIds);
 
   if (filters.dueFrom !== undefined || filters.dueTo !== undefined) {
-    and.push({
-      dueDate: {
-        ...(filters.dueFrom !== undefined
-          ? { gte: toDate(filters.dueFrom) }
-          : {}),
-        ...(filters.dueTo !== undefined ? { lte: toDate(filters.dueTo) } : {}),
-      },
-    });
+    const dueDate = {
+      ...(filters.dueFrom !== undefined
+        ? { gte: toDate(filters.dueFrom) }
+        : {}),
+      ...(filters.dueTo !== undefined ? { lte: toDate(filters.dueTo) } : {}),
+    };
+
+    and.push(
+      filters.dueTo !== undefined
+        ? {
+            OR: [
+              { dueDate },
+              {
+                recurrence: { not: 'none' },
+                scheduledDate: { lte: toDate(filters.dueTo) },
+              },
+            ],
+          }
+        : { dueDate }
+    );
   }
   if (filters.hasDueDate !== undefined) {
     and.push({
@@ -52,7 +65,14 @@ export function buildListTasksWhere(
     }
     and.push({
       isDone: false,
-      dueDate: { lt: toDate(overdueDate) },
+      OR: [
+        { dueDate: { lt: toDate(overdueDate) } },
+        {
+          dueDate: null,
+          recurrence: { in: ['daily', 'weekly', 'monthly'] },
+          scheduledDate: { lt: toDate(overdueDate) },
+        },
+      ],
     });
   }
   if (filters.recurring !== undefined) {
@@ -85,11 +105,16 @@ export function buildListTasksWhere(
     deletedAt: null,
     ...(filters.projectId !== undefined
       ? { projectId: filters.projectId }
-      : {}),
+      : filters.projectIds !== undefined
+        ? { projectId: { in: filters.projectIds } }
+        : {}),
     ...(filters.status === 'active' ? { isDone: false } : {}),
     ...(filters.status === 'completed' ? { isDone: true } : {}),
     archivedAt: filters.isArchived ? { not: null } : null,
     ...(filters.isDone !== undefined ? { isDone: filters.isDone } : {}),
+    ...(filters.statusIds !== undefined
+      ? { statusId: { in: filters.statusIds } }
+      : {}),
     ...(priorityNames !== undefined
       ? {
           priorityLevel: {
@@ -109,23 +134,28 @@ export function buildListTasksWhere(
 export function buildListTasksOrderBy(
   filters: Pick<ListTasksFilters, 'orderBy' | 'orderDirection'>
 ): Prisma.TaskOrderByWithRelationInput[] {
-  const orderBy = filters.orderBy ?? 'createdAt';
   const direction = filters.orderDirection;
 
-  if (orderBy === 'priority') {
+  if (filters.orderBy === null || filters.orderBy === undefined) {
+    return [
+      { priorityLevel: { sortOrder: 'asc' } },
+      { createdAt: 'asc' },
+      { id: 'asc' },
+    ];
+  }
+  if (filters.orderBy === 'priority') {
     return [{ priorityLevel: { sortOrder: direction } }, { id: 'asc' }];
   }
-  if (orderBy === 'position') {
+  if (filters.orderBy === 'position') {
     return [{ isDone: 'asc' }, { position: direction }, { id: 'asc' }];
   }
-  if (
-    orderBy === 'dueDate' ||
-    orderBy === 'deadline' ||
-    orderBy === 'scheduledDate'
-  ) {
-    return [{ [orderBy]: { sort: direction, nulls: 'last' } }, { id: 'asc' }];
+  if (filters.orderBy === 'dueDate' || filters.orderBy === 'scheduledDate') {
+    return [
+      { [filters.orderBy]: { sort: direction, nulls: 'last' } },
+      { id: 'asc' },
+    ];
   }
-  return [{ [orderBy]: direction }, { id: 'asc' }];
+  return [{ [filters.orderBy]: direction }, { id: 'asc' }];
 }
 
 export async function listTasks(userId: string, filters: ListTasksFilters) {

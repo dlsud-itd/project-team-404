@@ -20,29 +20,64 @@
     } @else {
       <div class="empty">
         <p class="empty-title">No tasks here yet.</p>
-        <p>Add the first thing you need to get done, then drag it across as you work on it.</p>
+        <p>
+          @if (groupBy() === 'status') {
+            Add the first thing you need to get done, then move it across as you work on it.
+          } @else {
+            Add a task to get started.
+          }
+        </p>
         <button type="button" class="action" (click)="newTask.emit()">Add a task</button>
       </div>
     }
   } @else {
     @if (filtersActive()) {
       <p class="filter-note">
-        Filters are on, so some tasks are hidden. A moved card stays next to the cards you can see.
+        @if (groupBy() === 'status') {
+          Filters are on, so some tasks are hidden. A moved card stays next to the cards you can
+          see.
+        } @else {
+          Filters are on, so some tasks are hidden.
+        }
       </p>
     }
-    <div class="board" cdkDropListGroup cdkScrollable [attr.aria-busy]="saving() || loading()">
-      @for (key of columns; track key) {
+    <div
+      class="board"
+      cdkDropListGroup
+      cdkScrollable
+      [attr.data-group-by]="groupBy()"
+      [attr.aria-busy]="saving() || loading()"
+    >
+      @for (group of groups(); track group.id) {
         <app-board-column
-          [key]="key"
-          [cards]="board.columns[key]"
-          [count]="board.counts[key]"
+          [key]="group.id"
+          [attr.data-flip-key]="group.id"
+          [title]="group.title"
+          [accent]="group.accent"
+          [projectIcon]="group.projectIcon"
+          [showAccent]="true"
+          [workflowColumn]="group.workflowColumn"
+          [moveEnabled]="group.workflowColumn !== null"
+          [regroupable]="groupBy() !== 'status' && group.id !== 'priority-none'"
+          [statusId]="group.statusId ?? null"
+          [reorderable]="groupBy() !== 'status' || group.statusId !== null"
+          [statusDragging]="draggedGroupId() === group.id"
+          [statusTargets]="groupBy() === 'status' ? (board.statuses ?? []) : null"
+          [cards]="group.cards"
+          [count]="group.count"
           [projectId]="projectId()"
-          [collapsible]="key === 'done'"
-          [collapsed]="key === 'done' && doneCollapsed()"
+          [showProject]="projectId() === null"
+          [collapsible]="group.collapsible"
+          [collapsed]="group.collapsed"
           [busy]="saving()"
+          [limit]="cardLimit()"
           (moved)="move($event)"
-          (toggled)="toggleDone()"
+          (regrouped)="regroup($event)"
           (archived)="archive($event)"
+          (changed)="reload(true)"
+          (statusDragStarted)="startStatusReorder($event)"
+          (statusDragEnded)="endStatusReorder()"
+          (statusDropped)="dropStatus($event)"
         />
       }
     </div>

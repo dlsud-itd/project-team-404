@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ToastService } from '../../services/toast.service';
 
-/** Shows ToastService messages in the bottom corner of the screen. */
+/**
+ * Shows ToastService messages in the bottom corner of the screen: small cards whose left stroke
+ * is colored by what happened (see Toast['kind']).
+ */
 @Component({
   selector: 'app-toast-outlet',
   template: `
     <div class="toasts" aria-live="polite">
       @for (toast of toasts.toasts(); track toast.id) {
         <div
-          class="toast"
-          [class.error]="toast.kind === 'error'"
+          [class]="'toast ' + toast.kind"
           [attr.role]="toast.kind === 'error' ? 'alert' : 'status'"
         >
           <span class="message">{{ toast.message }}</span>
@@ -39,52 +41,94 @@ import { ToastService } from '../../services/toast.service';
       pointer-events: none;
     }
     .toast {
+      --toast-accent: var(--ink-muted);
+
       display: flex;
-      max-width: 24rem;
+      max-width: min(20rem, 100%);
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 0.75rem 0.75rem 1rem;
+      gap: 0.5rem;
+      padding: 0.5rem 0.375rem 0.5rem 0.75rem;
+      border: 1px solid var(--divider);
+      border-left: 4px solid var(--toast-accent);
       border-radius: 0.5rem;
-      background: var(--ink);
-      color: #fff;
-      font-size: 0.875rem;
-      box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+      background: var(--theme-surface);
+      color: var(--ink);
+      font-size: var(--text-sm);
+      line-height: 1.35;
+      box-shadow: var(--elevation-2);
       pointer-events: auto;
+      animation: toast-in 150ms ease-out;
     }
-    .toast.error {
-      background: var(--error);
+    .toast.success {
+      --toast-accent: var(--theme-success);
+    }
+    .toast.info {
+      --toast-accent: var(--theme-info);
+    }
+    .toast.warning {
+      --toast-accent: var(--theme-warning);
+    }
+    .toast.error,
+    .toast.danger {
+      --toast-accent: var(--theme-error);
     }
     .message {
       flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .action {
-      padding: 0.25rem 0.5rem;
-      border: 1px solid rgb(255 255 255 / 0.6);
-      border-radius: 0.375rem;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-sm-height);
+      padding: 0 var(--btn-sm-padding-x);
+      border: 1px solid var(--divider);
+      border-radius: var(--btn-radius);
       background: none;
-      color: inherit;
+      color: var(--ink);
       font: inherit;
-      font-weight: 700;
+      font-size: var(--btn-sm-font-size);
+      font-weight: var(--btn-weight);
       cursor: pointer;
       &:hover {
-        background: rgb(255 255 255 / 0.12);
-      }
-      &:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 2px;
+        background: var(--hover-bg);
       }
     }
     .close {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 1.5rem;
+      height: 1.5rem;
       border: 0;
+      border-radius: 0.375rem;
       background: none;
-      color: inherit;
-      font-size: 1.125rem;
+      color: var(--ink-muted);
+      font-size: var(--text-md);
       line-height: 1;
       cursor: pointer;
+      &:hover {
+        background: var(--hover-bg);
+        color: var(--ink);
+      }
     }
+    .action:focus-visible,
     .close:focus-visible {
-      outline: 2px solid #fff;
+      outline: 2px solid var(--theme-primary);
       outline-offset: 2px;
+    }
+    @keyframes toast-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .toast {
+        animation: none;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

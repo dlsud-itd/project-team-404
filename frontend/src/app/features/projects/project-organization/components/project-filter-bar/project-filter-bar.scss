@@ -23,6 +23,8 @@
 .chip {
   @include chips.chip;
 
+  text-decoration: none;
+
   &[aria-expanded='true'] .caret {
     transform: rotate(180deg);
   }
@@ -72,7 +74,7 @@
   margin: 0;
   padding: 0.5rem 0.625rem;
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .summary {
@@ -84,7 +86,7 @@
 
 .count {
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .clear {

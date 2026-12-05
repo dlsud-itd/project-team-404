@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PrioritiesStore, REORDER_FAILED_MESSAGE } from '../state/priorities.store';
 import { PrioritySettings } from './priority-settings';
+import { optionsInput, saveOptionsDialog } from '../../../shared/testing/options-dialog';
 
 const URL = `${environment.apiBaseUrl}/api/priorities`;
 
@@ -48,10 +50,24 @@ describe('PrioritySettings', () => {
     render();
   }
 
+  /** Opens the sort dialog, picks a field (and a direction) and saves. */
+  async function sortBy(label: string, direction?: 'Ascending' | 'Descending'): Promise<void> {
+    el<HTMLButtonElement>('app-sort-menu .icon-trigger')!.click();
+    render();
+    const input = optionsInput(label);
+    expect(input, `sort option ${label}`).toBeTruthy();
+    input!.click();
+    render();
+    if (direction) optionsInput(direction)!.click();
+    saveOptionsDialog();
+    await fixture.whenStable();
+    render();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PrioritySettings],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
@@ -63,8 +79,9 @@ describe('PrioritySettings', () => {
 
     expect(names()).toEqual(['Low', 'Medium', 'High']);
     const rows = all('ul[aria-label="Priority levels"] li.row');
+    // The swatch shows the color tasks get: standard names use the shared priority palette.
     expect(rows[0].querySelector<HTMLElement>('.swatch')!.style.backgroundColor).toBe(
-      'rgb(110, 159, 121)',
+      'var(--priority-low-accent)',
     );
     expect(rows.map((row) => row.querySelector('.count')?.textContent)).toEqual([
       '2 tasks',
@@ -102,8 +119,37 @@ describe('PrioritySettings', () => {
     expect(names()).toEqual(['Low', 'Medium', 'High']);
   });
 
-  it('creates a level, checking duplicate names live', () => {
+  it('picks the color from a fixed palette, not a color wheel', () => {
     open();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
+    expect(el('input[type="color"]')).toBeNull();
+
+    const trigger = el<HTMLButtonElement>('#new-priority-color')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Teal');
+    trigger.click();
+    render();
+    expect(document.querySelectorAll('.palette button.option')).toHaveLength(20);
+    el<HTMLButtonElement>('.palette [data-color="#B8255F"]')!.click();
+    render();
+    expect(el('.palette')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('Priority color: Berry');
+
+    type('#new-priority-name', 'Urgent');
+    submit('#new-priority-name');
+    const req = http.expectOne(URL);
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#B8255F' });
+    req.flush(
+      { id: 14, name: 'Urgent', color: '#B8255F', sortOrder: 3, isDefault: false, taskCount: 0 },
+      { status: 201, statusText: 'Created' },
+    );
+    render();
+  });
+
+  it('creates a level in the modal, checking duplicate names live', () => {
+    open();
+    el<HTMLButtonElement>('button.action')!.click();
+    render();
     type('#new-priority-name', 'high');
     expect(text('#new-priority-status')).toBe('Priority “high” already exists.');
 
@@ -111,15 +157,18 @@ describe('PrioritySettings', () => {
     submit('#new-priority-name');
     const req = http.expectOne(URL);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ name: 'Urgent', color: '#7B23A8' });
+    expect(req.request.body).toEqual({ name: 'Urgent', color: '#158FAD' });
     req.flush(
-      { id: 14, name: 'Urgent', color: '#7B23A8', sortOrder: 3, isDefault: false, taskCount: 0 },
+      { id: 14, name: 'Urgent', color: '#54A6A1', sortOrder: 3, isDefault: false, taskCount: 0 },
       { status: 201, statusText: 'Created' },
     );
     render();
 
     expect(names()).toEqual(['Low', 'Medium', 'High', 'Urgent']);
-    expect(el<HTMLInputElement>('#new-priority-name')!.value).toBe('');
+    expect(el('[role="dialog"]')).toBeNull();
+    expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
+      expect.objectContaining({ kind: 'info', message: 'Priority “Urgent” created' }),
+    );
   });
 
   it('edits a level inline', () => {
@@ -155,12 +204,19 @@ describe('PrioritySettings', () => {
     expect(byLabel('Set Medium as default')).toBeTruthy();
   });
 
-  it('reorders with the keyboard buttons and keeps the new order everywhere', () => {
-    open();
-    expect(byLabel('Move Low up').disabled).toBe(true);
-
-    byLabel('Move High up').click();
+  /** A drop from the drag list: the level at `from` dragged to `to`. */
+  function dragLevel(from: number, to: number): void {
+    (
+      fixture.componentInstance as unknown as {
+        drop(event: { previousIndex: number; currentIndex: number }): void;
+      }
+    ).drop({ previousIndex: from, currentIndex: to });
     render();
+  }
+
+  it('reorders by dragging and keeps the new order everywhere', () => {
+    open();
+    dragLevel(2, 1); // High up one place.
     expect(names()).toEqual(['Low', 'High', 'Medium']);
     expect(
       TestBed.inject(PrioritiesStore)
@@ -174,10 +230,38 @@ describe('PrioritySettings', () => {
     req.flush({ priorityIds: [11, 13, 12] });
   });
 
+  it('sorts by name in either direction and disables custom ordering until selected', async () => {
+    open();
+    await sortBy('Name');
+
+    expect(names()).toEqual(['High', 'Low', 'Medium']);
+    expect(el('li[data-priority-id="11"] .handle')).toBeNull();
+    http.expectNone(`${URL}/reorder`);
+
+    await sortBy('Name', 'Descending');
+    expect(names()).toEqual(['Medium', 'Low', 'High']);
+
+    await sortBy('Custom');
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+  });
+
+  it('does not reorder with Alt+Up or Alt+Down; dragging is the way', () => {
+    open();
+    const handle = el<HTMLButtonElement>('li[data-priority-id="11"] .handle')!;
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true }));
+    }
+    render();
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    http.expectNone(`${URL}/reorder`);
+    expect(el('li[aria-keyshortcuts]')).toBeNull();
+    expect(handle.hasAttribute('title')).toBe(false);
+    expect(text('.intro')).not.toContain('Alt');
+  });
+
   it('rolls the order back with an error toast when saving it fails', () => {
     open();
-    byLabel('Move Low down').click();
-    render();
+    dragLevel(0, 1); // Low down one place.
     expect(names()).toEqual(['Medium', 'Low', 'High']);
 
     http.expectOne(`${URL}/reorder`).flush(null, { status: 500, statusText: 'Server Error' });
@@ -200,60 +284,99 @@ describe('PrioritySettings', () => {
     http.expectOne(`${URL}/reorder`).flush({ priorityIds: [12, 13, 11] });
   });
 
-  it('deletes a level after choosing where its tasks go', () => {
+  it('archives a level instead of deleting it, with an Undo toast', () => {
     open();
-    byLabel('Delete Medium').click();
-    render();
-    expect(el('app-delete-priority-dialog')).toBeTruthy();
+    expect(byLabel('Delete Low')).toBeTruthy();
 
-    const select = el<HTMLSelectElement>('#reassign-priority')!;
-    select.value = '13';
-    select.dispatchEvent(new Event('change'));
+    byLabel('Archive Low').click();
     render();
-    [...page.querySelectorAll<HTMLButtonElement>('app-delete-priority-dialog button')]
-      .find((b) => b.textContent?.trim() === 'Delete level')!
-      .click();
-    render();
+    expect(names()).toEqual(['Medium', 'High']);
 
-    const req = http.expectOne((r) => r.url === `${URL}/12`);
-    expect(req.request.method).toBe('DELETE');
-    expect(req.request.params.get('reassignTo')).toBe('13');
-    req.flush({ deletedId: 12, reassignedTo: 13, tasksReassigned: 5 });
-    render();
+    const req = http.expectOne(`${URL}/11/archive`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ isArchived: true });
+    req.flush({ ...LEVELS[0], isArchived: true, archivedAt: '2026-11-27T00:00:00.000Z' });
 
-    expect(el('app-delete-priority-dialog')).toBeNull();
-    expect(names()).toEqual(['Low', 'High']);
-    const high = all('ul[aria-label="Priority levels"] li.row')[1];
-    expect(high.querySelector('.badge')?.textContent).toBe('Default');
-    expect(high.querySelector('.count')?.textContent).toBe('6 tasks');
+    const toast = TestBed.inject(ToastService).toasts()[0];
+    expect(toast).toEqual(
+      expect.objectContaining({ message: 'Priority “Low” archived', kind: 'warning' }),
+    );
+
+    toast.action!.run();
+    render();
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    http.expectOne(`${URL}/11/archive`).flush({ ...LEVELS[0], isArchived: false });
   });
 
-  it('shows the server’s reason when it refuses a delete', () => {
+  it('restores a level in the list when archiving fails', () => {
     open();
+    byLabel('Archive High').click();
+    http.expectOne(`${URL}/13/archive`).flush(null, { status: 500, statusText: 'Server Error' });
+    render();
+
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    expect(TestBed.inject(ToastService).toasts()).toEqual([
+      expect.objectContaining({ kind: 'error' }),
+    ]);
+  });
+
+  it('deletes a level after confirmation and reassigns its tasks to the default', () => {
+    open();
+    expect(byLabel('Archive Low')).toBeTruthy();
+
     byLabel('Delete Low').click();
     render();
-    const select = el<HTMLSelectElement>('#reassign-priority')!;
-    select.value = '12';
-    select.dispatchEvent(new Event('change'));
+    const dialog = el('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Delete priority “Low”?');
+    expect(dialog.textContent).toContain('Medium');
+
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
     render();
-    [...page.querySelectorAll<HTMLButtonElement>('app-delete-priority-dialog button')]
-      .find((b) => b.textContent?.trim() === 'Delete level')!
-      .click();
-    http
-      .expectOne((r) => r.url === `${URL}/11`)
-      .flush(
-        { error: 'Priority is still in use', code: 'PriorityInUse' },
-        { status: 409, statusText: 'Conflict' },
-      );
+
+    const req = http.expectOne((r) => r.url === `${URL}/11` && r.method === 'DELETE');
+    expect(req.request.params.get('reassignTo')).toBe('12');
+    req.flush({ deletedId: 11, reassignedTo: 12, tasksReassigned: 2 });
     render();
-    expect(text('app-delete-priority-dialog [role="alert"]')).toBe('Priority is still in use');
-    expect(names()).toEqual(['Low', 'Medium', 'High']);
+
+    expect(names()).toEqual(['Medium', 'High']);
+    expect(TestBed.inject(ToastService).toasts()[0]).toEqual(
+      expect.objectContaining({ message: 'Priority “Low” deleted', kind: 'danger' }),
+    );
   });
 
-  it('does not let the last level be deleted', () => {
-    open([{ ...LEVELS[1] }]);
-    const remove = byLabel('Delete Medium');
-    expect(remove.disabled).toBe(true);
-    expect(remove.title).toBe('You need at least one priority level');
+  it('keeps the dialog open with an error when deleting fails', () => {
+    open();
+    byLabel('Delete High').click();
+    render();
+    el<HTMLButtonElement>('[role="alertdialog"] .confirm')!.click();
+    http
+      .expectOne((r) => r.url === `${URL}/13` && r.method === 'DELETE')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    render();
+
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+    expect(el('[role="alertdialog"] .error')?.textContent).toContain("Couldn't delete “High”");
+  });
+
+  it('does not allow archiving or deleting the default level', () => {
+    open();
+    const archiveDefault = byLabel('Archive Medium');
+    expect(archiveDefault.disabled).toBe(true);
+    expect(archiveDefault.hasAttribute('title')).toBe(false);
+    const deleteDefault = byLabel('Delete Medium');
+    expect(deleteDefault.disabled).toBe(true);
+  });
+
+  it('keeps archived levels out of the list and after the others when reordering', () => {
+    open([
+      ...LEVELS,
+      { id: 14, name: 'Someday', color: null, sortOrder: 3, isDefault: false, isArchived: true },
+    ]);
+    expect(names()).toEqual(['Low', 'Medium', 'High']);
+
+    dragLevel(0, 1); // Low down one place.
+    const req = http.expectOne(`${URL}/reorder`);
+    expect(req.request.body).toEqual({ priorityIds: [12, 11, 13, 14] });
+    req.flush({ priorityIds: [12, 11, 13, 14] });
   });
 });

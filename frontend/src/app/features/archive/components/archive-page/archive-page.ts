@@ -1,3 +1,4 @@
+import { ProjectIcon } from '../../../projects/shared/components/project-icon/project-icon';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,11 +10,30 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, map } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import {
+  EMPTY,
+  Subscription,
+  catchError,
+  concat,
+  expand,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { ProjectService } from '../../../projects/project-crud/services/project.service';
 import { ProjectsStore } from '../../../projects/shared/state/projects.store';
+import { DeletePriorityDialog } from '../../../settings/priorities/delete-priority-dialog/delete-priority-dialog';
+import { PrioritiesStore } from '../../../settings/state/priorities.store';
+import {
+  STATUS_CATEGORIES,
+  type PriorityLevel,
+  type StatusCategory,
+} from '../../../settings/types/settings.types';
 import { ArchiveService } from '../../services/archive.service';
 import { ArchiveUndoService } from '../../services/archive-undo.service';
 import {
@@ -42,15 +62,18 @@ const COUNT_KEY: Record<ArchiveItem['kind'], Exclude<ArchiveTab, 'all'>> = {
   task: 'tasks',
   project: 'projects',
   label: 'labels',
+  priority: 'priorities',
+  status: 'statuses',
 };
 
 /**
- * /archive: every archived task, project and label in one place, newest first. Items can be
- * restored (optimistically) or deleted for good after a confirmation.
+ * /archive: every archived task, project, label, priority and status in one place, newest first. Items
+ * can be restored (optimistically) or deleted for good after a confirmation. This is the only
+ * place anything is deleted permanently.
  */
 @Component({
   selector: 'app-archive-page',
-  imports: [RouterLink, ConfirmDialog],
+  imports: [ConfirmDialog, DeletePriorityDialog, ProjectIcon],
   templateUrl: './archive-page.html',
   styleUrl: './archive-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +84,7 @@ export class ArchivePage {
   private readonly toast = inject(ToastService);
   private readonly projects = inject(ProjectsStore);
   private readonly projectService = inject(ProjectService);
+  protected readonly priorities = inject(PrioritiesStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -86,9 +110,32 @@ export class ArchivePage {
   protected readonly confirming = signal<ArchiveItem | null>(null);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
+  /** Bulk action awaiting confirmation ("Restore all" or "Delete all"). */
+  protected readonly bulkConfirm = signal<'restore' | 'delete' | null>(null);
+  protected readonly bulkBusy = signal(false);
+  protected readonly bulkError = signal<string | null>(null);
+  protected readonly totalArchived = computed(() => this.counts()?.all ?? this.items().length);
+  protected readonly hasArchivedItems = computed(() => this.totalArchived() > 0);
   protected readonly confirmText = computed(() => {
     const item = this.confirming();
-    return item ? deleteConfirm(item) : null;
+    return item && item.kind !== 'priority' ? deleteConfirm(item) : null;
+  });
+  /**
+   * A priority being deleted, shaped for the dialog that asks where its tasks go. Its tasks can
+   * only move to a level that is still in use.
+   */
+  protected readonly confirmingPriority = computed<PriorityLevel | null>(() => {
+    const item = this.confirming();
+    if (item?.kind !== 'priority') return null;
+    return {
+      id: item.id,
+      name: item.name,
+      color: item.color ?? null,
+      sortOrder: 0,
+      isDefault: false,
+      taskCount: item.taskCount ?? null,
+      isArchived: true,
+    };
   });
 
   protected readonly empty = computed(() => emptyState(this.tab()));
@@ -151,6 +198,10 @@ export class ArchivePage {
     return relativeArchived(item.archivedAt, this.now());
   }
 
+  protected statusCategoryLabel(category: StatusCategory): string {
+    return STATUS_CATEGORIES.find((item) => item.value === category)?.label ?? category;
+  }
+
   /** A task's project name, looked up again once the project list has loaded. */
   protected projectName(item: ArchiveItem): string | null {
     if (item.projectName) return item.projectName;
@@ -162,6 +213,12 @@ export class ArchivePage {
     if (item.color) return item.color;
     if (item.projectId == null) return null;
     return this.projects.projects().find((p) => p.projectId === item.projectId)?.color ?? null;
+  }
+
+  protected projectIcon(item: ArchiveItem): string | null {
+    if (item.icon) return item.icon;
+    if (item.projectId == null) return null;
+    return this.projects.projects().find((p) => p.projectId === item.projectId)?.icon ?? null;
   }
 
   protected retry(): void {
@@ -207,6 +264,122 @@ export class ArchivePage {
     });
   }
 
+  protected askBulk(action: 'restore' | 'delete'): void {
+    if (!this.hasArchivedItems() || this.bulkBusy()) return;
+    this.bulkError.set(null);
+    this.bulkConfirm.set(action);
+  }
+
+  protected cancelBulk(): void {
+    if (this.bulkBusy()) return;
+    this.bulkConfirm.set(null);
+    this.bulkError.set(null);
+  }
+
+  protected bulkMessage(action: 'restore' | 'delete'): string {
+    const count = this.totalArchived();
+    const noun = count === 1 ? '1 archived item' : `all ${count} archived items`;
+    return action === 'restore'
+      ? `Restore ${noun} back to your active workspace?`
+      : `Permanently delete ${noun}? This cannot be undone.`;
+  }
+
+  protected confirmBulk(): void {
+    const action = this.bulkConfirm();
+    if (!action || this.bulkBusy()) return;
+    this.bulkBusy.set(true);
+    this.bulkError.set(null);
+
+    this.fetchAllArchived()
+      .pipe(
+        switchMap((allItems) => {
+          if (!allItems.length) return of([] as ArchiveItem[]);
+          const projects = allItems.filter((item) => item.kind === 'project');
+          const tasks = allItems.filter((item) => item.kind === 'task');
+          const others = allItems.filter((item) => item.kind !== 'project' && item.kind !== 'task');
+          // Restore projects before tasks so restored tasks stay in their projects;
+          // delete tasks before projects so archived tasks aren't moved to Inbox first.
+          const ordered =
+            action === 'restore' ? [projects, tasks, others] : [tasks, projects, others];
+          const runItem = (item: ArchiveItem) =>
+            (action === 'restore'
+              ? this.archive.restore(item.kind, item.id)
+              : this.archive.deletePermanently(item.kind, item.id)
+            ).pipe(
+              switchMap(() => EMPTY),
+              catchError(() => of(item)),
+            );
+          return concat(
+            ...ordered
+              .filter((group) => group.length > 0)
+              .map((group) => from(group).pipe(mergeMap(runItem, 4))),
+          ).pipe(toArray());
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (failed) => {
+          this.bulkBusy.set(false);
+          if (failed.length) {
+            this.bulkError.set(
+              action === 'restore'
+                ? `${failed.length} ${failed.length === 1 ? 'item' : 'items'} couldn't be restored. Please try again.`
+                : `${failed.length} ${failed.length === 1 ? 'item' : 'items'} couldn't be deleted. Please try again.`,
+            );
+            this.load(this.tab());
+            return;
+          }
+          this.bulkConfirm.set(null);
+          this.items.set([]);
+          this.nextCursor.set(null);
+          this.counts.set({
+            all: 0,
+            tasks: 0,
+            projects: 0,
+            labels: 0,
+            priorities: 0,
+            statuses: 0,
+          });
+          if (action === 'restore') {
+            this.toast.success('All archived items restored');
+            this.announcement.set('All archived items restored.');
+          } else {
+            this.toast.danger('All archived items deleted');
+            this.announcement.set('All archived items deleted.');
+          }
+        },
+        error: () => {
+          this.bulkBusy.set(false);
+          this.bulkError.set(
+            action === 'restore'
+              ? "Couldn't restore archived items. Please try again."
+              : "Couldn't delete archived items. Please try again.",
+          );
+        },
+      });
+  }
+
+  private fetchAllArchived() {
+    return this.archive.list('all').pipe(
+      expand((page) => (page.nextCursor ? this.archive.list('all', page.nextCursor) : EMPTY)),
+      toArray(),
+      map((pages) => {
+        const seen = new Set<string>();
+        const all: ArchiveItem[] = [];
+        for (const page of pages) {
+          for (const item of page.items) {
+            const key = rowKey(item);
+            if (!seen.has(key)) {
+              seen.add(key);
+              all.push(item);
+            }
+          }
+        }
+        return all;
+      }),
+    );
+  }
+
   protected askDelete(item: ArchiveItem): void {
     this.deleteError.set(null);
     this.confirming.set(item);
@@ -217,20 +390,20 @@ export class ArchivePage {
     this.deleteError.set(null);
   }
 
-  protected confirmDelete(): void {
+  protected confirmDelete(reassignTo: number | null = null): void {
     const item = this.confirming();
     if (!item || this.deleting()) return;
     this.deleting.set(true);
     this.deleteError.set(null);
     this.archive
-      .deletePermanently(item.kind, item.id)
+      .deletePermanently(item.kind, item.id, reassignTo)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.deleting.set(false);
           this.confirming.set(null);
           this.removeRow(item);
-          this.toast.info(deletedToast(item.kind, item.name));
+          this.toast.danger(deletedToast(item.kind, item.name));
           this.announcement.set(`Deleted ${item.name}.`);
         },
         error: () => {
@@ -281,9 +454,19 @@ export class ArchivePage {
       this.counts.set(counts);
       return;
     }
-    const previous = this.counts() ?? { all: 0, tasks: 0, projects: 0, labels: 0 };
+    const previous = this.counts() ?? {
+      all: 0,
+      tasks: 0,
+      projects: 0,
+      labels: 0,
+      priorities: 0,
+      statuses: 0,
+    };
     const next = { ...previous, [tab]: counts[tab] };
-    this.counts.set({ ...next, all: next.tasks + next.projects + next.labels });
+    this.counts.set({
+      ...next,
+      all: next.tasks + next.projects + next.labels + next.priorities + next.statuses,
+    });
   }
 
   private removeRow(item: ArchiveItem): void {

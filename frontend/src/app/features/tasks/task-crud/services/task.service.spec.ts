@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../../environments/environment';
+import { ToastService } from '../../../../shared/services/toast.service';
 import { TasksStore } from '../../shared/state/tasks.store';
 import { asApiTask } from '../../shared/testing/api-task';
 import type { CreateTaskRequest, Task } from '../../shared/types/task.types';
@@ -9,17 +10,20 @@ import { TaskService } from './task.service';
 
 const URL = `${environment.apiBaseUrl}/api/tasks`;
 const LIST_QUERY = 'status=all&pageSize=100';
+const UPDATED_AT = '2026-10-04T12:30:00.000Z';
 const STUDY: Task = {
   taskId: 1,
   projectId: 10,
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-02T00:00:00.000Z',
   priorityId: 3,
   title: 'Study ILT Module 4',
   description: 'Read all lessons',
   scheduledDate: null,
   dueDate: '2026-10-02',
-  deadline: '2026-10-02T15:59:59.999Z',
   recurrence: 'none',
   recurrenceDays: [],
+  recurrenceInterval: 1,
   recurrenceEndDate: null,
   completedAt: null,
   sortOrder: 0,
@@ -33,6 +37,10 @@ describe('TaskService', () => {
   let service: TaskService;
   let store: TasksStore;
   let http: HttpTestingController;
+  const toastList = () =>
+    TestBed.inject(ToastService)
+      .toasts()
+      .map((t) => [t.kind, t.message]);
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -158,7 +166,6 @@ describe('TaskService', () => {
       title: 'Submit documentation',
       description: null,
       dueDate: null,
-      deadline: null,
       recurrence: 'weekly',
       recurrenceDays: [],
       recurrenceEndDate: null,
@@ -174,7 +181,6 @@ describe('TaskService', () => {
       title: 'Submit documentation',
       description: null,
       dueDate: null,
-      deadline: null,
       recurrence: 'weekly',
       recurrenceDays: [],
       recurrenceEndDate: null,
@@ -183,6 +189,7 @@ describe('TaskService', () => {
 
     expect(result).toEqual(DOCS);
     expect(store.byId(2)).toEqual(DOCS);
+    expect(toastList()).toEqual([['info', 'Task “Submit documentation” created']]);
   });
 
   it('updates only the changed details and patches the store', () => {
@@ -192,9 +199,42 @@ describe('TaskService', () => {
     const req = http.expectOne(`${URL}/1`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ title: 'Study module 5', priority: 'high' });
-    req.flush({ taskId: 1, message: 'Task updated successfully' });
+    req.flush({ id: 1, isDone: false, doneAt: null, position: 0, updatedAt: UPDATED_AT });
 
-    expect(store.byId(1)).toEqual({ ...STUDY, title: 'Study module 5', priorityId: 1 });
+    expect(store.byId(1)).toEqual({
+      ...STUDY,
+      title: 'Study module 5',
+      priorityId: 1,
+      updatedAt: UPDATED_AT,
+    });
+  });
+
+  it('patches the configured status returned by the update API', () => {
+    store.setTasks(10, [STUDY]);
+    service.update(1, { statusId: 14 }).subscribe();
+    const status = {
+      id: 14,
+      name: 'Waiting',
+      color: '#54A6A1',
+      category: 'in_progress' as const,
+    };
+
+    http.expectOne(`${URL}/1`).flush({
+      id: 1,
+      isDone: false,
+      doneAt: null,
+      position: 0,
+      updatedAt: UPDATED_AT,
+      statusId: status.id,
+      status,
+    });
+
+    expect(store.byId(1)).toEqual({
+      ...STUDY,
+      statusId: status.id,
+      status,
+      updatedAt: UPDATED_AT,
+    });
   });
 
   it('updates completion using the backend completion fields', () => {
@@ -205,9 +245,36 @@ describe('TaskService', () => {
     const req = http.expectOne(`${URL}/1`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ isDone: true, doneAt: completedAt });
-    req.flush({ taskId: 1, message: 'Task updated successfully' });
+    req.flush({ id: 1, isDone: true, doneAt: completedAt, position: 0, updatedAt: UPDATED_AT });
 
     expect(store.byId(1)?.completedAt).toBe(completedAt);
+    expect(store.byId(1)?.updatedAt).toBe(UPDATED_AT);
+    expect(toastList()).toEqual([['success', '“Study ILT Module 4” completed']]);
+  });
+
+  it('toasts reopening, and a plain message for a task not loaded here', () => {
+    store.setTasks(10, [STUDY]);
+    service.update(1, { completedAt: null }).subscribe();
+    http
+      .expectOne(`${URL}/1`)
+      .flush({ id: 1, isDone: true, doneAt: null, position: 0, updatedAt: UPDATED_AT });
+
+    service.announceCompletion({ taskId: 99, completedAt: '2026-10-01T10:00:00.000Z' });
+
+    expect(toastList()).toEqual([
+      ['neutral', '“Study ILT Module 4” marked not done'],
+      ['success', 'Task completed'],
+    ]);
+  });
+
+  it('does not toast a detail update that is not a completion', () => {
+    store.setTasks(10, [STUDY]);
+    service.update(1, { title: 'Renamed' }).subscribe();
+    http
+      .expectOne(`${URL}/1`)
+      .flush({ id: 1, isDone: false, doneAt: null, position: 0, updatedAt: UPDATED_AT });
+
+    expect(toastList()).toEqual([]);
   });
 
   it('leaves the store alone when an update fails', () => {
@@ -230,7 +297,9 @@ describe('TaskService', () => {
         .subscribe(() => (done = true));
 
       http.expectNone(`${URL}/1/due-date`);
-      http.expectOne(`${URL}/1`).flush({ taskId: 1, message: 'Task updated successfully' });
+      http
+        .expectOne(`${URL}/1`)
+        .flush({ id: 1, isDone: false, doneAt: null, position: 0, updatedAt: UPDATED_AT });
       const req = http.expectOne(`${URL}/1/due-date`);
       expect(req.request.body).toEqual({ dueDate: '2026-10-05' });
       expect(done).toBe(false);
@@ -238,12 +307,14 @@ describe('TaskService', () => {
 
       expect(done).toBe(true);
       expect(store.byId(1)).toMatchObject({ title: 'Study', dueDate: '2026-10-05' });
+      // One toast for the whole edit, not one per request.
+      expect(toastList()).toEqual([['neutral', 'Changes to “Study” saved']]);
     });
 
     it('skips the part with no changes', () => {
-      service.save(1, { details: {}, schedule: { deadline: null } }).subscribe();
+      service.save(1, { details: {}, schedule: { scheduledDate: null } }).subscribe();
 
-      http.expectOne(`${URL}/1/deadline`).flush(asApiTask({ ...STUDY, deadline: null }));
+      http.expectOne(`${URL}/1/schedule`).flush(asApiTask({ ...STUDY, scheduledDate: null }));
     });
 
     it('does nothing when there are no changes', () => {
@@ -264,6 +335,7 @@ describe('TaskService', () => {
         .flush({ error: 'Task title cannot be empty' }, { status: 400, statusText: 'Bad' });
 
       expect(failed).toBe(true);
+      expect(toastList()).toEqual([]);
     });
   });
 
@@ -303,6 +375,21 @@ describe('TaskService', () => {
 
       expect(done).toBe(true);
       expect(order()).toEqual([3, 1, 2]);
+    });
+
+    it('sends the global manual-order scope when reordering All Tasks', () => {
+      let done = false;
+      service.reorder(null, [3, 1, 2], 'all').subscribe(() => (done = true));
+
+      const request = http.expectOne(`${URL}/reorder`);
+      expect(request.request.body).toEqual({
+        projectId: null,
+        taskIds: [3, 1, 2],
+        scope: 'all',
+      });
+      request.flush({});
+
+      expect(done).toBe(true);
     });
 
     it('puts the old order back and passes the error on when the request fails', () => {

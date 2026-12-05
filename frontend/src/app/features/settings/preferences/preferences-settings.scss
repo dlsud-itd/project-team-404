@@ -4,8 +4,8 @@
 
 h2 {
   margin: 0 0 0.25rem;
-  font-size: 1.5rem;
-  font-weight: 800;
+  font-size: var(--text-2xl);
+  font-weight: 600;
 }
 
 .intro {
@@ -16,11 +16,11 @@ h2 {
 .card {
   display: grid;
   gap: 1.25rem;
-  max-width: 36rem;
+  max-width: 48rem;
   padding: 1.25rem;
-  border: 1px solid #e7ded9;
-  border-radius: 0.75rem;
-  background: #fff;
+  border: 1px solid var(--field-border);
+  border-radius: 0.5rem;
+  background: var(--theme-surface);
 }
 
 .field {
@@ -34,7 +34,7 @@ h2 {
   legend,
   label {
     padding: 0;
-    font-weight: 700;
+    font-weight: 500;
   }
 
   legend {
@@ -50,6 +50,11 @@ h2 {
   overflow: hidden;
 }
 
+.mode-control {
+  max-width: 19rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .segment {
   position: relative;
   display: grid;
@@ -57,7 +62,7 @@ h2 {
   min-height: 2.5rem;
   padding: 0.375rem 0.5rem;
   border-left: 1px solid var(--field-border);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
   font-weight: 600;
   text-align: center;
   cursor: pointer;
@@ -67,12 +72,12 @@ h2 {
   }
 
   &:hover {
-    background: var(--cream);
+    background: var(--hover-bg);
   }
 
   &.selected {
-    background: var(--ink);
-    color: #fff;
+    background: var(--theme-primary);
+    color: var(--on-primary);
   }
 
   // The radio stays in the page for keyboard and screen readers, but out of sight.
@@ -85,7 +90,7 @@ h2 {
   }
 
   &:has(input:focus-visible) {
-    outline: 2px solid #7b23a8;
+    outline: 2px solid var(--theme-info);
     outline-offset: -3px;
   }
 }
@@ -96,7 +101,8 @@ select {
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--field-border);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--theme-surface);
+  color: var(--ink);
   font: inherit;
 }
 
@@ -105,21 +111,81 @@ select {
   padding: 1rem;
   border: 1px dashed var(--orange-light);
   border-radius: 0.5rem;
-  background: #fffaf7;
+  background: var(--theme-background);
 
   figcaption {
     margin-bottom: 0.5rem;
     color: var(--ink-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+}
+
+.theme-preview {
+  padding: 1rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.375rem;
+  background: var(--theme-background);
+  color: var(--theme-text);
+
+  p {
+    margin: 1.25rem 0 0.75rem;
+    font-size: var(--text-lg);
+    font-weight: 500;
+  }
+}
+
+.preview-heading,
+.preview-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.preview-mark {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--theme-primary);
+}
+
+.preview-tag {
+  margin-left: auto;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.375rem;
+  background: var(--theme-surface);
+  color: var(--theme-muted);
+  font-size: var(--text-xs);
+}
+
+.preview-bar {
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--theme-border);
+
+  span {
+    display: block;
+    width: 68%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--theme-secondary);
+  }
+}
+
+.preview-status {
+  margin-top: 0.75rem;
+  color: var(--theme-success);
+  font-size: var(--text-sm);
+
+  .preview-mark {
+    background: var(--theme-success);
   }
 }
 
 .preview-text {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 
@@ -127,7 +193,7 @@ select {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
-  background: #fdecec;
+  background: color-mix(in srgb, var(--theme-error) 12%, var(--theme-background));
   color: var(--error);
 
   button {
@@ -144,16 +210,21 @@ select {
 
 .unsaved {
   color: var(--ink-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .primary,
 .secondary {
-  padding: 0.5rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
   border: 1px solid var(--ink);
-  border-radius: 0.5rem;
+  border-radius: var(--btn-radius);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:disabled {
@@ -163,22 +234,32 @@ select {
 }
 
 .primary {
-  background: var(--ink);
-  color: #fff;
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: var(--on-primary);
 }
 
 .secondary {
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--ink);
 }
 
 button:focus-visible,
 select:focus-visible {
-  outline: 2px solid #7b23a8;
+  outline: 2px solid var(--theme-info);
   outline-offset: 2px;
 }
 
 @media (max-width: 30rem) {
+  .card {
+    padding: 1rem;
+  }
+
+  .mode-control,
+  select {
+    max-width: none;
+  }
+
   .segmented {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

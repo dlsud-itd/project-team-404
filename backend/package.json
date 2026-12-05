@@ -9,6 +9,7 @@
   "scripts": {
     "prisma:generate": "node --env-file-if-exists=.env ./node_modules/prisma/build/index.js generate --schema prisma/schema",
     "prebuild": "npm run prisma:generate",
+    "predev": "npm run prisma:generate",
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "tsup src/server.ts --format esm --target node22 --clean --sourcemap",
     "start": "node dist/server.js",

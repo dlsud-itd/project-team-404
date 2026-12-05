@@ -13,9 +13,9 @@ describe('mapTaskError', () => {
     ['projectId is required', 'projectId'],
     ['Task must have a due date', 'dueDate'],
     ['Invalid due date', 'dueDate'],
-    ['Invalid deadline', 'deadline'],
+    ['Invalid scheduled date', 'scheduledDate'],
     ['Invalid recurrence rule', 'recurrence'],
-    ['Deadline cannot be earlier than due date', 'deadline'],
+    ['End date cannot be before the start date', 'dueDate'],
   ] as const)('keeps the 400 message "%s" and points at the %s field', (message, field) => {
     expect(mapTaskError(httpError(400, { error: message }))).toEqual({
       message,
@@ -65,6 +65,16 @@ describe('mapTaskError', () => {
     expect(mapTaskError(httpError(401)).message).toBe(
       'Your session has ended. Please log in again.',
     );
+  });
+
+  it("keeps the server's wording for a 409, and falls back when there is none", () => {
+    expect(
+      mapTaskError(httpError(409, { error: 'Archived labels cannot be attached to a task' })),
+    ).toEqual({ message: 'Archived labels cannot be attached to a task', notFound: false });
+    expect(mapTaskError(httpError(409, null))).toEqual({
+      message: 'Something went wrong. Please try again.',
+      notFound: false,
+    });
   });
 
   it('maps server errors, network errors and unknown values to a retryable message', () => {

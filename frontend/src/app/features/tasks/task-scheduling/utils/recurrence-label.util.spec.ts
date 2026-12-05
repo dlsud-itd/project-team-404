@@ -12,7 +12,8 @@ describe('recurrenceLabel', () => {
   it.each([
     ['daily', 3, 'Every 3 days'],
     ['weekly', 2, 'Every 2 weeks'],
-    ['monthly', 6, 'Every 6 months'],
+    ['monthly', 3, 'Every 3 months'],
+    ['monthly', 2, 'Every other month'],
   ] as const)('counts %s with an interval of %i', (recurrence, interval, label) => {
     expect(recurrenceLabel(recurrence, interval)).toBe(label);
   });
@@ -42,6 +43,10 @@ describe('recurrenceSummary', () => {
 
   it('ignores weekdays for other repeats', () => {
     expect(recurrenceSummary('daily', [1, 4])).toBe('Every day');
+    expect(recurrenceSummary('monthly', [1, 15])).toBe(
+      'Every month on the 1st day of the month and the 15th day of the month',
+    );
+    expect(recurrenceSummary('monthly', [32])).toBe('Every month on the last day of the month');
   });
 
   it('adds the end date', () => {

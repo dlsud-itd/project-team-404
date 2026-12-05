@@ -9,26 +9,41 @@
 }
 
 /*
- * Three equal columns on wide screens. On narrow ones each column is most of the screen wide
- * and the board scrolls sideways, snapping to a column.
+ * Keep every group in one row; additional columns scroll horizontally. Empty groups fold to a
+ * slim strip and open (no transition, so the drag measures them at full size) while a card moves.
  */
 .board {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
   gap: 1rem;
   align-items: stretch;
+  min-height: 22rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.75rem;
+
+  /* Open columns share the row but stop at a readable width, even when the rest are folded. */
+  > app-board-column {
+    flex: 1 1 16rem;
+    min-width: 16rem;
+    max-width: 24rem;
+
+    &.compact {
+      flex: 0 0 3.25rem;
+      min-width: 3.25rem;
+    }
+  }
 
   @media (max-width: 767px) {
-    grid-template-columns: none;
-    grid-auto-columns: min(85%, 22rem);
-    grid-auto-flow: column;
     gap: 0.75rem;
     margin: 0 -1rem;
     padding: 0 1rem 0.75rem;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
     scroll-padding: 0 1rem;
     scroll-snap-type: x mandatory;
+
+    > app-board-column:not(.compact),
+    > .ghost-column {
+      flex: 0 0 min(85%, 22rem);
+    }
 
     > * {
       scroll-snap-align: start;
@@ -39,7 +54,7 @@
 .filter-note {
   margin: 0 0 0.75rem;
   color: var(--ink-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .load-error {
@@ -51,9 +66,9 @@
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
   border-left: 3px solid var(--error);
-  background: #fff;
+  background: var(--theme-surface);
   color: var(--error);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 
   p {
     margin: 0;
@@ -61,13 +76,18 @@
 }
 
 .retry {
-  padding: 0.375rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-sm-height);
+  padding: 0 var(--btn-sm-padding-x);
   border: 1px solid var(--error);
-  border-radius: 999px;
-  background: #fff;
+  border-radius: var(--btn-radius);
+  background: var(--theme-surface);
   color: var(--error);
   font: inherit;
-  font-weight: 600;
+  font-size: var(--btn-sm-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:disabled {
@@ -82,13 +102,13 @@
   padding: 2rem 1.5rem;
   border: 1px dashed var(--orange-light);
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--theme-surface);
   text-align: center;
 
   p {
     margin: 0 0 0.5rem;
     color: var(--ink-muted);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 }
 
@@ -99,14 +119,18 @@
 
 .action {
   margin-top: 0.75rem;
-  padding: 0.5rem 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn-height);
+  padding: 0 var(--btn-padding-x);
   border: 0;
-  border-radius: 999px;
-  background: #7b23a8;
-  color: #fff;
+  border-radius: var(--btn-radius);
+  background: var(--theme-primary);
+  color: var(--on-primary);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--btn-font-size);
+  font-weight: var(--btn-weight);
   cursor: pointer;
 
   &:hover {
@@ -118,19 +142,21 @@
 
 /* Loading placeholder in the board's shape, so the page does not jump when it arrives. */
 .ghost-column {
+  flex: 1 1 16rem;
+  min-width: 16rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   min-height: 14rem;
   padding: 0.75rem;
   border-radius: 0.875rem;
-  background: #fbf3ef;
+  background: color-mix(in srgb, var(--ink) 3%, var(--theme-surface));
 }
 
 .ghost-head,
 .ghost-card {
   border-radius: 0.5rem;
-  background: #f3e3db;
+  background: var(--active-bg);
   animation: pulse 1.4s ease-in-out infinite;
 }
 

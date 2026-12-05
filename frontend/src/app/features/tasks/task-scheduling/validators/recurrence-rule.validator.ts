@@ -1,9 +1,7 @@
 import type { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 /**
- * Checks a group with recurrence, recurrenceDays, recurrenceEnds, recurrenceEndDate and dueDate
- * controls: a weekly repeat needs at least one weekday, and a repeat that ends on a date needs
- * that date, no earlier than the due date.
+ * Checks recurrence selections and ensures a repeat end date is not before its start date.
  */
 export const recurrenceRuleValidator: ValidatorFn = (
   group: AbstractControl,
@@ -12,18 +10,33 @@ export const recurrenceRuleValidator: ValidatorFn = (
   const days: unknown = group.get('recurrenceDays')?.value;
   const ends: unknown = group.get('recurrenceEnds')?.value;
   const endDate: unknown = group.get('recurrenceEndDate')?.value;
-  const dueDate: unknown = group.get('dueDate')?.value;
+  const startDate: unknown = group.get('scheduledDate')?.value;
+  const interval: unknown = group.get('recurrenceInterval')?.value;
+  const intervalCustom: unknown = group.get('recurrenceIntervalCustom')?.value;
 
   if (recurrence === 'none') return null;
 
   const errors: ValidationErrors = {};
-  if (recurrence === 'weekly' && !(Array.isArray(days) && days.length)) {
+  if (
+    recurrence === 'monthly' &&
+    (typeof interval !== 'number' ||
+      !Number.isInteger(interval) ||
+      (intervalCustom === true ? interval <= 1 || interval >= 12 : interval < 1 || interval > 2))
+  ) {
+    errors['recurrenceIntervalInvalid'] = true;
+  } else if (recurrence !== 'monthly' && interval !== 1) {
+    errors['recurrenceIntervalInvalid'] = true;
+  }
+  if (
+    (recurrence === 'weekly' || recurrence === 'monthly') &&
+    !(Array.isArray(days) && days.length)
+  ) {
     errors['recurrenceDaysRequired'] = true;
   }
   if (ends === 'date') {
     if (!endDate) errors['recurrenceEndDateRequired'] = true;
-    else if (typeof dueDate === 'string' && dueDate && String(endDate) < dueDate) {
-      errors['recurrenceEndBeforeDueDate'] = true;
+    else if (typeof startDate === 'string' && startDate && String(endDate) < startDate) {
+      errors['recurrenceEndBeforeStartDate'] = true;
     }
   }
   return Object.keys(errors).length ? errors : null;

@@ -1,5 +1,7 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { ProjectIcon } from '../../../projects/shared/components/project-icon/project-icon';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { TaskDateLabel } from '../../../tasks/shared/components/task-date-label/task-date-label';
 import type {
   SearchProjectResult,
   SearchResult,
@@ -20,7 +22,7 @@ export function resultId(prefix: string, result: SearchResult): string {
  */
 @Component({
   selector: 'app-search-results',
-  imports: [DatePipe, NgTemplateOutlet],
+  imports: [NgTemplateOutlet, TaskDateLabel, ProjectIcon],
   templateUrl: './search-results.html',
   styleUrl: './search-results.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,7 +47,6 @@ export class SearchResults {
   readonly activated = output<SearchResult>();
   readonly includeArchivedChange = output<boolean>();
   readonly retry = output<void>();
-  readonly seeAll = output<void>();
 
   protected readonly highlight = highlightMatch;
   protected readonly rowId = (result: SearchResult) => resultId(this.idPrefix(), result);
@@ -58,10 +59,5 @@ export class SearchResults {
   );
   protected readonly empty = computed(
     () => this.state() === 'done' && !this.showTasks() && !this.showProjects(),
-  );
-  /** More matches on the server than the dropdown shows. */
-  protected readonly hasMore = computed(
-    () =>
-      this.counts().tasks > this.tasks().length || this.counts().projects > this.projects().length,
   );
 }

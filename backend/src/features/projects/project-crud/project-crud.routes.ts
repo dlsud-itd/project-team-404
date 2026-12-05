@@ -11,19 +11,23 @@ import { createProjectCrudController } from './project-crud.controller';
 import { ProjectCrudService } from './project-crud.service';
 import type { ProjectCrudDependencies } from './project-crud.service';
 import { findOwnedProjects } from '../shared/db/queries/find-owned-projects.query';
+import { countActiveProjects } from '../shared/db/queries/count-active-projects.query';
 import { createProjectValidator } from './validators/create-project.validator';
 import { listProjectsQueryValidator } from './validators/list-projects-query.validator';
 import { projectIdParamValidator } from './validators/project-id-param.validator';
 import { updateProjectValidator } from './validators/update-project.validator';
+import { getDefaultProjectId } from '../shared/db/queries/get-default-project-id.query';
 import { createProjectOrganizationRouter } from '../project-organization/project-organization.routes';
 
 export function createProjectCrudRouter(
   sessionService: SessionService,
   dependencies: ProjectCrudDependencies = {
+    countActiveProjects,
     createProject,
     findOwnedProjects,
     updateOwnedProject,
     softDeleteOwnedProject,
+    getDefaultProjectId,
   }
 ): Router {
   const router = Router();

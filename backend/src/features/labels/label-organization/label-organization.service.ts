@@ -8,6 +8,7 @@ export type LabelOrganizationDependencies = {
     userId: string,
     isArchived: boolean
   ): Promise<LabelListRecord | null>;
+  reorderLabels(userId: string, labelIds: number[]): Promise<number[]>;
 };
 
 export class LabelOrganizationService {
@@ -23,5 +24,9 @@ export class LabelOrganizationService {
       throw new LabelNotFoundError();
     }
     return toLabelModel(label, label._count.taskLabels);
+  }
+
+  async reorder(userId: string, labelIds: number[]) {
+    return this.dependencies.reorderLabels(userId, labelIds);
   }
 }
