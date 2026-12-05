@@ -14,6 +14,7 @@ const supabaseCliPath = path.join(
 const seedFiles = [
   'supabase/seeds/001_users.sql',
   'supabase/seeds/002_inbox_projects.sql',
+  'supabase/seeds/002_task_statuses.sql',
   'supabase/seeds/003_password_reset_tokens.sql',
   'supabase/seeds/004_projects.sql',
   'supabase/seeds/005_tasks.sql',
@@ -27,6 +28,8 @@ const seedFiles = [
   'supabase/seeds/013_timeline.sql',
   'supabase/seeds/014_board_status.sql',
   'supabase/seeds/015_hp_pet.sql',
+  'supabase/seeds/016_recent_feature_samples.sql',
+  'supabase/seeds/017_streak_points.sql',
 ];
 const verificationFile = 'supabase/verify_seeds.sql';
 
