@@ -1119,21 +1119,21 @@ begin
   if exists (
     with fixture_users(email, min_total_hp) as (
       values
-        ('james@example.com', 10),
-        ('harvey@example.com', 25),
-        ('alex@example.com', 25),
-        ('olivia@example.com', 25),
+        ('james@example.com', 50),
+        ('harvey@example.com', 50),
+        ('alex@example.com', 50),
+        ('olivia@example.com', 50),
         ('ethan@example.com', 50),
-        ('mia@example.com', 25),
-        ('rafael@example.com', 25),
+        ('mia@example.com', 50),
+        ('rafael@example.com', 50),
         ('grace@example.com', 50),
-        ('felix@example.com', 25),
-        ('amina@example.com', 25),
+        ('felix@example.com', 50),
+        ('amina@example.com', 50),
         ('priya@example.com', 50),
-        ('kenji@example.com', 25),
-        ('sofia@example.com', 25),
+        ('kenji@example.com', 50),
+        ('sofia@example.com', 50),
         ('ava@example.com', 50),
-        ('noah@example.com', 25)
+        ('noah@example.com', 50)
     ),
     first_completions as (
       select

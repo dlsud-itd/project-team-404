@@ -1,5 +1,5 @@
--- Seed 3 of the 5 daily HP for every demo user and enough accumulated HP to show
--- each pet stage. James and Harvey get 3 additional HP on top of 015_hp_pet.sql.
+-- Seed 3 of the 5 daily HP for every demo user and enough accumulated HP for an
+-- adult pet. James and Harvey's totals include the HP from 015_hp_pet.sql.
 -- Re-running replaces these fixtures' completion dates relative to each user's today.
 
 with fixture_users(email) as (
@@ -51,21 +51,21 @@ where not exists (
 
 with fixture_users(email, total_hp) as (
   values
-    ('james@example.com', 3),
-    ('harvey@example.com', 3),
-    ('alex@example.com', 25),
-    ('olivia@example.com', 30),
+    ('james@example.com', 38),
+    ('harvey@example.com', 20),
+    ('alex@example.com', 50),
+    ('olivia@example.com', 50),
     ('ethan@example.com', 50),
-    ('mia@example.com', 25),
-    ('rafael@example.com', 30),
+    ('mia@example.com', 50),
+    ('rafael@example.com', 50),
     ('grace@example.com', 50),
-    ('felix@example.com', 25),
-    ('amina@example.com', 30),
+    ('felix@example.com', 50),
+    ('amina@example.com', 50),
     ('priya@example.com', 50),
-    ('kenji@example.com', 25),
-    ('sofia@example.com', 30),
+    ('kenji@example.com', 50),
+    ('sofia@example.com', 50),
     ('ava@example.com', 50),
-    ('noah@example.com', 25)
+    ('noah@example.com', 50)
 ),
 fixture_tasks as (
   select
@@ -79,7 +79,7 @@ fixture_tasks as (
     (now() at time zone profile.timezone)::date
       - case
         when series.task_number <= 3 then 0
-        else 40 + ((series.task_number - 4) / 5)
+        else 100 + ((series.task_number - 4) / 5)
       end as completed_on
   from fixture_users
   join public.tbl_user as profile on profile.email = fixture_users.email
@@ -149,21 +149,21 @@ where not exists (
 
 with fixture_users(email, total_hp) as (
   values
-    ('james@example.com', 3),
-    ('harvey@example.com', 3),
-    ('alex@example.com', 25),
-    ('olivia@example.com', 30),
+    ('james@example.com', 38),
+    ('harvey@example.com', 20),
+    ('alex@example.com', 50),
+    ('olivia@example.com', 50),
     ('ethan@example.com', 50),
-    ('mia@example.com', 25),
-    ('rafael@example.com', 30),
+    ('mia@example.com', 50),
+    ('rafael@example.com', 50),
     ('grace@example.com', 50),
-    ('felix@example.com', 25),
-    ('amina@example.com', 30),
+    ('felix@example.com', 50),
+    ('amina@example.com', 50),
     ('priya@example.com', 50),
-    ('kenji@example.com', 25),
-    ('sofia@example.com', 30),
+    ('kenji@example.com', 50),
+    ('sofia@example.com', 50),
     ('ava@example.com', 50),
-    ('noah@example.com', 25)
+    ('noah@example.com', 50)
 ),
 fixture_tasks as (
   select
@@ -177,7 +177,7 @@ fixture_tasks as (
     (now() at time zone profile.timezone)::date
       - case
         when series.task_number <= 3 then 0
-        else 40 + ((series.task_number - 4) / 5)
+        else 100 + ((series.task_number - 4) / 5)
       end as completed_on
   from fixture_users
   join public.tbl_user as profile on profile.email = fixture_users.email
