@@ -29,6 +29,7 @@ const seedFiles = [
   'supabase/seeds/014_board_status.sql',
   'supabase/seeds/015_hp_pet.sql',
   'supabase/seeds/016_recent_feature_samples.sql',
+  'supabase/seeds/017_streak_points.sql',
 ];
 const verificationFile = 'supabase/verify_seeds.sql';
 

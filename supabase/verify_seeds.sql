@@ -1113,3 +1113,84 @@ begin
   raise notice 'PASS: timeline fixtures cover completed, overdue, and undated tasks';
 end;
 $$;
+
+do $$
+begin
+  if exists (
+    with fixture_users(email, min_total_hp) as (
+      values
+        ('james@example.com', 10),
+        ('harvey@example.com', 25),
+        ('alex@example.com', 25),
+        ('olivia@example.com', 25),
+        ('ethan@example.com', 50),
+        ('mia@example.com', 25),
+        ('rafael@example.com', 25),
+        ('grace@example.com', 50),
+        ('felix@example.com', 25),
+        ('amina@example.com', 25),
+        ('priya@example.com', 50),
+        ('kenji@example.com', 25),
+        ('sofia@example.com', 25),
+        ('ava@example.com', 50),
+        ('noah@example.com', 25)
+    ),
+    first_completions as (
+      select
+        completion.user_id,
+        completion.task_id,
+        min(completion.completed_on) as completed_on
+      from public.tbl_task_completion as completion
+      join public.tbl_task as task
+        on task.task_id = completion.task_id
+        and task.deleted_at is null
+        and task.is_done
+      group by completion.user_id, completion.task_id
+    ),
+    daily_points as (
+      select
+        completion.user_id,
+        completion.completed_on,
+        least(count(*), 5) as points
+      from first_completions as completion
+      group by completion.user_id, completion.completed_on
+    ),
+    total_points as (
+      select user_id, sum(points) as points
+      from daily_points
+      group by user_id
+    ),
+    today_seed_points as (
+      select
+        task.user_id,
+        count(distinct completion.task_id) as points
+      from public.tbl_task_completion as completion
+      join public.tbl_task as task
+        on task.task_id = completion.task_id
+        and task.user_id = completion.user_id
+        and task.deleted_at is null
+        and task.is_done
+      join public.tbl_project as project
+        on project.project_id = task.project_id
+        and project.user_id = task.user_id
+      join public.tbl_user as profile
+        on profile.user_id = task.user_id
+      where project.name = 'Streak Points - Seed'
+        and task.title like 'Streak points seed - Task %'
+        and completion.completed_on = (now() at time zone profile.timezone)::date
+      group by task.user_id
+    )
+    select 1
+    from fixture_users as fixture
+    join public.tbl_user as profile on profile.email = fixture.email
+    left join total_points as total on total.user_id = profile.user_id
+    left join today_seed_points as today on today.user_id = profile.user_id
+    where coalesce(total.points, 0) < fixture.min_total_hp
+      or coalesce(today.points, 0) < 3
+  ) then
+    raise exception 'FAIL: streak points fixtures must provide daily points and pet-stage HP';
+  end if;
+
+  raise notice 'PASS: streak points fixtures cover 3/5 daily HP and evolved pet stages';
+end;
+$$;
