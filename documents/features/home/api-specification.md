@@ -6,7 +6,7 @@
 
 ## Overview
 
-Home and the Dashboard are frontend routes and do not expose a distinct `/api/home` or calendar API. Home task sections use `/api/tasks`; the `/dashboard` overview also loads the task list and builds its cards in the frontend. The sidebar calendar derives date markers from task data and navigates to the Tasks view with the selected date.
+Home and the Dashboard are frontend routes and do not expose a distinct `/api/home` or calendar API. Home task sections use `/api/tasks`; the `/dashboard` overview also loads the task list and builds its cards in the frontend. The sidebar calendar derives pending, completed, and overdue task markers from task data and navigates to the Tasks view with the selected date.
 
 ## APIs Used
 

@@ -39,26 +39,27 @@
 
 ## Views and Planning
 
-| ID    | As a ... | I want to ...                                                                      | So that ...                                             | Priority |
-| ----- | -------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- | -------- |
-| US-30 | User     | View Today, Overdue, Ongoing, Upcoming, and Completed dashboard cards              | I can monitor responsibilities at a glance              | Must     |
-| US-31 | User     | Switch between List, Table, Board, and Timeline views                              | I can choose the most useful representation for my work | Should   |
-| US-32 | User     | Inspect scheduled and due tasks in week or month timeline views, with detail cards | I can understand schedules and date overlap             | Should   |
-| US-33 | User     | Drag timeline dates to reschedule tasks                                            | I can make date changes visually                        | Could    |
-| US-34 | User     | Organize board columns by configured task statuses                                 | I can use a workflow that matches my process            | Should   |
-| US-35 | User     | Select a date in the sidebar calendar                                              | I can see tasks due on that date                        | Should   |
+| ID    | As a ... | I want to ...                                                                                       | So that ...                                             | Priority |
+| ----- | -------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------- |
+| US-30 | User     | View Today, Overdue, Ongoing, Upcoming, and Completed dashboard cards                               | I can monitor responsibilities at a glance              | Must     |
+| US-31 | User     | Switch between List, Table, Board, and Timeline views, with configurable columns and Board grouping | I can choose the most useful representation for my work | Should   |
+| US-32 | User     | Inspect scheduled and due tasks in week or month timeline views, with detail cards                  | I can understand schedules and date overlap             | Should   |
+| US-33 | User     | Drag timeline dates to reschedule tasks                                                             | I can make date changes visually                        | Could    |
+| US-34 | User     | Group Board tasks by status, priority, project, or label                                            | I can organize work using the dimension that fits best  | Should   |
+| US-35 | User     | Select a date in the sidebar calendar with pending, completed, or overdue markers                   | I can see tasks due on that date                        | Should   |
+| US-36 | User     | Review completed-task history and archive from List/Inbox                                           | I can keep finished work visible or archive it          | Should   |
 
 ## Search, Filtering, and Personalization
 
-| ID    | As a ... | I want to ...                                                                 | So that ...                                                   | Priority |
-| ----- | -------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
-| US-40 | User     | Search tasks and projects globally                                            | I can find work quickly                                       | Must     |
-| US-41 | User     | Filter tasks by project, priority, label, status, and date                    | I can narrow my view to relevant work                         | Must     |
-| US-42 | User     | Sort tasks and keep filter choices in the URL                                 | I can repeat or share a useful view                           | Should   |
-| US-43 | User     | Customize labels and priority levels                                          | I can align organization with my workflow                     | Should   |
-| US-45 | User     | Choose a theme preset and font preferences                                    | I can use HabitFlow in my preferred visual mode               | Should   |
-| US-46 | User     | View an archive of inactive tasks, projects, labels, priorities, and statuses | I can recover or review items without cluttering active views | Should   |
-| US-48 | User     | Create, order, archive, and restore task statuses                             | I can maintain task workflows that fit my needs               | Should   |
+| ID    | As a ... | I want to ...                                                          | So that ...                                                   | Priority |
+| ----- | -------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
+| US-40 | User     | Search tasks and projects globally                                     | I can find work quickly                                       | Must     |
+| US-41 | User     | Filter tasks by project, priority, label, status, recurrence, and date | I can narrow my view to relevant work                         | Must     |
+| US-42 | User     | Sort tasks and keep filter choices in the URL                          | I can repeat or share a useful view                           | Should   |
+| US-43 | User     | Customize labels and priority levels                                   | I can align organization with my workflow                     | Should   |
+| US-45 | User     | Choose a theme preset and font preferences                             | I can use HabitFlow in my preferred visual mode               | Should   |
+| US-46 | User     | Browse and manage archived tasks and projects in the UI                | I can recover or review items without cluttering active views | Should   |
+| US-48 | User     | Create, order, archive, and restore task statuses                      | I can maintain task workflows that fit my needs               | Should   |
 
 ## Habits and Progress
 
@@ -75,4 +76,5 @@
 - List, Table, Board, and Timeline views must remain synchronized with the same task data.
 - Configured statuses are separate from the board's To Do, In Progress, and Done completion categories.
 - One-off task dates are optional; recurring tasks require a start date. There is no separate deadline field.
+- Completed tasks in the all-Tasks and Inbox Lists can be archived. Only tasks completed today can be undone from the Completed view; older completions are read-only history.
 - Mobile and desktop layouts must provide the same core task-management workflows.

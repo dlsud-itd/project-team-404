@@ -311,6 +311,7 @@ Statuses are user-defined and grouped into `todo`, `in_progress`, or `complete` 
 | FK  | project_id             | integer           |
 | FK  | status_id              | integer           |
 |     | position               | integer           |
+|     | manual_position        | integer           |
 |     | board_status           | task_board_status |
 |     | recurrence_series_id   | uuid              |
 | FK  | priority_id            | **integer**       |
@@ -331,6 +332,7 @@ Statuses are user-defined and grouped into `todo`, `in_progress`, or `complete` 
 |     | deleted_at             | timestamptz       |
 
 Recurring completion history is recorded separately in `tbl_task_completion`; completing one occurrence can create the next task in the same recurrence series.
+`manual_position` stores the separate all-Tasks manual order; project-scoped task order continues to use `position`.
 
 ## tbl_label
 

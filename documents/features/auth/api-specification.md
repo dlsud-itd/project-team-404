@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## Overview
 
@@ -37,3 +37,7 @@ Authentication endpoints are rooted at `/api/auth`. Signup, login, availability 
 | `409`  | Signup conflicts with an existing username or email.                       |
 
 Signup and login request/response shapes and password-recovery contracts are specified in the [Authentication API specification](../../sprints/sprint-1/api-specification.md).
+
+The Profile screen currently edits the username; timezone remains part of profile/session data but is not editable in that form.
+
+Open tabs synchronize sign-in and sign-out. A new tab can receive a tab-only session from another open tab through the browser's BroadcastChannel; this does not add an API endpoint.

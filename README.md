@@ -133,9 +133,9 @@ Feature API details are documented in the corresponding [feature specifications]
 | Feature | Capabilities | Specification |
 | --- | --- | --- |
 | Authentication and profile | Sign-up, availability checks, login, session protection, logout, password recovery, profile management, and password changes | [Authentication](documents/features/auth/api-specification.md) |
-| Landing and home | Landing-page auth actions, Home task/project tabs, task creation, and shared sidebar navigation | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
+| Landing and home | Landing-page auth actions, Home task/project tabs, task creation, and shared sidebar navigation with task-state calendar markers | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
 | Dashboard and habits | Today, overdue, ongoing, upcoming, and completed task cards; a separate Habit points page with daily streaks and a growable HP Pet | [Dashboard](documents/features/dashboard/api-specification.md) |
-| Tasks | Create, filter by project/date, sort or manually reorder, schedule, repeat, use shared quick actions, archive, restore, and switch between List, Table, Board, and Timeline views; Timeline supports month navigation and task detail cards | [Tasks](documents/features/tasks/api-specification.md) |
+| Tasks | Create, filter by project/date (including recurring occurrences), sort or manually reorder, schedule, repeat, review and archive completed tasks, and use shared quick actions; List, configurable Table, groupable Board, and Timeline views | [Tasks](documents/features/tasks/api-specification.md) |
 | Projects | Create and organize projects with icons and colors; favorite, reorder, archive, restore, and open a project's filtered tasks | [Projects](documents/features/projects/api-specification.md) |
 | Labels and priorities | Create, view, edit, reorder, archive, restore, and delete labels and priorities; set default priorities | [Labels](documents/features/labels/api-specification.md), [Priorities](documents/features/priorities/api-specification.md) |
 | Task statuses | Create and order custom statuses, grouped into To Do, In Progress, and Complete categories with a default in each category | [Statuses](documents/features/statuses/api-specification.md) |
@@ -171,6 +171,7 @@ of truth; do not use Prisma migrations for deployment.
 
 ### Main project documents
 
+- [API specifications index](documents/main/api-specification.md)
 - [Database schema](documents/main/database-schema.md)
 - [Project proposal](documents/main/project-proposal.md)
 - [Project team constitution](documents/main/project-team-constitution.md)

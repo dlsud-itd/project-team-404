@@ -10,16 +10,18 @@ Dashboard endpoints are rooted at `/api/dashboard`. The `/dashboard` page loads 
 
 ## Endpoints
 
-| Method | Endpoint                                | Purpose                                                                                |
-| ------ | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GET`  | `/api/dashboard/current-upcoming-tasks` | Legacy API: list open tasks due within the requested date window.                      |
-| `GET`  | `/api/dashboard/overdue-tasks`          | Legacy API: list incomplete tasks whose end date is before local today.                |
-| `GET`  | `/api/dashboard/daily-streak`           | Return daily streak, Habit points, recent days, and timezone.                          |
-| `GET`  | `/api/dashboard/streaks`                | List recurring-task streak summaries; retained as an API, not shown in the current UI. |
+| Method | Endpoint                                | Purpose                                                                                                   |
+| ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/dashboard/current-upcoming-tasks` | Legacy API: list open tasks due within the requested date window.                                         |
+| `GET`  | `/api/dashboard/overdue-tasks`          | Legacy API: list incomplete tasks overdue in the owner's timezone; accepts optional `asOf` ISO timestamp. |
+| `GET`  | `/api/dashboard/daily-streak`           | Return daily streak, Habit points, recent days, and timezone.                                             |
+| `GET`  | `/api/dashboard/streaks`                | List recurring-task streak summaries; retained as an API, not shown in the current UI.                    |
 
 The daily-streak response contains `currentStreak`, `longestStreak`, `doneToday`, `pointsToday`, `totalPoints`, `dailyQuota` (5), `days`, and `timezone`. Each of the recent 28 local dates includes `done`, `points`, and `paused`. A task earns one point on its first completion date if it is still completed; points per day are capped at five. Days with points count toward the streak; days off and vacation dates are paused.
 
-The dashboard derives its cards from the task list: Today, Overdue, Ongoing, Upcoming (the next 14 days), and Completed (the last 7 days). Each card previews up to three tasks and links to the corresponding Tasks section for the rest. The sidebar calendar marks dates with tasks and overdue tasks. Selecting a date opens that day's tasks, or starts a new task with the selected date when none exist; it does not add a separate API.
+The dashboard derives its cards from the task list: Today, Overdue, Ongoing, Upcoming (the next 14 days), and Completed (the last 7 days). Each card previews up to three tasks and links to the corresponding Tasks section for the rest. In the sidebar calendar, task dates show pending, completed, or overdue markers; selecting a date opens that day's tasks, or starts a new task with the selected date when none exist. The calendar does not add a separate API.
+
+The retained `/api/dashboard/overdue-tasks` endpoint accepts optional `asOf` as a validated ISO timestamp and otherwise uses the server clock. It determines local today from the owner's timezone and includes overdue recurring occurrence dates when no end date exists. The current Dashboard does not use this endpoint for its Overdue card.
 
 The Habit points page also shows the HP Pet. The pet is ready to adopt at 10 lifetime HP, grows to Teen at 25 HP and Adult at 50 HP. Its chosen name is stored in browser local storage per account; after adoption, the floating pet is available across signed-in pages.
 

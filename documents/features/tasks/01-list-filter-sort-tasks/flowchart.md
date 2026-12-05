@@ -10,6 +10,8 @@ The person filters tasks by project, configured status, priority, label, date ra
 
 In the unfiltered all-Tasks List view, drag-and-drop saves a global manual order across projects. A project-scoped List saves that project's order; applying filters or a custom sort disables reordering.
 
+An End date filter also includes recurring tasks whose scheduled occurrence is on or before that date. A Start date-only filter matches tasks by their end date. The all-Tasks and Inbox List views show a separate collapsible Completed section below open tasks.
+
 ## Flowchart
 
 ```mermaid

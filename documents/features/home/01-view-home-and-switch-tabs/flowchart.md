@@ -2,11 +2,13 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
 After signing in, Home opens on the Inbox task section. The person can navigate among task sections or open Projects from the sidebar. The selected section is written to the URL; the Dashboard is a separate page.
+
+The all-Tasks and Inbox List views include a collapsible Completed section beneath open tasks. The sidebar calendar marks dates with pending, completed, or overdue tasks and can open a selected date in Tasks.
 
 ## Flowchart
 
@@ -19,6 +21,8 @@ flowchart TD
     D -- Inbox or task section --> F[Show Tasks page and selected section]
     E --> G[Keep section in URL state]
     F --> G
+    B --> H[Load sidebar calendar task markers]
+    H --> I[Select a date to filter Tasks]
 ```
 
 ## Data flow walkthrough

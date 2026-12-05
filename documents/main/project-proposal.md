@@ -19,7 +19,7 @@ Develop a web-based habit and task tracker that helps users organize projects an
 - Allow users to create and manage projects and tasks.
 - Let users assign start and end dates, priorities, configurable statuses, labels, and recurrence.
 - Display today's, ongoing, upcoming, overdue, and completed work, daily streak progress, and date-based navigation.
-- Support filtered List, Table, status-based Board, and Timeline views.
+- Support filtered List, Table, Board grouping by status/priority/project/label, and Timeline views.
 - Provide filtering, sorting, global search, archive, restore, and drag-and-drop organization.
 - Track daily completion streaks and encourage consistent task completion.
 - Allow users to customize labels, priorities, statuses, theme presets, and fonts.
@@ -32,17 +32,17 @@ Users can organize work in an Inbox or named projects, attach labels and priorit
 
 ## 5. Core Features
 
-| Area            | Included Features                                                                                           |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| Account         | Registration, login, session handling, password recovery, profile management, and sign out                  |
-| Projects        | Project CRUD, descriptions, icons, colors, favorites, ordering, archiving, and restoration                  |
-| Tasks           | Task CRUD, completion, start and end dates, recurrence, configurable statuses, and shared quick actions     |
-| Organization    | Custom priorities, labels, task-status workflows, and drag-and-drop reordering                              |
-| Dashboard       | Today, overdue, ongoing, upcoming, and completed task cards; Habit points page with daily streak and HP Pet |
-| Views           | Filterable List, Table, status-based Board, and date-range Timeline views                                   |
-| Discovery       | Global search, project/date filtering, sorting, and URL-persisted task filters                              |
-| Personalization | Theme presets, font preferences, default project, and project/task ordering                                 |
-| Archive         | Archived tasks, projects, labels, priorities, and statuses with individual or bulk restore/delete actions   |
+| Area            | Included Features                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Account         | Registration, login, session handling, password recovery, profile management, and sign out                                    |
+| Projects        | Project CRUD, descriptions, icons, colors, favorites, ordering, archiving, and restoration                                    |
+| Tasks           | Task CRUD, completion history, start and end dates, recurrence, configurable statuses, and shared quick actions               |
+| Organization    | Custom priorities, labels, task-status workflows, and drag-and-drop reordering                                                |
+| Dashboard       | Today, overdue, ongoing, upcoming, and completed task cards; Habit points page with daily streak and HP Pet                   |
+| Views           | Filterable List, configurable Table columns, Board grouped by status/priority/project/label, and date-range Timeline          |
+| Discovery       | Global search, project/date filtering, sorting, and URL-persisted task filters                                                |
+| Personalization | Theme presets, font preferences, default project, and project/task ordering                                                   |
+| Archive         | UI for archived tasks and projects with individual and bulk actions; API support also covers labels, priorities, and statuses |
 
 ## 6. Technology and Delivery
 
@@ -58,11 +58,16 @@ Users can organize work in an Inbox or named projects, attach labels and priorit
 - Drag-and-drop task reordering within a project or across the complete Tasks list
 - Home Tasks tab and Kanban board view
 - Global search across tasks and projects
-- Archive workflows for tasks, projects, and labels
+- Archive workflows for tasks and projects in the UI, with archive APIs for labels, priorities, and statuses
 - Light and dark theme preferences
 - Theme and font preferences
 - Configurable task statuses with category defaults, ordering, and archive controls
 - Sidebar calendar with task markers and date-filtered navigation; collapsible, reorderable navigation
+- Calendar markers distinguish pending, completed, and overdue task dates
+- A collapsible completed-task section on the all-Tasks and Inbox Lists, with individual or bulk archive actions
+- A Completed Home section for completion history, with earlier dated completions kept read-only
+- End-date filters that include recurring tasks by their scheduled occurrence date
+- Table column visibility controls and Board grouping by status, priority, project, or label
 - Project icon and color picker; project cards navigate to that project's filtered task list
 - Shared task quick-actions menu, hold-to-start, and one-off/recurring reschedule actions
 - Separate task start/end date filters and project filtering on the Tasks page
