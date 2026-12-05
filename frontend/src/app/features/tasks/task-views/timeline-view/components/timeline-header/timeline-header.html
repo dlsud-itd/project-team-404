@@ -7,9 +7,8 @@
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
   </button>
-  <button type="button" class="today" [disabled]="showsToday()" (click)="navigate.emit('today')">
-    Today
-  </button>
+  <!-- The week or month on screen, between the arrows that move it. -->
+  <h3 class="range" aria-live="polite">{{ label() }}</h3>
   <button
     type="button"
     class="step"
@@ -18,7 +17,17 @@
   >
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
   </button>
-  <h3 class="range" aria-live="polite">{{ label() }}</h3>
+  <!-- Only once the user has moved away from today: it brings them back. -->
+  @if (!showsToday()) {
+    <button
+      type="button"
+      class="today"
+      [attr.aria-label]="'Reset to this ' + unit()"
+      (click)="navigate.emit('today')"
+    >
+      Reset
+    </button>
+  }
 </div>
 
 <div class="options">

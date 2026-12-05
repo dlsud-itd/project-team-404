@@ -26,10 +26,14 @@
 }
 
 .icon {
+  box-sizing: content-box;
   width: 1.125rem;
   height: 1.125rem;
+  padding: 0.5rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   fill: none;
-  stroke: var(--ink-muted);
+  stroke: var(--theme-primary);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -65,7 +69,8 @@
 }
 
 .card {
-  padding: 1rem;
+  position: relative;
+  padding: 1rem 1rem 1rem 1.25rem;
   border: 1px solid var(--divider);
   border-radius: 0.75rem;
   background: var(--theme-surface);
@@ -73,6 +78,36 @@
   font-size: var(--text-md);
   font-weight: 500;
   line-height: 1.4;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+
+  /* A short accent mark on the left edge, like a task's priority. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 1.125rem;
+    left: 0;
+    width: 3px;
+    height: 1rem;
+    border-radius: 0 3px 3px 0;
+    background: var(--theme-primary);
+  }
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--theme-primary) 35%, var(--divider));
+    box-shadow: var(--elevation-1);
+    transform: translateY(-2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
 }
 
 @media (max-width: 860px) {

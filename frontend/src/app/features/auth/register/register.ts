@@ -20,7 +20,9 @@ import { Observable, catchError, finalize, map, of, switchMap, timer } from 'rxj
 import { usernameFormatValidator } from '../../../shared/validators/username-format.validator';
 import { AuthService, AvailabilityResponse } from '../auth.service';
 import { ThemeSwitcher } from '../../../shared/components/theme-switcher/theme-switcher';
+import { Logo } from '../../../shared/components/logo/logo';
 
+/** Every new account's timezone, which the app uses to work out "today" and due dates. */
 export const DEFAULT_TIMEZONE = 'Asia/Manila';
 export const AVAILABILITY_DEBOUNCE_MS = 400;
 
@@ -34,19 +36,13 @@ const passwordsMatch: ValidatorFn = (group) => {
   return confirmPassword && password !== confirmPassword ? { passwordMismatch: true } : null;
 };
 
-export function listTimezones(): string[] {
-  const zones =
-    typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
-  return zones.includes(DEFAULT_TIMEZONE) ? zones : [DEFAULT_TIMEZONE, ...zones];
-}
-
 function apiErrorMessage(error: HttpErrorResponse): string | undefined {
   return (error.error as ApiErrorBody | null)?.error;
 }
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink, ThemeSwitcher],
+  imports: [ReactiveFormsModule, RouterLink, ThemeSwitcher, Logo],
   templateUrl: './register.html',
   styleUrl: './register.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,7 +51,6 @@ export class Register {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly timezones = listTimezones();
   protected readonly usernameAvailability = signal<Availability>('idle');
   protected readonly emailAvailability = signal<Availability>('idle');
   protected readonly showPassword = signal(false);
@@ -92,7 +87,6 @@ export class Register {
       ],
       password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
-      timezone: [DEFAULT_TIMEZONE],
     },
     { validators: passwordsMatch },
   );
@@ -106,7 +100,7 @@ export class Register {
       return;
     }
 
-    const { username, email, password, confirmPassword, timezone } = this.form.getRawValue();
+    const { username, email, password, confirmPassword } = this.form.getRawValue();
     this.submitting.set(true);
 
     this.auth
@@ -115,7 +109,7 @@ export class Register {
         email: email.trim(),
         password,
         confirmPassword,
-        timezone: timezone || DEFAULT_TIMEZONE,
+        timezone: DEFAULT_TIMEZONE,
       })
       .pipe(
         finalize(() => this.submitting.set(false)),

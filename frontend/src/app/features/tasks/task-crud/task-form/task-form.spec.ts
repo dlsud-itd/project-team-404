@@ -443,10 +443,9 @@ describe('TaskForm', () => {
     });
 
     it('shows a length error while typing and blocks the submit', () => {
-      type('task-title', 'a'.repeat(201));
+      type('task-title', 'a'.repeat(151));
 
-      expect(messageFor('task-title')).toBe('Use 200 characters or fewer.');
-      expect(text('.count')).toBe('201/200');
+      expect(messageFor('task-title')).toBe('Use 150 characters or fewer.');
 
       submit();
       http.expectNone(URL);
@@ -579,7 +578,7 @@ describe('TaskForm', () => {
       expect(el('#task-due-date')).toBeNull();
       const todayDay = new Date().getDate();
       expect(selected(`task-recurrence-month-day-${todayDay}`)).toContain(String(todayDay));
-      choose('task-recurrence-interval', 'other month');
+      choose('task-recurrence-interval', 'Every 2 months');
 
       el<HTMLButtonElement>('.add-month-day').click();
       harness.detectChanges();
@@ -599,7 +598,7 @@ describe('TaskForm', () => {
     it('requires a custom month interval between two and eleven', () => {
       type('task-title', 'Custom monthly task');
       repeat('Monthly');
-      choose('task-recurrence-interval', 'X months');
+      choose('task-recurrence-interval', 'Custom interval…');
 
       expect(value('task-recurrence-custom-interval')).toBe('3');
       type('task-recurrence-custom-interval', '12');

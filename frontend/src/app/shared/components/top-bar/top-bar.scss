@@ -4,6 +4,8 @@
   top: 0;
   z-index: 20;
   display: block;
+  /* The bar's layout follows its own width, which an open sidebar narrows, not the window's. */
+  container: topbar / inline-size;
 }
 
 .topbar {
@@ -48,6 +50,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.25rem;
+  white-space: nowrap;
   text-decoration: none;
   transition:
     background-color var(--duration-fast) var(--ease-out),
@@ -189,14 +192,15 @@
   }
 }
 
-@media (max-width: 760px) {
+/* Too narrow for one line: search drops to a full-width second row. */
+@container topbar (max-width: 37.5rem) {
   .topbar {
     flex-wrap: wrap;
     padding-inline: 1rem;
   }
 }
 
-@media (max-width: 480px) {
+@container topbar (max-width: 30rem) {
   .topbar {
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;

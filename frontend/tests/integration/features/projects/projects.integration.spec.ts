@@ -435,16 +435,16 @@ describe('Projects integration (Project CRUD screens + API)', () => {
     });
 
     // FE-CRT-03
-    it('blocks a name over 150 or a description over 500 characters', async () => {
+    it('blocks a name over 150 or a description over 100 characters', async () => {
       await startSignedIn();
       await openCreate();
       type('project-name', 'x'.repeat(151));
-      type('project-description', 'd'.repeat(501));
+      type('project-description', 'd'.repeat(101));
       submit();
 
       http.expectNone(API);
       expect(text('#project-name-status')).toBe('Use 150 characters or fewer.');
-      expect(text('#project-description-status')).toBe('Use 500 characters or fewer.');
+      expect(text('#project-description-status')).toBe('Use 100 characters or fewer.');
     });
 
     // FE-CRT-05, FE-CRT-06, FE-CRT-11
@@ -620,7 +620,7 @@ describe('Projects integration (Project CRUD screens + API)', () => {
       http.expectOne(`${API}/10`).flush(UPDATE_INVALID, status(400, 'Bad Request'));
       await settle();
 
-      expect(text('#project-description-status')).toBe('Use 500 characters or fewer.');
+      expect(text('#project-description-status')).toBe('Use 100 characters or fewer.');
       expect(el<HTMLTextAreaElement>('#project-description').value).toBe('Too long for the server');
     });
 

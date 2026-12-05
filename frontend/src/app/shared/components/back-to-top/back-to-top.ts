@@ -1,12 +1,21 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 /**
- * Floating "Back to top" button. It appears once the page is scrolled two screens down and
- * sends keyboard focus to `focusTarget` after scrolling, so keyboard users land at the top too.
+ * Floating "Back to top" button. It appears once the page, or `scroller` when one is given, is
+ * scrolled two screens down and sends keyboard focus to `focusTarget` after scrolling, so keyboard
+ * users land at the top too.
  */
 @Component({
   selector: 'app-back-to-top',
-  host: { '(window:scroll)': 'update()' },
   template: `
     @if (visible()) {
       <button
@@ -86,16 +95,48 @@ import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core
 export class BackToTop {
   /** Id of the element that receives focus after scrolling up (e.g. the page heading). */
   readonly focusTarget = input<string>();
+  /** A box that scrolls on its own, for a page whose header stays put; the window otherwise. */
+  readonly scroller = input<HTMLElement | null>(null);
 
   protected readonly visible = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
     // A reload can land mid-page, so check once before the first scroll.
     this.update();
+    // Whatever scrolls the page (the window, or a page area under a fixed top bar) counts.
+    // Element scroll events don't bubble, so they are caught on the way down from the window.
+    const onScroll = () => this.update();
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    inject(DestroyRef).onDestroy(() =>
+      window.removeEventListener('scroll', onScroll, { capture: true }),
+    );
+    effect((onCleanup) => {
+      const box = this.scroller();
+      if (!box) return;
+      const listener = () => this.update();
+      box.addEventListener('scroll', listener, { passive: true });
+      this.update();
+      onCleanup(() => box.removeEventListener('scroll', listener));
+    });
   }
 
   protected update(): void {
-    this.visible.set(window.scrollY > window.innerHeight * 2);
+    this.visible.set(
+      this.scrollingBoxes().some((box) => box.scrollTop > box.clientHeight * 2) ||
+        window.scrollY > window.innerHeight * 2,
+    );
+  }
+
+  /** The given box and every box around this button that can scroll. */
+  private scrollingBoxes(): HTMLElement[] {
+    const boxes: HTMLElement[] = [];
+    const box = this.scroller();
+    if (box) boxes.push(box);
+    for (let el = this.host.parentElement; el; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight && el.scrollTop > 0) boxes.push(el);
+    }
+    return boxes;
   }
 
   protected scrollToTop(): void {
@@ -103,7 +144,9 @@ export class BackToTop {
     const reduceMotion =
       typeof window.matchMedia !== 'function' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    const behavior = reduceMotion ? 'auto' : 'smooth';
+    for (const box of this.scrollingBoxes()) box.scrollTo({ top: 0, behavior });
+    window.scrollTo({ top: 0, behavior });
     const id = this.focusTarget();
     if (id) document.getElementById(id)?.focus({ preventScroll: true });
   }

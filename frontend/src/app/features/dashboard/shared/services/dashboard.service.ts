@@ -25,6 +25,7 @@ export const DASHBOARD_NOW = new InjectionToken<() => Date>('DASHBOARD_NOW', {
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly http = inject(HttpClient);
+  private readonly now = inject(DASHBOARD_NOW);
   private readonly baseUrl = `${environment.apiBaseUrl}/api/dashboard`;
 
   /** Open tasks due from today through `days` days later, soonest first. */
@@ -38,8 +39,9 @@ export class DashboardService {
 
   /** Open tasks whose end date has passed. */
   overdue(): Observable<DashboardTaskList> {
+    const params = new HttpParams().set('asOf', this.now().toISOString());
     return this.http
-      .get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`)
+      .get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`, { params })
       .pipe(map(toTaskList));
   }
 

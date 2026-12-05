@@ -280,7 +280,7 @@ describe('Home navigation', () => {
     expect(links[0].closest('.nav-row')?.querySelector('.drag-handle')).toBeNull();
   });
 
-  it('shows at most three favorite projects in the sidebar', async () => {
+  it('lists every favorite project in the sidebar, with no View all link', async () => {
     const additionalFavorites = [4, 5].map((id) => ({
       ...FAVORITE,
       id,
@@ -289,8 +289,9 @@ describe('Home navigation', () => {
     }));
     await openHome('/home', [INBOX, FAVORITE, FAVORITE_TWO, ...additionalFavorites]);
 
-    expect(page().querySelectorAll('[data-section="favorites"] .favorite')).toHaveLength(3);
-    expect(el('.view-all')?.textContent?.trim()).toBe('View all (4)');
+    // The list scrolls inside the sidebar when they don't all fit, instead of cutting off at three.
+    expect(page().querySelectorAll('[data-section="favorites"] .favorite')).toHaveLength(4);
+    expect(el('.view-all')).toBeNull();
   });
 
   it('leaves Today, Upcoming, Overdue, and Completed to the Dashboard, not the sidebar', async () => {

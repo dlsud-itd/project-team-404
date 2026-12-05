@@ -46,15 +46,18 @@ describe('TimelineHeader', () => {
     render('week', '2026-11-30', '2026-12-06');
     button('Previous week').click();
     button('Next week').click();
-    button('Today').click();
+    button('Reset').click();
     expect(steps).toEqual(['prev', 'next', 'today']);
   });
 
-  it('names the step buttons after the zoom and turns Today off while today is shown', () => {
+  it('names the step buttons after the zoom and offers Reset only once moved away', () => {
     render('month', '2026-11-01', '2026-11-30', true);
     expect(button('Previous month')).toBeTruthy();
     expect(button('Next month')).toBeTruthy();
-    expect(button('Today').disabled).toBe(true);
+    expect(button('Reset')).toBeUndefined();
+
+    render('month', '2026-12-01', '2026-12-31', false);
+    expect(button('Reset').getAttribute('aria-label')).toBe('Reset to this month');
   });
 
   it('marks the current zoom and asks for the other one only', () => {

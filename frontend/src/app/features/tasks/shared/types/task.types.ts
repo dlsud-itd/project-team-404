@@ -201,7 +201,8 @@ export interface TaskError {
   notFound: boolean;
 }
 
-export const TASK_TITLE_MAX_LENGTH = 200;
+/** The same limit as a project's name. The server allows up to 200. */
+export const TASK_TITLE_MAX_LENGTH = 150;
 /** The server refuses longer descriptions (create and update task validators). */
 export const TASK_DESCRIPTION_MAX_LENGTH = 1000;
 

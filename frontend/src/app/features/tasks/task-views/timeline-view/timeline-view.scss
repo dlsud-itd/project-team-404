@@ -5,7 +5,21 @@
   --line: color-mix(in srgb, var(--theme-border) 14%, transparent);
   --shade: color-mix(in srgb, var(--theme-text) 4%, transparent);
 
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  > * {
+    flex: none;
+  }
+
+  /* The chart takes the room left and scrolls inside itself, so its dates can stay on top. */
+  > .frame {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
 }
 
 .visually-hidden {
@@ -90,9 +104,13 @@
   }
 }
 
-/* Scrolls sideways when the days need more room than the screen has; the page never does. */
+/*
+ * Scrolls sideways when the days need more room than the screen has, and up and down through the
+ * rows when its page gives it a height; the page never scrolls sideways.
+ */
 .scroller {
-  overflow-x: auto;
+  min-height: 0;
+  overflow: auto;
   overscroll-behavior-x: contain;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
@@ -130,6 +148,14 @@
   align-items: center;
   min-height: var(--row-h);
   cursor: cell;
+}
+
+/* Months and days: stay at the top of the chart while its rows scroll, above bars and labels. */
+.chart-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--theme-surface);
 }
 
 /* Month names above the days; each stays at the left of the view while its days are on screen. */

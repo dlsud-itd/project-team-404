@@ -8,8 +8,11 @@
   min-height: 100dvh;
 }
 
-/* Left: a sheet of ruled planner paper, the same as the landing page's hero. */
+/* Left: a sheet of ruled planner paper, the same as the landing page's hero, lit by a soft glow
+   of the theme color. */
 .intro {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   padding: 2.5rem clamp(1.5rem, 4vw, 3.5rem);
@@ -23,6 +26,25 @@
   );
 }
 
+.intro::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      60% 45% at 15% 55%,
+      color-mix(in srgb, var(--theme-primary) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 40% at 90% 100%,
+      color-mix(in srgb, var(--theme-primary) 10%, transparent),
+      transparent 70%
+    );
+  pointer-events: none;
+}
+
 .brand-row {
   display: flex;
   align-items: center;
@@ -31,11 +53,19 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   align-self: flex-start;
   color: inherit;
   font-size: var(--text-lg);
   font-weight: 600;
   text-decoration: none;
+
+  app-logo {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
 
   &:focus-visible {
     outline: 2px solid var(--theme-primary);
@@ -113,6 +143,68 @@
 .panel-inner {
   width: 100%;
   max-width: 26rem;
+  animation: auth-rise-in 0.5s var(--ease-out) both;
+}
+
+@keyframes auth-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-inner {
+    animation: none;
+  }
+}
+
+/* Back to the landing page, a quiet link above the title. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 1.5rem -0.5rem;
+  padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  border-radius: 0.5rem;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  &:hover {
+    background: var(--hover-bg);
+    color: var(--ink);
+
+    svg {
+      transform: translateX(-2px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-primary);
+    outline-offset: 2px;
+  }
+}
+
+.subtitle {
+  margin: -1.25rem 0 2rem;
+  color: var(--ink-muted);
+  font-size: var(--text-md);
 }
 
 .title {
@@ -229,6 +321,7 @@ select {
 }
 
 .submit {
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--theme-primary) 70%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -280,30 +373,167 @@ select {
   line-height: 1.5;
 }
 
-/* Small screens: brand panel becomes a compact header above the form */
+/* Small screens: the feature list and credit give way to the form (layout further down). */
 @media (max-width: 800px) {
-  .register {
-    grid-template-columns: 1fr;
-  }
-
-  .intro {
-    padding: 1.5rem 1rem 2rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--divider);
-  }
-
-  .intro-heading {
-    margin: 2rem 0 0;
-    font-size: var(--text-title);
-  }
-
   .features,
   .credit {
     display: none;
   }
+}
+
+/*
+ * Small screens: one calm page instead of two halves. The ruled band goes; the logo and theme
+ * button sit on a soft glow of the theme color, and the form rests on a rounded card below.
+ */
+@media (max-width: 800px) {
+  /* One column: the logo row at the top, then the heading and card as one centered group. */
+  .register {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1rem 1.25rem 2rem;
+    background:
+      radial-gradient(
+        90% 40% at 50% 0%,
+        color-mix(in srgb, var(--theme-primary) 18%, transparent),
+        transparent 70%
+      ),
+      var(--theme-background);
+  }
+
+  /* Its pieces join the column above, so the heading can sit right over the card. */
+  .intro {
+    display: contents;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .brand-row {
+    align-self: stretch;
+  }
+
+  .intro-heading {
+    max-width: none;
+    margin: auto 0 1.25rem;
+    padding-top: 1.5rem;
+    font-size: var(--text-2xl);
+    text-align: center;
+  }
 
   .panel {
-    align-items: flex-start;
-    padding: 2rem 1rem 3rem;
+    display: block;
+    width: 100%;
+    max-width: 26rem;
+    margin-bottom: auto;
+    padding: 0;
+    background: none;
   }
+
+  .panel-inner {
+    padding: 1.5rem 1.25rem 1.75rem;
+    border: 1px solid var(--divider);
+    border-radius: 1rem;
+    background: var(--theme-surface);
+    box-shadow:
+      var(--elevation-1),
+      0 20px 40px -24px color-mix(in srgb, var(--theme-primary) 40%, transparent);
+  }
+
+  /* On the card, the fields take the page color so they stand out from it. */
+  input:not([type='checkbox']),
+  select {
+    background: var(--theme-background);
+  }
+
+  .back {
+    margin-bottom: 1rem;
+  }
+
+  .title {
+    font-size: var(--text-2xl);
+  }
+
+  .subtitle {
+    margin: -1.5rem 0 1.5rem;
+    font-size: var(--text-sm);
+  }
+}
+
+/* Phones: the brand line says enough; the form starts right under it. */
+@media (max-width: 480px) {
+  .intro-heading {
+    display: none;
+  }
+
+  .register {
+    padding: 0.75rem 0.75rem 1.5rem;
+  }
+
+  .panel {
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  .panel-inner {
+    padding: clamp(1rem, 4.5vw, 1.25rem) clamp(0.875rem, 4vw, 1rem) 1.25rem;
+  }
+
+  /* Everything scales with the phone's width, from the smallest phones up to 480px. */
+  .brand {
+    font-size: var(--text-md);
+
+    app-logo {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+
+  .back {
+    margin-bottom: 0.75rem;
+    font-size: var(--text-xs);
+  }
+
+  .title {
+    font-size: clamp(1.25rem, 6vw, 1.5rem);
+  }
+
+  .subtitle {
+    margin: -1.75rem 0 1.25rem;
+    font-size: var(--text-xs);
+  }
+
+  .field label,
+  .remember {
+    font-size: var(--text-sm);
+  }
+
+  input:not([type='checkbox']),
+  select {
+    height: clamp(2.375rem, 10vw, 2.625rem);
+    font-size: var(--text-base);
+  }
+
+  .toggle,
+  .forgot,
+  .field-message {
+    font-size: var(--text-xs);
+  }
+
+  .submit {
+    min-height: clamp(2.375rem, 10vw, 2.625rem);
+    margin-top: 1.25rem;
+  }
+
+  .switch {
+    font-size: var(--text-sm);
+  }
+}
+
+/* Browser autofill keeps the field's own colors instead of its blue or yellow fill. */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  transition: background-color 100000s 0s;
 }

@@ -5,8 +5,15 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { BoardControls } from '../../tasks/task-views/board-view/components/board-controls/board-controls';
+import { BoardControlsState } from '../../tasks/task-views/board-view/board-controls.state';
+import { TimelineControls } from '../../tasks/task-views/timeline-view/components/timeline-controls/timeline-controls';
+import { TimelineControlsState } from '../../tasks/task-views/timeline-view/timeline-controls.state';
+import { TableColumnsMenu } from '../../tasks/task-views/table-view/components/table-columns-menu/table-columns-menu';
 import { ProjectIcon } from '../../projects/shared/components/project-icon/project-icon';
 import { Logo } from '../../../shared/components/logo/logo';
+import { FitText } from '../../../shared/directives/fit-text.directive';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -113,6 +120,26 @@ import { CompletionSaver } from '../../tasks/shared/services/completion-saver';
  * for the Projects tab, so these have their own names.
  */
 export const TASK_VIEW_PARAM = 'taskView';
+
+/** Where each tab's last view is remembered, e.g. habittracker.homeView.tasks. */
+export const homeViewStorageKey = (section: string) => `habittracker.homeView.${section}`;
+
+function readHomeView(section: string): string | null {
+  try {
+    return localStorage.getItem(homeViewStorageKey(section));
+  } catch {
+    // Storage blocked: the tab just opens on the list.
+    return null;
+  }
+}
+
+function saveHomeView(section: string, view: string): void {
+  try {
+    localStorage.setItem(homeViewStorageKey(section), view);
+  } catch {
+    // Full or blocked storage: the view just isn't remembered.
+  }
+}
 export const BOARD_PROJECT_PARAM = 'boardProject';
 
 @Component({
@@ -122,6 +149,7 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     CdkDrag,
     CdkDragHandle,
     Logo,
+    FitText,
     NewTaskDialog,
     RouterLink,
     ProjectIcon,
@@ -137,10 +165,14 @@ export const BOARD_PROJECT_PARAM = 'boardProject';
     BackToTop,
     Pager,
     ConfirmDialog,
+    CdkScrollable,
+    TableColumnsMenu,
+    BoardControls,
+    TimelineControls,
   ],
-  providers: [TaskQueryStore],
+  providers: [TaskQueryStore, BoardControlsState, TimelineControlsState],
   templateUrl: './tasks-page.html',
-  styleUrl: './tasks-page.scss',
+  styleUrls: ['./tasks-page.scss', './tasks-page-completed.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TasksPage {
@@ -519,13 +551,20 @@ export class TasksPage {
             ? 'inbox'
             : 'tasks',
     );
-    const view = this.section() === 'completed' ? 'list' : toTaskView(params.get(TASK_VIEW_PARAM));
+    // The URL's view wins and is remembered for this tab; without one, the tab opens on the view
+    // last picked in it, so going to another tab and back keeps it. Completed is always a list.
+    const urlView = params.get(TASK_VIEW_PARAM);
+    const section = this.section();
+    if (section !== 'completed' && urlView !== null) saveHomeView(section, toTaskView(urlView));
+    const view = section === 'completed' ? 'list' : toTaskView(urlView ?? readHomeView(section));
     const boardProject = Number(params.get(BOARD_PROJECT_PARAM));
     this.requestedBoardProject.set(
       Number.isInteger(boardProject) && boardProject > 0 ? boardProject : null,
     );
     const viewChanged = view !== this.view();
     if (viewChanged) this.view.set(view);
+    // The tab's last filters come back until logout, unless the URL names its own.
+    this.query.rememberAs(section);
     const queryChanged = !sameTaskQuery(this.previousQuery, this.query.query());
     this.previousQuery = this.query.query();
     if (reload && !queryChanged) {

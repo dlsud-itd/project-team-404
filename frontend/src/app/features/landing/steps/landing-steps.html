@@ -3,7 +3,9 @@
   <ol class="list">
     @for (step of steps; track step.number) {
       <li>
-        <span class="number" aria-hidden="true">{{ step.number }}</span>
+        <span class="number" aria-hidden="true"
+          ><span class="number-badge">{{ step.number }}</span></span
+        >
         <h3 class="title">{{ step.title }}</h3>
         <p class="description">{{ step.description }}</p>
       </li>

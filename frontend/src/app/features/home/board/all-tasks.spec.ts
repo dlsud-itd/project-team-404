@@ -187,7 +187,7 @@ describe('AllTasks', () => {
   it.each([
     ['empty', ''],
     ['only spaces', '   '],
-    ['over 200 characters', 'x'.repeat(201)],
+    ['over 150 characters', 'x'.repeat(151)],
   ])('rejects a title that is %s', (_, title) => {
     compose();
     type('#task-title', title);

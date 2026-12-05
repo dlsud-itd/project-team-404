@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { DashboardStore } from '../dashboard.store';
-import { DASHBOARD_PROJECTS, DASHBOARD_TASKS } from '../testing/dashboard-fixture';
+import { DASHBOARD_PROJECTS, DASHBOARD_TASKS, task } from '../testing/dashboard-fixture';
 import { TaskService } from '../../tasks/task-crud/services/task.service';
 import { MINI_CALENDAR_EXPANDED_KEY, MiniCalendar, taskCount } from './mini-calendar';
 
@@ -162,13 +162,32 @@ describe('MiniCalendar', () => {
     expect(el('.today-button')).toBeNull();
   });
 
-  it('marks task dates with theme-secondary dots and overdue dates with the error color', () => {
+  it('styles past dates by completion and overdue status while keeping future dots themed', () => {
+    store.setAppTasks([
+      ...DASHBOARD_TASKS,
+      task(10, 'Completed task', 1, 1, '2026-10-27', true),
+      task(11, 'Completed but overdue-date task', 1, 1, '2026-10-28', true),
+    ]);
+    fixture.detectChanges();
+
+    const completed = day('2026-10-27').querySelector('.mark');
     const overdue = day('2026-10-28').querySelector('.mark');
     const upcoming = day('2026-11-01').querySelector('.mark');
 
+    expect(completed).not.toBeNull();
+    expect(completed?.classList).toContain('mark--past');
+    expect(completed?.classList).toContain('mark--complete');
+    expect(completed?.classList).not.toContain('mark--pending');
+    expect(completed?.classList).not.toContain('mark--overdue');
     expect(overdue).not.toBeNull();
+    expect(overdue?.classList).toContain('mark--past');
     expect(overdue?.classList).toContain('mark--overdue');
+    expect(overdue?.classList).not.toContain('mark--pending');
+    expect(overdue?.classList).not.toContain('mark--complete');
     expect(upcoming).not.toBeNull();
+    expect(upcoming?.classList).not.toContain('mark--past');
+    expect(upcoming?.classList).toContain('mark--pending');
+    expect(upcoming?.classList).not.toContain('mark--complete');
     expect(upcoming?.classList).not.toContain('mark--overdue');
     expect(day('2026-10-30').hasAttribute('title')).toBe(false);
   });

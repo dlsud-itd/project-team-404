@@ -33,7 +33,8 @@
   </label>
 
   @if (expanded()) {
-    <div class="panel">
+    <!-- Clicks inside keep focus in the input, so the toggle, headings and gaps don't close it. -->
+    <div class="panel" (mousedown)="$event.preventDefault()">
       <app-search-results
         mode="dropdown"
         [idPrefix]="id"

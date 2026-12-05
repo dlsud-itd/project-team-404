@@ -376,7 +376,8 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(clean(el('.days .day.today .num').textContent)).toBe('19');
       // The today line sits in the middle of Thursday's column: (3 + 0.5) / 7.
       expect(parseFloat(el('.today-line').style.left)).toBeCloseTo(50, 5);
-      expect(navButton('Today').disabled).toBe(true);
+      // Reset appears only once the user moves away from today.
+      expect(navButton('Reset')).toBeUndefined();
       // Nothing else is fetched for the timeline: no GET /api/tasks list.
       http.expectNone((r) => r.url === TASKS_API);
     });
@@ -422,7 +423,7 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(rangeLabel()).toBe('Nov 16 – 22, 2026');
     });
 
-    it('requests the next and previous week, and comes back with Today', async () => {
+    it('requests the next and previous week, and comes back with Reset', async () => {
       await startSignedIn();
       await openWith();
 
@@ -430,16 +431,16 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(rangeLabel()).toBe('Nov 23 – 29, 2026');
       expect(el('.days .day.today')).toBeNull();
       expect(el('.today-line')).toBeNull();
-      expect(navButton('Today').disabled).toBe(false);
+      expect(navButton('Reset')).toBeTruthy();
 
       await stepTo(navButton('Next week'), { from: '2026-11-30', to: '2026-12-06' });
       expect(rangeLabel()).toBe('Nov 30 – Dec 6, 2026');
 
       await stepTo(navButton('Previous week'), { from: '2026-11-23', to: '2026-11-29' });
 
-      await stepTo(navButton('Today'), WEEK, WEEK_BARS);
+      await stepTo(navButton('Reset'), WEEK, WEEK_BARS);
       expect(rangeLabel()).toBe('Nov 16 – 22, 2026');
-      expect(navButton('Today').disabled).toBe(true);
+      expect(navButton('Reset')).toBeUndefined();
       expect(barTitles()).toEqual(['Outline chapter', 'Make slides']);
 
       await stepTo(navButton('Previous week'), { from: '2026-11-09', to: '2026-11-15' });
@@ -457,7 +458,7 @@ describe('Task timeline integration (Timeline view + API)', () => {
       expect(rangeLabel()).toBe('January 2027');
       await stepTo(navButton('Previous month'), { from: '2026-11-24', to: '2027-01-07' });
 
-      await stepTo(navButton('Today'), { from: '2026-10-25', to: '2026-12-07' });
+      await stepTo(navButton('Reset'), { from: '2026-10-25', to: '2026-12-07' });
       expect(rangeLabel()).toBe('November 2026');
     });
 

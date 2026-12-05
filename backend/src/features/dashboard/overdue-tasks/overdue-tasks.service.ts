@@ -13,11 +13,11 @@ export class OverdueTasksService {
     private readonly now: () => Date = () => new Date()
   ) {}
 
-  async list(userId: string) {
+  async list(userId: string, asOf: Date = this.now()) {
     const timeZone =
       (await this.dependencies.findUserTimezone(userId)) ?? 'UTC';
     // A task is overdue once its end date is behind the user's today.
-    const { startDate: today } = getDateWindow(timeZone, 0, this.now());
+    const { startDate: today } = getDateWindow(timeZone, 0, asOf);
 
     const tasks = await this.dependencies.listOverdueTasks(
       userId,

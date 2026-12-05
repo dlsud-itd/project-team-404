@@ -8,6 +8,21 @@
   padding: 2rem 1rem 4rem;
 }
 
+/* Sticks to the top of the page area, just under the top bar, on the page background. */
+.pinned {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -2rem -1rem 0;
+  padding: 2rem 1rem 0.25rem;
+  background: var(--theme-background);
+
+  /* Small and short screens have no room to spare for it. */
+  @media (max-width: 760px), (max-height: 520px) {
+    position: static;
+  }
+}
+
 .head {
   margin-bottom: 1.5rem;
 }

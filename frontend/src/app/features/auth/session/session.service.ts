@@ -4,8 +4,10 @@ import { Observable, catchError, firstValueFrom, map, of, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { LoginService } from '../login/services/login.service';
 import type { LoginRequest, LoginResponse, LoginUser } from '../login/types/login.types';
+import { clearSavedTaskFilters } from '../../tasks/task-organization/state/task-query.store';
 import { SKIP_SESSION_EXPIRY } from './session-context';
 import { TokenStorageService } from './token-storage.service';
+import { NavigationSidebarState } from '../../../shared/components/navigation-sidebar/navigation-sidebar-state';
 
 export type SessionUser = LoginUser;
 
@@ -17,6 +19,7 @@ export class SessionService {
   private readonly http = inject(HttpClient);
   private readonly tokens = inject(TokenStorageService);
   private readonly loginService = inject(LoginService);
+  private readonly sidebarState = inject(NavigationSidebarState);
   private readonly baseUrl = `${environment.apiBaseUrl}/api/auth`;
   private restoring?: Promise<void>;
 
@@ -50,13 +53,18 @@ export class SessionService {
     this.user.update((user) => (user ? { ...user, ...changes } : user));
   }
 
+  /** Ends the session here; saved task filters go too, so the next sign-in starts fresh. */
   clear(): void {
+    clearSavedTaskFilters();
+    // The next person to log in sees the favorites' "more below" arrows again.
+    this.sidebarState.favoritesHintSeen.set(false);
     this.tokens.clear();
     this.user.set(null);
   }
 
   private async loadCurrentUser(): Promise<void> {
-    if (!this.tokens.get()) return;
+    // A tab opened from a pasted link has no token of its own yet: an open tab may hand it over.
+    if (!this.tokens.get() && !(await this.tokens.requestFromOtherTabs())) return;
     try {
       this.user.set(
         await firstValueFrom(this.http.get<SessionUser>(`${this.baseUrl}/me`, OWN_401_HANDLING)),

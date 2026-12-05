@@ -101,6 +101,10 @@
                 <span class="handle-space" aria-hidden="true"></span>
               }
             }
+            <!-- The level's rank, so the order reads as importance even when sorted A–Z. -->
+            <span class="rank" [attr.aria-label]="'Priority ' + ranks().get(level.id)">
+              P{{ ranks().get(level.id) }}
+            </span>
             <span class="swatch" [style.background-color]="store.toneOf(level.id).accent"></span>
             <span class="name">{{ level.name }}</span>
             @if (level.isDefault) {

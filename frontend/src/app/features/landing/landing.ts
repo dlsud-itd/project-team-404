@@ -5,6 +5,7 @@ import { LandingFeatures } from './features/landing-features';
 import { LandingFooter } from './footer/landing-footer';
 import { LandingSteps } from './steps/landing-steps';
 import { ThemeSwitcher } from '../../shared/components/theme-switcher/theme-switcher';
+import { Logo } from '../../shared/components/logo/logo';
 
 /** One row of the hero preview. Priority names match the app's --priority-*-accent tokens. */
 interface PreviewTask {
@@ -30,9 +31,10 @@ interface PreviewDay {
     LandingClosing,
     LandingFooter,
     ThemeSwitcher,
+    Logo,
   ],
   templateUrl: './landing.html',
-  styleUrl: './landing.scss',
+  styleUrls: ['./landing.scss', './landing-preview.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Landing {

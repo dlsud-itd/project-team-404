@@ -1,5 +1,5 @@
 <div #field class="field" (focusout)="onFocusOut($event, field)">
-  @if (!compact()) {
+  @if (!compact() && !hideLabel()) {
     <label [id]="fieldId() + '-label'" [for]="fieldId()">{{ label() }}</label>
   } @else {
     <span class="visually-hidden" [id]="fieldId() + '-label'">{{ label() }}</span>
