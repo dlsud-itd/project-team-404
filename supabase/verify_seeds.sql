@@ -258,6 +258,32 @@ begin
 end;
 $$;
 
+do $$
+begin
+  if exists (
+    select 1
+    from public.tbl_user as profile
+    cross join (
+      values
+        ('todo'::public.task_status_category),
+        ('in_progress'::public.task_status_category),
+        ('complete'::public.task_status_category)
+    ) as categories(category)
+    left join public.tbl_task_status as status
+      on status.user_id = profile.user_id
+      and status.category = categories.category
+      and status.is_default
+      and status.archived_at is null
+    group by profile.user_id, categories.category
+    having count(status.status_id) <> 1
+  ) then
+    raise exception 'FAIL: every user must have one active default status per category';
+  end if;
+
+  raise notice 'PASS: every user has an active default status in all three categories';
+end;
+$$;
+
 select
   'recurring_task_seed_schema' as check_name,
   case
