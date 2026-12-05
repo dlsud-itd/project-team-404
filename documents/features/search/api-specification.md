@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## Overview
 
-Search is a read-only endpoint rooted at `/api/search`. It searches the authenticated user's tasks and projects; results do not include resources owned by other users.
+Search is a read-only endpoint rooted at `/api/search`. The current UI opens search from the top bar; the former standalone Search page has been removed. The endpoint searches the authenticated user's tasks and projects and never returns resources owned by other users.
 
 ## Endpoint
 

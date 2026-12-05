@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The person can permanently remove an archived item after confirming. The API delegates deletion to the item's owning feature: tasks and projects are soft-deleted (project tasks move to Inbox), while labels are deleted from the label table. The Archive row is then removed.
+The person can permanently remove an archived item after confirming. Tasks and projects are soft-deleted (project tasks move to Inbox); labels, priorities, and statuses are handled by their owning resource APIs. Deleting a priority with assigned tasks requires a replacement. The Archive row is then removed.
 
 ## Flowchart
 
@@ -15,14 +15,18 @@ flowchart TD
     A[Person chooses Delete permanently] --> B[Show confirmation dialog]
     B --> C{Confirm?}
     C -- No --> D[Keep item in Archive]
-    C -- Yes --> E[DELETE /api/{kind}/:id]
+    C -- Yes --> E["DELETE /api/{kind}/:id"]
     E --> F{Item kind}
     F -- Task --> G[Soft-delete task]
     F -- Project --> H[Soft-delete project and move tasks to Inbox]
     F -- Label --> I[Delete label row]
+    F -- Priority --> K[Delete priority; reassign tasks when needed]
+    F -- Status --> L[Delete archived non-default status]
     G --> J[Remove Archive row]
     H --> J
     I --> J
+    K --> J
+    L --> J
 ```
 
 ## Data flow walkthrough
@@ -32,12 +36,12 @@ Each numbered item describes one file. Comments explain confirmation and kind-sp
 ### 1. `frontend/src/app/features/archive/components/archive-page/archive-page.ts`
 
 ```ts
-protected confirmDelete(): void {
+protected confirmDelete(reassignTo: number | null = null): void {
   const item = this.confirming();
   if (!item || this.deleting()) return;
   this.deleting.set(true);
   // Permanently delete only after confirmation, then remove the Archive row.
-  this.archive.deletePermanently(item.kind, item.id).subscribe({
+  this.archive.deletePermanently(item.kind, item.id, reassignTo).subscribe({
     next: () => {
       this.confirming.set(null);
       this.removeRow(item);
@@ -51,8 +55,15 @@ protected confirmDelete(): void {
 ### 2. `frontend/src/app/features/archive/services/archive.service.ts`
 
 ```ts
-deletePermanently(kind: ArchiveKind, id: number): Observable<void> {
-  // Route to the owning feature's delete endpoint based on item type.
+deletePermanently(
+  kind: ArchiveKind,
+  id: number,
+  reassignTo: number | null = null,
+): Observable<void> {
+  // Priority deletion uses its manager so assigned tasks can be reassigned.
+  if (kind === 'priority') {
+    return this.priorities.remove(id, reassignTo).pipe(map(() => undefined));
+  }
   return this.http.delete(`${this.api}/${PATH[kind]}/${id}`).pipe(
     tap(() => {
       if (kind === 'task') this.tasks.remove(id);

@@ -2,18 +2,18 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-From the Archive page, the person restores a task, project, or label. The item returns to its active view, and the archive row/count is removed immediately. If the request fails, HabitFlow puts the row back.
+From the Archive page, the person restores a task, project, or label. The item returns to its active view, and the archive row/count is removed immediately. If the request fails, HabitFlow puts the row back. The resource archive APIs also support restoring priorities and statuses.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
     A[Person chooses Restore] --> B[Optimistically remove archive row]
-    B --> C[PUT /api/{kind}/:id/archive isArchived=false]
+    B --> C["PUT /api/{kind}/:id/archive isArchived=false"]
     C --> D{Saved?}
     D -- Yes --> E[Update active store and counts]
     D -- No --> F[Restore archive row and show error]

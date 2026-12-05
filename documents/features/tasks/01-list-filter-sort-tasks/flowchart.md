@@ -2,23 +2,28 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The person opens a project's task list. HabitFlow loads that project's tasks, then applies status, label, priority, date, repeat, and sort choices. The query stays in the page state, while the API limits returned tasks to the signed-in owner and selected project.
+The person filters tasks by project, configured status, priority, label, date range, recurrence, or archive state. The Tasks filter dialog has separate Start date and End date controls; choosing a custom start date requires a custom end date at or after it. Sort and filter choices are reflected in the URL, and opening a project card navigates to Tasks with that project selected.
+
+In the unfiltered all-Tasks List view, drag-and-drop saves a global manual order across projects. A project-scoped List saves that project's order; applying filters or a custom sort disables reordering.
+
+An End date filter also includes recurring tasks whose scheduled occurrence is on or before that date. A Start date-only filter matches tasks by their end date. The all-Tasks and Inbox List views show a separate collapsible Completed section below open tasks.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person opens project task list] --> B[Read project ID and task query]
-    B --> C[GET /api/tasks with filters]
-    C --> D[Authenticate and validate query]
-    D --> E[Query this owner's tasks in the project]
-    E --> F[Map tasks into shared store]
-    F --> G[Render list, filters, and sort]
-    C -. invalid filter .-> H[Drop rejected filter and reload]
+    A[Person opens Tasks or follows a project card] --> B[Read project and task query from URL]
+    B --> C[Choose project, date range, and other filters]
+    C --> D[GET /api/tasks with filters]
+    D --> E[Authenticate and validate query]
+    E --> F[Query this owner's tasks with configured status/date/priority/label filters]
+    F --> G[Map tasks into shared store]
+    G --> H[Render selected task view]
+    D -. invalid filter .-> I[Drop rejected filter and reload]
 ```
 
 ## Data flow walkthrough
@@ -104,7 +109,7 @@ return {
   ...(filters.status === 'active' ? { isDone: false } : {}),
   ...(filters.status === 'completed' ? { isDone: true } : {}),
   archivedAt: filters.isArchived ? { not: null } : null,
-  AND: and, // The `and` list contains date, label, priority, repeat, and overdue filters.
+  AND: and, // The `and` list contains date, configured-status, label, priority, repeat, and overdue filters.
 };
 ```
 

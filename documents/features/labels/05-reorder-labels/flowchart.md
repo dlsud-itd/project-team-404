@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
@@ -14,15 +14,15 @@ The Labels settings page lets a person drag labels or use move controls to chang
 flowchart TD
     A[Person moves a label] --> B[Update list order locally]
     B --> C[PUT /api/labels/reorder]
-    C --> D{Backend route exists?}
-    D -- No, current code .-> E[Request falls through; no order is persisted]
-    E --> F[Frontend rolls back and shows error toast]
-    D -- Implemented later --> G[Backend saves label sort order]
+    C --> D[Validate the complete active label order]
+    E --> F{Saved?}
+    F -- Yes --> G[Keep the persisted order across Settings, pickers, and filters]
+    F -- No --> H[Restore the previous order and show an error]
 ```
 
 ## Data flow walkthrough
 
-Each numbered item describes one file. This action currently stops at the frontend/API boundary because the backend router has no reorder endpoint.
+Each numbered item describes one file. The backend validates and persists the caller's active label order.
 
 ### 1. `frontend/src/app/features/settings/labels/label-settings.ts`
 
@@ -48,22 +48,10 @@ private reorder(from: number, to: number): boolean {
 
 ```ts
 reorder(labelIds: readonly number[]): Observable<number[]> {
-  // The frontend expects a route that accepts all active label IDs in order.
+  // Save the ordered active-label IDs through the organization endpoint.
   return this.http.put<{ labelIds: number[] }>(`${this.baseUrl}/reorder`, { labelIds })
     .pipe(map((body) => body.labelIds));
 }
 ```
 
-### 3. `backend/src/features/labels/labels.routes.ts`
-
-```ts
-export function createLabelsRouter(sessionService: SessionService): Router {
-  const router = Router();
-  // The backend currently mounts only CRUD and archive routes; there is no reorder route.
-  router.use(createLabelCrudRouter(sessionService));
-  router.use(createLabelOrganizationRouter(sessionService));
-  return router;
-}
-```
-
-The frontend has an optimistic reorder path, but the current backend does not persist it. See [tests.md](tests.md) for the mocked frontend coverage and missing API test.
+The Labels organization router handles this authenticated reorder request and persists `sort_order`. See [tests.md](tests.md) for ordering and error-handling coverage.

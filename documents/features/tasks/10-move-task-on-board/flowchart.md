@@ -2,22 +2,22 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The board shows To Do, In Progress, and Done. The person drags a card or uses its Move menu. HabitFlow updates the board immediately, then saves the entire target column order. Moving into Done completes the task; moving it out of Done reopens it and updates completion/streak behavior.
+The board shows the user's active configured statuses grouped under To Do, In Progress, and Complete. The person drags a card to another status or reorders it within a column. HabitFlow saves the new status and order; moving into Complete records task completion and applies recurrence side effects. Completion changes refresh the account's daily streak.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person moves a board card] --> B[Update columns optimistically]
+    A[Person moves a board card] --> B[Update configured status/category optimistically]
     B --> C[PUT /api/tasks/board/reorder]
     C --> D[Verify project, task ownership, and column set]
-    D --> E{Moved into Done?}
+    D --> E{Moved into Complete category?}
     E -- Yes --> F[Complete task and apply recurrence side effects]
-    E -- No --> G[Reopen if moved out of Done]
+    E -- No --> G[Keep or reopen task as appropriate]
     F --> H[Persist column positions]
     G --> H
     H --> I{Saved?}
@@ -48,7 +48,7 @@ protected move({ taskId, to, index }: BoardMove): void {
 
 ```ts
 reorder(projectId: number, column: BoardColumnKey, taskIds: number[]) {
-  // Translate the visual column name into the API board status.
+  // Persist the target category and full column order for this project.
   const body: BoardReorderBody = { projectId, boardStatus: toApiStatus(column), tasks: taskIds };
   return this.http.put<BoardReorderBody>(`${this.baseUrl}/reorder`, body);
 }

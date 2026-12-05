@@ -1,90 +1,22 @@
-# 02. View Overdue Tasks
+# 02. Legacy Overdue Tasks API
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
-## In simple terms
+## Status
 
-The dashboard shows open tasks whose deadlines have passed. HabitFlow compares deadlines with the user's current date, sorts the oldest deadline first, and caps the visible list using the saved task limit. The browser sends its current timestamp as `asOf` so browser clock simulation tools can move this read-only dashboard calculation forward or backward. Requests without `asOf` use the API server's clock.
+`GET /api/dashboard/overdue-tasks` remains available to API clients. The current `/dashboard` UI loads `/api/tasks` and builds its Overdue card in the frontend. See [Dashboard overview](../04-dashboard-overview/flowchart.md).
 
-## Flowchart
+## API flow
 
 ```mermaid
 flowchart TD
-    A[Dashboard opens overdue widget] --> B[GET /api/dashboard/overdue-tasks]
-    B --> C[Read user's timezone and asOf timestamp, or server time]
-    C --> D[Query owned open tasks with past deadlines]
-    D --> E[Sort oldest deadline first]
-    E --> F[Apply UI limit and render overdue badges]
+    A[API client requests overdue tasks] --> B[Authenticate and validate optional asOf]
+    B --> C[Read owner's timezone and resolve local today]
+    C --> D[Find open owned tasks due before today]
+    D --> E[Include recurring occurrence dates when no end date exists]
+    E --> F[Order oldest due or occurrence date first]
 ```
 
-## Data flow walkthrough
-
-Each numbered item describes one file. Comments explain which tasks qualify as overdue.
-
-### 1. `frontend/src/app/features/dashboard/overdue-tasks/overdue-tasks.ts`
-
-```ts
-protected load(): void {
-  this.loadedAt.set(this.now());
-  // Load overdue tasks and retain the server's total for the count label.
-  this.dashboard.overdue().subscribe({
-    next: ({ tasks, total }) => {
-      this.allTasks.set(tasks);
-      this.total.set(total);
-      this.loadState.set('ready');
-    },
-    error: (error: unknown) => this.error.set(mapDashboardError(error).message),
-  });
-}
-```
-
-### 2. `frontend/src/app/features/dashboard/shared/services/dashboard.service.ts`
-
-```ts
-// Request open overdue tasks using the browser's current time.
-overdue(): Observable<DashboardTaskList> {
-  const params = new HttpParams().set('asOf', this.now().toISOString());
-  return this.http.get<DashboardTasksResponse>(`${this.baseUrl}/overdue-tasks`, { params }).pipe(map(toTaskList));
-}
-```
-
-### 3. `backend/src/features/dashboard/overdue-tasks/overdue-tasks.routes.ts`
-
-```ts
-router.get(
-  '/overdue-tasks',
-  validateRequest(overdueQueryValidator, 'query', 'Invalid query values'),
-  controller.list
-);
-```
-
-### 4. `backend/src/features/dashboard/overdue-tasks/overdue-tasks.service.ts`
-
-```ts
-async list(userId: string) {
-  // The user's timezone determines the current local date/time boundary.
-  const timeZone = (await this.dependencies.findUserTimezone(userId)) ?? 'UTC';
-  const tasks = await this.dependencies.listOverdueTasks(userId, this.now());
-  return tasks.map(toDashboardTask);
-}
-```
-
-### 5. `backend/src/features/dashboard/overdue-tasks/db/queries/list-overdue-tasks.query.ts`
-
-```ts
-// Exclude done, deleted, archived, and archived-project tasks; sort oldest deadline first.
-return prisma.task.findMany({
-  where: {
-    userId,
-    isDone: false,
-    deletedAt: null,
-    archivedAt: null,
-    deadline: { not: null, lt: before },
-  },
-  orderBy: [{ deadline: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
-});
-```
-
-See [tests.md](tests.md) for deadline, timezone, count, and filtering coverage.
+The optional `asOf` ISO timestamp supports clock-controlled requests; if omitted, the API uses the server clock. Local today is calculated in the owner's timezone. One-off tasks use their end date; recurring tasks without an end date use their occurrence date (start date). Completed, archived, deleted, and archived-project tasks are excluded. The response contract is in the [Dashboard API specification](../api-specification.md); see [tests.md](tests.md) for coverage.

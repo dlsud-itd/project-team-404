@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-Archiving hides a task from active lists without deleting it. The person can undo right away or restore it later from the Archive page. Archived tasks are read-only until restored.
+Archiving hides a task from active lists without deleting it. The person can undo right away or restore it later from the Archive page. Archived tasks are read-only until restored. If a task is restored while its former project remains archived, it is returned to the Inbox.
 
 ## Flowchart
 

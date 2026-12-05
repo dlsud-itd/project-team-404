@@ -2,18 +2,18 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-From Home, the person can create a task inline from All Tasks or open a task dialog from the task tab/calendar. The Home dashboard's inline composer starts with today's due date and the user's default priority, then adds the created task to the dashboard without leaving Home.
+From Home, the person can create a task inline from All Tasks or use the sidebar calendar's add-task action. The calendar also navigates task views to the selected date. Task creation uses the shared task API and task model, which has start/end dates and no separate deadline field.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A[Person chooses Add task on Home] --> B[Open inline composer or task dialog]
-    B --> C[Enter title, project, priority, due date]
+    A[Person chooses Add task on Home or calendar] --> B[Open task composer]
+    B --> C[Enter title, project, priority, and date fields]
     C --> D[POST /api/tasks]
     D --> E[Validate and create for signed-in user]
     E --> F[Add task to dashboard store]
@@ -27,7 +27,7 @@ Each numbered item describes one file. Comments explain the Home-specific quick-
 ### 1. `frontend/src/app/features/home/home.html`
 
 ```html
-<!-- The calendar's Add task event opens the inline All Tasks composer. -->
+<!-- The calendar's Add task event opens the task composer. -->
 <app-mini-calendar (addTask)="composing.set(true)" />
 <!-- The dashboard owns the inline composer state. -->
 <app-all-tasks [(composing)]="composing" />
@@ -39,14 +39,13 @@ Each numbered item describes one file. Comments explain the Home-specific quick-
 protected create(): void {
   if (this.form.invalid) return;
   const { title, projectId, priorityId, due } = this.form.getRawValue();
-  // Send an open, non-recurring task with the Home form's due date and chosen/default priority.
+  // Send an open, non-recurring task with the Home form's end date and chosen/default priority.
   this.tasksApi.create({
     ...(projectId ? { projectId: Number(projectId) } : {}),
     priorityId,
     title: title.trim(),
     description: null,
     dueDate: due || null,
-    deadline: null,
     recurrence: 'none',
     recurrenceDays: [],
     recurrenceEndDate: null,

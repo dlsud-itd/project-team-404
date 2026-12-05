@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The task form lets a person set a scheduled day, due date, deadline, and repeat rule. Dates are normalized using the signed-in person's timezone. A deadline cannot be earlier than the due date, and recurrence requires a due date. Empty date fields clear the saved value.
+The task form lets a person set optional start (`scheduledDate`) and end (`dueDate`) dates for one-off tasks. Repeating tasks require a start date. The separate deadline field has been removed. Recurrence supports daily, weekly, and monthly rules with an interval, selected weekdays or multiple month days (including the last day), and an optional end date. Empty date fields clear the saved value.
 
 ## Flowchart
 
@@ -14,7 +14,7 @@ The task form lets a person set a scheduled day, due date, deadline, and repeat 
 flowchart TD
     A[Person edits task schedule] --> B[Validate dates and recurrence rules]
     B --> C[Save changed schedule fields]
-    C --> D[PUT /api/tasks/:id/schedule, due-date, deadline, recurrence]
+    C --> D[PUT schedule, due-date, and recurrence endpoints]
     D --> E[Verify task is owned and active]
     E --> F[Persist date/repeat rule]
     F --> G[Update task store and show saved state]
@@ -32,10 +32,10 @@ Each numbered item describes one file. Comments explain form normalization and t
 return {
   scheduledDate: scheduledDate || null,
   dueDate: dueDate || null,
-  deadline: deadline ? deadlineToInstant(deadline, this.timeZone()) : null,
   recurrence,
-  // Weekly days and end date are sent only when the chosen repeat rule uses them.
-  recurrenceDays: recurrence === 'weekly' ? recurrenceDays : [],
+  recurrenceInterval,
+  // Selected days and end date are sent when the repeat rule uses them.
+  recurrenceDays,
   recurrenceEndDate:
     recurrence !== 'none' && recurrenceEnds === 'date'
       ? recurrenceEndDate || null
@@ -63,18 +63,18 @@ save(taskId: number, { details, schedule }: TaskChanges): Observable<void> {
 const {
   scheduledDate,
   dueDate,
-  deadline,
   recurrence,
+  recurrenceInterval,
   recurrenceDays,
   recurrenceEndDate,
 } = changes;
 if (scheduledDate !== undefined)
   requests.push(this.setScheduledDate(taskId, scheduledDate));
 if (dueDate !== undefined) requests.push(this.setDueDate(taskId, dueDate));
-if (deadline !== undefined) requests.push(this.setDeadline(taskId, deadline));
 if (recurrence !== undefined) {
   requests.push(
     this.setRecurrence(taskId, recurrence, {
+      ...(recurrenceInterval === undefined ? {} : { recurrenceInterval }),
       ...(recurrenceDays === undefined ? {} : { recurrenceDays }),
       ...(recurrenceEndDate === undefined ? {} : { recurrenceEndDate }),
     })
@@ -105,17 +105,7 @@ router.put(
 
 ### 5. `backend/src/features/tasks/task-scheduling/task-scheduling.service.ts`
 
-```ts
-setDeadline(task: TaskRecord, userId: string, deadline: string | null) {
-  // Reject changes on archived tasks and deadlines earlier than the due date.
-  this.assertTaskActive(task);
-  if (deadline && task.dueDate && new Date(deadline).getTime() < task.dueDate.getTime()) {
-    throw new InvalidTaskDeadlineError();
-  }
-  // Persist the deadline for this owned task and return the updated task.
-  return this.dependencies.updateTaskSchedule(task.id, userId, { deadline });
-}
-```
+The service updates only the authenticated user's active task. Recurrence settings are persisted with their interval, selected days, and optional end date; completing a recurring task records the occurrence and creates the next occurrence when one remains.
 
 ### 6. `backend/src/features/tasks/task-scheduling/db/queries/update-task-schedule.query.ts`
 
@@ -137,4 +127,4 @@ const result = await prisma.task.updateMany({
 });
 ```
 
-See [tests.md](tests.md) for date, deadline, recurrence, and time-zone coverage.
+See [tests.md](tests.md) for start/end date, recurrence interval, and time-zone coverage.

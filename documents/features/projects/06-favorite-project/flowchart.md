@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
@@ -25,16 +25,7 @@ flowchart TD
 
 Each numbered item describes one file. Comments explain the immediate UI response and server save.
 
-### 1. `frontend/src/app/features/projects/project-organization/project-switcher/project-switcher.ts`
-
-```ts
-protected toggleFavorite(project: Project): void {
-  const isFavorite = !project.isFavorite;
-  // Send the requested state and announce the result to the person.
-  this.run(project, this.organization.setFavorite(project, isFavorite),
-    isFavorite ? `Added ${project.name} to favorites.` : `Removed ${project.name} from favorites.`);
-}
-```
+The project card exposes the favorite star and delegates the state change to the project organization service. The Inbox has no favorite control.
 
 ### 2. `frontend/src/app/features/projects/project-organization/services/project-organization.service.ts`
 

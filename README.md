@@ -1,8 +1,8 @@
 # HabitFlow
 
 HabitFlow is a web-based habit and task tracker from Team 404. It brings tasks,
-projects, start and end dates, and recurring routines together so users can organize their
-responsibilities and keep track of progress.
+projects, start and end dates, configurable workflows, and recurring routines
+together so users can organize responsibilities and keep track of progress.
 
 **Live preview:** [project-team-404.vercel.app](https://project-team-404.vercel.app/)
 
@@ -133,14 +133,15 @@ Feature API details are documented in the corresponding [feature specifications]
 | Feature | Capabilities | Specification |
 | --- | --- | --- |
 | Authentication and profile | Sign-up, availability checks, login, session protection, logout, password recovery, profile management, and password changes | [Authentication](documents/features/auth/api-specification.md) |
-| Landing and home | Landing-page auth actions, home tabs, and task creation from Home | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
-| Dashboard | Current and upcoming tasks, overdue tasks, and recurring-task streaks | [Dashboard](documents/features/dashboard/api-specification.md) |
-| Tasks | Create, list, filter, sort, edit, delete, schedule, prioritize, label, reorder, archive, restore, and view tasks as lists, boards, timelines, and streaks | [Tasks](documents/features/tasks/api-specification.md) |
-| Projects | Create, view, filter, sort, edit, delete, select, favorite, reorder, archive, and restore projects | [Projects](documents/features/projects/api-specification.md) |
-| Labels and priorities | Create, view, edit, reorder, archive, restore, and delete labels and priorities; configure defaults and reassign tasks when deleting a priority | [Labels](documents/features/labels/api-specification.md), [Priorities](documents/features/priorities/api-specification.md) |
-| Search | Search tasks and projects | [Search](documents/features/search/api-specification.md) |
-| Settings | Configure appearance preferences and dashboard limits | [Settings](documents/features/settings/api-specification.md) |
-| Archive | Browse archived items, restore them, or permanently delete them | [Archive](documents/features/archive/api-specification.md) |
+| Landing and home | Landing-page auth actions, Home task/project tabs, task creation, and shared sidebar navigation with task-state calendar markers | [Landing](documents/features/landing/api-specification.md), [Home](documents/features/home/api-specification.md) |
+| Dashboard and habits | Today, overdue, ongoing, upcoming, and completed task cards; a separate Habit points page with daily streaks and a growable HP Pet | [Dashboard](documents/features/dashboard/api-specification.md) |
+| Tasks | Create, filter by project/date (including recurring occurrences), sort or manually reorder, schedule, repeat, review and archive completed tasks, and use shared quick actions; List, configurable Table, groupable Board, and Timeline views | [Tasks](documents/features/tasks/api-specification.md) |
+| Projects | Create and organize projects with icons and colors; favorite, reorder, archive, restore, and open a project's filtered tasks | [Projects](documents/features/projects/api-specification.md) |
+| Labels and priorities | Create, view, edit, reorder, archive, restore, and delete labels and priorities; set default priorities | [Labels](documents/features/labels/api-specification.md), [Priorities](documents/features/priorities/api-specification.md) |
+| Task statuses | Create and order custom statuses, grouped into To Do, In Progress, and Complete categories with a default in each category | [Statuses](documents/features/statuses/api-specification.md) |
+| Search | Search tasks and projects from the top bar | [Search](documents/features/search/api-specification.md) |
+| Settings | Choose theme presets and font preferences | [Settings](documents/features/settings/api-specification.md) |
+| Archive | Browse archived tasks and projects; restore or permanently delete them individually or in bulk. The API also supports archive state for labels, priorities, and statuses. | [Archive](documents/features/archive/api-specification.md) |
 
 ## Deployment configuration
 
@@ -170,6 +171,7 @@ of truth; do not use Prisma migrations for deployment.
 
 ### Main project documents
 
+- [API specifications index](documents/main/api-specification.md)
 - [Database schema](documents/main/database-schema.md)
 - [Project proposal](documents/main/project-proposal.md)
 - [Project team constitution](documents/main/project-team-constitution.md)

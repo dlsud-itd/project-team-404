@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## Test Matrix
 
@@ -13,6 +13,7 @@
 | TASKS-01-T03 | Unit           | `frontend/src/app/features/tasks/task-organization/components/filter-bar/filter-bar.spec.ts` | Pass   | sort-menu specs: filter and sort controls                                                                                                                                                                                                          |
 | TASKS-01-T04 | Unit           | `frontend/src/app/features/tasks/task-organization/utils/task-query-params.util.spec.ts`     | Pass   | converting filters to/from URL parameters                                                                                                                                                                                                          |
 | TASKS-01-T05 | Unit           | `backend/src/features/tasks/task-crud/validators/list-tasks-query.validator.test.ts`         | Pass   | valid/invalid task query parameters                                                                                                                                                                                                                |
+| TASKS-01-T17 | Unit           | `backend/src/features/tasks/task-crud/db/queries/list-tasks.query.test.ts`                   | Pass   | recurring tasks matching an end-date filter by scheduled occurrence, date boundaries, and task ordering                                                                                                                                            |
 | TASKS-01-T06 | Unit           | `backend/src/features/tasks/task-crud/task-crud.service.test.ts`                             | Pass   | owner-scoped list and response mapping                                                                                                                                                                                                             |
 | TASKS-01-T07 | Unit           | `backend/src/features/tasks/task-crud/task-crud.controller.test.ts`                          | Pass   | owner-scoped list and response mapping                                                                                                                                                                                                             |
 | TASKS-01-T08 | Unit           | `backend/src/features/tasks/task-organization/validators/task-filter.validator.test.ts`      | Pass   | organization filter validation                                                                                                                                                                                                                     |
@@ -27,4 +28,4 @@
 
 ## Coverage Notes
 
-`backend/tests/integration/features/tasks` has no dedicated integration directory; task API behavior is exercised by Postman and E2E.
+`frontend/src/app/features/home/board/tasks-page.spec.ts` also covers selected-project filtering, project URL state, and date-filter bounds. `backend/tests/integration/features/tasks` has no dedicated integration directory; task API behavior is exercised by Postman and E2E.

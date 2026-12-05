@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-04
 
 ## In simple terms
 
-The person can archive a project they are finished with. The project disappears from active project lists, but it is not deleted. HabitFlow offers an Undo action immediately; later, the person can restore the project from the Archive page. The Inbox cannot be archived.
+The person can archive a project they are finished with. The project and its associated tasks leave active views but are not permanently deleted. Archiving a project with unfinished tasks requires confirmation. HabitFlow offers an Undo action; later, the person can restore it from the Archive page. The Inbox cannot be archived.
 
 ## Flowchart
 
@@ -27,22 +27,7 @@ flowchart TD
 
 Each numbered item describes one file. Comments explain archiving in Projects and restoring through the Archive feature.
 
-### 1. `frontend/src/app/features/projects/project-organization/project-switcher/project-switcher.ts`
-
-```ts
-protected setArchived(project: Project, isArchived: boolean): void {
-  this.run(project, this.organization.setArchived(project, isArchived),
-    isArchived ? `Archived ${project.name}.` : `Restored ${project.name}.`,
-    () => {
-      // After archiving, offer an immediate Undo that sends the reverse change.
-      if (isArchived) this.archiveUndo.offerUndo(
-        { kind: 'project', id: project.projectId, name: project.name },
-        () => this.setArchived(this.store.byId(project.projectId) ?? project, false),
-      );
-    },
-  );
-}
-```
+The project card's actions menu starts archiving. If the project has unfinished tasks, the person confirms the action before it is sent; restore is available from the Archive page.
 
 ### 2. `frontend/src/app/features/projects/project-organization/services/project-organization.service.ts`
 

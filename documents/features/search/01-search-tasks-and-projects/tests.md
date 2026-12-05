@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## Test Matrix
 
@@ -23,4 +23,4 @@
 
 ## Coverage Notes
 
-There is no dedicated Search Playwright E2E or frontend integration spec in the current test tree. Search is covered by component/service unit tests, backend unit tests, Postman, and regression.
+The standalone Search page was removed; the top-bar search box is covered by component/service unit tests. There is no dedicated Search Playwright E2E or frontend integration spec.

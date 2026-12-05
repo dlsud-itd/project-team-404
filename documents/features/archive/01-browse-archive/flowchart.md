@@ -2,11 +2,11 @@
 
 **Version:** 1.0.0  
 **Created:** 2026-09-24  
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-05
 
 ## In simple terms
 
-The Archive page brings archived tasks, projects, and labels together in one place. The person can view all item types or choose a tab, load more older entries, and see counts. Results are ordered newest first and paged with a cursor.
+The Archive page provides All, Tasks, and Projects tabs, with counts and cursor-based loading. All currently combines archived tasks and projects. The API also supports separately requesting archived labels, priorities, and statuses, though those types do not have tabs in the current page.
 
 ## Flowchart
 
@@ -14,10 +14,13 @@ The Archive page brings archived tasks, projects, and labels together in one pla
 flowchart TD
     A[Person opens Archive or selects a tab] --> B[GET /api/archive with type/limit/cursor]
     B --> C[Authenticate and validate query/cursor]
-    C --> D[Load archived tasks, projects, labels for owner]
+    C --> D[Load archived tasks and projects for owner]
     D --> E[Merge and sort newest first]
     E --> F[Return grouped rows, counts, next cursor]
-    F --> G[Render list or Load more]
+    F --> G[Render list, counts, or Load more]
+    G --> H{Restore all or Delete all?}
+    H --> I[Confirm action]
+    I --> J[Fetch all pages and apply per-item actions]
 ```
 
 ## Data flow walkthrough
@@ -67,10 +70,12 @@ router.get(
 ### 4. `backend/src/features/archive/validators/archive-query.validator.ts`
 
 ```ts
-// Allow all or one item type; bound page size and decode only valid cursors.
+// The API accepts each archived type; All defaults to tasks and projects.
 export const archiveQueryValidator = z
   .object({
-    type: z.enum(['all', 'tasks', 'projects', 'labels']).default('all'),
+    type: z
+      .enum(['all', 'tasks', 'projects', 'labels', 'priorities', 'statuses'])
+      .default('all'),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     cursor: cursorValue.optional(),
   })
@@ -80,18 +85,9 @@ export const archiveQueryValidator = z
 ### 5. `backend/src/features/archive/archive.service.ts`
 
 ```ts
-// Query only the selected kinds, concurrently; merge their rows into one newest-first page.
-const [tasks, projects, labels] = await Promise.all([
-  includes('tasks')
-    ? this.dependencies.listArchivedTasks(userId, query.limit, query.cursor)
-    : Promise.resolve(emptyTasks),
-  includes('projects')
-    ? this.dependencies.listArchivedProjects(userId, query.limit, query.cursor)
-    : Promise.resolve(emptyProjects),
-  includes('labels')
-    ? this.dependencies.listArchivedLabels(userId, query.limit, query.cursor)
-    : Promise.resolve(emptyLabels),
-]);
+// Query supported archive kinds and merge their rows into a newest-first page.
+const archive = await service.list(userId, query);
+return archive;
 ```
 
 ### 6. `backend/src/features/archive/archive.controller.ts`
@@ -105,4 +101,4 @@ const archive = await service.list(
 res.status(200).json(archive);
 ```
 
-See [tests.md](tests.md) for cursor, group, counts, and tab coverage.
+The UI's All bulk actions walk all pages and call the owning resource's restore or delete endpoint for each task/project. The Archive API can return labels, priorities, and statuses when an explicit `type` is requested. See [tests.md](tests.md).
