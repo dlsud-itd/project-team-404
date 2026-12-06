@@ -6,6 +6,8 @@ together so users can organize responsibilities and keep track of progress.
 
 **Live preview:** [project-team-404.vercel.app](https://project-team-404.vercel.app/)
 
+**Presentation Link:** https://youtu.be/UVp1mIMnz18?si=BnFYcl2O6zlzGgkc
+
 ## Table of contents
 
 - [Product goals](#product-goals)
